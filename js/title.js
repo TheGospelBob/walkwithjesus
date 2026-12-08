@@ -46,13 +46,16 @@
   if (hasSave) cont.querySelector(".note").remove(); else cont.disabled = true;
   const enabled = () => items.filter((b) => !b.disabled);
   let sel = 0;
-  function select(i) {
+  function select(i, quiet) {
     const list = enabled();
+    const prev = sel;
     sel = (i + list.length) % list.length;
+    if (!quiet && sel !== prev) Sound.sfx("move");
     items.forEach((b) => b.classList.toggle("selected", b === list[sel]));
   }
   function activate(btn) {
     const a = btn.dataset.action;
+    Sound.sfx("select");
     if (a === "options") openOptions();
     else if (a === "start") toast("Your journey begins at the Jordan soon. The first level is still being built.");
     else if (a === "continue") toast("Saved games are coming soon.");
@@ -62,7 +65,7 @@
     b.addEventListener("focus", () => { if (!b.disabled) select(enabled().indexOf(b)); });
     b.addEventListener("click", () => activate(b));
   });
-  select(0);
+  select(0, true);
 
   // ---- Options
   const title = $("#title-screen"), options = $("#options-screen");
@@ -72,6 +75,7 @@
     ($('.tr[aria-checked="true"]') || $(".tr")).focus();
   }
   function closeOptions() {
+    Sound.sfx("back");
     options.hidden = true; title.hidden = false;
     showTitleVerse();
     items.find((b) => b.dataset.action === "options").focus();
@@ -98,6 +102,7 @@
       body.append(n, d); b.append(body, g);
       if (t.ok) b.addEventListener("click", async () => {
         if (!bibleReady) return;
+        Sound.sfx("move");
         await Bible.setTranslation(t.id);
         renderTranslations();
         list.querySelector('[aria-checked="true"]').focus();
@@ -125,6 +130,7 @@
   for (const k of ["music", "sfx"]) {
     $(`#opt-${k}`).addEventListener("input", (e) => {
       Settings.set(k, Number(e.target.value));
+      applyVolumes();
       $(`#out-${k}`).textContent = e.target.value;
     });
   }
@@ -132,6 +138,7 @@
     group.addEventListener("click", (e) => {
       const p = e.target.closest(".pill");
       if (!p) return;
+      Sound.sfx("move");
       Settings.set(group.dataset.setting, p.dataset.value);
       renderOptions();
     });
@@ -139,6 +146,8 @@
   $("#opt-back").addEventListener("click", closeOptions);
   $("#opt-reset").addEventListener("click", async () => {
     Settings.reset();
+    applyVolumes();
+    Sound.sfx("back");
     if (bibleReady) await Bible.setTranslation("kjv");
     renderOptions();
     $("#reading-name").textContent = bibleReady ? Bible.current().name : "King James Version";
@@ -154,6 +163,21 @@
     else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
     else if (e.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); activate(enabled()[sel]); }
   });
+
+  // ---- Sound starts on the first click or key press (browsers block autoplay)
+  function applyVolumes() {
+    Sound.setMusic(Settings.get("music"));
+    Sound.setSfx(Settings.get("sfx"));
+  }
+  applyVolumes();
+  const unlock = () => {
+    Sound.unlock();
+    const h = $("#hint-sound"); if (h) h.remove();
+    window.removeEventListener("pointerdown", unlock, true);
+    window.removeEventListener("keydown", unlock, true);
+  };
+  window.addEventListener("pointerdown", unlock, true);
+  window.addEventListener("keydown", unlock, true);
 
   // ---- Load Scripture
   Bible.load()

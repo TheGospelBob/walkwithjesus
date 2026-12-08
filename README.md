@@ -9,4 +9,4 @@ The game is plain HTML and JavaScript. Browsers block loading the verse files fr
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Arrow keys or the mouse move through the menu, Enter picks, Esc leaves Options.
+Then open http://localhost:8000. Click or press a key to start the sound (browsers block it until then). Arrow keys or the mouse move through the menu, Enter picks, Esc leaves Options.

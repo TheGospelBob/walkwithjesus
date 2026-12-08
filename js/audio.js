@@ -1,0 +1,159 @@
+// All game sound is generated in code with the Web Audio API, so there are no
+// audio files to license. Browsers only allow sound after the player clicks or
+// presses a key, so Sound.unlock() is called on the first interaction.
+//
+//   Sound.unlock()            // start music and ambience
+//   Sound.sfx("move")         // "move" | "select" | "back" | "denied"
+//   Sound.setMusic(0..10)     // volume levels from the Options sliders
+//   Sound.setSfx(0..10)
+const Sound = (() => {
+  let ac = null, musicBus, sfxBus, ambBus, reverb;
+  let musicLevel = 7, sfxLevel = 8;
+  const vol = (lvl) => Math.pow(lvl / 10, 2);   // gentler at the low end
+
+  function makeReverb() {
+    const len = ac.sampleRate * 3, buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+    }
+    const c = ac.createConvolver(); c.buffer = buf; return c;
+  }
+  function noiseBuffer(sec) {
+    const len = ac.sampleRate * sec, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } // brown noise
+    return buf;
+  }
+
+  // ---- Music: a slow, warm progression with a plucked melody over soft pads.
+  const CHORDS = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]]; // D, Bm, G, A
+  const SCALE = [62, 64, 66, 69, 71, 74, 76, 78];                                          // D major pentatonic+
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const BAR = 4.8;
+
+  function pad(notes, t) {
+    notes.forEach((m, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = i === 0 ? "sine" : "triangle"; o.frequency.value = hz(m); o.detune.value = (i - 1.5) * 4;
+      f.type = "lowpass"; f.frequency.value = 900;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(i === 0 ? 0.07 : 0.035, t + 1.6);
+      g.gain.setValueAtTime(i === 0 ? 0.07 : 0.035, t + BAR - 1.2);
+      g.gain.linearRampToValueAtTime(0, t + BAR + 0.6);
+      o.connect(f).connect(g).connect(musicBus);
+      o.start(t); o.stop(t + BAR + 0.7);
+    });
+  }
+  function pluck(m, t, level = 0.09) {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
+    o.type = "triangle"; o.frequency.value = hz(m);
+    o2.type = "sine"; o2.frequency.value = hz(m + 12);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 1.8);
+    o.connect(g); o2.connect(g); g.connect(musicBus);
+    [o, o2].forEach((x) => { x.start(t); x.stop(t + 1.9); });
+  }
+  let bar = 0, nextBar = 0, step = 3;
+  function scheduleMusic() {
+    while (nextBar < ac.currentTime + 1) {
+      const t = nextBar, chord = CHORDS[bar % CHORDS.length];
+      pad(chord, t);
+      // a wandering melody: 4 to 6 notes a bar, small steps, mostly on chord tones
+      const notes = 4 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < notes; i++) {
+        step = Math.max(0, Math.min(SCALE.length - 1, step + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+        const at = t + (i * BAR) / notes + (Math.random() * 0.06);
+        if (Math.random() > 0.15) pluck(SCALE[step], at);
+      }
+      bar++; nextBar += BAR;
+    }
+  }
+
+  // ---- Ambience: waves rolling in and out, and a gull now and then.
+  function startWaves() {
+    const src = ac.createBufferSource(); src.buffer = noiseBuffer(6); src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 700;
+    const g = ac.createGain(); g.gain.value = 0.25;
+    const lfo = ac.createOscillator(), depth = ac.createGain();
+    lfo.frequency.value = 0.12; depth.gain.value = 0.2;           // one wave every ~8 seconds
+    lfo.connect(depth).connect(g.gain);
+    const flfo = ac.createGain(); flfo.gain.value = 350; lfo.connect(flfo).connect(f.frequency);
+    src.connect(f).connect(g).connect(ambBus);
+    src.start(); lfo.start();
+  }
+  function gull() {
+    const t = ac.currentTime + 0.05, cries = 2 + Math.floor(Math.random() * 3), pan = ac.createStereoPanner();
+    pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(ambBus);
+    for (let i = 0; i < cries; i++) {
+      const s = t + i * 0.32, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = "sawtooth"; f.type = "bandpass"; f.frequency.value = 2200; f.Q.value = 3;
+      o.frequency.setValueAtTime(1500, s);
+      o.frequency.linearRampToValueAtTime(2300, s + 0.06);
+      o.frequency.exponentialRampToValueAtTime(1100, s + 0.26);
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(0.05, s + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0005, s + 0.28);
+      o.connect(f).connect(g).connect(pan);
+      o.start(s); o.stop(s + 0.3);
+    }
+    setTimeout(gull, 9000 + Math.random() * 14000);
+  }
+
+  // ---- Menu sounds
+  function blip(freq, len, type, level, slideTo) {
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + len);
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    o.connect(g).connect(sfxBus); o.start(t); o.stop(t + len + 0.02);
+  }
+  const SFX = {
+    move: () => blip(880, 0.06, "square", 0.04),
+    select: () => { blip(hz(74), 0.5, "triangle", 0.12); setTimeout(() => blip(hz(81), 0.7, "triangle", 0.1), 90); },
+    back: () => blip(660, 0.12, "triangle", 0.08, 440),
+    denied: () => blip(180, 0.15, "square", 0.04),
+  };
+
+  function unlock() {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ac = new Ctx();
+    const master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+    reverb = makeReverb();
+    const wet = ac.createGain(); wet.gain.value = 0.35; reverb.connect(wet).connect(master);
+    musicBus = ac.createGain(); musicBus.connect(master); musicBus.connect(reverb);
+    sfxBus = ac.createGain(); sfxBus.connect(master);
+    ambBus = ac.createGain(); ambBus.connect(master); ambBus.connect(reverb);
+    apply();
+    // fade the music in
+    musicBus.gain.setValueAtTime(0, ac.currentTime);
+    musicBus.gain.linearRampToValueAtTime(vol(musicLevel), ac.currentTime + 3);
+    nextBar = ac.currentTime + 0.2;
+    scheduleMusic(); setInterval(scheduleMusic, 250);
+    startWaves(); setTimeout(gull, 4000);
+  }
+  function apply() {
+    if (!ac) return;
+    const t = ac.currentTime;
+    musicBus.gain.setTargetAtTime(vol(musicLevel), t, 0.05);
+    sfxBus.gain.setTargetAtTime(vol(sfxLevel), t, 0.05);
+    ambBus.gain.setTargetAtTime(vol(sfxLevel), t, 0.05);
+  }
+  // Pause everything while the tab is hidden.
+  document.addEventListener("visibilitychange", () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend(); else ac.resume();
+  });
+
+  return {
+    unlock,
+    sfx: (name) => { if (ac && SFX[name]) SFX[name](); },
+    setMusic: (l) => { musicLevel = l; apply(); },
+    setSfx: (l) => { sfxLevel = l; apply(); },
+    started: () => !!ac,
+  };
+})();

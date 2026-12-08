@@ -8,7 +8,7 @@
 //   Sound.setSfx(0..10)
 const Sound = (() => {
   let ac = null, musicBus, sfxBus, ambBus, reverb;
-  let musicLevel = 7, sfxLevel = 8;
+  let musicLevel = 5, sfxLevel = 5;
   const vol = (lvl) => Math.pow(lvl / 10, 2);   // gentler at the low end
 
   function makeReverb() {

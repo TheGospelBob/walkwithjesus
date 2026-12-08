@@ -16,3 +16,7 @@ Then open http://localhost:8000. Click or press a key to start the sound (browse
 Start Game opens Level 1, based on Luke 5:1-11, Matthew 4:18-22 and Mark 1:16-20. Walk the shore through the crowd to Simon's boat, teach from it, let down the nets in the deep water, haul in the great catch and signal James and John, then call them from Zebedee's boat. It ends with a verse challenge: catch the words of Matthew 4:19 in order. Scripture lines come from the translation picked in Options.
 
 Controls: arrow keys or WASD to move, Space or Enter to act and advance text, Esc to pause. You can also click to walk, talk and advance text.
+
+## Level 2: Authority in Capernaum
+
+Finishing Level 1 leads into Level 2, based on Mark 1:21-34 (and Luke 4:31-41). Walk through Capernaum on the Sabbath to the synagogue, teach with authority and free the man with the unclean spirit, lift Simon's mother-in-law from her fever, then heal the sick the town brings to the door at sunset. It ends at night: light the street lamps in the order of the words of Mark 1:22. Continue on the title screen starts the next level you haven't finished.

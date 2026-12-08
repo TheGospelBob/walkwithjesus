@@ -61,8 +61,12 @@
     const a = btn.dataset.action;
     Sound.sfx("select");
     if (a === "options") openOptions();
-    else if (a === "start") startLevel();
-    else if (a === "continue") toast("Level 2 is coming soon. Start Game replays Level 1.");
+    else if (a === "start") startLevel(1);
+    else if (a === "continue") {
+      const done = savedProgress(), next = Math.max(0, ...done) + 1;
+      if (LEVELS[next]) startLevel(next);
+      else toast(`You've finished every level so far. Level ${next} is coming soon.`);
+    }
   }
   items.forEach((b) => {
     b.addEventListener("mouseenter", () => { if (!b.disabled) select(enabled().indexOf(b)); });
@@ -73,11 +77,17 @@
 
   // ---- Level 1
   const levelScreen = $("#level-screen");
-  function startLevel() {
+  const LEVELS = [null, Level1, Level2];
+  const anyRunning = () => LEVELS.some((L) => L && L.isRunning());
+  function savedProgress() {
+    try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").completed || []; } catch (e) { return []; }
+  }
+  function startLevel(n = 1) {
     Sound.unlock();
     title.hidden = true; levelScreen.hidden = false;
     $("#scene").hidden = true;
-    Level1.start(() => {
+    LEVELS[n].start((reason) => {
+      if (reason === "next" && LEVELS[n + 1]) { startLevel(n + 1); return; }
       levelScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
       refreshContinue(); select(0, true); showTitleVerse();
       items[0].focus();
@@ -172,7 +182,7 @@
 
   // ---- Keyboard
   document.addEventListener("keydown", (e) => {
-    if (Level1.isRunning()) return;
+    if (anyRunning()) return;
     if (!options.hidden) {
       if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
       return;

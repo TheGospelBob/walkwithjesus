@@ -349,10 +349,14 @@ const Level1 = (() => {
       save.completed = Array.from(new Set([...(save.completed || []), 1]));
       localStorage.setItem("wwj.save", JSON.stringify(save));
     } catch (e) { /* storage off */ }
+    $("#lv-end-h").textContent = "Level 1 complete";
+    $("#lv-end-sub").textContent = "Simon Peter, Andrew, James and John left their nets and followed Jesus.";
+    $("#lv-end-note").textContent = "Verse unlocked. Next: the Sabbath in Capernaum.";
+    $("#lv-end-next").hidden = false;
     hud.endVerse.textContent = words.text;
     hud.endRef.textContent = `Matthew 4:19 (${abbr()})`;
     hud.end.hidden = false;
-    hud.end.querySelector("button").focus();
+    $("#lv-end-next").focus();
   }
 
   // ---------- update
@@ -671,7 +675,7 @@ const Level1 = (() => {
   function onKey(e) {
     if (!running) return;
     if (!hud.end.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); togglePause(); return; }
+    if (e.key === "Escape") { if (e.type === "keydown") { e.preventDefault(); togglePause(); } return; }
     if (paused) return;
     if (MAP[e.key]) { keys[MAP[e.key]] = e.type === "keydown"; e.preventDefault(); }
     if (e.type === "keydown" && !e.repeat && (e.key === " " || e.key === "Enter" || e.key === "e" || e.key === "E" || e.key === "z" || e.key === "Z")) {
@@ -714,11 +718,12 @@ const Level1 = (() => {
     if (!start.bound) {
       document.addEventListener("keydown", onKey); document.addEventListener("keyup", onKey);
       view.addEventListener("pointerdown", onPointer);
-      $("#lv-dialog").addEventListener("pointerdown", () => { if (dlg) actionQueued = true; });
-      $("#lv-resume").addEventListener("click", togglePause);
-      $("#lv-quit").addEventListener("click", () => { togglePause(); stop(); });
-      $("#lv-end-title").addEventListener("click", stop);
-      $("#lv-end-again").addEventListener("click", () => { hud.end.hidden = true; startShore1(); });
+      $("#lv-dialog").addEventListener("pointerdown", () => { if (running && dlg) actionQueued = true; });
+      $("#lv-resume").addEventListener("click", () => { if (running) togglePause(); });
+      $("#lv-quit").addEventListener("click", () => { if (running) { togglePause(); stop("title"); } });
+      $("#lv-end-title").addEventListener("click", () => { if (running) stop("title"); });
+      $("#lv-end-next").addEventListener("click", () => { if (running) stop("next"); });
+      $("#lv-end-again").addEventListener("click", () => { if (running) { hud.end.hidden = true; startShore1(); } });
       start.bound = true;
     }
     [hud.dlg, hud.prompt, hud.meter, hud.words, hud.flash, hud.end, hud.pause, hud.banner].forEach((el) => (el.hidden = true));
@@ -726,10 +731,10 @@ const Level1 = (() => {
     startShore1();
     requestAnimationFrame(frame);
   }
-  function stop() {
+  function stop(reason = "title") {
     running = false; dlg = null;
     Object.keys(keys).forEach((k) => (keys[k] = false));
-    if (onExit) onExit();
+    if (onExit) onExit(reason);
   }
   return { start, stop, isRunning: () => running };
 })();

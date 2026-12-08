@@ -124,6 +124,10 @@ const Sound = (() => {
     call: () => { blip(hz(69), 0.25, "triangle", 0.08); setTimeout(() => blip(hz(74), 0.4, "triangle", 0.08), 180); },
     chime: () => [74, 78, 81, 86].forEach((m, i) => setTimeout(() => blip(hz(m), 0.9, "triangle", 0.08), i * 110)),
     catch: () => { noiseHit(0.2, 1600, 0.1); blip(hz(81), 0.35, "triangle", 0.1); setTimeout(() => blip(hz(86), 0.5, "triangle", 0.09), 90); },
+    door: () => { blip(220, 0.35, "sawtooth", 0.02, 150); noiseHit(0.25, 500, 0.08); },
+    heal: () => { [74, 78, 81, 86, 90].forEach((m, i) => setTimeout(() => blip(hz(m), 0.8, "sine", 0.07), i * 70)); noiseHit(0.6, 5000, 0.03); },
+    rumble: () => { blip(70, 1.6, "sawtooth", 0.05, 40); noiseHit(1.4, 200, 0.12); },
+    lamp: () => { noiseHit(0.18, 700, 0.1); setTimeout(() => blip(hz(81), 0.9, "triangle", 0.08), 80); },
     unlock: () => [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => setTimeout(() => blip(hz(m), 1.2, "triangle", 0.07), i * 120)),
   };
   // A short burst of filtered noise: footsteps, splashes, rope and net sounds.

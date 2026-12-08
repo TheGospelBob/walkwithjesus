@@ -86,7 +86,7 @@
     </section>
 
     <!-- Level 1 -->
-    <section id="level-screen" class="screen" aria-label="Level 1: Fishers of Men" hidden>
+    <section id="level-screen" class="screen" aria-label="Level" hidden>
       <canvas id="level-view" width="960" height="540"></canvas>
       <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div id="lv-loc-a" class="a">SEA OF GALILEE</div><div id="lv-loc-b" class="b">Lake of Gennesaret</div></div></div>
       <div class="panel lv-goal" id="lv-goal"><div class="k">Goal</div><div id="lv-goal-text"></div></div>
@@ -108,13 +108,14 @@
         <button type="button" class="menu-item" id="lv-quit">Back to title</button>
       </div>
       <div class="panel lv-end" id="lv-end" hidden>
-        <h2>Level 1 complete</h2>
-        <p class="sub">Simon Peter, Andrew, James and John left their nets and followed Jesus.</p>
-        <div class="verse"><div class="ref" id="lv-end-ref">Matthew 4:19</div><div id="lv-end-verse"></div></div>
-        <p class="sub">Verse unlocked. Level 2 is coming soon.</p>
+        <h2 id="lv-end-h">Level complete</h2>
+        <p class="sub" id="lv-end-sub"></p>
+        <div class="verse"><div class="ref" id="lv-end-ref"></div><div id="lv-end-verse"></div></div>
+        <p class="sub" id="lv-end-note">Verse unlocked.</p>
         <div class="row-btns">
-          <button type="button" class="btn-back" id="lv-end-title">Back to title</button>
+          <button type="button" class="btn-back" id="lv-end-next">Next level</button>
           <button type="button" class="pill" id="lv-end-again">Play again</button>
+          <button type="button" class="pill" id="lv-end-title">Back to title</button>
         </div>
       </div>
     </section>
@@ -127,6 +128,7 @@
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/level1.js"></script>
+  <script src="js/level2.js"></script>
   <script src="js/title.js"></script>
 </body>
 </html>

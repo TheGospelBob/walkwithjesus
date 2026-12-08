@@ -41,9 +41,13 @@
 
   // ---- Title menu
   const items = [...document.querySelectorAll(".menu-item")];
-  const hasSave = (() => { try { return !!localStorage.getItem("wwj.save"); } catch (e) { return false; } })();
   const cont = items.find((b) => b.dataset.action === "continue");
-  if (hasSave) cont.querySelector(".note").remove(); else cont.disabled = true;
+  function refreshContinue() {
+    const hasSave = (() => { try { return !!localStorage.getItem("wwj.save"); } catch (e) { return false; } })();
+    cont.disabled = !hasSave;
+    cont.querySelector(".note").textContent = hasSave ? "" : "No save yet";
+  }
+  refreshContinue();
   const enabled = () => items.filter((b) => !b.disabled);
   let sel = 0;
   function select(i, quiet) {
@@ -57,8 +61,8 @@
     const a = btn.dataset.action;
     Sound.sfx("select");
     if (a === "options") openOptions();
-    else if (a === "start") toast("Your journey begins at the Jordan soon. The first level is still being built.");
-    else if (a === "continue") toast("Saved games are coming soon.");
+    else if (a === "start") startLevel();
+    else if (a === "continue") toast("Level 2 is coming soon. Start Game replays Level 1.");
   }
   items.forEach((b) => {
     b.addEventListener("mouseenter", () => { if (!b.disabled) select(enabled().indexOf(b)); });
@@ -66,6 +70,19 @@
     b.addEventListener("click", () => activate(b));
   });
   select(0, true);
+
+  // ---- Level 1
+  const levelScreen = $("#level-screen");
+  function startLevel() {
+    Sound.unlock();
+    title.hidden = true; levelScreen.hidden = false;
+    $("#scene").hidden = true;
+    Level1.start(() => {
+      levelScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+      refreshContinue(); select(0, true); showTitleVerse();
+      items[0].focus();
+    });
+  }
 
   // ---- Options
   const title = $("#title-screen"), options = $("#options-screen");
@@ -155,6 +172,7 @@
 
   // ---- Keyboard
   document.addEventListener("keydown", (e) => {
+    if (Level1.isRunning()) return;
     if (!options.hidden) {
       if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
       return;

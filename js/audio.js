@@ -3,7 +3,7 @@
 // presses a key, so Sound.unlock() is called on the first interaction.
 //
 //   Sound.unlock()            // start music and ambience
-//   Sound.sfx("move")         // "move" | "select" | "back" | "denied"
+//   Sound.sfx("move")         // see SFX below for every name
 //   Sound.setMusic(0..10)     // volume levels from the Options sliders
 //   Sound.setSfx(0..10)
 const Sound = (() => {
@@ -115,7 +115,31 @@ const Sound = (() => {
     select: () => { blip(hz(74), 0.5, "triangle", 0.12); setTimeout(() => blip(hz(81), 0.7, "triangle", 0.1), 90); },
     back: () => blip(660, 0.12, "triangle", 0.08, 440),
     denied: () => blip(180, 0.15, "square", 0.04),
+    talk: () => blip(520 + Math.random() * 80, 0.03, "square", 0.012),
+    step: () => noiseHit(0.05, 900, 0.05),
+    splash: () => { noiseHit(0.5, 1400, 0.22); setTimeout(() => noiseHit(0.3, 2400, 0.08), 120); },
+    haul: () => { blip(140 + Math.random() * 30, 0.12, "sawtooth", 0.03, 90); noiseHit(0.08, 600, 0.06); },
+    rip: () => { for (let i = 0; i < 6; i++) setTimeout(() => noiseHit(0.05, 3000, 0.12), i * 45); },
+    flop: () => { for (let i = 0; i < 10; i++) setTimeout(() => noiseHit(0.06, 1800 + Math.random() * 1500, 0.08), i * 90 + Math.random() * 60); },
+    call: () => { blip(hz(69), 0.25, "triangle", 0.08); setTimeout(() => blip(hz(74), 0.4, "triangle", 0.08), 180); },
+    chime: () => [74, 78, 81, 86].forEach((m, i) => setTimeout(() => blip(hz(m), 0.9, "triangle", 0.08), i * 110)),
+    catch: () => { noiseHit(0.2, 1600, 0.1); blip(hz(81), 0.35, "triangle", 0.1); setTimeout(() => blip(hz(86), 0.5, "triangle", 0.09), 90); },
+    unlock: () => [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => setTimeout(() => blip(hz(m), 1.2, "triangle", 0.07), i * 120)),
   };
+  // A short burst of filtered noise: footsteps, splashes, rope and net sounds.
+  function noiseHit(len, freq, level) {
+    const t = ac.currentTime, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = whiteNoise(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.8;
+    g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    src.connect(f).connect(g).connect(sfxBus); src.start(t); src.stop(t + len + 0.02);
+  }
+  let white = null;
+  function whiteNoise() {
+    if (white) return white;
+    white = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return white;
+  }
 
   function unlock() {
     if (ac) { if (ac.state === "suspended") ac.resume(); return; }

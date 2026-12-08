@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walk with Jesus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scene" width="240" height="135" aria-hidden="true"></canvas>
+
+    <!-- Title screen -->
+    <section id="title-screen" class="screen" aria-label="Title screen">
+      <header class="panel title-panel">
+        <h1>WALK WITH JESUS</h1>
+        <p>A journey through the Gospels</p>
+      </header>
+
+      <nav class="panel menu" aria-label="Main menu">
+        <button type="button" class="menu-item" data-action="start">Start Game</button>
+        <button type="button" class="menu-item" data-action="continue">Continue <span class="note">No save yet</span></button>
+        <button type="button" class="menu-item" data-action="options">Options</button>
+      </nav>
+
+      <aside class="panel verse-panel" aria-live="polite">
+        <div class="ref" id="title-ref">Matthew 4:19</div>
+        <div class="text" id="title-verse">Follow me, and I will make you fishers of men.</div>
+      </aside>
+
+      <div class="panel hint">
+        <div class="hint-key">Press Enter</div>
+        <div class="hint-sub">v0.1 · <span id="hint-abbr">KJV</span></div>
+      </div>
+    </section>
+
+    <!-- Options screen -->
+    <section id="options-screen" class="screen" aria-label="Options" hidden>
+      <div class="dim"></div>
+      <div class="panel options-panel">
+        <div class="options-head">
+          <h2>Options</h2>
+          <span class="reading">Reading in <span id="reading-name">King James Version</span></span>
+        </div>
+        <div class="options-cols">
+          <section aria-labelledby="tr-label">
+            <h3 id="tr-label">Bible translation</h3>
+            <div id="tr-list" class="tr-list" role="radiogroup" aria-labelledby="tr-label"></div>
+          </section>
+          <section aria-labelledby="st-label">
+            <h3 id="st-label">Sound and text</h3>
+            <div class="row">
+              <label for="opt-music">Music</label>
+              <div class="ctrl"><input id="opt-music" type="range" min="0" max="10"><output for="opt-music" id="out-music"></output></div>
+            </div>
+            <div class="row">
+              <label for="opt-sfx">Sound effects</label>
+              <div class="ctrl"><input id="opt-sfx" type="range" min="0" max="10"><output for="opt-sfx" id="out-sfx"></output></div>
+            </div>
+            <div class="row">
+              <span class="label" id="speed-label">Text speed</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="speed-label" data-setting="textSpeed">
+                <button type="button" class="pill" data-value="slow">Slow</button>
+                <button type="button" class="pill" data-value="normal">Normal</button>
+                <button type="button" class="pill" data-value="fast">Fast</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="label" id="refs-label">Verse references</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="refs-label" data-setting="verseRefs">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="options-foot">
+          <button type="button" class="btn-back" id="opt-back">Back</button>
+          <button type="button" class="pill" id="opt-reset">Reset to defaults</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="panel toast" role="status" hidden></div>
+  </div>
+
+  <script src="js/bible.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/title.js"></script>
+</body>
+</html>

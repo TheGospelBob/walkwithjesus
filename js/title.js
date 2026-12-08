@@ -1,0 +1,165 @@
+// Title screen and Options screen.
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const TITLE_VERSE = "Matthew 4:19";
+  // Shown in the picker but not playable yet.
+  const UPCOMING = [
+    { id: "web", name: "World English Bible", desc: "Modern English · public domain", badge: "Coming soon" },
+    { id: "niv-nlt", name: "NIV and NLT", desc: "Licensed · selected verses only", badge: "Planned" },
+  ];
+
+  // ---- Fit the 960x540 stage to the window
+  const stage = $("#stage");
+  function fit() {
+    const s = Math.min(window.innerWidth / 960, window.innerHeight / 540);
+    stage.style.transform = `scale(${s})`;
+  }
+  window.addEventListener("resize", fit);
+  fit();
+  Scene.start($("#scene"));
+
+  // ---- Toast
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  }
+
+  // ---- Title verse, in the chosen translation
+  let bibleReady = false;
+  function showTitleVerse() {
+    $(".verse-panel").classList.toggle("no-ref", Settings.get("verseRefs") === "off");
+    if (!bibleReady) return;
+    const cur = Bible.current();
+    $("#title-verse").textContent = Bible.verse(TITLE_VERSE);
+    $("#title-ref").textContent = `${TITLE_VERSE} (${cur.abbr})`;
+    $("#hint-abbr").textContent = cur.abbr;
+    $("#reading-name").textContent = cur.name;
+  }
+
+  // ---- Title menu
+  const items = [...document.querySelectorAll(".menu-item")];
+  const hasSave = (() => { try { return !!localStorage.getItem("wwj.save"); } catch (e) { return false; } })();
+  const cont = items.find((b) => b.dataset.action === "continue");
+  if (hasSave) cont.querySelector(".note").remove(); else cont.disabled = true;
+  const enabled = () => items.filter((b) => !b.disabled);
+  let sel = 0;
+  function select(i) {
+    const list = enabled();
+    sel = (i + list.length) % list.length;
+    items.forEach((b) => b.classList.toggle("selected", b === list[sel]));
+  }
+  function activate(btn) {
+    const a = btn.dataset.action;
+    if (a === "options") openOptions();
+    else if (a === "start") toast("Your journey begins at the Jordan soon. The first level is still being built.");
+    else if (a === "continue") toast("Saved games are coming soon.");
+  }
+  items.forEach((b) => {
+    b.addEventListener("mouseenter", () => { if (!b.disabled) select(enabled().indexOf(b)); });
+    b.addEventListener("focus", () => { if (!b.disabled) select(enabled().indexOf(b)); });
+    b.addEventListener("click", () => activate(b));
+  });
+  select(0);
+
+  // ---- Options
+  const title = $("#title-screen"), options = $("#options-screen");
+  function openOptions() {
+    title.hidden = true; options.hidden = false;
+    renderOptions();
+    ($('.tr[aria-checked="true"]') || $(".tr")).focus();
+  }
+  function closeOptions() {
+    options.hidden = true; title.hidden = false;
+    showTitleVerse();
+    items.find((b) => b.dataset.action === "options").focus();
+  }
+
+  function renderTranslations() {
+    const list = $("#tr-list");
+    const cur = bibleReady ? Bible.current().id : "kjv";
+    const ready = bibleReady ? Bible.list() : [{ id: "kjv", name: "King James Version", abbr: "KJV" }];
+    const rows = [
+      ...ready.map((t) => ({ id: t.id, name: t.name, desc: `${t.abbr} · ${t.license || "public domain"} · all four Gospels`, badge: "Available", ok: true })),
+      ...UPCOMING,
+    ];
+    list.replaceChildren(...rows.map((t) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "tr" + (t.ok ? " available" : "");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(t.id === cur));
+      b.disabled = !t.ok;
+      const body = document.createElement("span"); body.className = "body";
+      const n = document.createElement("span"); n.className = "name"; n.textContent = t.name;
+      const d = document.createElement("span"); d.className = "desc"; d.textContent = t.desc;
+      const g = document.createElement("span"); g.className = "badge"; g.textContent = t.badge;
+      body.append(n, d); b.append(body, g);
+      if (t.ok) b.addEventListener("click", async () => {
+        if (!bibleReady) return;
+        await Bible.setTranslation(t.id);
+        renderTranslations();
+        list.querySelector('[aria-checked="true"]').focus();
+        $("#reading-name").textContent = Bible.current().name;
+      });
+      return b;
+    }));
+  }
+
+  function renderOptions() {
+    renderTranslations();
+    for (const k of ["music", "sfx"]) {
+      $(`#opt-${k}`).value = Settings.get(k);
+      $(`#out-${k}`).textContent = Settings.get(k);
+    }
+    document.querySelectorAll(".pills").forEach((group) => {
+      const v = Settings.get(group.dataset.setting);
+      group.querySelectorAll(".pill").forEach((p) => {
+        p.setAttribute("role", "radio");
+        p.setAttribute("aria-checked", String(p.dataset.value === v));
+      });
+    });
+  }
+
+  for (const k of ["music", "sfx"]) {
+    $(`#opt-${k}`).addEventListener("input", (e) => {
+      Settings.set(k, Number(e.target.value));
+      $(`#out-${k}`).textContent = e.target.value;
+    });
+  }
+  document.querySelectorAll(".pills").forEach((group) => {
+    group.addEventListener("click", (e) => {
+      const p = e.target.closest(".pill");
+      if (!p) return;
+      Settings.set(group.dataset.setting, p.dataset.value);
+      renderOptions();
+    });
+  });
+  $("#opt-back").addEventListener("click", closeOptions);
+  $("#opt-reset").addEventListener("click", async () => {
+    Settings.reset();
+    if (bibleReady) await Bible.setTranslation("kjv");
+    renderOptions();
+    $("#reading-name").textContent = bibleReady ? Bible.current().name : "King James Version";
+  });
+
+  // ---- Keyboard
+  document.addEventListener("keydown", (e) => {
+    if (!options.hidden) {
+      if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); select(sel + 1); enabled()[sel].focus(); }
+    else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
+    else if (e.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); activate(enabled()[sel]); }
+  });
+
+  // ---- Load Scripture
+  Bible.load()
+    .then(() => { bibleReady = true; showTitleVerse(); })
+    .catch((err) => {
+      console.warn("Bible data not loaded:", err.message);
+      showTitleVerse();
+    });
+})();

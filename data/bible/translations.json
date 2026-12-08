@@ -1,0 +1,19 @@
+{
+  "default": "kjv",
+  "translations": [
+    {
+      "id": "kjv",
+      "name": "King James Version",
+      "abbr": "KJV",
+      "file": "gospels.kjv.json",
+      "license": "Public Domain"
+    },
+    {
+      "id": "bsb",
+      "name": "Berean Standard Bible",
+      "abbr": "BSB",
+      "file": "gospels.bsb.json",
+      "license": "Public Domain"
+    }
+  ]
+}

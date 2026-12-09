@@ -8,7 +8,7 @@
 //   Nazareth.open(exitCb)    the chooser (from the title menu)
 const Nazareth = (() => {
   const C = Blocky.CAST, P = Prologue, LOOK = P.LOOK;
-  const MORNING = "data/audio/music/morning-in-nazareth.mp3";          // Bobby's own song, made with Suno
+  const MORNING = "data/audio/music/morning-in-nazareth.mp3?v=2";          // Bobby's own song, made with Suno
   let A = null;                 // the engine api while a chapter runs
   const rnd = VG.rnd;
   const ROBES = ["#9a6a4a", "#7a5a8a", "#5e7a4e", "#b46a5a", "#4f7a8e", "#8a7a5a", "#a85a4a", "#6a5a7e", "#c9b48a", "#7a8a5a"];
@@ -1062,7 +1062,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", hero: { name: "Joseph", look: { ...LOOK.joseph } },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, hero: { name: "Joseph", look: { ...LOOK.joseph } },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

@@ -7,7 +7,7 @@
 const Backdrop = (() => {
 
 const V=540,TW=1600,PAD=180;
-let s=1,vw=960,cur=null,steps=[],sky=null,vig=null,grainPat=null,blurOn=true,camX=0,t=0;
+let dress=false,s=1,vw=960,cur=null,steps=[],sky=null,vig=null,grainPat=null,blurOn=true,camX=0,t=0;
 
 const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let q=Math.imul(a^a>>>15,1|a);q=q+Math.imul(q^q>>>7,61|q)^q;return((q^q>>>14)>>>0)/4294967296};
 const hx=h=>typeof h==='string'?[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)):h;
@@ -20,6 +20,16 @@ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0
 const blob=(c,x,y,rx,ry,rot=0)=>{c.beginPath();c.ellipse(x,y,Math.max(.4,rx),Math.max(.4,ry),rot,0,6.2832);c.fill()};
 const W=(x,fn)=>{for(const o of[-TW,0,TW]){const xx=x+o;if(xx>-PAD-300&&xx<TW+PAD+300)fn(xx,o)}};
 const ridge=(r,base,parts)=>{const p=parts.map(()=>r()*6.2832);return x=>base+parts.reduce((s,[k,a],i)=>s+a*Math.sin(6.2832*k*x/TW+p[i]),0)};
+
+
+/* ---------- blur that works everywhere (Safari on iPhone and iPad ignores canvas ctx.filter) ---------- */
+const nativeBlur=(()=>{try{const c=mk(9,9),d=c.getContext('2d');d.filter='blur(2px)';d.fillStyle='#fff';d.fillRect(4,4,1,1);return d.getImageData(2,4,1,1).data[3]>0}catch(e){return false}})();
+function softBlur(src,r){const w=src.width,h=src.height,out=mk(w,h),o=out.getContext('2d');if(r<=0.3){o.drawImage(src,0,0);return out}
+  if(nativeBlur){o.filter=`blur(${r}px)`;o.drawImage(src,0,0);o.filter='none';return out}
+  const f=Math.max(1,r/1.6),sw=Math.max(1,Math.round(w/f)),sh=Math.max(1,Math.round(h/f)),a=mk(sw,sh),ac=a.getContext('2d');ac.imageSmoothingEnabled=true;ac.imageSmoothingQuality='high';ac.drawImage(src,0,0,sw,sh);
+  const b=mk(sw,sh),bc=b.getContext('2d'),rr=Math.min(1.6,r),T=[[0,0]];for(let i=0;i<8;i++){const q=i/8*6.2832;T.push([Math.cos(q)*rr,Math.sin(q)*rr]);T.push([Math.cos(q+.39)*rr*.5,Math.sin(q+.39)*rr*.5])}
+  bc.globalCompositeOperation='lighter';bc.globalAlpha=1/T.length;for(const[dx,dy]of T)bc.drawImage(a,dx,dy);
+  o.imageSmoothingEnabled=true;o.imageSmoothingQuality='high';o.drawImage(b,0,0,w,h);return out}
 
 /* ---------- painting helpers ---------- */
 function band(c,r,f,bot,top,bc,o={}){
@@ -156,7 +166,7 @@ capernaum:{place:'Capernaum, sunset',verse:'"And they went into Capernaum; and s
   {t:'tile',sp:.55,blur:.6,y0:110,seed:71,st:nearSt,paint(c,r,L){const f=ridge(r,456,[[3,3],[7,2]]);band(c,r,f,580,'#3d3236','#211b1e',{dens:.8,sw:10,rim:'#ff9a5a',rimA:.5,ld:-1});
     let x=20;while(x<TW-60){const sd=r()*1e9|0,w=70+r()*80,h=50+r()*80,two=r()<.4,pl=r()<.45,gap=20+r()*110;
       W(x,(xx,o)=>{const q=rng(sd);house(c,q,xx,f(xx)+4,w,h,near,L,o,nearSt.smokes);if(two)house(c,q,xx+w*.15,f(xx)+4-h,w*.55,h*.5,near,L,o,nearSt.smokes);if(pl)palm(c,q,xx+w+gap*.5,f(xx)+6,120+q()*60,pn)});x+=w+gap}}},
-  {t:'fx',d:c=>smokeFx(nearSt,.55)(c)},
+  {t:'fx',near:1,d:c=>smokeFx(nearSt,.55)(c)},
   {t:'fx',d:shaftsFx(470,'#ffb070',.16)},
   {t:'tile',sp:1,blur:0,y0:440,seed:81,paint(c,r){const f=ridge(r,466,[[5,2],[11,1]]);band(c,r,f,580,'#5e4b48','#231d20',{dens:.6,sw:9,rim:'#ffb27a',rimA:.7,ld:-1,rimD:2});
     for(let row=0;row<7;row++){const y0=470+row*11+row*row*.8,hh=8+row*1.6;for(let x=-r()*30;x<TW+40;){const w=22+r()*30+row*4,X=x;const col=jit('#3e3638',r,24);W(X,xx=>{c.fillStyle=rgba(col);c.beginPath();c.roundRect(xx,f(xx)-466+y0,w,hh,3);c.fill();c.fillStyle='rgba(255,170,110,.32)';c.fillRect(xx+2,f(xx)-466+y0,w-4,1.4)});x+=w+2.5}}}},
@@ -304,9 +314,9 @@ function bakeSky(){const w=Math.ceil(vw*s),h=Math.ceil(V*s),c0=mk(w,h),c=c0.getC
   const v=mk(w,h),d=v.getContext('2d'),rg=d.createRadialGradient(w/2,h*.55,h*.35,w/2,h*.55,Math.max(w,h)*.75);rg.addColorStop(0,'rgba(0,0,0,0)');rg.addColorStop(1,'rgba(10,5,20,.45)');d.fillStyle=rg;d.fillRect(0,0,w,h);vig=v}
 function bakeClouds(){const P=cur.cloud,r=rng(77);cur.clouds=[0,1,2,3].map(k=>{const W0=260+k*40,H0=90,a=mk(W0*s,H0*s),c=a.getContext('2d');c.scale(s,s);
   for(let i=0;i<46;i++){const x=30+r()*(W0-60),hump=Math.sin((x-30)/(W0-60)*Math.PI),y=H0-22-r()*hump*46,rr=10+r()*20*hump+6;const lit=cl(1-(y-(H0-70))/60+(x/W0-.5)*.4*(cur.sun.f>.5?1:-1),0,1);c.fillStyle=rgba(jit(mix(P.sh,P.lit,lit),r,10),.55);blob(c,x,y,rr*1.3,rr*.8)}
-  const b=mk(W0*s,H0*s),d=b.getContext('2d');d.filter=`blur(${1.6*s}px)`;d.drawImage(a,0,0);return b})}
+  return softBlur(a,1.6*s)})}
 function bake(st){const r=rng(st.seed),w=Math.ceil((TW+2*PAD)*s),h=Math.ceil((V+60-st.y0)*s),a=mk(w,h),c=a.getContext('2d');c.setTransform(s,0,0,s,PAD*s,-st.y0*s);st.L=[];if(st.st)st.st.smokes.length=0;st.paint(c,r,st.L);
-  const b=mk(Math.ceil(TW*s),h),d=b.getContext('2d'),bl=blurOn?st.blur:0;if(bl>0)d.filter=`blur(${bl*s}px)`;d.drawImage(a,-PAD*s,0);st.img=b}
+  const b=mk(Math.ceil(TW*s),h),d=b.getContext('2d'),bl=blurOn?st.blur:0;d.drawImage(bl>0?softBlur(a,bl*s):a,-PAD*s,0);st.img=b}
 function grain(){const n=mk(180,180),c=n.getContext('2d'),im=c.createImageData(180,180);for(let i=0;i<im.data.length;i+=4){const v=110+Math.random()*120;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}c.putImageData(im,0,0);grainPat=ctx.createPattern(n,'repeat')}
 
 function grainMake(ctx){const n=mk(180,180),c=n.getContext('2d'),im=c.createImageData(180,180);for(let i=0;i<im.data.length;i+=4){const v=110+Math.random()*120;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}c.putImageData(im,0,0);return ctx.createPattern(n,'repeat')}
@@ -351,8 +361,9 @@ function wilderness(P){return{...P,build(){const T=P.tree;return[...skyFx(P,901)
   {t:'fx',d:dustFx(70,P.dust,300,540,1.1,1,951)},mote(P,952),fgTile(P,961)]}}}
 Object.assign(SC,{jordan:jordan(JPAL),wilderness:wilderness(WPAL),wildNight:wilderness({...VPAL.night,dust:'#8a9ac8',mist:'#8a9ac8'})});
 
-function setScene(id,w,h){const sc=SC[id]||SC.galilee;if(!sc.steps)sc.steps=sc.build();cur=sc;s=h/V;vw=w/s;cur.night=!!cur.sun.moon;steps=cur.steps;bakeSky();bakeClouds();for(const st of steps)if(st.t==='tile')bake(st)}
-function drawSteps(ctx,from,to){for(let i=from;i<to;i++){const st=steps[i];if(st.t==='tile'){const off=mod(camX*st.sp,TW),y=st.y0*s;for(let x=-off;x<vw;x+=TW)ctx.drawImage(st.img,x*s,y);
+function setScene(id,w,h){const sc=SC[id]||SC.galilee;if(!sc.steps)sc.steps=sc.build();cur=sc;s=h/V;vw=w/s;cur.night=!!cur.sun.moon;steps=cur.steps;bakeSky();bakeClouds();for(const st of steps)if(st.t==='tile'&&!skipSt(st))bake(st)}
+const skipSt=st=>dress&&(st.near||st.t==='tile'&&st.sp>=.4&&st.sp<=1.05);
+function drawSteps(ctx,from,to){for(let i=from;i<to;i++){const st=steps[i];if(skipSt(st))continue;if(st.t==='tile'){const off=mod(camX*st.sp,TW),y=st.y0*s;for(let x=-off;x<vw;x+=TW)ctx.drawImage(st.img,x*s,y);
   if(st.L.length){ctx.setTransform(s,0,0,s,0,0);ctx.globalCompositeOperation='lighter';for(const l of st.L)for(let x=l.x-off-TW;x<vw+l.r;x+=TW){if(x<-l.r)continue;const a=l.fire?.55+.25*Math.sin(t*11)+.15*Math.sin(t*27):.5+.15*Math.sin(t*7+l.x)+.08*Math.sin(t*19+l.y);
     const g=ctx.createRadialGradient(x,l.y,0,x,l.y,l.r);g.addColorStop(0,rgba(l.col,.55*a));g.addColorStop(1,rgba(l.col,0));ctx.fillStyle=g;ctx.fillRect(x-l.r,l.y-l.r,l.r*2,l.r*2);
     if(l.fire){ctx.globalCompositeOperation='source-over';for(let k=0;k<5;k++){const fh=14+8*Math.sin(t*13+k*2)+k%2*6;ctx.fillStyle=k<2?'rgba(255,120,40,.9)':'rgba(255,210,110,.9)';ctx.beginPath();ctx.ellipse(x-6+k*3,l.y+4-fh/2,3.5-k*.3,fh/2,Math.sin(t*9+k)*.15,0,6.28);ctx.fill()}ctx.globalCompositeOperation='lighter'}}
@@ -363,5 +374,6 @@ function drawBack(ctx,cam,time){camX=cam;t=time;ctx.setTransform(1,0,0,1,0,0);ct
 function drawFront(ctx,cam,time,holes){camX=cam;t=time;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);drawSteps(ctx,split()+1,steps.length);
   if(holes){const k=ctx.canvas.width/960;ctx.save();ctx.globalCompositeOperation='destination-out';for(const h of holes){ctx.setTransform(k,0,0,k*1.35,0,0);const y=h.y/1.35,g=ctx.createRadialGradient(h.x,y,h.r*.3,h.x,y,h.r);g.addColorStop(0,`rgba(0,0,0,${h.a})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(h.x-h.r,y-h.r,h.r*2,h.r*2)}ctx.restore();ctx.setTransform(1,0,0,1,0,0)}
   if(!grainPat)grainPat=grainMake(ctx);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.08;ctx.fillStyle=grainPat;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.drawImage(vig,0,0,ctx.canvas.width,ctx.canvas.height)}
-return{setScene,drawBack,drawFront,V,sunFrac:()=>cur.sun.f};
+const env=()=>({night:!!cur.night,dusk:!cur.night&&cur.sun.y>=268,fog:cur.sky[cur.sky.length-1][1],sky:cur.sky});
+return{setScene,drawBack,drawFront,V,sunFrac:()=>cur.sun.f,setDress:(on)=>{dress=!!on},env,softBlur};
 })();

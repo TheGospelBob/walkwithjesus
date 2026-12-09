@@ -75,7 +75,7 @@ const Story = (() => {
   }
 
   function make(def) {
-    let renderer, scene, camera, dirLight, shadowPlane, bgCtx, fgCtx, ui;
+    let renderer, scene, camera, dirLight, shadowPlane, bgCtx, fgCtx, postCtx, ui, world = null, shadowAt = null;
     let running = false, paused = false, onExit = null, last = 0, t = 0;
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
@@ -86,8 +86,9 @@ const Story = (() => {
 
     // ---------- world building
     function block(x0, y0, z0, x1, y1, z1, kind, o = {}) {
-      const mat = o.color ? Blocky.mat(o.color) : new THREE.MeshLambertMaterial({ map: painted(kind, Math.max(x1 - x0, z1 - z0), y1 - y0) });
-      const m = new THREE.Mesh(geo, mat);
+      const mat = o.color ? Blocky.mat(o.color) : World3D.kindMat(kind);
+      const g = o.color ? geo : World3D.worldUV(geo.clone(), (x0 + x1) / 2 + (o.parent ? 0 : 0), (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, (mat.map && mat.map.userData.world) || 2);
+      const m = new THREE.Mesh(g, mat);
       m.scale.set(x1 - x0, y1 - y0, z1 - z0);
       m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       m.castShadow = o.cast !== false; m.receiveShadow = true;
@@ -215,18 +216,28 @@ const Story = (() => {
     function build() {
       renderer = sharedRenderer();
       scene = new THREE.Scene();
+      scene.fog = new THREE.Fog("#e8c8a8", 34, 95);
       camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.1, 200);
       const L = def.light;
       scene.add(new THREE.HemisphereLight(L.sky, L.ground, L.hemi));
-      const fill = new THREE.DirectionalLight(L.fill, 0.7); fill.position.set(0, 4, 20); scene.add(fill);
-      dirLight = new THREE.DirectionalLight(L.sun, L.sunI);
-      dirLight.castShadow = true; dirLight.shadow.mapSize.set(2048, 2048);
-      Object.assign(dirLight.shadow.camera, { left: -18, right: 18, top: 12, bottom: -6, near: 1, far: 60 });
-      dirLight.shadow.bias = -0.0005;
+      const fill = new THREE.DirectionalLight(L.fill, 0.55); fill.position.set(0, 4, 20); scene.add(fill);
+      const rim = new THREE.DirectionalLight(L.sun, L.sunI * 0.45); rim.position.set(-L.dir[0] * 1.5, L.dir[1] * 0.6, -30); scene.add(rim);    // back light: bright edges on people and walls
+      dirLight = new THREE.DirectionalLight(L.sun, L.sunI * 1.15);
+      dirLight.castShadow = true;
+      const big = renderer.capabilities.maxTextureSize >= 8192;
+      dirLight.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
+      // the shadow box covers the path and the scenery behind it (to z = -15), and moves in whole steps
+      // so shadow edges never crawl or shimmer as the camera scrolls
+      Object.assign(dirLight.shadow.camera, { left: -26, right: 26, top: 22, bottom: -10, near: 0.5, far: 90 });
+      dirLight.shadow.bias = -0.0003; dirLight.shadow.normalBias = 0.025; dirLight.shadow.radius = 2;
       scene.add(dirLight); scene.add(dirLight.target);
       shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(400, 8), new THREE.ShadowMaterial({ opacity: 0.28 }));
       shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.position.set(def.length / 2, 0.005, 0); shadowPlane.receiveShadow = true; scene.add(shadowPlane);
       def.build(api);
+      world = World3D.build(scene, def, { waters });
+      shadowPlane.visible = false;          // the real ground takes shadows now
+      World3D.settle(npcs.map((n) => n.c.group), scene);
+      for (const n of npcs) { const gp = n.c.group.position; n.x = gp.x; n.home = gp.x; n.z = gp.z; }
       // pages: glowing parchment leaves
       const glowTex = (() => {
         const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -425,6 +436,26 @@ const Story = (() => {
       m.position.set(x, y + 7, z); scene.add(m);
       acts.push({ t: 0, dur: 2.2, fn: (k) => { m.material.opacity = Math.sin(k * Math.PI) * 0.35; m.scale.x = m.scale.z = 0.6 + k * 0.5; }, done: () => scene.remove(m) });
     }
+    // townsfolk feel alive: neighbours turn to chat and take turns talking with their hands; anyone alone
+    // glances up and down the street now and then. Story people (the sick, seekers, errands, posed) keep still.
+    function plain(n) { const P = n.pose || {}; return !n.story && !n.seeker && !n.errand && !n.sick && !n.follow && !n.guide && !P.lie && !P.kneel && !P.joy && !P.reach && !P.cradle; }
+    function idleTurn(n) {
+      if (!plain(n)) { n.chat = null; return 0; }
+      const gp = n.c.group.position;
+      let mate = null, md = 2.6;
+      for (const o of npcs) { if (o === n || !plain(o)) continue; const d = Math.abs(o.c.group.position.x - gp.x); if (d < md && Math.abs(o.c.group.position.y - gp.y) < 0.5) { md = d; mate = o; } }
+      if (mate) { const side = Math.sign(mate.c.group.position.x - gp.x) || 1; n.chat = { side, lead: gp.x < mate.c.group.position.x }; return side * 1.1; }
+      n.chat = null;
+      const ph = (t * 0.22 + gp.x * 0.37) % 4;           // a slow, repeating look-around
+      return ph < 1 ? 0 : ph < 2 ? 0.7 : ph < 3 ? 0 : -0.7;
+    }
+    function idleGesture(n) {
+      const speaking = (Math.floor((t + (n.chat.lead ? 0 : 2.6)) / 2.6) % 2) === 0;
+      const arm = n.c.arms[n.chat.side > 0 ? 0 : 1];
+      if (speaking) { arm.rotation.x = -0.6 - Math.sin(t * 5 + n.x) * 0.35; n.c.head.rotation.x = 0; }
+      else n.c.head.rotation.x = Math.max(0, Math.sin(t * 3 + n.x)) * 0.12;
+    }
+
     // water (wading and current), drifting logs, doves
     function updateWorld(dt) {
       for (const m of movers) {
@@ -912,7 +943,7 @@ const Story = (() => {
           if (n.follow || n.guide) continue;
           const dx = player.x - n.c.group.position.x;
           if (!dlg && !n.sick && Math.abs(dx) < 3.2) n.c.turn = Math.sign(dx) * 0.5;
-          else if (!dlg) n.c.turn = 0;
+          else if (!dlg) n.c.turn = idleTurn(n);
           if (n.walkTo) {        // story walking (s.walkTo): same physics as everyone else
             const gp = n.c.group.position, d = n.walkTo.x - gp.x;
             if (n.vx === undefined) Object.assign(n, { vx: 0, vy: 0, ground: true });
@@ -924,6 +955,7 @@ const Story = (() => {
           }
           if (n.hop > 0) { n.hop -= dt; n.c.group.position.y = n.y + Math.max(0, Math.sin((0.6 - n.hop) / 0.6 * Math.PI)) * 0.7; }
           Blocky.animate(n.c, { speed: 0, dt, t: t + n.x });
+          if (!dlg && n.chat) idleGesture(n);
         }
         // run story animations; callbacks may queue new ones, which join on the next frame
         { const run = acts; acts = []; const keep = [];
@@ -949,11 +981,16 @@ const Story = (() => {
       const w = 5.5, x = camX - goal, a = -w * w * x - 2 * w * cam.v;
       cam.v += a * dt; camX += cam.v * dt;
       camera.position.set(camX, CAM_Y, CAM_Z); camera.lookAt(camX, CAM_Y, 0);
-      dirLight.position.set(camX + def.light.dir[0], def.light.dir[1], def.light.dir[2]); dirLight.target.position.set(camX, 0, 0);
+      const sx0 = Math.round(camX / 4) * 4;
+      if (sx0 !== shadowAt) { shadowAt = sx0; dirLight.position.set(sx0 + def.light.dir[0] * 2, def.light.dir[1] * 2, def.light.dir[2] * 2); dirLight.target.position.set(sx0, 0, -4); dirLight.target.updateMatrixWorld(); }
+      const env = Backdrop.env();
+      if (world) world.update(dt, t, camX, env);
+      if (scene.fog && env.fog !== scene.userData.fogC) { scene.fog.color.set(env.fog); scene.userData.fogC = env.fog; }
       shadowPlane.position.x = camX;
       if (def.journey) Journey.set(def.journey[0] + (def.journey[1] - def.journey[0]) * Math.max(0, Math.min(1, player.x / def.endX)));
       Backdrop.drawBack(bgCtx, camX * PPU, t);
       renderer.render(scene, camera);
+      if (postCtx && Settings.get("glow") !== "off") World3D.bloom(postCtx, [bgCtx.canvas, renderer.domElement], env.night ? 0.9 : env.dusk ? 0.7 : 0.45, env.night ? 0.62 : env.dusk ? 0.74 : 0.86);
       // keep the blurred foreground from hiding you or whoever you're with
       const sx = (x) => 480 + (x - camX) * PPU, holes = [{ x: sx(player.x), y: GROUND_PX - 70, r: 170, a: dlg ? 1 : 0.8 }];
       const fx = focusX(null); if (fx != null) holes.push({ x: sx(fx), y: GROUND_PX - 70, r: 170, a: 1 });
@@ -994,6 +1031,8 @@ const Story = (() => {
       const bg = $("#st-bg"), fg = $("#st-fg"), dpr = Math.min(2, window.devicePixelRatio || 1);
       for (const c of [bg, fg]) { c.width = 960 * dpr; c.height = 540 * dpr; }
       bgCtx = bg.getContext("2d"); fgCtx = fg.getContext("2d");
+      const post = $("#st-post"); if (post) { post.width = 480; post.height = 270; postCtx = post.getContext("2d"); }
+      Backdrop.setDress(true);
       Backdrop.setScene(def.scene, bg.width, bg.height);
       if (!built) build();
       restart();
@@ -1033,6 +1072,7 @@ const Story = (() => {
       setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(def.pagesHint || `Write your account: find all ${pages.length} pages to read at the end.`)); }, 3300);
     }
     function stop(reason) {
+      Backdrop.setDress(false);
       running = false; Input.clear(); Narration.stop();
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner, $("#st-confirm"), $("#st-confirm-dim")].forEach((el) => (el.hidden = true));
       if (onExit) onExit(reason);

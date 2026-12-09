@@ -225,9 +225,9 @@ barrel(-2.2, 0, 1.0); barrel(2.6, 0, 1.1); barrel(3.4, 0, 0.6); crate(-5.6, 2.8,
 bush(-6.0, 1.3, -1.9, 1.1); bush(-0.2, 2.8, -5.0, 1.2); pot(4.8, 1.75, -2.2, 0.8); bush(-13.5, 2.8, -5.0, 1.2); bush(-2.9, 2.8, -8.4, 0.9);
 // jetty: planks, posts, and a fishing shelter with a thatched roof
 box(4.5, -0.25, -1.4, 14, 0, 1.4, MAT.wood);
-for (let x = 5; x < 14; x += 1.5) for (const z of [-1.3, 1.25]) box(x, -2, z - 0.12, x + 0.24, 0.55, z + 0.12, MAT.woodLt);
+for (let x = 5; x < 14; x += 1.5) for (const z of [-1.3, 1.25]) { box(x, -0.66, z - 0.12, x + 0.24, 0.55, z + 0.12, MAT.woodLt); ring(x + 0.12, z); }
 for (const [x, z] of [[9.8, 1.3], [11.3, 1.3], [12.8, -1.2]]) box(x - 0.18, 0, z - 0.18, x + 0.18, 1.1, z + 0.18, MAT.wood);
-box(6.4, 0, -2.6, 6.6, 2.4, -2.4, MAT.wood); box(9.2, 0, -2.6, 9.4, 2.4, -2.4, MAT.wood);
+box(6.4, -0.66, -2.6, 6.6, 2.4, -2.4, MAT.wood); box(9.2, -0.66, -2.6, 9.4, 2.4, -2.4, MAT.wood); ring(6.5, -2.5); ring(9.3, -2.5);
 box(6.1, 2.4, -3.3, 9.7, 2.6, -1.3, new THREE.MeshLambertMaterial({ map: TEX.roofPl, color: "#d8b880" }));
 // a net piled between the fishermen: a translucent, pixel-gridded sheet draped over a mound
 const netTex = pixTex(16, (g, n) => { g.clearRect(0, 0, n, n); g.fillStyle = "#e8d6a8"; for (let i = 0; i < n; i += 4) { g.fillRect(i, 0, 1, n); g.fillRect(0, i, n, 1); } }, 0.6);
@@ -246,17 +246,20 @@ crate(7.6, 0, 0.9, 0.6); crate(8.2, 0, 0.95, 0.5); crate(7.85, 0.6, 0.9, 0.45); 
 barrel(-15.6, 1.3, -1.2); crate(-16.4, 1.3, -1.3, 0.6); pot(-6.0, 4.2, -9.4, 0.8); pot(1.2, 2.8, -5.2, 0.9);
 { const r = rnd(77); for (let i = 0; i < 40; i++) { const x = -22 + r() * 27, z = 1.35 + r() * 0.2, h = 0.1 + r() * 0.18; box(x, 0, z, x + 0.06, h, z + 0.06, MAT.leafLt, { cast: false }); box(x + 0.08, 0, z, x + 0.13, h * 0.7, z + 0.06, MAT.leaf, { cast: false }); } }
 
+// a pale ripple ring where a post meets the water
+function ring(x, z) { const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.34, 12), new THREE.MeshBasicMaterial({ color: "#ffe0c0", transparent: true, opacity: 0.35, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, -0.585, z); scene.add(m); }
 // ---------- the lake: a pixel wave texture that scrolls, a sun glint path, a sailboat
 const waterTex = pixTex(64, (g, n) => { const r = rnd(99); g.fillStyle = "#5a4a80"; g.fillRect(0, 0, n, n);
   for (let i = 0; i < 200; i++) { const x = (r() * n) | 0, y = (r() * n) | 0, w = 2 + ((r() * 6) | 0); g.fillStyle = r() < 0.5 ? "#6e5a92" : r() < 0.8 ? "#9a6a96" : "#e08a7e"; g.fillRect(x, y, w, 1); } }, 4);
 const water = new THREE.Mesh(new THREE.PlaneGeometry(160, 80), new THREE.MeshBasicMaterial({ map: waterTex, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
-water.rotation.x = -Math.PI / 2; water.position.set(40, -0.6, -60);
+water.rotation.x = -Math.PI / 2; water.position.set(40, -0.6, -60); water.renderOrder = 1;
 water.geometry = new THREE.PlaneGeometry(200, 120); scene.add(water);
 waterTex.repeat.set(40, 20);
 const glints = [];
+{ const m = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.6, 24), new THREE.MeshBasicMaterial({ color: "#ffe0c0", transparent: true, opacity: 0.3, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.scale.set(1.1, 0.45, 1); m.position.set(15, -0.585, -13); scene.add(m); var boatRing = m; }
 const glintMat = new THREE.SpriteMaterial({ color: "#ffe2a0", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
 for (let i = 0; i < 220; i++) { const sp = new THREE.Sprite(glintMat.clone()); const z = -3 - Math.random() * 56; sp.position.set(12 + (-z) * 0.78 + (Math.random() - 0.5) * (1.2 + -z * 0.1), -0.55, z); sp.scale.set(0.5 + Math.random() * 1.1, 0.09, 1); sp.userData.ph = Math.random() * 6; scene.add(sp); glints.push(sp); }
-const boat = new THREE.Group(); scene.add(boat); boat.position.set(15, -0.55, -13);
+const boat = new THREE.Group(); scene.add(boat); boat.position.set(15, -0.88, -13);
 box(-2, 0, -0.6, 2, 0.6, 0.6, MAT.wood, { parent: boat }); box(-2.4, 0.35, -0.55, -1.8, 1.0, 0.55, MAT.wood, { parent: boat }); box(1.8, 0.35, -0.55, 2.4, 1.1, 0.55, MAT.wood, { parent: boat });
 box(-0.08, 0.6, -0.08, 0.08, 4.6, 0.08, MAT.wood, { parent: boat });
 const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshLambertMaterial({ color: "#f2e4c8", side: THREE.DoubleSide })); sail.position.set(0.9, 2.9, 0); sail.rotation.y = 0.5; boat.add(sail);
@@ -272,8 +275,9 @@ for (const s of [-1, 1]) Blocky.box(soldier.head, s > 0 ? 4.6 : -5.8, 0.6, -1, s
 Blocky.box(soldier.body, -4.1, 4.5, -2.7, 4.1, 10.5, 2.7, "#9a7a4a");
 const spear = new THREE.Group(); box(-0.04, 0, -0.04, 0.04, 2.9, 0.04, MAT.wood, { parent: spear }); box(-0.08, 2.9, -0.04, 0.08, 3.3, 0.04, new THREE.MeshLambertMaterial({ color: "#d8d8d0" }), { parent: spear });
 spear.position.set(-3.55, 0, 0.55); scene.add(spear);
-person(Blocky.CAST.villager2, -9.3, 1.3, -0.9, { turn: 0.4 });                 // at the stall
-person(Blocky.CAST.villager1, -10.6, 1.3, -1.1, { turn: -0.3, sway: true });
+person(Blocky.CAST.villager2, -9.3, 1.3, -0.15, { turn: 2.6 });   // customers stand in front of the counter, facing the seller
+person(Blocky.CAST.villager4, -9.9, 1.3, -1.8, { turn: 0.2 });       // the seller, behind it                 // at the stall
+person(Blocky.CAST.villager1, -10.7, 1.3, -0.2, { turn: 2.9, sway: true });
 person(Blocky.CAST.andrew, -5.6, 2.8, -6.0, { turn: 0.3 });                     // on the terraces
 person(Blocky.CAST.villager4, -4.6, 2.8, -6.3, { turn: -0.2 });
 person(Blocky.CAST.villager3, -2.0, 1.3, -2.6, { turn: 0.5 });
@@ -286,56 +290,78 @@ const f2 = person({ ...Blocky.CAST.james, band: "#4a6a9a" }, 6.4, 0, 0.1, { turn
 // ---------- the painted sky and far shore behind
 const bg = document.getElementById("bg").getContext("2d");
 let T = 0;
+// Everything far away is baked once, at low resolution, and scaled up with smoothing: soft and hazy like real
+// distance, cheap to draw, and identical in every browser (Safari ignores canvas blur filters).
+const mkc = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const HZ = 392;                                  // the horizon line on the stage
+function soft(c, k) { const a = mkc(Math.max(1, c.width / k | 0), Math.max(1, c.height / k | 0)), g = a.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, a.width, a.height); return a; }
+const SKY = (() => {                             // gradient sky with long, lit cloud banks made of soft puffs
+  const c = mkc(W, HZ + 20), g = c.getContext("2d"), r = rnd(31);
+  const gr = g.createLinearGradient(0, 0, 0, HZ); [[0, "#24285a"], [0.3, "#5a3a72"], [0.58, "#c45e5a"], [0.8, "#f39a54"], [0.94, "#ffc77a"], [1, "#ffe0a0"]].forEach(([k, col]) => gr.addColorStop(k, col));
+  g.fillStyle = gr; g.fillRect(0, 0, W, HZ + 20);
+  const sx = 1500, sy = HZ - 30;
+  const puff = (x, y, rad, col, a) => { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.45})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  const banks = [[700, 120, 900, 60, 1], [1250, 210, 1100, 46, 0.9], [300, 260, 700, 38, 0.7], [1600, 90, 600, 40, 0.6], [1000, 300, 1300, 22, 0.55]];
+  for (const [cx, cy, wd, ht, k] of banks) for (let i = 0; i < 160 * k; i++) {
+    const x = cx + (r() - 0.5) * wd, y = cy + (r() - 0.5) * ht * 1.4 - Math.abs(r()) * ht * 0.4, rad = (26 + r() * 60) * (0.6 + k * 0.5);
+    const toward = Math.max(0, 1 - Math.hypot(x - sx, (y - sy) * 1.6) / 1300), under = Math.min(1, Math.max(0, (y - cy) / ht + 0.5));
+    puff(x, y, rad, "120,64,110", 0.16);                                                             // shadowed body
+    puff(x + 6, y + rad * 0.25, rad * 0.8, under > 0.5 ? "255,150,110" : "214,112,128", 0.13 + toward * 0.12);   // warm underside
+    if (r() < 0.5) puff(x + 10, y + rad * 0.4, rad * 0.5, "255,214,150", 0.1 + toward * 0.28);      // sunlit rims toward the sun
+  }
+  // sun: a wide glow, a soft-edged disc, and a bright horizon band
+  let q = g.createRadialGradient(sx, sy, 0, sx, sy, 700); q.addColorStop(0, "rgba(255,226,160,.9)"); q.addColorStop(0.12, "rgba(255,190,110,.55)"); q.addColorStop(0.4, "rgba(255,140,90,.18)"); q.addColorStop(1, "rgba(255,120,80,0)");
+  g.fillStyle = q; g.fillRect(0, 0, W, HZ + 20);
+  q = g.createRadialGradient(sx, sy, 0, sx, sy, 58); q.addColorStop(0, "#fffbe8"); q.addColorStop(0.75, "#fff0c0"); q.addColorStop(1, "rgba(255,226,160,0)"); g.fillStyle = q; g.beginPath(); g.arc(sx, sy, 58, 0, 7); g.fill();
+  q = g.createLinearGradient(0, HZ - 60, 0, HZ + 10); q.addColorStop(0, "rgba(255,210,150,0)"); q.addColorStop(1, "rgba(255,214,160,.55)"); g.fillStyle = q; g.fillRect(0, HZ - 60, W, 70);
+  return soft(c, 2);
+})();
+const SHORE = (() => {                           // far hills and the far-shore town, lost in warm haze
+  const c = mkc(W * 1.3 | 0, 80), g = c.getContext("2d"), r = rnd(4), w = c.width;
+  const ridge = (base, amp, f, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 80); for (let x = 0; x <= w; x += 8) g.lineTo(x, base - Math.sin(x * f + base) * amp - Math.sin(x * f * 3.7) * amp * 0.25); g.lineTo(w, 80); g.fill(); };
+  ridge(34, 12, 0.003, "#a8687e"); ridge(50, 8, 0.005, "#8e5a76");
+  for (let i = 0; i < 260; i++) { const x = 900 + r() * 1100, y = 58 + r() * 12, bw = 3 + r() * 6, bh = 2 + r() * 4; g.fillStyle = r() < 0.6 ? "#f0c8b0" : "#c49090"; g.fillRect(x, y - bh, bw, bh); if (r() < 0.2) { g.fillStyle = "#ffd890"; g.fillRect(x + 1, y - bh + 1, 1, 1); } }
+  for (let i = 0; i < 18; i++) { const x = 900 + r() * 1100; g.fillStyle = "#7a4a6a"; g.fillRect(x, 50, 1.5, 18); g.beginPath(); g.ellipse(x, 50, 6, 2.5, 0, 0, 7); g.fill(); }
+  const hz = g.createLinearGradient(0, 0, 0, 80); hz.addColorStop(0, "rgba(255,190,150,.55)"); hz.addColorStop(1, "rgba(255,200,160,.2)"); g.fillStyle = hz; g.fillRect(0, 0, w, 80);
+  return soft(soft(c, 1.6), 1.4);
+})();
 function paintSky(off) {
-  const g = bg.createLinearGradient(0, 0, 0, H); [[0, "#2c2c62"], [0.14, "#6a3c74"], [0.26, "#d0604e"], [0.33, "#f79a4a"], [0.37, "#ffcf7a"], [1, "#f0a080"]].forEach(([k, c]) => g.addColorStop(k, c));
-  bg.fillStyle = g; bg.fillRect(0, 0, W, H);
-  const sx = 1640 - off * 0.04, sy = 352, gl = bg.createRadialGradient(sx, sy, 0, sx, sy, 520); gl.addColorStop(0, "rgba(255,230,160,.95)"); gl.addColorStop(0.18, "rgba(255,170,80,.5)"); gl.addColorStop(1, "rgba(255,120,60,0)");
-  bg.fillStyle = gl; bg.fillRect(0, 0, W, H); bg.fillStyle = "#fff4d0"; bg.beginPath(); bg.arc(sx, sy, 62, 0, 7); bg.fill();
-  // clouds: soft lit puffs
-  const cl = [[1240, 170, 1.0], [1560, 230, 0.8], [1020, 270, 0.6], [1800, 130, 0.55]];
-  for (const [x, y, k] of cl) { const cx = x - off * 0.02, rr = rnd(x);
-    const lobes = []; for (let i = 0; i < 11; i++) lobes.push([cx + (rr() - 0.5) * 300 * k, y + (rr() - 0.5) * 50 * k - Math.abs(rr()) * 30 * k, (40 + rr() * 60) * k]);
-    bg.filter = "blur(2px)"; bg.fillStyle = "#b8607e"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.arc(a, b + 6 * k, r, 0, 7); bg.fill(); }
-    bg.fillStyle = "#d8707a"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.arc(a + 4, b + 2, r * 0.92, 0, 7); bg.fill(); }
-    bg.save(); bg.beginPath(); for (const [a, b, r] of lobes) { bg.moveTo(a + 4 + r * 0.92, b + 2); bg.arc(a + 4, b + 2, r * 0.92, 0, 7); } bg.clip();
-    bg.fillStyle = "#ffa878"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.ellipse(a + 18 * k, b + r * 0.55, r * 0.8, r * 0.5, 0, 0, 7); bg.fill(); }
-    bg.fillStyle = "#ffdca0"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.ellipse(a + 26 * k, b + r * 0.85, r * 0.6, r * 0.32, 0, 0, 7); bg.fill(); }
-    bg.restore(); bg.filter = "none"; }
-  // far hills and a pale town on the far shore
-  bg.fillStyle = "#9a5a7a"; bg.beginPath(); bg.moveTo(0, 420); for (let x = 0; x <= W; x += 16) bg.lineTo(x, 340 - Math.sin((x + off * 0.03) * 0.003) * 30 - Math.sin((x + off * 0.03) * 0.011) * 10); bg.lineTo(W, 420); bg.fill();
-  bg.fillStyle = "#74466e"; bg.beginPath(); bg.moveTo(0, 420); for (let x = 0; x <= W; x += 16) bg.lineTo(x, 368 - Math.sin((x + off * 0.06) * 0.005 + 1) * 18 - Math.sin((x + off * 0.06) * 0.017) * 6); bg.lineTo(W, 420); bg.fill();
-  const r = rnd(4); for (let i = 0; i < 160; i++) { const x = ((1050 + r() * 860 - off * 0.08) % W + W) % W, y = 370 + r() * 18, w = 5 + r() * 9, h = 4 + r() * 6; bg.fillStyle = r() < 0.6 ? "#f0cdb0" : "#c89890"; bg.fillRect(x, y - h, w, h); bg.fillStyle = "#a07078"; bg.fillRect(x, y - h, w, 1.5); if (r() < 0.25) { bg.fillStyle = "#ffd890"; bg.fillRect(x + w / 2, y - h / 2, 1.5, 1.5); } }
-  for (let i = 0; i < 14; i++) { const x = ((1080 + r() * 820 - off * 0.08) % W + W) % W, y = 384; bg.fillStyle = "#5a3a58"; bg.fillRect(x, y - 22, 2, 22); for (let a = 0; a < 5; a++) { bg.beginPath(); bg.ellipse(x + 1 + (a - 2) * 4, y - 22, 6, 2, (a - 2) * 0.5, 0, 7); bg.fill(); } }
-  bg.fillStyle = "#e89a8a"; bg.fillRect(0, 386, W, 14);
-  // the lake's sunset reflection: shimmering strokes under the sun (seen through the translucent water)
-  const lg = bg.createLinearGradient(0, 398, 0, H); lg.addColorStop(0, "#f0a888"); lg.addColorStop(0.4, "#9a5a86"); lg.addColorStop(1, "#4a2e5a"); bg.fillStyle = lg; bg.fillRect(0, 398, W, H - 398);
-  for (let y = 400; y < H; y += 5) { const k = (y - 400) / (H - 400), w = (30 + k * 260) * (0.6 + 0.4 * Math.sin(T * 2.4 + y * 0.31)), xo = Math.sin(T * 1.3 + y * 0.12) * (6 + k * 30);
-    bg.fillStyle = `rgba(255,${(220 - k * 60) | 0},${(140 - k * 40) | 0},${0.85 * (1 - k * 0.7)})`; bg.fillRect(sx - w / 2 + xo, y, w, 2 + k * 2); }
+  bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = "high";
+  bg.drawImage(SKY, -off * 0.02 - 20, 0, W + 60, HZ + 20);
+  bg.drawImage(SHORE, -off * 0.08 - 100, HZ - 68, SHORE.width * (W * 1.3 / SHORE.width), 80);
+  // the lake: hazy near the horizon, deeper toward us, with the sun's path breaking into soft glints
+  const sx = 1500 - off * 0.02;
+  const lg = bg.createLinearGradient(0, HZ + 10, 0, H); lg.addColorStop(0, "#f2b294"); lg.addColorStop(0.15, "#c88496"); lg.addColorStop(0.5, "#7a5486"); lg.addColorStop(1, "#40305a"); bg.fillStyle = lg; bg.fillRect(0, HZ + 10, W, H - HZ);
+  const blend = bg.createLinearGradient(0, HZ - 6, 0, HZ + 22); blend.addColorStop(0, "rgba(255,206,160,0)"); blend.addColorStop(0.5, "rgba(255,206,160,.8)"); blend.addColorStop(1, "rgba(242,178,148,0)"); bg.fillStyle = blend; bg.fillRect(0, HZ - 6, W, 28);
+  const pg = bg.createRadialGradient(sx, HZ + 40, 0, sx, HZ + 40, 420); pg.addColorStop(0, "rgba(255,214,150,.6)"); pg.addColorStop(1, "rgba(255,180,120,0)"); bg.fillStyle = pg; bg.fillRect(sx - 420, HZ, 840, 460);
+  for (let y = HZ + 12; y < H; y += 4) { const k = (y - HZ) / (H - HZ), wd = (20 + k * 300) * (0.55 + 0.45 * Math.sin(T * 2.1 + y * 0.29)), xo = Math.sin(T * 1.2 + y * 0.11) * (4 + k * 40);
+    const q = bg.createLinearGradient(sx - wd / 2 + xo, 0, sx + wd / 2 + xo, 0), a = 0.75 * (1 - k * 0.75); q.addColorStop(0, "rgba(255,220,160,0)"); q.addColorStop(0.5, `rgba(255,${(226 - k * 50) | 0},${(160 - k * 40) | 0},${a})`); q.addColorStop(1, "rgba(255,220,160,0)");
+    bg.fillStyle = q; bg.fillRect(sx - wd / 2 + xo, y, wd, 1.5 + k * 2); }
 }
 
 // ---------- bloom and grade: blur the bright parts of the frame back over it
 const post = document.getElementById("post").getContext("2d"), fgc = document.getElementById("fg").getContext("2d");
-const small = document.createElement("canvas"); small.width = W / 4; small.height = H / 4; const sg = small.getContext("2d");
-const sgx = small.getContext("2d", { willReadFrequently: true });
+const small = document.createElement("canvas"); small.width = W / 8; small.height = H / 8; const sgx = small.getContext("2d", { willReadFrequently: true });
+const tiny = mkc(60, 34), tg = tiny.getContext("2d");
+const FG = (() => { const c = mkc(W / 6 | 0, H / 6 | 0), g = c.getContext("2d");      // leafy foreground clumps, painted small so they upscale soft
+  for (const [cx, cy, R0, sd] of [[80, 1080, 230, 1], [330, 1120, 160, 2], [1820, 1070, 240, 3], [1580, 1130, 150, 4]]) { const r = rnd(sd);
+    for (let i = 0; i < 70; i++) { const a = r() * Math.PI, d = Math.sqrt(r()) * R0, x = cx + Math.cos(a) * d * 1.3, y = cy - Math.sin(a) * d, lit = y < cy - R0 * 0.55;
+      g.fillStyle = lit ? (r() < 0.5 ? "#7a7a30" : "#5a6428") : r() < 0.5 ? "#26301a" : "#334020"; g.beginPath(); g.ellipse(x / 6, y / 6, (22 + r() * 26) / 6, (9 + r() * 10) / 6, r() * 3, 0, 7); g.fill(); } }
+  return soft(c, 1.5); })();
 function bloom() {
   post.clearRect(0, 0, W, H);
-  sgx.clearRect(0, 0, small.width, small.height);
+  sgx.globalCompositeOperation = "source-over"; sgx.fillStyle = "#000"; sgx.fillRect(0, 0, small.width, small.height);
   sgx.drawImage(document.getElementById("bg"), 0, 0, small.width, small.height); sgx.drawImage(renderer.domElement, 0, 0, small.width, small.height);
   const id = sgx.getImageData(0, 0, small.width, small.height), d = id.data;
-  for (let i = 0; i < d.length; i += 4) { const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, k = Math.max(0, (l - 0.72) / 0.28); d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; d[i + 3] = 255; }
+  for (let i = 0; i < d.length; i += 4) { const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, k = Math.max(0, (l - 0.74) / 0.26); d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; d[i + 3] = 255; }
   sgx.putImageData(id, 0, 0);
-  post.globalCompositeOperation = "screen"; post.globalAlpha = 0.8; post.filter = "blur(10px)"; post.imageSmoothingEnabled = true; post.drawImage(small, 0, 0, W, H);
-  post.filter = "none"; post.globalAlpha = 1; post.globalCompositeOperation = "source-over";
+  tg.imageSmoothingQuality = "high"; tg.drawImage(small, 0, 0, 60, 34);
+  post.imageSmoothingEnabled = true; post.imageSmoothingQuality = "high";
+  post.globalAlpha = 0.45; post.drawImage(small, 0, 0, W, H); post.globalCompositeOperation = "lighter"; post.globalAlpha = 0.6; post.drawImage(tiny, 0, 0, W, H);
+  post.globalAlpha = 1; post.globalCompositeOperation = "source-over";
   fgc.clearRect(0, 0, W, H);
-  // warm vignette and blurred foreground bushes in the corners (depth of field)
   const v = fgc.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.7); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(30,10,30,.35)"); fgc.fillStyle = v; fgc.fillRect(0, 0, W, H);
-  fgc.filter = "blur(9px)";
-  for (const [cx, cy, R0, sd] of [[80, 1080, 230, 1], [330, 1120, 160, 2], [1820, 1070, 240, 3], [1580, 1130, 150, 4]]) {
-    const r = rnd(sd), x0 = cx - camX * 30;
-    for (let i = 0; i < 70; i++) { const a = r() * Math.PI, d = Math.sqrt(r()) * R0, x = x0 + Math.cos(a) * d * 1.3, y = cy - Math.sin(a) * d, lit = y < cy - R0 * 0.55;
-      fgc.fillStyle = lit ? (r() < 0.5 ? "#7a7a30" : "#5a6428") : r() < 0.5 ? "#26301a" : "#334020"; fgc.beginPath(); fgc.ellipse(x, y, 22 + r() * 26, 9 + r() * 10, r() * 3, 0, 7); fgc.fill(); }
-  }
-  fgc.filter = "none";
+  fgc.imageSmoothingEnabled = true; fgc.imageSmoothingQuality = "high"; fgc.drawImage(FG, -camX * 30, 0, W, H);
 }
 
 // ---------- loop
@@ -351,7 +377,7 @@ function frame(ts) {
   sun.target.position.set(camX, 0, -4);
   waterTex.offset.x = t * 0.01; waterTex.offset.y = Math.sin(t * 0.3) * 0.004;
   for (const g of glints) g.material.opacity = Math.max(0, Math.sin(t * 3 + g.userData.ph)) * 0.9;
-  boat.position.y = -0.55 + Math.sin(t * 1.1) * 0.06; boat.rotation.z = Math.sin(t * 0.9) * 0.03; boat.position.x = 15 + Math.sin(t * 0.05) * 2;
+  boat.position.y = -0.88 + Math.sin(t * 1.1) * 0.05; boat.rotation.z = Math.sin(t * 0.9) * 0.03; boat.position.x = 15 + Math.sin(t * 0.05) * 2; boatRing.position.x = boat.position.x;
   palms.forEach((p, i) => (p.rotation.z = Math.sin(t * 0.8 + i) * 0.04));
   lanternL.intensity = 2.2 + Math.sin(t * 9) * 0.2 + Math.sin(t * 23) * 0.15; lantern.rotation.z = Math.sin(t * 1.4) * 0.08;
   for (const p of people) {

@@ -136,6 +136,7 @@ const Blocky = (() => {
       box(head, e, ey + S.eyeH + 0.5, HD, f, ey + S.eyeH + 1.1, HD + 0.25, o.brow || o.hair, false);
     });
 
+    group.userData.blocky = true;
     return { group, rig, head, body, arms, legs, phase: 0, face: 0, turn: 0, squash: 0 };
   }
   // Height of the top of a character's head, in world units (for speech bubbles).

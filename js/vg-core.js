@@ -245,11 +245,13 @@ const VG = (() => {
 .vg-count{position:absolute;right:24px;top:20px;display:flex;gap:16px;pointer-events:none;font:700 17px Nunito,sans-serif;color:#fff3d6;text-shadow:0 1px 3px #000}
 .vg-count span{display:flex;align-items:center;gap:6px}.vg-count i{font-style:normal;color:#f0c75e;font-size:19px}
 .vg-count span.bump{animation:vgbump .5s}@keyframes vgbump{40%{transform:scale(1.35)}}
-.vg-prompt{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border-radius:16px;
-  background:rgba(28,20,24,.86);color:#fff3d6;font:700 14px Nunito,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.vg-prompt b{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#3a8ad8;color:#fff;font:800 13px Nunito,sans-serif}
-body[data-dev=kbd] .vg-prompt b{border-radius:5px;background:#f3e6c8;color:#2a2018}
-body[data-dev=ps] .vg-prompt b{background:#d878c8}
+.vg-prompt{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:15px;
+  background:rgba(24,18,22,.72);color:#fff3d6;font:700 13px Nunito,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);animation:vgpin .18s ease-out}
+@keyframes vgpin{from{opacity:0;transform:translate(-50%,-80%) scale(.9)}}
+.vg-prompt b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4650,#1c1a20 70%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.5);color:#fff;font:900 12px Nunito,sans-serif}
+.vg-prompt b[data-k=A]{color:#6fd36a}.vg-prompt b[data-k=B]{color:#ff6a5e}.vg-prompt b[data-k=X]{color:#5aa8ff}.vg-prompt b[data-k=Y]{color:#ffd24a}
+body[data-dev=kbd] .vg-prompt b{width:auto;min-width:22px;padding:0 5px;border-radius:5px;background:#f3e6c8;color:#2a2018;box-shadow:0 2px 0 #9a8a6a}
+body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg-prompt b[data-k="✕"]{color:#8ab4f8}body[data-dev=ps] .vg-prompt b[data-k="○"]{color:#ff6a6a}
 .vg-prompt[hidden],.vg-bubble[hidden],.vg-narr[hidden],.vg-note[hidden],.vg-end[hidden],.vg-map[hidden],.vg-jar[hidden],.vg-pause[hidden],.vg-confirm[hidden],.vg-chooser[hidden]{display:none}
 .vg-bubble{position:absolute;transform:translate(-50%,-100%);max-width:380px;min-width:150px;padding:9px 14px 10px;border-radius:16px;background:#fbf4e4;color:#2a2018;
   font:600 15.5px/1.35 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
@@ -328,7 +330,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-track div.done{border-left-color:#7ad07a}.vg-track div.done b::before{content:"✓ ";color:#7ad07a}.vg-track div.done b{text-decoration:line-through;text-decoration-color:rgba(122,208,122,.8)}.vg-track div.gone{opacity:0;transform:translateX(20px)}
 #village-screen:has(.vg-narr:not([hidden])) .vg-track,#village-screen:has(#vg-pause:not([hidden])) .vg-track,#village-screen:has(.vg-map:not([hidden])) .vg-track{opacity:0}
 #village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
-.vg-help{position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
+.vg-help{display:none;position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
 `;
     document.head.appendChild(st);
     const s = document.createElement("section");
@@ -1005,7 +1007,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     // what X does here
     focus = talkQ || noteOpen ? null : findFocus();
     if (focus && !lock) {
-      ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act");
+      ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
       if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }

@@ -275,6 +275,20 @@ const Nazareth = (() => {
     if (api.coins() > 0) setTimeout(() => api.addCoins(-1, "You paid to replace the pot"), 900);
   }
   const L = () => NazWorld.L;
+  // the top award: every task done and every badge earned in Nazareth
+  function checkGrand(api) {
+    if (api.player.name !== "Mary" || loadV().grand) return;
+    const need = ["main", "barley", "kid", "grit"], qs = api.quests();
+    if (!need.every((id) => qs.find((q) => q.id === id && q.done))) return;
+    const got = loadV().badges || []; if (!BADGES.every((b) => got.includes(b.id))) return;
+    saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
+    setTimeout(() => {
+      api.addCoins(10, "Friend of Nazareth");
+      api.end({ title: "Friend of Nazareth", sub: "Every task done, every badge earned. Nazareth will remember your kindness.",
+        html: "<p style='text-align:center;font-size:42px;margin:4px 0'>✨🏅✨</p><p style='text-align:center'>Reward: the <b>Festival robe</b> (wear it from Items in the pause menu) and 10 prutah.</p>",
+        buttons: [{ label: "Wear the festival robe", fn: () => wearId(api, "festival") }, { label: "Keep exploring", fn: () => {} }] });
+    }, 1800);
+  }
   function gritBreak(api, pr) {
     const st = api.state; st.broken = (st.broken || 0) + 1; if (st.broken >= 5) api.badge("oops");
     if (pr.kind === "reject") { st.grit = (st.grit || 0) + 1; if (st.coinObjs) dropCoin(api, pr.x, pr.z, pr.map); if (st.grit >= 12) { api.badge("grit"); api.questDone("grit"); } else api.quest("grit", { step: `Smash the grey cracked jars: ${st.grit} broken. Spend coins at the market.` }); }
@@ -329,6 +343,27 @@ const Nazareth = (() => {
   }
   const sharedHooks = {
     badges: BADGES,
+    items(api) {
+      const st = api.state, v = loadV(), fl = (v.flowers || []).length, mary = api.player.name === "Mary";
+      const worn = () => loadV().outfit || (owned("shawl") ? "shawl" : "plain");
+      const wearable = (id, label) => ({ use: () => wearId(api, worn() === id ? "plain" : id), useLabel: () => (worn() === id ? "take it off" : label) });
+      return [
+        { icon: "🏺", name: "Mary's water jar", have: !!mary && st.stage && st.stage !== "start" && st.stage !== "jar", hint: "A neighbour will send you for water.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
+        { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "The potter's apprentice pays for smashing cracked jars.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
+        { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Ten grow hidden around Nazareth.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
+        { icon: "🌾", name: "Barley flour", have: st.barley === "flour" || st.barley === "done", hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
+        { icon: "🪨", name: "Potter's grit", have: (st.grit || 0) > 0, count: st.grit || 0, hint: "Ask the potter's apprentice west of the potter's house.", desc: "Crushed shards of cracked jars, mixed back into fresh clay.", era: "Potters added crushed old pottery (grit, or grog) to new clay so their jars would not crack in the kiln.", verse: { ref: "Jeremiah 18:4", text: "And the vessel that he made of clay was marred in the hand of the potter: so he made it again another vessel, as seemed good to the potter to make it." } },
+        { icon: "🪔", name: "Clay oil lamp", have: owned("lamp"), hint: "Sold at the potter's stall in the market.", desc: "A small clay lamp with a wick that burns olive oil.", era: "Every home had lamps like this. A single lamp could light a whole one-room house.", verse: { ref: "Psalm 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." } },
+        { icon: "🫓", name: "Barley loaves", have: owned("bread"), hint: "Sold at the bread stall.", desc: "Round, flat loaves baked in a clay oven.", era: "Barley bread was the everyday food of ordinary families. Wheat bread cost more.", verse: { ref: "John 6:9", text: "There is a lad here, which hath five barley loaves, and two small fishes: but what are they among so many?" } },
+        { icon: "🟤", name: "Dried figs", have: owned("figs"), hint: "Sold at the fig stall.", desc: "Figs dried in the sun and pressed into cakes or threaded on a cord.", era: "Dried figs kept for months and were a common food for journeys and lean seasons.", verse: { ref: "1 Samuel 25:18", text: "Then Abigail made haste, and took two hundred loaves, and two bottles of wine, and five sheep ready dressed, and five measures of parched corn, and an hundred clusters of raisins, and two hundred cakes of figs, and laid them on asses." } },
+        { icon: "🫒", name: "Olive oil", have: owned("oil"), hint: "Sold at the olive stall.", desc: "Oil pressed from olives grown on the terraces around the village.", era: "Olive oil was used for cooking, for lamps, for medicine and for anointing.", verse: { ref: "Psalm 104:15", text: "And wine that maketh glad the heart of man, and oil to make his face to shine, and bread which strengtheneth man's heart." } },
+        { icon: "🧣", name: "Madder-red shawl", have: owned("shawl"), hint: "Sold at the wool stall.", desc: "A woollen shawl dyed red with the root of the madder plant.", era: "Women spun and wove wool at home. Dyes came from plants like madder (red) and from shellfish for the costly purple.", verse: { ref: "Proverbs 31:13", text: "She seeketh wool, and flax, and worketh willingly with her hands." }, ...wearable("shawl", "wear it") },
+        { icon: "✨", name: "Festival robe", have: owned("festival"), hint: "The reward for finishing every task and earning every badge in Nazareth.", desc: "A bright robe with golden trim, kept for feast days.", era: "Families kept their best garments for the pilgrim feasts and weddings.", verse: { ref: "Psalm 122:1", text: "I was glad when they said unto me, Let us go into the house of the LORD." }, ...wearable("festival", "wear it") },
+      ];
+    },
+    hole(api) { const k = api.ents.find((e) => e.name === "Lost kid"); return k && api.state.kid === "seek" ? { map: k.map, x: k.x, y: k.y, z: k.z } : null; },
+    onQuestDone(q, api) { checkGrand(api); },
+    onBadge(b, api) { checkGrand(api); },
     collections(api) {
       const st = api.state, v = loadV(), ch = api.chapter || {};
       return [
@@ -487,16 +522,18 @@ const Nazareth = (() => {
       const oldTalk = e.talk; e.talkLabel = "Talk / Buy";
       e.talk = () => { api.faceTo(e, api.player.x, api.player.z); api.shop({ ...sh, items: sh.items.map((it) => ({ ...it, owned: () => owned(it.id) })), hint: Array.isArray(oldTalk) ? oldTalk[0] : sh.sub, buy: (it) => buyItem(api, it, wearJar) }); return null; };
     }
-    placeKeepsakes(api);
-    if (owned("shawl")) wear(api, SHOP["Wool seller"].items[0].outfit, wearJar);
+    placeKeepsakes(api); api.state.wearJar = wearJar;
+    const ow = loadV().outfit || (owned("shawl") ? "shawl" : "plain"); if (ow !== "plain" && (owned(ow))) wear(api, OUTFITS[ow], wearJar);
   }
   function buyItem(api, it, wearJar) {
     saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
-    if (it.outfit) wear(api, it.outfit, wearJar);
+    if (it.outfit) wearId(api, it.id);
     else { placeKeepsakes(api); api.flash(`The ${it.name.toLowerCase()} is waiting in Mary's house.`, 3); }
     if (KEEPSAKES.every(owned)) api.badge("home");
   }
-  function wear(api, outfit, wearJar) { if (api.player.name !== "Mary") return; api.setLook(api.player, { ...api.player.look, ...outfit }); if (wearJar) wearJar(); }
+  const OUTFITS = { plain: { robe: LOOK.mary.robe, trim: LOOK.mary.trim, shawl: LOOK.mary.shawl, headcloth: LOOK.mary.headcloth }, shawl: { shawl: "#a8323a", headcloth: "#e8d0b0" }, festival: { robe: "#f4ecd8", trim: "#d8a840", shawl: "#c89a3a", headcloth: "#fff6e0" } };
+  function wear(api, outfit, wearJar) { if (api.player.name !== "Mary") return; api.setLook(api.player, { ...LOOK.mary, ...outfit }); if (wearJar) wearJar(); }
+  function wearId(api, id) { saveV("w", (v) => { v.outfit = id; }); wear(api, OUTFITS[id], api.state.wearJar); }
   function placeKeepsakes(api) {
     const room = api.maps.mary, st = api.state; if (!room) return;
     if (st.keep) for (const m of st.keep) m.parent && m.parent.remove(m);

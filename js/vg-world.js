@@ -644,6 +644,8 @@ const NazWorld = (() => {
     return (miniBase = cv);
   }
   function drawMini(g, Wc, Hc, info, extra = {}) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, Wc, Hc);
+    const ks = Wc / 200; g.setTransform(ks, 0, 0, ks, 0, 0); Hc = Hc / ks; Wc = 200;          // drawn at 2x for a crisp small map
     const ppu = 4.8;                             // px per world unit: about 40 x 30 units in view
     g.clearRect(0, 0, Wc, Hc);
     g.save(); VG.roundRect(g, 0, 0, Wc, Hc, 14); g.clip();

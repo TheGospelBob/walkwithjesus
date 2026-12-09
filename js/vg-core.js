@@ -88,6 +88,34 @@ const VG = (() => {
 
   // ---------------------------------------------------------------- materials
   const MATS = {};
+  // See-through circle: anything between the camera and Mary (a tree crown, a roof, a wall top) opens a soft hole around her.
+  // A second hole can follow someone else (the lost kid). Only fragments above the person's waist and nearer the camera are cut.
+  const HOLE = { uVgHole: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uVgY: { value: new THREE.Vector4(-99, -99, -99, -99) } };
+  function seeThrough(m) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      for (int i = 0; i < 2; i++) {
+        vec4 h = uVgHole[i]; vec2 yz = i == 0 ? uVgY.xy : uVgY.zw;
+        if (h.z > 0.0 && vVgW.y > yz.x && vVgW.z > yz.y && gl_FragCoord.z < h.w) {
+          float r = length(gl_FragCoord.xy - h.xy) / h.z;
+          if (r < 1.0) { vec2 c = mod(floor(gl_FragCoord.xy / 2.0), 2.0); float d = (c.x * 2.0 + c.y + 0.5) / 4.0; if (r < 0.62 || d > smoothstep(0.62, 1.0, r)) discard; }
+        }
+      }`);
+    };
+    m.customProgramCacheKey = () => "vgsee2";
+  }
+  const _hv = new THREE.Vector3(), _bs = new THREE.Vector2();
+  function setHole(i, x, y, z) {
+    const h = HOLE.uVgHole.value[i];
+    if (x == null) { h.z = 0; return; }
+    renderer.getDrawingBufferSize(_bs);
+    _hv.set(x, y + 0.9, z).project(camera);
+    h.set((_hv.x * 0.5 + 0.5) * _bs.x, (_hv.y * 0.5 + 0.5) * _bs.y, 82 * _bs.x / 1280, _hv.z * 0.5 + 0.5 - 0.0005);
+    // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
+    if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
+  }
   function mat(key) {
     if (MATS[key]) return MATS[key];
     const T = textures();
@@ -110,6 +138,7 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
+    if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }
 
@@ -205,12 +234,12 @@ const VG = (() => {
 .vg-vig.in{background:radial-gradient(ellipse at 50% 55%,transparent 38%,rgba(4,3,8,.82) 92%)}
 .vg-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s ease}
 .vg-fade.on{opacity:1}
-.vg-area{position:absolute;left:28px;top:22px;pointer-events:none;color:#fff8e6;font:700 26px/1.1 Cinzel,serif;letter-spacing:1px;
+.vg-area{position:absolute;left:184px;top:18px;pointer-events:none;color:#fff8e6;font:700 26px/1.1 Cinzel,serif;letter-spacing:1px;
   text-shadow:0 2px 0 rgba(60,30,10,.7),0 0 18px rgba(0,0,0,.45);opacity:0;transition:opacity .6s}
 .vg-area.show{opacity:1}.vg-area small{display:block;font:700 13px Nunito,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f3dca8;margin-top:3px}
 .vg-goal{position:absolute;left:28px;bottom:20px;pointer-events:none;color:#fff3d6;font:700 15px Nunito,sans-serif;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6);max-width:480px}
 .vg-goal::before{content:"◆ ";color:#f0c75e}
-.vg-mini{position:absolute;right:20px;top:50px;width:200px;height:150px;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));transition:opacity .25s}
+.vg-mini{position:absolute;left:16px;top:14px;width:150px;height:110px;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));transition:opacity .25s}
 .vg-mini[hidden]{display:none}
 #village-screen:has(.vg-narr:not([hidden])) .vg-mini,#village-screen:has(.vg-map:not([hidden])) .vg-mini,#village-screen:has(.vg-end:not([hidden])) .vg-mini{opacity:0}
 .vg-count{position:absolute;right:24px;top:20px;display:flex;gap:16px;pointer-events:none;font:700 17px Nunito,sans-serif;color:#fff3d6;text-shadow:0 1px 3px #000}
@@ -265,6 +294,10 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-qlog .bd button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:8px;background:rgba(0,0,0,.25);font:700 10px/1.15 Nunito,sans-serif;text-align:center;cursor:default;border:2px solid transparent}
 .vg-qlog .bd button i{font-style:normal;font-size:20px}.vg-qlog .bd button em{display:none}.vg-qlog .bd button.no{opacity:.5}.vg-qlog .bd button.no i{filter:grayscale(1)}
 .vg-qlog .bd button:focus,.vg-qlog .bd button:hover{border-color:#f0c75e;opacity:1;outline:none}
+.vg-qlog .it{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.vg-qlog .it button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:9px;background:rgba(0,0,0,.25);border:2px solid transparent;font-size:22px;cursor:default}
+.vg-qlog .it button.no{opacity:.35;filter:grayscale(1)}.vg-qlog .it button:focus,.vg-qlog .it button:hover{border-color:#f0c75e;opacity:1;outline:none}.vg-qlog .it button small{font:800 10px Nunito,sans-serif;color:#f0c75e}
+.vg-qlog .idesc{margin-top:8px;min-height:200px;font:600 12.5px/1.4 Nunito,sans-serif;color:#fff3d6}.vg-qlog .idesc h5{margin:0 0 4px;font:700 15px Cinzel,serif;color:#f0c75e}.vg-qlog .idesc p{margin:0 0 6px}.vg-qlog .idesc .era{color:#e8d8b8}
+.vg-qlog .idesc blockquote{margin:6px 0 0;padding:6px 9px;border-left:3px solid #f0c75e;background:rgba(0,0,0,.22);border-radius:0 8px 8px 0;font:italic 600 12.5px/1.4 Georgia,serif;color:#fbf1dc}.vg-qlog .idesc blockquote cite{display:block;margin-top:3px;font:700 11px Nunito,sans-serif;font-style:normal;color:#f0c75e}
 .vg-qlog .sel{margin-top:6px;min-height:34px;font:600 12.5px/1.35 Nunito,sans-serif;color:#fff3d6;background:rgba(0,0,0,.22);border-radius:8px;padding:6px 8px}.vg-qlog .sel b{color:#f0c75e}
 .vg-shop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;padding:16px 18px;color:#fff3d6;font:600 14px Nunito,sans-serif}.vg-shop[hidden]{display:none}
 .vg-shop h2{margin:0;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-shop .sub{margin:2px 0 10px;text-align:center;color:#e8d8b8}
@@ -289,6 +322,11 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-help,.vg-goal,.vg-jar{transition:opacity .2s}
 #village-screen:has(#vg-pause:not([hidden])) .vg-toast,#village-screen:has(#vg-pause:not([hidden])) .vg-flash,#village-screen:has(#vg-pause:not([hidden])) .vg-bubble.small,#village-screen:has(#vg-pause:not([hidden])) .vg-mini{opacity:0}
 .vg-mini,.vg-count{z-index:2}
+.vg-track{position:absolute;right:20px;top:50px;width:250px;display:flex;flex-direction:column;gap:5px;pointer-events:none;transition:opacity .25s}
+.vg-track div{padding:5px 10px 6px;border-radius:9px;background:rgba(22,16,20,.62);border-left:3px solid #f0c75e;color:#fff3d6;font:700 12.5px/1.25 Nunito,sans-serif;text-shadow:0 1px 2px #000;transition:opacity .5s,transform .5s}
+.vg-track div.main{border-left-color:#f6e0a0}.vg-track div b{display:block;font-size:13px}.vg-track div span{font-weight:600;color:#e8d8b8;font-size:11.5px}
+.vg-track div.done{border-left-color:#7ad07a}.vg-track div.done b::before{content:"✓ ";color:#7ad07a}.vg-track div.done b{text-decoration:line-through;text-decoration-color:rgba(122,208,122,.8)}.vg-track div.gone{opacity:0;transform:translateX(20px)}
+#village-screen:has(.vg-narr:not([hidden])) .vg-track,#village-screen:has(#vg-pause:not([hidden])) .vg-track,#village-screen:has(.vg-map:not([hidden])) .vg-track{opacity:0}
 #village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
 .vg-help{position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
 `;
@@ -301,7 +339,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="vg-dream" id="vg-dream"></div>
 <div class="vg-area" id="vg-area"></div>
 <div class="vg-goal" id="vg-goal"></div>
-<canvas class="vg-mini" id="vg-mini" width="200" height="150"></canvas>
+<canvas class="vg-mini" id="vg-mini" width="300" height="220"></canvas>
 <div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i>◉</i><b id="vg-coins">0</b></span></div>
 <div class="vg-help" id="vg-help"></div>
 <div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
@@ -315,9 +353,12 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="panel vg-end" id="vg-end" hidden><h2 id="vg-end-h"></h2><p class="sub" id="vg-end-sub"></p><div class="pages" id="vg-end-pages" data-scroll tabindex="-1"></div><div class="row-btns" id="vg-end-btns"></div></div>
 <div class="vg-toast" id="vg-toast"><span class="ic"></span><span><small></small><b></b></span></div>
 <div class="panel vg-shop" id="vg-shop" hidden><h2 id="vg-shop-h"></h2><p class="sub" id="vg-shop-sub"></p><div id="vg-shop-list"></div><div class="info" id="vg-shop-info"></div><div class="row-btns"><button type="button" class="btn-back" id="vg-shop-close">Done</button></div></div>
+<div class="vg-track" id="vg-track"></div>
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
 <div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2>
   <button type="button" class="menu-item" id="vg-p-resume">Resume</button>
+  <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
+  <button type="button" class="menu-item" id="vg-p-items">Items</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
@@ -328,7 +369,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     $("#stage").appendChild(s);
     const q = (id) => s.querySelector("#" + id);
     ui = {
-      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
+      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), track: q("vg-track"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
       prompt: q("vg-prompt"), promptK: q("vg-prompt-k"), promptT: q("vg-prompt-t"),
       bubble: q("vg-bubble"), bName: q("vg-b-name"), bRef: q("vg-b-ref"), bText: q("vg-b-text"),
       jar: q("vg-jar"), flash: q("vg-flash"), narr: q("vg-narr"), nRef: q("vg-n-ref"), nWho: q("vg-n-who"), nText: q("vg-n-text"),
@@ -902,7 +943,11 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
+    if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole ? chapter.hole(api) : null;
+    if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
     renderer.render(scene, camera);
+    if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
     if (!player || !player.mesh || !player.mesh.visible || !cur.occluders) return;
     // only when a tree crown stands between her and the camera (the camera looks from the south, above)
     if (!cur.occluders.some((o) => Math.abs(o.x - player.x) < o.r && player.z - o.z > -0.4 && player.z - o.z < o.r + 1.6)) return;
@@ -994,7 +1039,20 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     else Object.assign(q, o);
     return q;
   }
-  function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
+  const doneShow = {};          // finished tasks stay ticked on the tracker for a few seconds
+  function renderTrack() {
+    if (!ui || !ui.track) return;
+    const now = performance.now(), list = quests.filter((q) => (!q.done && !q.hideTrack) || (q.done && doneShow[q.id] && now - doneShow[q.id] < 5000));
+    list.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
+    ui.track.innerHTML = "";
+    for (const q of list.slice(0, 4)) {
+      const d = document.createElement("div"), age = q.done ? now - doneShow[q.id] : 0;
+      d.className = (q.main ? "main " : "") + (q.done ? "done" : "") + (age > 4300 ? " gone" : "");
+      d.innerHTML = "<b></b><span></span>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "Complete!" : q.step || ""; ui.track.appendChild(d);
+    }
+  }
+  setInterval(() => { if (running) renderTrack(); }, 400);
+  function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; doneShow[id] = performance.now(); if (chapter.onQuestDone) setTimeout(() => chapter.onQuestDone(q, api), 50); toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
   function questMarks() { return quests.filter((q) => !q.done && q.at && (!q.at.map || q.at.map === "out")).map((q) => ({ x: q.at.x, z: q.at.z, color: "#f0c040" })); }
   const toastQ = []; let toastT = 0;
   function toast(icon, small, text) { toastQ.push([icon, small, text]); }
@@ -1016,11 +1074,13 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     const b = (chapter.badges || []).find((x) => x.id === id) || { id, title: id, icon: "🏅" };
     vsave((v) => { v.badges = v.badges || []; if (!v.badges.includes(id)) v.badges.push(id); });
     toast(b.icon || "🏅", "Badge earned", b.title); Input.rumble && Input.rumble("page");
+    if (b.coins !== 0) setTimeout(() => addCoins(b.coins || 2, "Badge reward"), 600);
+    if (chapter.onBadge) setTimeout(() => chapter.onBadge(b, api), 80);
     return true;
   }
   function coins() { return vload().coins || 0; }
   function addCoins(n, why) {
-    let c = 0; vsave((v) => { v.coins = Math.max(0, (v.coins || 0) + n); c = v.coins; });
+    let c = 0; vsave((v) => { v.coins = Math.max(0, (v.coins || 0) + n); c = v.coins; if (n > 0) v.coinsEver = (v.coinsEver || 0) + n; });
     ui.coins.textContent = c;
     const box = ui.coins.parentElement; box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
     if (why) toast("◉", n > 0 ? `+${n} prutah` : `${n} prutah`, why);
@@ -1053,7 +1113,30 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     document.addEventListener("keydown", esc);
     ui.shop.querySelector("#vg-shop-close").onclick = close;
   }
+  function renderItems() {
+    ui.qlog.hidden = false; logView = "items";
+    const items = chapter.items ? chapter.items(api) : [];
+    const ql = ui.qlog.querySelector("#vg-q-list"); ui.qlog.querySelector("#vg-q-col").innerHTML = ""; ui.qlog.querySelector("#vg-q-bd").innerHTML = ""; ui.qlog.querySelector("#vg-q-sel").textContent = ""; ui.qlog.querySelector("#vg-q-sel").hidden = true;
+    ui.qlog.querySelector("h4") && ui.qlog.querySelectorAll(":scope > h4").forEach((h) => (h.hidden = true));
+    ql.innerHTML = '<h4>Items and finds</h4><div class="it"></div><div class="idesc"></div>';
+    const grid = ql.querySelector(".it"), desc = ql.querySelector(".idesc");
+    const show = (it) => {
+      desc.innerHTML = "<h5></h5><p class=what></p><p class=era></p>";
+      desc.querySelector("h5").textContent = it.have ? `${it.icon} ${it.name}${it.count != null ? ` (${it.count})` : ""}` : `${it.icon} ${it.name} (not found yet)`;
+      desc.querySelector(".what").textContent = it.have ? it.desc : "Where to find it: " + it.hint;
+      desc.querySelector(".era").textContent = (it.era || "") + (it.have && it.useLabel ? `  (${Input.glyph("act") || "Click"}: ${it.useLabel()})` : "");
+      if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); desc.appendChild(q); }
+    };
+    for (const it of items) {
+      const b = document.createElement("button"); b.type = "button"; b.className = it.have ? "" : "no"; b.textContent = it.icon;
+      if (it.count != null && it.have) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
+      b.setAttribute("aria-label", it.name); b.onfocus = b.onmouseenter = () => show(it); b.onclick = () => { if (it.have && it.use) { it.use(); Sound.sfx("select"); } show(it); }; grid.appendChild(b);
+    }
+    desc.textContent = items.length ? "Point at an item to read about it." : "Nothing here yet.";
+  }
+  let logView = "log";
   function renderLog() {
+    logView = "log"; ui.qlog.querySelectorAll(":scope > h4").forEach((h) => (h.hidden = false)); ui.qlog.querySelector("#vg-q-sel").hidden = false;
     ui.qlog.hidden = false;
     const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
     const main = quests.filter((q) => q.main), side = quests.filter((q) => !q.main);
@@ -1159,6 +1242,10 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);
     $("#vg-p-resume").onclick = closePause;
+    $("#vg-p-log").onfocus = $("#vg-p-log").onmouseenter = () => { if (logView !== "log") renderLog(); };
+    $("#vg-p-log").onclick = () => { renderLog(); const b = ui.qlog.querySelector("#vg-q-bd button"); if (b) b.focus(); };
+    $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
+    $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your progress in this chapter so far will be lost.", () => { closePause(); stop("quit"); });

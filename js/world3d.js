@@ -168,7 +168,8 @@ const World3D = (() => {
 
   function build(scene, def, opts = {}) {
     const M = lib(), B = Builder(scene), R = rnd((def.length * 131 + (def.title || "").length * 17) | 0);
-    const T = theme(def.scene), L = def.length || 150, X0 = -30, X1 = L + 30;
+    const L = def.length || 150;
+    let T = theme(def.scene), X0 = -30, X1 = L + 30, ZL = L;     // def.zones may change these per stretch of the level
     const waters = opts.waters || [];
     const lamps = [], halos = [], folk = [], anim = [];
     // what the level already built: scenery never overlaps it
@@ -185,20 +186,23 @@ const World3D = (() => {
     const claim = (x0, x1, z0, z1) => occ.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 9, z1)));
     const box = B.box;
 
-    // ---- ground: a real surface that takes shadows; gaps where the level has water
-    const zBack = T.kind === "shore" ? -4.6 : -15, gmat = M[T.ground] || M.dirt, pmat = M[T.path || T.ground] || gmat;
-    const spans = []; { let x = X0; for (const w of [...waters].sort((a, b) => a.x0 - b.x0)) { spans.push([x, w.x0 - 0.35]); x = w.x1 + 0.35; } spans.push([x, X1]); }
-    for (const [a, b] of spans) {
-      if (b <= a) continue;
-      if (T.path) { box(a, -1, -1.9, b, 0, 2.2, pmat, { cast: false }); box(a, -1, 2.2, b, 0, 9, gmat, { cast: false }); box(a, -1, zBack, b, 0, -1.9, gmat, { cast: false }); }
-      else box(a, -1, zBack, b, 0, 9, gmat, { cast: false });
+    function ground() {
+      const ws = waters.filter((w) => w.x0 < X1 && w.x1 > X0);
+      // ---- ground: a real surface that takes shadows; gaps where the level has water
+      const zBack = T.kind === "shore" ? -4.6 : -15, gmat = M[T.ground] || M.dirt, pmat = M[T.path || T.ground] || gmat;
+      const spans = []; { let x = X0; for (const w of [...ws].sort((a, b) => a.x0 - b.x0)) { spans.push([x, w.x0 - 0.35]); x = w.x1 + 0.35; } spans.push([x, X1]); }
+      for (const [a, b] of spans) {
+        if (b <= a) continue;
+        if (T.path) { box(a, -1, -1.9, b, 0, 2.2, pmat, { cast: false }); box(a, -1, 2.2, b, 0, 9, gmat, { cast: false }); box(a, -1, zBack, b, 0, -1.9, gmat, { cast: false }); }
+        else box(a, -1, zBack, b, 0, 9, gmat, { cast: false });
+      }
+      for (const w of ws) {          // the river bed, and the river running on into the distance
+        box(w.x0 - 0.4, -1.2, zBack, w.x1 + 0.4, -0.5, 9, M.mud, { cast: false });
+        const wm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), w.mat); wm.scale.set(w.x1 - w.x0, w.depth + 0.5, -3.2 - zBack); wm.position.set((w.x0 + w.x1) / 2, (w.depth - 0.5) / 2, (zBack - 3.2) / 2); wm.userData.dress = true; scene.add(wm);
+        for (const e of [w.x0, w.x1]) for (let z = -3.4; z > zBack + 0.5; z -= 0.9 + R() * 0.8) reeds(e + (R() - 0.5) * 1.2, z, 4 + ((R() * 4) | 0));
+      }
+      if (T.kind === "shore") lake();
     }
-    for (const w of waters) {          // the river bed, and the river running on into the distance
-      box(w.x0 - 0.4, -1.2, zBack, w.x1 + 0.4, -0.5, 9, M.mud, { cast: false });
-      const wm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), w.mat); wm.scale.set(w.x1 - w.x0, w.depth + 0.5, -3.2 - zBack); wm.position.set((w.x0 + w.x1) / 2, (w.depth - 0.5) / 2, (zBack - 3.2) / 2); wm.userData.dress = true; scene.add(wm);
-      for (const e of [w.x0, w.x1]) for (let z = -3.4; z > zBack + 0.5; z -= 0.9 + R() * 0.8) reeds(e + (R() - 0.5) * 1.2, z, 4 + ((R() * 4) | 0));
-    }
-    if (T.kind === "shore") lake();
 
     // ---- shared props
     function pot(x, y, z, s = 1) { box(x - 0.3 * s, y, z - 0.3 * s, x + 0.3 * s, y + 0.6 * s, z + 0.3 * s, M.clay); box(x - 0.22 * s, y + 0.6 * s, z - 0.22 * s, x + 0.22 * s, y + 0.72 * s, z + 0.22 * s, M.clay); box(x - 0.15 * s, y + 0.72 * s, z - 0.15 * s, x + 0.15 * s, y + 0.82 * s, z + 0.15 * s, M.clay); }
@@ -270,8 +274,16 @@ const World3D = (() => {
     }
 
     // ---- the themes
-    if (T.kind === "town") town(); else if (T.kind === "temple") templeCourt(); else if (T.kind === "shore") shore();
-    else if (T.kind === "river") river(); else if (T.kind === "desert") desert(); else hills();
+    // a level that travels between places (def.zones: [{ x0, x1, scene }]) gets each stretch dressed in its own theme
+    const zones = def.zones && def.zones.length ? def.zones : [{ scene: def.scene }];
+    for (const zn of zones) {
+      T = theme(zn.scene); X0 = zn.x0 ?? -30; X1 = zn.x1 ?? L + 30; ZL = zones.length > 1 ? (X1 - X0) * L / (L + 60) : L;
+      const nf = folk.length;
+      ground();
+      if (T.kind === "town") town(); else if (T.kind === "temple") templeCourt(); else if (T.kind === "shore") shore();
+      else if (T.kind === "river") river(); else if (T.kind === "desert") desert(); else hills();
+      if (zones.length > 1) folk.splice(nf, folk.length - nf, ...folk.slice(nf).filter((f) => f.x >= X0 && f.x < X1));
+    }
 
     function town() {
       const S = M[T.stone], TR = M[T.terrace] || M.stoneDark;
@@ -310,7 +322,7 @@ const World3D = (() => {
         }
         x += w;
       }
-      tufts(X0, X1, -3.3, -2.0, L * 0.6);
+      tufts(X0, X1, -3.3, -2.0, ZL * 0.6);
       // townsfolk: chatting pairs, carriers, sweepers
       for (let x = 4; x < L - 4; x += 9 + R() * 8) {
         const r = R();
@@ -356,7 +368,7 @@ const World3D = (() => {
         }
         x += w + 0.4;
       }
-      tufts(X0, X1, -2.6, -1.9, L * 0.3, M.reed);
+      tufts(X0, X1, -2.6, -1.9, ZL * 0.3, M.reed);
       for (let x = 6; x < L - 4; x += 12 + R() * 8) if (free(x - 1, x + 1, -2.6, -1.8, 0)) folk.push(R() < 0.5 ? { type: "pair", x, z: -2.2 } : { type: "carry", x, z: -2.0, span: 4, load: "fish" });
     }
     function river() {
@@ -367,7 +379,7 @@ const World3D = (() => {
         if (r < 0.3) tamarisk(x, z, 0.9 + R() * 0.5); else if (r < 0.55) reeds(x, z, 4 + ((R() * 5) | 0)); else if (r < 0.7) rock(x, z, 0.8 + R(), 0.4 + R() * 0.6); else if (r < 0.85) bush(x, 0, z, 0.9 + R() * 0.6);
         claim(x, x + 1.5, z - 0.8, z + 0.8);
       }
-      tufts(X0, X1, -14, -2, L * 1.4);
+      tufts(X0, X1, -14, -2, ZL * 1.4);
       for (let x = 8; x < L - 4; x += 16 + R() * 10) if (free(x - 1, x + 1, -2.8, -1.8, 0)) folk.push({ type: "pair", x, z: -2.4 });
     }
     function desert() {
@@ -380,7 +392,7 @@ const World3D = (() => {
         }
         x += w * 0.6 + R() * 3;
       }
-      for (let i = 0; i < L * 0.25; i++) { const x = X0 + R() * (X1 - X0), z = -2.6 - R() * 11; if (!free(x, x + 0.6, z - 0.3, z + 0.3)) continue;
+      for (let i = 0; i < ZL * 0.25; i++) { const x = X0 + R() * (X1 - X0), z = -2.6 - R() * 11; if (!free(x, x + 0.6, z - 0.3, z + 0.3)) continue;
         if (R() < 0.6) { for (let k = 0; k < 4; k++) box(x + (R() - 0.5) * 0.5, 0, z + (R() - 0.5) * 0.3, x + (R() - 0.5) * 0.5 + 0.05, 0.4 + R() * 0.5, z + 0.05, M.bark, { cast: false }); }
         else box(x, -0.1, z - 0.2, x + 0.35 + R() * 0.4, 0.2 + R() * 0.2, z + 0.2, M.rock); }
     }
@@ -391,11 +403,11 @@ const World3D = (() => {
         if (free(x, x + w, wz - 0.4, wz + 0.4)) { box(x, 0, wz - 0.3, x + w, 0.55 + R() * 0.3, wz + 0.3, M.dry); claim(x, x + w, wz - 0.35, wz + 0.35); }
         x += w + 1 + R() * 3;
       }
-      for (let i = 0; i < L * 0.12 * (T.olives || 0.4); i++) { const x = X0 + R() * (X1 - X0), z = -3.6 - R() * 10.5; if (free(x - 1, x + 1, z - 0.8, z + 0.8)) { olive(x, 0, z, 0.8 + R() * 0.5); claim(x - 1, x + 1, z - 0.8, z + 0.8); } }
-      for (let i = 0; i < L * 0.08; i++) { const x = X0 + R() * (X1 - X0), z = -3 - R() * 11; if (free(x, x + 1.4, z - 0.6, z + 0.6)) { rock(x, z, 0.6 + R() * 0.9, 0.3 + R() * 0.5); claim(x, x + 1.4, z - 0.6, z + 0.6); } }
-      if (T.road) for (let i = 0; i < L * 0.04; i++) { const x = X0 + R() * (X1 - X0), z = -4 - R() * 9; if (free(x - 0.6, x + 0.6, z - 0.6, z + 0.6)) { palm(x, 0, z, 3.2 + R() * 1.5, (R() - 0.5)); claim(x - 1, x + 1, z - 1, z + 1); } }
+      for (let i = 0; i < ZL * 0.12 * (T.olives || 0.4); i++) { const x = X0 + R() * (X1 - X0), z = -3.6 - R() * 10.5; if (free(x - 1, x + 1, z - 0.8, z + 0.8)) { olive(x, 0, z, 0.8 + R() * 0.5); claim(x - 1, x + 1, z - 0.8, z + 0.8); } }
+      for (let i = 0; i < ZL * 0.08; i++) { const x = X0 + R() * (X1 - X0), z = -3 - R() * 11; if (free(x, x + 1.4, z - 0.6, z + 0.6)) { rock(x, z, 0.6 + R() * 0.9, 0.3 + R() * 0.5); claim(x, x + 1.4, z - 0.6, z + 0.6); } }
+      if (T.road) for (let i = 0; i < ZL * 0.04; i++) { const x = X0 + R() * (X1 - X0), z = -4 - R() * 9; if (free(x - 0.6, x + 0.6, z - 0.6, z + 0.6)) { palm(x, 0, z, 3.2 + R() * 1.5, (R() - 0.5)); claim(x - 1, x + 1, z - 1, z + 1); } }
       for (let x = X0 + R() * 30; x < X1; x += 40 + R() * 30) { const z = -10.5; if (free(x, x + 4, z - 1.6, z + 1.2)) { house(x, x + 3.6, 0, z - 1.4, z + 1.0, 2.2 + R() * 0.6, M.limeSm, { door: x + 1.2, lamp: true }); claim(x, x + 4, z - 1.6, z + 1.2); } }
-      tufts(X0, X1, -14, -2, L * 1.6); tufts(X0, X1, 2.3, 6, L * 0.5);
+      tufts(X0, X1, -14, -2, ZL * 1.6); tufts(X0, X1, 2.3, 6, ZL * 0.5);
       if (!T.pen) for (let x = 10; x < L - 6; x += 22 + R() * 14) if (free(x - 2, x + 2, -3.6, -2, 0)) folk.push({ type: "shepherd", x, z: -2.9 });
     }
 

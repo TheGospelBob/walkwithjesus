@@ -1050,6 +1050,7 @@ const Prologue = (() => {
       n: "p4", label: "Prologue", title: "No Room", place: "THE ROAD SOUTH", sub: "From Galilee into Judaea", scene: "road",
       light: DUSK,
       length: 150, endX: STABLE + 2.7, startX: 4, guide: false,
+      zones: [{ x1: TOWN, scene: "road" }, { x0: TOWN, scene: "bethlehem" }],
       hero: { name: "Joseph", look: LOOK.joseph },
       chapter: { book: "Luke", ch: 2, pages: [[1, 3], [4, 5], [6, 7]] },
       pagesHint: "Find the 3 pages of Luke 2 on the way to Bethlehem.",
@@ -1302,6 +1303,7 @@ const Prologue = (() => {
       n: "p5", label: "Prologue", title: "Good Tidings", place: "THE FIELDS OF BETHLEHEM", sub: "Shepherds keeping watch by night", scene: "night",
       light: NIGHT,
       length: 146, endX: STABLE - 4.6, startX: 9, camMin: 6, guide: false,
+      zones: [{ x1: ROAD, scene: "night" }, { x0: ROAD, x1: TOWN, scene: "roadNight" }, { x0: TOWN, scene: "bethlehem" }],
       hero: { name: "Young shepherd", look: LOOK5.shep, fx: { run: 1.05 } },
       chapter: { book: "Luke", ch: 2, pages: [[8, 12], [13, 14], [15, 20]] },
       pagesHint: "Find the 3 pages of Luke 2 between the fields and Bethlehem.",
@@ -1793,6 +1795,7 @@ const Prologue = (() => {
       n: "p7", label: "Prologue", title: "Exceeding Great Joy", place: "JERUSALEM", sub: "Wise men from the east", scene: "jerusalem",
       light: DUSK,
       length: 142, endX: HOUSE + 6, startX: 4, guide: false,
+      zones: [{ x1: NIGHT_AT + 1, scene: "jerusalem" }, { x0: NIGHT_AT + 1, x1: TOWN, scene: "roadNight" }, { x0: TOWN, scene: "bethlehem" }],
       hero: { name: "Young magus", look: LOOK7.young },
       startFollowers: ["Elder magus", "Magus"],
       chapter: { book: "Matthew", ch: 2, pages: [[1, 2], [3, 8], [9, 12]] },
@@ -1897,11 +1900,11 @@ const Prologue = (() => {
     function nightfall(s) {
       s.lock(true); fade("#05070f", true, 1500);
       setTimeout(() => {
-        backdrop("roadNight"); relight(scene, NIGHT); s.teleport(NIGHT_AT + 5);
-        cam.x = NIGHT_AT + 0.8;
-        ["Elder magus", "Magus"].forEach((nm, i) => { const n = s.npc(nm); if (n) n.c.group.position.set(NIGHT_AT + 3.6 - i * 1.3, 0, -0.6); });
+        backdrop("roadNight"); relight(scene, NIGHT); s.teleport(NIGHT_AT + 13);
+        cam.x = NIGHT_AT + 8.8;
+        ["Elder magus", "Magus"].forEach((nm, i) => { const n = s.npc(nm); if (n) n.c.group.position.set(NIGHT_AT + 11.6 - i * 1.3, 0, -0.6); });
         document.getElementById("st-loc-a").textContent = "THE ROAD TO BETHLEHEM"; document.getElementById("st-loc-b").textContent = "By night";
-        sx = NIGHT_AT + 11; star.position.set(sx, 7.2, -3); star.visible = true; s._swapped = false;
+        sx = NIGHT_AT + 19; star.position.set(sx, 7.2, -3); star.visible = true; s._swapped = false;
         setTimeout(() => {
           fade("#05070f", false, 1800);
           s.say([{ ref: "Matthew 2:9" }, { ref: "Matthew 2:10" }, { who: "Elder magus", text: "There! The star we saw in the east. Follow it, and don't fall behind!" }], () => {

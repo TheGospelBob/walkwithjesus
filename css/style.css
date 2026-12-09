@@ -305,3 +305,19 @@ body.nav-pad #stage .cyc-val:focus { outline: 3px solid #fff3cc; }
 .jm-here-core { fill: #fff6d8 !important; stroke: #b07a20; stroke-width: 1.2; }
 @keyframes herePulse { 50% { transform: scale(1.6); opacity: 0.15; } }
 .jm-label { position: absolute; top: 46px; transform: translateX(-50%); font: 700 11px Nunito, sans-serif; letter-spacing: 0.6px; color: #fff1cc; white-space: nowrap; text-transform: uppercase; }
+
+/* Controller glyphs (Xbox colors first; PlayStation and Switch labels by position) */
+.pad-hint { position: absolute; right: 20px; bottom: 14px; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: 20px; background: rgba(20, 15, 22, .78); font: 700 14px Nunito, sans-serif; color: var(--cream); pointer-events: none; }
+.pad-hint[hidden], #story-screen:not([hidden]) ~ .pad-hint, #title-screen:not([hidden]) ~ .pad-hint { display: none; }
+.pad-hint .gl:last-of-type { margin-left: 8px; }
+.gl { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; font: 800 13px Nunito, sans-serif; color: #fff; background: #555; }
+body[data-dev="xbox"] .gl-a { background: #3f9a3a; } body[data-dev="xbox"] .gl-b { background: #c8382e; }
+body[data-dev="ps"] .gl-a { background: #5a7ad8; } body[data-dev="ps"] .gl-b { background: #d8506a; }
+body[data-dev="xbox"] .p3-prompt .key { background: #2f6fd1; color: #fff; }
+body[data-dev="ps"] .p3-prompt .key { background: #d07ab8; color: #fff; }
+body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
+.options-panel { top: 22px; padding: 18px 28px 16px; gap: 12px; }
+.options-panel .row { min-height: 43px; }
+.options-panel .tr-list { gap: 6px; }
+.pad-hint { bottom: 6px; padding: 4px 10px; font-size: 13px; }

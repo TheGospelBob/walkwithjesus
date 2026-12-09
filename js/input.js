@@ -41,18 +41,78 @@ const Input = (() => {
   const prev = {};
   let padHeld = { left: false, right: false, up: false, down: false, jump: false, act: false };
   let repeatAt = 0;
+  // Tuned for an Xbox controller (the browser's "standard" layout). Other pads that use the
+  // standard layout (PlayStation, Switch Pro, 8BitDo...) work the same way by button position.
+  //   A (bottom) jump / select   B (right) back, also talks in a level   X (left) talk   Y (top) talk
+  //   LB / RB page through long text   Start or View pause   D-pad, left stick or right stick move
+  const DEAD = 0.28;                       // stick deadzone (radial), so a resting stick never drifts
+  let padType = "xbox", activePad = null;
+  function kind(id) {
+    id = (id || "").toLowerCase();
+    if (/054c|playstation|dualshock|dualsense|ps[345]/.test(id)) return "ps";
+    if (/057e|nintendo|switch|joy-con|pro controller/.test(id)) return "switch";
+    return "xbox";                          // Xbox, XInput and unknown pads get Xbox labels
+  }
+  function stick(x, y) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return [0, 0];
+    const k = (Math.min(1, m) - DEAD) / (1 - DEAD) / m;
+    return [x * k, y * k];
+  }
   function readPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp || !gp.connected) continue;
-      const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
-      const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+      const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+      const [lx, ly] = stick(gp.axes[0] || 0, gp.axes[1] || 0);
+      const [rx, ry] = stick(gp.axes[2] || 0, gp.axes[3] || 0);
+      const x = Math.abs(lx) > Math.abs(rx) ? lx : rx, y = Math.abs(ly) > Math.abs(ry) ? ly : ry;
+      // some pads report the d-pad as a hat axis (axes[9]) instead of buttons 12-15
+      const hat = gp.mapping !== "standard" && gp.axes.length > 9 ? gp.axes[9] : 2;
+      const hatDir = hat > 1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
+      if (activePad !== gp.id) { activePad = gp.id; padType = kind(gp.id); }
+      pad = gp;
       return {
-        left: b(14) || ax < -0.4, right: b(15) || ax > 0.4, up: b(12) || ay < -0.5, down: b(13) || ay > 0.5,
-        jump: b(0), act: b(1) || b(2) || b(3), pause: b(9) || b(8),
+        left: b(14) || !!hatDir.left || x < -0.35, right: b(15) || !!hatDir.right || x > 0.35,
+        up: b(12) || !!hatDir.up || y < -0.45, down: b(13) || !!hatDir.down || y > 0.45,
+        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), pause: b(9) || b(8), lb: b(4) || b(6), rb: b(5) || b(7),
       };
     }
     return null;
+  }
+  let pad = null;
+  // Rumble, where the browser supports it (Chrome and Edge do for Xbox pads).
+  const RUMBLE = {
+    tap: [60, 0.0, 0.35], land: [70, 0.25, 0.2], page: [120, 0.15, 0.6], select: [40, 0, 0.25],
+    big: [380, 0.8, 0.5], heal: [520, 0.35, 0.7], call: [200, 0.3, 0.5], deny: [90, 0.4, 0.1],
+  };
+  function rumble(name) {
+    const r = RUMBLE[name] || RUMBLE.tap;
+    if (device !== "pad" || !pad || (typeof Settings !== "undefined" && Settings.get("rumble") === "off")) return;
+    try {
+      const v = pad.vibrationActuator;
+      if (v && v.playEffect) v.playEffect("dual-rumble", { duration: r[0], strongMagnitude: r[1], weakMagnitude: r[2] }).catch(() => {});
+    } catch (e) { /* not supported */ }
+  }
+  // Button names to show the player, for the last thing they used.
+  const LABELS = {
+    xbox: { jump: "A", act: "X", back: "B", select: "A", pause: "Start", lb: "LB", rb: "RB", move: "Left stick or D-pad" },
+    ps: { jump: "✕", act: "□", back: "○", select: "✕", pause: "Options", lb: "L1", rb: "R1", move: "Left stick or D-pad" },
+    switch: { jump: "B", act: "Y", back: "A", select: "B", pause: "+", lb: "L", rb: "R", move: "Left stick or D-pad" },
+    kbd: { jump: "Space", act: "E", back: "Esc", select: "Enter", pause: "Esc", lb: "PgUp", rb: "PgDn", move: "Arrow keys" },
+  };
+  const labels = () => LABELS[device === "pad" ? padType : "kbd"];
+  function refreshHints() {
+    const L = labels(), pad = device === "pad";
+    document.body.dataset.dev = pad ? padType : "kbd";
+    const help = pad
+      ? `${L.move}: move · ${L.jump}: jump (hold for higher) · ${L.act}: talk · ${L.pause}: pause`
+      : "Arrow keys or A/D: move · Space: jump (hold for higher) · E: talk · Esc: pause";
+    document.querySelectorAll(".lv-help").forEach((el) => (el.textContent = help));
+    document.querySelectorAll("[data-glyph]").forEach((el) => (el.textContent = L[el.dataset.glyph] || ""));
+    const ph = document.getElementById("pad-hint");
+    if (ph) ph.hidden = !pad;
+    document.dispatchEvent(new CustomEvent("inputdevice", { detail: { device, pad: padType } }));
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
@@ -167,14 +227,21 @@ const Input = (() => {
       else if (titleMenu) key("Enter");
       else moveFocus("down");
     }
-    if (edge.act || edge.pause) {
+    if (edge.back || edge.pause) {          // B goes back; X and Y do nothing in menus
       if (titleMenu && edge.pause) key("Enter");
       else key("Escape");
     }
+    if (edge.lb || edge.rb) page(edge.rb ? 1 : -1);
+  }
+  // LB / RB (and PgUp / PgDn) page through a long text like the chapter page.
+  function page(dir) {
+    const sc = scopeEl() && scopeEl().querySelector("[data-scroll]");
+    if (sc) sc.scrollTop += dir * (sc.clientHeight - 40);
   }
   // Keyboard arrows get the same navigation in menus (not in the title list or text boxes).
   document.addEventListener("keydown", (e) => {
     if (!e.isTrusted || gameMode() && !overlayOpen()) return;
+    if (e.key === "PageDown" || e.key === "PageUp") { page(e.key === "PageDown" ? 1 : -1); e.preventDefault(); return; }
     const d = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key];
     if (!d || !document.getElementById("title-screen").hidden) return;
     const el = document.activeElement;
@@ -184,9 +251,12 @@ const Input = (() => {
     navigate(d);
   }, true);
   // Show a strong focus ring while a controller or the keyboard is in use.
+  let lastDev = "";
   function setDevice(dv) {
-    device = dv;
-    document.body && document.body.classList.toggle("nav-pad", dv !== "mouse");
+    device = dv === "mouse" ? (device === "pad" ? "kbd" : device) : dv;
+    document.body.classList.toggle("nav-pad", dv !== "mouse");
+    const tag = device + padType;
+    if (tag !== lastDev) { lastDev = tag; refreshHints(); }
   }
   window.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) setDevice("mouse"); });
   function poll(now) {
@@ -216,7 +286,10 @@ const Input = (() => {
     pressed: (n) => { const had = queue.has(n); queue.delete(n); return had; },
     clear: () => { queue.clear(); Object.keys(held).forEach((k) => (held[k] = false)); },
     device: () => device,
-    glyph: (n) => (device === "pad" ? { act: "B", jump: "A" }[n] : { act: "E", jump: "Space" }[n]),
+    glyph: (n) => labels()[n] || "",          // "A", "X", "Space", "E"... for the last device used
+    padType: () => padType,                     // "xbox", "ps" or "switch"
+    rumble,
+    refreshHints,
     setGameMode: (fn) => (gameMode = fn),
   };
 })();

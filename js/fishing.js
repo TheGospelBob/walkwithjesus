@@ -70,9 +70,9 @@ const Fishing = (() => {
         if (pressed()) {
           const load = net.caught ? net.caught.length : 0;
           const step = phase === "deep" ? Math.max(5, 24 - load * 0.25) : 34;
-          net.y -= step; if (typeof Sound !== "undefined") Sound.sfx("move");
+          net.y -= step; if (typeof Sound !== "undefined") Sound.sfx("haul");
           if (phase === "deep" && load > 15) {
-            tear += 0.13; shake = 6;
+            tear += 0.13; shake = 6; if (typeof Sound !== "undefined") Sound.sfx("rip");
             if (tear >= 1) { state = "torn"; msg = ""; say([{ ref: "Luke 5:6" }, { who: "Simon", text: "It's tearing! Wave to James and John!" }], () => { state = "signal"; tell(`Press ${key()} to wave James and John's boat over!`); }); }
           }
           if (phase === "deep") net.y = Math.max(net.y, SURF + 40);
@@ -89,7 +89,7 @@ const Fishing = (() => {
       } else if (state === "partner") {
         partner.x += (690 - partner.x) * Math.min(1, dt * 1.6);
         if (Math.abs(partner.x - 690) < 4) {
-          state = "fill";
+          state = "fill"; if (typeof Sound !== "undefined") Sound.sfx("catch");
           say([{ ref: "Luke 5:7" }], () => { state = "fill2"; end = t; });
         }
       } else if (state === "fill2") {
@@ -123,7 +123,7 @@ const Fishing = (() => {
     }
     let shake = 0;
     const ease = (k) => 1 - (1 - k) * (1 - k);
-    function splash(x) { for (let i = 0; i < 18; i++) drops.push({ x, y: SURF, vx: (Math.random() - 0.5) * 160, vy: -80 - Math.random() * 140, life: 0.8 }); if (typeof Sound !== "undefined") Sound.sfx("move"); }
+    function splash(x) { for (let i = 0; i < 18; i++) drops.push({ x, y: SURF, vx: (Math.random() - 0.5) * 160, vy: -80 - Math.random() * 140, life: 0.8 }); if (typeof Sound !== "undefined") Sound.sfx("splash"); }
     const drops = [];
 
     function landNet() {

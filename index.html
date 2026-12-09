@@ -37,7 +37,7 @@
       </aside>
 
       <div class="panel hint">
-        <div class="hint-key">Press Enter</div>
+        <div class="hint-key">Press <span data-glyph="select">Enter</span></div>
         <div class="hint-sub" id="hint-sound">Click for sound</div>
         <div class="hint-sub">v0.2 · <span id="hint-abbr">KJV</span></div>
       </div>
@@ -77,6 +77,13 @@
             <div class="row">
               <span class="label" id="refs-label">Verse references</span>
               <div class="ctrl pills" role="radiogroup" aria-labelledby="refs-label" data-setting="verseRefs">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="label" id="rumble-label">Controller vibration</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="rumble-label" data-setting="rumble">
                 <button type="button" class="pill" data-value="on">On</button>
                 <button type="button" class="pill" data-value="off">Off</button>
               </div>
@@ -263,6 +270,7 @@
       </div>
     </section>
 
+    <div id="pad-hint" class="pad-hint" hidden><span class="gl gl-a" data-glyph="select">A</span> Select <span class="gl gl-b" data-glyph="back">B</span> Back</div>
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 

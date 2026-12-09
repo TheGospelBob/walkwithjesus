@@ -18,6 +18,12 @@
   fit();
   TitleScene.start();
 
+  // ---- Controller rumble on key moments, keyed off the game's sound effects
+  const RUMBLE_FOR = { chime: "page", heal: "heal", call: "call", rumble: "big", rip: "big", catch: "big", haul: "tap",
+    splash: "land", unlock: "select", denied: "deny", door: "tap", lamp: "tap", select: "select", flop: "tap" };
+  const sfx = Sound.sfx;
+  Sound.sfx = (name, ...rest) => { const r = sfx.call(Sound, name, ...rest); if (RUMBLE_FOR[name]) Input.rumble(RUMBLE_FOR[name]); return r; };
+
   // ---- Toast
   let toastTimer;
   function toast(msg) {

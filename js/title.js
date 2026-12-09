@@ -71,6 +71,7 @@
     if (a === "options") openOptions();
     else if (a === "start") newGame();
     else if (a === "proto") startProto();
+    else if (a === "village") startVillage();
     else if (a === "continue") {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
       if (!done.length && Prologue.nextIndex() >= 0) startPrologue(Prologue.nextIndex());
@@ -90,7 +91,7 @@
   // ---- Level 1
   const levelScreen = $("#level-screen");
   const LEVELS = StoryLevels;
-  const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Prologue.chapters.some((L) => L.isRunning()) || Proto3D.isRunning();
+  const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Prologue.chapters.some((L) => L.isRunning()) || Proto3D.isRunning() || (typeof VG !== "undefined" && VG.isRunning());
   Input.setGameMode(anyRunning);
   const protoScreen = $("#proto-screen");
   function startProto() {
@@ -105,6 +106,21 @@
       console.error(err);
       protoScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
       toast("The 3D test needs WebGL, which this browser didn't allow.");
+    }
+  }
+  // ---- The explorable village (new look, 2026-12-09): Mary's morning and Joseph's evening in Nazareth
+  function startVillage() {
+    Sound.unlock();
+    title.hidden = true; $("#scene").hidden = true;
+    try {
+      Nazareth.open(() => {
+        title.hidden = false; $("#scene").hidden = false;
+        refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+      });
+    } catch (err) {
+      console.error(err);
+      title.hidden = false; $("#scene").hidden = false;
+      toast("The village needs WebGL, which this browser didn't allow.");
     }
   }
   // ---- Character creator: a new game starts by making your own follower

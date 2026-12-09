@@ -17,9 +17,10 @@ const Input = (() => {
     ArrowRight: ["right"], d: ["right"], D: ["right"],
     ArrowDown: ["down"], s: ["down"], S: ["down"],
     ArrowUp: ["up", "jump"], w: ["up", "jump"], W: ["up", "jump"],
-    " ": ["jump"], z: ["jump"], Z: ["jump"], k: ["jump"], K: ["jump"],
+    " ": ["jump", "hop"], z: ["jump", "hop"], Z: ["jump", "hop"], k: ["jump", "hop"], K: ["jump", "hop"],
     e: ["act"], E: ["act"], Enter: ["act"], x: ["act"], X: ["act"], j: ["act"], J: ["act"],
     Escape: ["pause"], p: ["pause"], P: ["pause"],
+    m: ["map"], M: ["map"], Tab: ["map"],
   };
   function onKey(e) {
     if (e.isTrusted) setDevice("kbd");
@@ -76,6 +77,7 @@ const Input = (() => {
       const hatDir = hat > 1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
       if (activePad !== gp.id) { activePad = gp.id; padType = kind(gp.id); }
       pad = gp;
+      analog.x = lx; analog.y = ly; analog.t = performance.now();
       // Stick directions switch on at about half tilt and only off again near the centre
       // (hysteresis), so a stick held near the edge can't flicker and fire a burst of menu moves.
       // (x and y are already past the deadzone and rescaled to 0..1.)
@@ -85,12 +87,13 @@ const Input = (() => {
       return {
         left: b(14) || !!hatDir.left || sd.left, right: b(15) || !!hatDir.right || sd.right,
         up: b(12) || !!hatDir.up || sd.up, down: b(13) || !!hatDir.down || sd.down,
-        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), pause: b(9) || b(8), lb: b(4) || b(6), rb: b(5) || b(7),
+        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), pause: b(9) || (b(8) && !mapButton), map: b(8) && mapButton, lb: b(4) || b(6), rb: b(5) || b(7),
       };
     }
     return null;
   }
-  let pad = null;
+  let pad = null, mapButton = false;
+  const analog = { x: 0, y: 0, t: 0 };
   const rest = {}, stickDir = { left: false, right: false, up: false, down: false };
   // Rumble, where the browser supports it (Chrome and Edge do for Xbox pads).
   const RUMBLE = {
@@ -127,15 +130,15 @@ const Input = (() => {
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
+    return vis("vg-pause") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
-  const SCOPES = "#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
+  const SCOPES = "#vg-chooser:not([hidden]), #vg-end:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
   function scopeEl() {
-    const c = document.querySelector("#st-confirm:not([hidden])");
+    const c = document.querySelector("#st-confirm:not([hidden]), #vg-confirm:not([hidden])");
     if (c) return c;
     const o = document.querySelector("#options-screen:not([hidden]) .options-panel");
     if (o) return o;
@@ -289,6 +292,8 @@ const Input = (() => {
       }
       if (s.up && edge.up) queue.add("jump");
       if (edge.pause) queue.add("pause");
+      if (edge.map) queue.add("map");
+      if (edge.jump) queue.add("hop");          // the jump button itself (not d-pad up), for the village
     } else {
       menuInput(s, edge, now);
     }
@@ -306,5 +311,13 @@ const Input = (() => {
     rumble,
     refreshHints,
     setGameMode: (fn) => (gameMode = fn),
+    // Free movement for the village: the analog stick when a pad is in use, else the arrow keys.
+    axis: () => {
+      if (device === "pad" && pad && Math.hypot(analog.x, analog.y) > 0.01) return { x: analog.x, y: analog.y };
+      let x = (held.right ? 1 : 0) - (held.left ? 1 : 0), y = (held.down ? 1 : 0) - (held.up ? 1 : 0);
+      const m = Math.hypot(x, y); return m > 1 ? { x: x / m, y: y / m } : { x, y };
+    },
+    // While the village runs, View/Back opens the map instead of pausing.
+    setMapButton: (on) => { mapButton = !!on; },
   };
 })();

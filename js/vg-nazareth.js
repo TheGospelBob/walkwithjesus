@@ -1,0 +1,682 @@
+// Nazareth chapters for the village engine.
+//   Mary's morning (Luke 1:26-38): fetch water at the well with the real sloshing jar, explore,
+//     find pages and notes, carry the water home, then the angel Gabriel comes in unto her.
+//   Joseph's evening (Matthew 1:18-25): walk home across the village at dusk, go inside, lie
+//     down, the angel of the Lord appears in a dream; in the morning go to Mary's house.
+// Every villager line is invented (flagged for Bobby). Scripture lines come from Bible.verse().
+//
+//   Nazareth.open(exitCb)    the chooser (from the title menu)
+const Nazareth = (() => {
+  const C = Blocky.CAST, P = Prologue, LOOK = P.LOOK;
+  let A = null;                 // the engine api while a chapter runs
+  const rnd = VG.rnd;
+  const ROBES = ["#9a6a4a", "#7a5a8a", "#5e7a4e", "#b46a5a", "#4f7a8e", "#8a7a5a", "#a85a4a", "#6a5a7e", "#c9b48a", "#7a8a5a"];
+  const vlook = (base, i, extra = {}) => ({ ...C[base], robe: ROBES[i % ROBES.length], ...extra });
+  const KID = { beard: null, headcloth: null };
+
+  // ------------------------------------------------------------ meshes
+  function glowSprite(size, color = "255,236,180", op = 0.8) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,.4)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: new THREE.Color(`rgb(${color})`), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op }));
+    s.scale.set(size, size, 1); return s;
+  }
+  function animal(kind) {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const box = (grp, x0, y0, z0, x1, y1, z1, col) => Blocky.box(grp, x0, y0, z0, x1, y1, z1, col);
+    if (kind === "sheep" || kind === "lamb") {
+      const W = "#f4efe4";
+      box(body, -2.4, 2.6, -3.6, 2.4, 6.4, 3.4, W); box(body, -2.0, 6.4, -3.0, 2.0, 7.0, 2.8, "#fbf8f0");
+      for (const [x, z] of [[-1.5, -2.4], [1.5, -2.4], [-1.5, 2.2], [1.5, 2.2]]) box(body, x - 0.5, 0, z - 0.5, x + 0.5, 2.8, z + 0.5, "#2a2624");
+      const head = new THREE.Group(); head.position.set(0, 0.55, 0.36); body.add(head);
+      box(head, -1.2, -1.0, 0, 1.2, 1.4, 2.2, "#2a2624"); box(head, -1.8, 0.4, 0.4, -1.1, 0.9, 1.2, "#2a2624"); box(head, 1.1, 0.4, 0.4, 1.8, 0.9, 1.2, "#2a2624");
+      box(head, -1.3, 0.9, -0.2, 1.3, 1.9, 1.4, W); box(head, -0.8, 0.2, 2.2, -0.4, 0.6, 2.3, "#ffffff"); box(head, 0.4, 0.2, 2.2, 0.8, 0.6, 2.3, "#ffffff");
+      g.userData.head = head; if (kind === "lamb") g.scale.setScalar(0.65);
+    } else if (kind === "goat") {
+      const Cc = "#d8cfc0", Dk = "#5a4a3e";
+      box(body, -1.8, 3, -3.6, 1.8, 6.6, 3.4, Cc);
+      for (const [x, z] of [[-1.1, -2.6], [1.1, -2.6], [-1.1, 2.2], [1.1, 2.2]]) box(body, x - 0.5, 0, z - 0.5, x + 0.5, 3.2, z + 0.5, Dk);
+      const head = new THREE.Group(); head.position.set(0, 0.62, 0.34); body.add(head);
+      box(head, -1.2, -1.2, 0, 1.2, 1.5, 3.0, Cc); box(head, -1.0, 1.4, 0.3, -0.4, 3.0, 0.9, Dk); box(head, 0.4, 1.4, 0.3, 1.0, 3.0, 0.9, Dk);
+      box(head, -0.4, -2.4, 2.0, 0.4, -1.2, 2.8, "#c8c0b0"); box(head, -1.25, 0.2, 2.0, -1.2, 0.8, 2.6, "#141414"); box(head, 1.2, 0.2, 2.0, 1.25, 0.8, 2.6, "#141414");
+      g.userData.head = head;
+    } else if (kind === "chicken") {
+      box(body, -0.9, 1.2, -1.2, 0.9, 2.6, 1.2, "#f2ead8"); box(body, -0.5, 2.4, 0.5, 0.5, 3.4, 1.4, "#f2ead8"); box(body, -0.15, 3.3, 0.7, 0.15, 3.8, 1.3, "#c83a2a");
+      box(body, -0.2, 2.8, 1.4, 0.2, 3.0, 1.8, "#e8a830"); box(body, -0.7, 1.6, -1.8, 0.7, 2.8, -1.1, "#e0d4bc");
+      box(body, -0.5, 0, -0.1, -0.3, 1.2, 0.1, "#e8a830"); box(body, 0.3, 0, -0.1, 0.5, 1.2, 0.1, "#e8a830");
+    } else if (kind === "donkey") {
+      const Gc = "#8a7a6c";
+      box(body, -2.2, 5, -5, 2.2, 9, 4.4, Gc); for (const [x, z] of [[-1.4, -3.8], [1.4, -3.8], [-1.4, 3.2], [1.4, 3.2]]) box(body, x - 0.6, 0, z - 0.6, x + 0.6, 5.2, z + 0.6, "#6a5a4e");
+      box(body, -1.2, 7.5, 3.6, 1.2, 12, 6.0, Gc); box(body, -1.3, 10.5, 5.6, 1.3, 12.6, 9.4, Gc); box(body, -1.1, 10.4, 8.6, 1.1, 11.6, 9.6, "#d8d0c4");
+      box(body, -1.0, 12.4, 5.8, -0.4, 15, 6.6, Gc); box(body, 0.4, 12.4, 5.8, 1.0, 15, 6.6, Gc); box(body, -0.3, 9, -5.6, 0.3, 9.4, -4.8, "#4a3e34");
+    }
+    g.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    return g;
+  }
+  // a clay water jar for the head (Blocky tenths inside a group in world units)
+  function headJar() {
+    const g = new THREE.Group(), B = Blocky.box;
+    B(g, -1.9, 0, -1.9, 1.9, 3.4, 1.9, "#b8704a"); B(g, -1.1, 3.4, -1.1, 1.1, 4.4, 1.1, "#a8603a");
+    B(g, -2.0, 1.5, -2.0, 2.0, 2.0, 2.0, "#8a4a2a"); B(g, -1.35, 4.2, -1.35, 1.35, 4.6, 1.35, "#c88058");
+    g.userData.water = B(g, -0.95, 4.4, -0.95, 0.95, 4.5, 0.95, "#8ec4e6", false);
+    g.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    return g;
+  }
+  function headBasket(goods = "#8aa84a") {
+    const g = new THREE.Group(), B = Blocky.box;
+    B(g, -2.8, 0, -2.4, 2.8, 1.6, 2.4, "#c89a58"); B(g, -2.4, 1.6, -2.0, 2.4, 2.2, 2.0, goods);
+    g.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    return g;
+  }
+  function pageMesh() {
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.34), new THREE.MeshStandardMaterial({ color: "#f6ecd2", emissive: "#6a5a30", emissiveIntensity: 0.35 }));
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.36), new THREE.MeshStandardMaterial({ color: "#b8343a" })); r.position.x = 0.12;
+    const lines = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.02), new THREE.MeshBasicMaterial({ color: "#8a7a5a" }));
+    for (let i = 0; i < 4; i++) { const l = lines.clone(); l.position.set(-0.04, 0, -0.1 + i * 0.065); p.add(l); }
+    p.add(r); p.rotation.x = -0.6; g.add(p); p.castShadow = true;
+    g.add(glowSprite(1.4, "255,226,150", 0.65));
+    g.userData.p = p;
+    return g;
+  }
+
+  // ------------------------------------------------------------ the water jar's sloshing (copied from the prologue's makeSlosh)
+  function makeSlosh() {
+    const N = 24, h = new Float32Array(N), v = new Float32Array(N), dx = 1 / N;
+    const NECK0 = 0.36, NECK1 = 0.64, SHOULDER = 1.0, MOUTH = 1.2, FULL = 0.8;
+    const xs = Array.from({ length: N }, (_, i) => (i + 0.5) / N), neck = xs.map((x) => x > NECK0 && x < NECK1);
+    const K = { c: 4.2, damp: 2.8, kx: 0.1, land: 0.2, land0: 10, amp: 0.01 };
+    const S = { N, h, v, xs, level: FULL, FULL, K, onSpill: null };
+    const zm = (f) => { let m = 0; for (let i = 0; i < N; i++) m += f[i]; m /= N; for (let i = 0; i < N; i++) f[i] -= m; };
+    S.reset = (lv = FULL) => { h.fill(0); v.fill(0); S.level = lv; };
+    S.pct = () => Math.max(0, Math.min(100, Math.round(S.level / FULL * 100)));
+    S.kick = (shape) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = shape(xs[i], i); zm(t); for (let i = 0; i < N; i++) v[i] += t[i]; };
+    S.land = (u) => {
+      const e = Math.max(0, u - K.land0) * K.land; if (e <= 0) return; const r = Math.random() - 0.5;
+      S.kick((x) => e * (Math.cos((x - 0.5) * Math.PI * 2) + r * 0.6 * Math.sin((x - 0.5) * Math.PI)));
+      for (let i = 0; i < N; i++) v[i] += h[i] * Math.min(3, u * K.amp * 6);
+    };
+    S.slope = () => (h[N - 2] + h[N - 1] - h[0] - h[1]) / 2;
+    S.step = (dt, ax, ay) => {
+      if (S.level <= 0) return 0;
+      let spilled = 0; const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n;
+      const ge = Math.max(0.15, (58.8 + ay) / 58.8), c2 = K.c * K.c * ge * Math.min(1, 0.4 + S.level);
+      for (let s = 0; s < n; s++) {
+        for (let i = 0; i < N; i++) { const l = h[i > 0 ? i - 1 : 0], r = h[i < N - 1 ? i + 1 : N - 1]; v[i] += (c2 * (l + r - 2 * h[i]) / (dx * dx) * 0.0016 - K.damp * v[i] - ax * K.kx * (xs[i] - 0.5)) * d; }
+        for (let i = 0; i < N; i++) h[i] += v[i] * d;
+        for (let i = 0; i < N; i++) {
+          const y = S.level + h[i];
+          if (!neck[i] && y > SHOULDER) { const e = y - SHOULDER, j = xs[i] < 0.5 ? Math.ceil(NECK0 * N) : Math.floor(NECK1 * N) - 1; h[i] -= e; h[j] += e; v[j] += Math.max(0, v[i]) * 0.5; v[i] = Math.min(0, v[i]) * -0.3; }
+          else if (neck[i] && y > MOUTH) { const e = y - MOUTH; h[i] -= e; S.level -= e * dx; spilled += e * dx; if (S.onSpill) S.onSpill(e * dx, xs[i], v[i]); v[i] *= 0.5; }
+        }
+      }
+      zm(h); if (S.level < 0) S.level = 0;
+      return spilled;
+    };
+    return S;
+  }
+  // the cut-away jar above Mary's head
+  const JX0 = 18, JX1 = 98, JY0 = 128, JYS = 52, NX0 = 18 + 80 * 0.36, NX1 = 18 + 80 * 0.64, JYM = 22;
+  const jy = (y) => JY0 - y * (JY0 - JYS);
+  function jarPath(g, grow = 0) {
+    g.beginPath(); g.moveTo(NX0 - grow, JYM - grow); g.lineTo(NX0 - grow, JYS - 6); g.quadraticCurveTo(JX0 - grow, JYS - 2, JX0 - grow, JYS + 22);
+    g.lineTo(JX0 + 4 - grow, JY0 - 10); g.quadraticCurveTo(JX0 + 8, JY0 + grow, 58, JY0 + grow); g.quadraticCurveTo(JX1 - 8, JY0 + grow, JX1 - 4 + grow, JY0 - 10);
+    g.lineTo(JX1 + grow, JYS + 22); g.quadraticCurveTo(JX1 + grow, JYS - 2, NX1 + grow, JYS - 6); g.lineTo(NX1 + grow, JYM - grow); g.closePath();
+  }
+  function drawJar(cv, slosh, pouring, drops, dt) {
+    const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    jarPath(g, 5); g.fillStyle = "#9a5a34"; g.fill(); g.fillStyle = "#c27a4c"; g.fillRect(NX0 - 9, JYM - 9, NX1 - NX0 + 18, 8);
+    jarPath(g, 0); g.fillStyle = "#2c1a14"; g.fill();
+    g.save(); jarPath(g, 0); g.clip();
+    if (slosh.level > 0.002 || pouring > 0) {
+      const N = slosh.N, pts = []; for (let i = 0; i < N; i++) pts.push([JX0 + slosh.xs[i] * (JX1 - JX0), jy(slosh.level + slosh.h[i])]);
+      const grd = g.createLinearGradient(0, JYS - 20, 0, JY0); grd.addColorStop(0, "#9fd4f2"); grd.addColorStop(1, "#3c7fb0");
+      g.beginPath(); g.moveTo(0, H); g.lineTo(0, pts[0][1]); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(W, pts[N - 1][1]); g.lineTo(W, H); g.closePath(); g.fillStyle = grd; g.fill();
+      g.beginPath(); g.moveTo(0, pts[0][1]); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(W, pts[N - 1][1]); g.strokeStyle = "rgba(240,250,255,.9)"; g.lineWidth = 2.5; g.stroke();
+      for (let i = 0; i < N; i++) if (Math.abs(slosh.v[i]) > 0.35) { g.fillStyle = `rgba(255,255,255,${Math.min(0.8, Math.abs(slosh.v[i]) * 0.5)})`; g.fillRect(pts[i][0] - 2, pts[i][1] - 2, 4, 3); }
+    }
+    if (pouring > 0) { g.fillStyle = "rgba(170,215,245,.85)"; g.fillRect(56, 0, 5, jy(slosh.level)); }
+    g.restore();
+    jarPath(g, 0); g.strokeStyle = "#f0c75e"; g.lineWidth = 2; g.stroke();
+    for (const d of drops) { d.vy += 300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.t -= dt; g.fillStyle = `rgba(160,210,245,${Math.max(0, Math.min(1, d.t * 2))})`; g.fillRect(d.x - 2, d.y - 2, 4, 4); }
+    for (let i = drops.length - 1; i >= 0; i--) if (drops[i].t <= 0 || drops[i].y > H + 4) drops.splice(i, 1);
+  }
+
+  // ------------------------------------------------------------ people and animals
+  function person(o) {
+    const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3 });
+    e.talk = o.talk; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
+    e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
+    e.update = npcUpdate; e.carryPose = pose;
+    if (o.carry) carry(e, o.carry);
+    return e;
+  }
+  function carry(e, what) {
+    const m = what === "jar" ? headJar() : headBasket(what === "figs" ? "#b8343a" : "#8aa84a");
+    m.position.set(0, Blocky.HEAD_TOP - 0.02, 0); e.c.rig.add(m); e.carried = m;
+  }
+  function npcUpdate(e, dt) {
+    const p = A.player;
+    if (e.talking) { e.speed = 0; return; }
+    const near = p.map === e.map && Math.hypot(p.x - e.x, p.z - e.z) < 2.4;
+    e.greetCd -= dt;
+    if (near && e.greet && e.greetCd <= 0 && !A.locked()) { e.greetCd = 14 + rnd() * 8; A.pop(e, e.greet[(rnd() * e.greet.length) | 0]); }
+    if (!e.route) {
+      e.speed = 0;
+      if (near && e.talk && !e.busy) A.faceTo(e, p.x, p.z); else e.turn = e.home;
+      return;
+    }
+    if (e.wait > 0) {
+      e.wait -= dt; e.speed = 0;
+      if (near && e.talk && e.wait > 0.5 && !e.curAct) A.faceTo(e, p.x, p.z);
+      if (e.wait <= 0) { e.ri = (e.ri + 1) % e.route.length; e.curAct = null; }
+      return;
+    }
+    const pt = e.route[e.ri];
+    if (A.steer(e, pt[0], pt[1], dt, e.walk)) {
+      e.wait = pt[2] != null ? pt[2] : 0.01; e.curAct = pt[3] || null;
+      if (pt[4] != null) e.turn = pt[4];
+      if (!e.wait) { e.ri = (e.ri + 1) % e.route.length; }
+    }
+  }
+  function pose(e) {
+    const c = e.c, t = A.t + e.seed, act = e.speed < 0.2 ? e.curAct : null;
+    const kneelNow = act === "grind" || act === "sit";
+    if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
+    if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
+    if (!act) return;
+    if (act === "chat") { const k = Math.floor(t / 2.6) % 2 === 0; if (k) c.arms[1].rotation.x = -0.6 - Math.sin(t * 5) * 0.35; c.head.rotation.x = Math.sin(t * 1.3) * 0.05; }
+    else if (act === "work") { c.arms[0].rotation.x = -1.5 + Math.sin(t * 8) * 0.7; c.arms[1].rotation.x = -1.0; c.head.rotation.x = 0.25; }
+    else if (act === "draw") { c.arms[0].rotation.x = c.arms[1].rotation.x = -1.3 + Math.sin(t * 2.5) * 0.25; }
+    else if (act === "grind") { const s = Math.sin(t * 4) * 0.35; c.arms[0].rotation.x = -1.1 + s; c.arms[1].rotation.x = -1.1 + s; c.head.rotation.x = 0.3; }
+    else if (act === "sweep") { c.arms[0].rotation.x = -0.9; c.arms[1].rotation.x = -0.9; c.arms[0].rotation.z = 0.4 + Math.sin(t * 4) * 0.4; c.arms[1].rotation.z = -0.1 + Math.sin(t * 4) * 0.4; c.head.rotation.x = 0.25; }
+    else if (act === "sell") { if (Math.sin(t * 1.4) > 0.55) { c.arms[1].rotation.x = -2.5; c.arms[1].rotation.z = -0.4 + Math.sin(t * 9) * 0.2; } }
+    else if (act === "weave") { c.arms[0].rotation.x = -1.4 + Math.sin(t * 3) * 0.2; c.arms[1].rotation.x = -1.4 - Math.sin(t * 3) * 0.2; c.arms[0].rotation.z = 0.2 + Math.sin(t * 1.5) * 0.5; }
+    else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }
+  }
+  function beast(kind, x, z, region, o = {}) {
+    const mesh = animal(kind), e = A.makeEnt({ kind: "animal", mesh, map: o.map || "out", x, z, face: rnd() * 6, r: kind === "chicken" ? 0.16 : kind === "donkey" ? 0.5 : 0.36, name: o.name });
+    e.region = region; e.walk = kind === "chicken" ? 1.3 : 0.8; e.wait = rnd() * 3; e.akind = kind; e.noTag = o.noTag; e.seed = rnd() * 10; e.talk = o.talk; e.talkLabel = o.talkLabel;
+    e.update = beastUpdate; e.anim = beastAnim; e.baa = 6 + rnd() * 12;
+    return e;
+  }
+  function beastUpdate(e, dt) {
+    const p = A.player;
+    if (e.talking) { e.speed = 0; return; }
+    // animals shy away from someone walking right at them
+    const dp = Math.hypot(p.x - e.x, p.z - e.z);
+    if (p.map === e.map && dp < 1.3 && e.akind !== "donkey") { e.target = [e.x + (e.x - p.x) * 2, e.z + (e.z - p.z) * 2]; e.wait = 0; }
+    e.baa -= dt;
+    if (e.baa < 0 && p.map === e.map && dp < 9) { e.baa = 10 + rnd() * 16; if (e.akind === "sheep" || e.akind === "lamb") A.pop(e, e.akind === "lamb" ? "Meh-eh!" : "Baa!", 1.4); else if (e.akind === "goat") A.pop(e, "Meh!", 1.2); else if (e.akind === "chicken") A.pop(e, "Bawk!", 1.0); }
+    if (!e.region) { e.speed = 0; return; }
+    if (e.wait > 0) { e.wait -= dt; e.speed = 0; return; }
+    if (!e.target) { const r = e.region; e.target = [r[0] + rnd() * (r[2] - r[0]), r[1] + rnd() * (r[3] - r[1])]; }
+    const r = e.region; e.target[0] = VG.clamp(e.target[0], r[0], r[2]); e.target[1] = VG.clamp(e.target[1], r[1], r[3]);
+    const was = [e.x, e.z];
+    if (A.steer(e, e.target[0], e.target[1], dt, e.walk) || (e.stuck || 0) > 1) { e.target = null; e.wait = 1 + rnd() * 4; e.stuck = 0; }
+    if (Math.hypot(e.x - was[0], e.z - was[1]) < 1e-4 && e.speed) e.speed = 0;
+  }
+  function beastAnim(e, dt) {
+    const m = e.mesh; m.position.set(e.x, e.y + (e.speed > 0.1 ? Math.abs(Math.sin(A.t * 9 + e.seed)) * (e.akind === "chicken" ? 0.06 : 0.04) : 0), e.z);
+    let d = e.turn - m.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; m.rotation.y += d * Math.min(1, dt * 6);
+    const h = m.userData.head; if (h) h.rotation.x = e.speed > 0.1 ? 0 : 0.45 + Math.sin(A.t * 2 + e.seed) * 0.12;
+    if (e.akind === "chicken" && e.speed < 0.1) m.children[0].rotation.x = Math.max(0, Math.sin(A.t * 3 + e.seed)) * 0.5;
+  }
+
+  // ------------------------------------------------------------ pages and notes
+  const NOTES = [
+    { id: "brow", x: 4.4, z: 41.5, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
+    { id: "threshing", x: 13.8, z: 31.6, title: "The threshing floor", text: "After harvest, sheaves were spread on a hard, flat floor and trampled or crushed with a sledge. Then the grain was tossed into the wind: the light chaff blew away and the heavy grain fell back (compare Ruth 3:2 and Matthew 3:12).", tag: "Daily life" },
+    { id: "press", x: 26, z: 52.4, title: "The olive press", text: "Olives were crushed under a heavy stone and the pulp pressed for oil, used for lamps, cooking and anointing. Rock-cut presses, cisterns and storage pits have been found on the slopes of ancient Nazareth.", tag: "Daily life and archaeology" },
+    { id: "tekton", x: 39.2, z: 23.6, title: "The carpenter", text: "Joseph is called a carpenter (Greek: tekton) in Matthew 13:55, and Jesus is called one too in Mark 6:3. A tekton was a builder who worked mostly in wood, and sometimes stone: doors, roof beams, ploughs and yokes.", tag: "Scripture: Matthew 13:55, Mark 6:3" },
+    { id: "well", x: 45.0, z: 39.6, title: "Water for the day", text: "Every household needed water, and women usually carried it home in clay jars, often on the head or shoulder. Nazareth's water came from a spring. Today a fountain called Mary's Well marks the traditional spot.", tag: "Tradition, not Scripture: the Gospels don't name Nazareth's spring. We show it as a well." },
+    { id: "road", x: 49.6, z: 66.5, title: "A village no one expected", text: "Nazareth was a small farming village of perhaps a few hundred people. It is never named in the Old Testament, which is why Nathanael later asked, \"Can there any good thing come out of Nazareth?\" (John 1:46).", tag: "Scripture: John 1:45-46" },
+  ];
+  function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
+  function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
+  let findMeshes = [];
+  function setupFinds(api, ch) {
+    for (const m of findMeshes) if (m.parent) m.parent.remove(m);
+    findMeshes = [];
+    const st = api.state; st.pages = []; st.notes = new Set(loadV().notes || []);
+    const pagesObjs = [];
+    ch.pages.forEach((pg, i) => {
+      const m = pageMesh(); m.position.set(pg.x, (pg.y || 0) + 0.9, pg.z); api.maps[pg.map].group.add(m); findMeshes.push(m);
+      pagesObjs.push({ ...pg, i, m, got: false });
+    });
+    st.pageObjs = pagesObjs;
+    const out = api.maps.out;
+    out.spots = out.spots.filter((s) => !s.note);
+    st.noteObjs = [];
+    for (const n of NOTES) {
+      const spr = glowSprite(0.9, "255,240,190", 0.9); spr.position.set(n.x, 1.1, n.z); out.group.add(spr); findMeshes.push(spr);
+      const spot = { note: true, x: n.x, z: n.z, r: 1.5, label: "Look closer", prio: 0.2, act: () => {
+        api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); }
+        counts(api);
+      } };
+      out.spots.push(spot); st.noteObjs.push({ n, spr });
+    }
+    counts(api);
+  }
+  function counts(api) {
+    const st = api.state;
+    api.ui.pages.textContent = `${st.pages.length} / ${st.pageObjs.length}`;
+    api.ui.notes.textContent = `${st.notes.size} / ${NOTES.length}`;
+  }
+  function updateFinds(dt, api, ch) {
+    const st = api.state, p = api.player, t = api.t;
+    for (const o of st.pageObjs) {
+      if (o.got) continue;
+      o.m.visible = api.cur.id === o.map;
+      o.m.rotation.y = t * 1.5; o.m.position.y = (o.y || 0) + 0.9 + Math.sin(t * 2.4 + o.i) * 0.12;
+      if (p.map === o.map && Math.hypot(p.x - o.x, p.z - o.z) < 0.85 && Math.abs(p.y - (o.y || 0)) < 1.2) {
+        o.got = true; o.m.visible = false; st.pages.push(o.i);
+        Sound.sfx("catch"); Input.rumble("page");
+        api.flash(`Page found: ${o.ref}`, 3.2); counts(api);
+        saveV("p", (v) => { v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
+      }
+    }
+    for (const o of st.noteObjs) { o.spr.material.opacity = st.notes.has(o.n.id) ? 0.18 : 0.55 + Math.sin(t * 3 + o.n.x) * 0.35; o.spr.scale.setScalar(0.8 + Math.sin(t * 2.2 + o.n.z) * 0.15); }
+  }
+  function pagesHtml(api, ch) {
+    const got = new Set([...(loadV().pages[ch.id] || []), ...api.state.pages]);
+    return ch.pages.map((pg, i) => {
+      if (!got.has(i)) return `<p class="miss"><b>${pg.ref}</b> · Not found yet. ${pg.hint}</p>`;
+      let txt = ""; try { txt = Bible.passage(pg.ref).map((v) => v.text).join(" "); } catch (e) { txt = ""; }
+      return `<p><b>${pg.ref}</b><br>${txt}</p>`;
+    }).join("");
+  }
+
+  // ------------------------------------------------------------ dusk lamps on the houses (sprites, no extra lights)
+  let lamps = null;
+  function houseLamps(api) {
+    if (lamps) return lamps;
+    lamps = [];
+    for (const h of NazWorld.L.houses) { const s = glowSprite(2.2, "255,190,110", 0); s.position.set(h.door + 0.9, (h.base || 0) + 2.1, h.z1 + 0.25); api.maps.out.group.add(s); lamps.push(s); }
+    api.maps.out.onLight = (name) => lamps.forEach((s) => (s.material.opacity = name === "dusk" ? 0.55 : name === "night" ? 0.9 : 0));
+    return lamps;
+  }
+
+  // ------------------------------------------------------------ the people of Nazareth
+  const GREET = ["Shalom!", "Good morning!", "Peace be with you.", "Shalom, Mary!"];
+  function morningFolk(api, o = {}) {
+    const hero = o.hero || "Mary";
+    // at the well
+    person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: 51.3, z: 39.4, face: -1.2, act: "draw", greet: ["Good morning!"],
+      talk: () => (api.state.stage === "fetch" ? ["Good morning, Mary! The water is cool today.", "Draw it up with the rope, then walk gently. A full jar is heavy, and every hop throws some out."] : ["If your jar runs low, come back. The well won't mind."]) });
+    person({ name: "Water carrier", look: vlook("villager2", 3), x: 49.5, z: 36.0, carry: "jar", walk: 1.3, greet: GREET, route: [[50.4, 36.2, 3, "draw", -0.6], [41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 4], [33, 38.3, 0], [41, 38, 0]],
+      talk: ["Three trips before the sun is high. My arms will be strong as a farmer's!"] });
+    if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
+      talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
+    // the market
+    person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: 41.7, face: 0, act: "sell", greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
+    person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: 40.8, face: 0, act: "sell", talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });
+    person({ name: "Potter's wife", look: vlook("villager2", 5), x: 68, z: 41.8, face: 0, act: "sell", talk: ["These jars come from my husband's wheel. His house is west of the well, the reddish one. He never stops working!"] });
+    person({ name: "Olive seller", look: vlook("villager1", 2), x: 60, z: 47.2, face: 0, act: "sell", talk: ["Olives and oil. Oil for the lamp, oil for the bread, oil for a sore knee."] });
+    person({ name: "Wool seller", look: vlook("villager4", 4), x: 66, z: 47.2, face: 0, act: "sell", talk: ["Wool from the shepherd's flock, spun and dyed. The red comes from madder root."] });
+    person({ name: "Shopper", look: vlook("villager2", 7), x: 57, z: 45.6, greet: GREET, route: [[57, 45.6, 3, "chat", Math.PI], [62, 45.6, 2], [67, 45.6, 3, "chat", Math.PI], [64.5, 51.8, 2], [59, 51.8, 2]], talk: ["Have you tasted the figs? Don't tell the seller, but I had two."] });
+    person({ name: "Shopper", look: vlook("villager1", 8), x: 66, z: 45.6, greet: GREET, route: [[66, 45.6, 4, "chat", 0], [61, 45.6, 3, "chat", 0], [56.5, 51.8, 2], [70, 51.8, 2]] });
+    // around the village
+    person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, child."], talk: ["On the sabbath we gather here and hear the Law and the Prophets read aloud.", "I have heard the words of Isaiah read in this place since I was a boy."] });
+    person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Hello!"], talk: ["I count them every evening. If even one is missing, I go out and look until I find it.", "Don't let them out the gate! They'll eat the farmer's wheat."] });
+    person({ name: "Farmer", look: vlook("villager1", 6), x: 11.4, z: 36.9, face: Math.PI, act: "work", talk: ["We toss the threshed grain into the wind. The chaff blows away and the good grain falls back.", "A good wind is worth more than a strong back, my father used to say."] });
+    person({ name: "Vine dresser", look: vlook("villager1", 9), x: 48, z: 29, walk: 1.4, greet: ["Off to the vines!"], route: [[48, 19, 0], [53.2, 18.8, 0], [53.2, 14.8, 0], [52, 13.9, 6, "work", Math.PI], [53.2, 14.8, 0], [53.2, 18.8, 0], [48, 19, 0], [48, 30, 0], [44.5, 34.5, 4, "chat", 2.4]] });
+    person({ name: "Vine dresser", look: vlook("villager4", 3), x: 48, z: 26, walk: 1.4, wait0: 5, route: [[48, 19, 0], [53.2, 18.8, 0], [53.2, 14.8, 0], [55, 13.9, 6, "work", Math.PI], [53.2, 14.8, 0], [53.2, 18.8, 0], [48, 19, 0], [48, 30, 0], [45.6, 33.5, 4, "chat", -0.8]] });
+    const ring = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push([48 + Math.cos(a) * 4.2, 38 + Math.sin(a) * 4.2, i === 3 ? 1.2 : 0]); }
+    person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#d8a050" }, x: 52.2, z: 38, scale: 0.58, walk: 3.0, route: ring, greet: ["Race you!", "Ha ha!", "Can't catch me!"], talk: ["We're playing chase! You're too slow, Mary, you've got a jar!"] });
+    person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#8ab0c8" }, x: 48, z: 42.2, scale: 0.56, walk: 2.9, route: ring.slice(2).concat(ring.slice(0, 2)), greet: ["Wait for me!", "Ha ha!"] });
+    person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
+    person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["My grandfather planted those olive trees. Olive trees outlive us all."] });
+    person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", talk: ["He says that about every tree in Nazareth."] });
+    person({ name: "Basket carrier", look: vlook("villager2", 9), x: 52, z: 40.5, carry: "figs", walk: 1.3, greet: GREET, route: [[60, 45.6, 3], [52.5, 40.5, 0], [41, 38.4, 0], [27.5, 38.4, 0], [17.5, 40.6, 0], [17.4, 49.2, 4], [17.5, 40.6, 0], [27.5, 38.4, 0], [41, 38.4, 0], [52.5, 40.5, 0]], talk: ["Figs for the farmer's family. They traded me a sack of barley."] });
+    person({ name: "Neighbour", look: vlook("villager2", 1), x: 21.5, z: 21.4, face: 0.4, act: "grind", greet: ["Good morning, Mary!"], talk: ["Morning, Mary! Grain doesn't grind itself.", "Your mother asked me to remind you: the big jar is nearly empty."] });
+    // indoors
+    person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Clay from the valley, water from the well, and patience. That's a jar.", "Something blew off my shelf and fell behind the new jars. Have a look if you like."] });
+    person({ map: "weaver", name: "Weaver", look: vlook("villager2", 5), x: 2.2, z: 4.55, face: Math.PI, act: "weave", talk: ["Two looms, one daughter. She weaves faster than I do now."] });
+    person({ map: "weaver", name: "Weaver's daughter", look: { ...vlook("villager2", 6), ...KID }, x: 5.6, z: 4.55, face: Math.PI, scale: 0.7, act: "weave", talk: ["This cloth is for my wedding someday. Not soon! Mother says not soon."] });
+    person({ map: "family", name: "Grandmother", look: { ...C.villager2, robe: "#5a4a6a", hair: "#d8d0c4" }, x: 2.0, z: 2.25, face: Math.PI, act: "grind", talk: ["We grind before the sun is high. Bread doesn't bake itself!", "In my day we carried water uphill both ways."] });
+    person({ map: "family", name: "Mother", look: vlook("villager2", 4), x: 3.4, z: 2.25, face: Math.PI, act: "grind", talk: ["Mind the goat, she nibbles hems."] });
+    person({ map: "family", name: "Little boy", look: { ...C.villager4, ...KID }, x: 6.5, z: 5.5, scale: 0.58, walk: 1.8, route: [[6.5, 5.5, 2], [8, 6.2, 1], [5, 6.4, 2]], talk: ["Our goat's name is Nanny. All goats are called Nanny."] });
+    person({ map: "farm", name: "Farmer's wife", look: vlook("villager2", 8), x: 6.8, z: 4.4, face: -0.5, act: "chat", talk: ["The animals sleep in the lower room at night. It keeps the house warm in winter.", "That's a manger, for their feed. Babies have been known to nap in one!"] });
+    // animals
+    for (let i = 0; i < 8; i++) beast(i % 3 === 2 ? "lamb" : "sheep", 82 + rnd() * 9, 28 + rnd() * 17, [80, 27, 92, 47], { noTag: 4 });
+    for (let i = 0; i < 3; i++) beast("goat", 6 + rnd() * 4, 41 + rnd() * 8, [5, 39, 10.5, 52]);
+    for (let i = 0; i < 6; i++) beast("chicken", 13 + rnd() * 9, 48.5 + rnd() * 3.5, [12.5, 48.2, 23.5, 52.5]);
+    for (let i = 0; i < 3; i++) beast("chicken", 44 + rnd() * 3, 33 + rnd() * 2, [42, 31.5, 47, 34.5]);
+    beast("goat", 1.4, 5.0, null, { map: "family", name: "Nanny the goat", talk: ["Meh-eh-eh!"], talkLabel: "Pat" });
+    beast("donkey", 2.0, 5.5, null, { map: "farm", name: "Donkey", talk: ["Hee-haw!"], talkLabel: "Pat" });
+    void hero;
+  }
+
+  // ------------------------------------------------------------ Mary's morning
+  function maryChapter() {
+    const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
+    let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
+    const ch = {
+      id: "mary", title: "Highly Favoured", hero: { name: "Mary", look: { ...LOOK.mary } },
+      start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
+      light: () => "morning",
+      pages: [
+        { ref: "Luke 1:26-29", map: "out", x: 55.2, z: 30.6, y: 2.8, hint: "Some neighbours dry figs up on their roofs..." },
+        { ref: "Luke 1:30-33", map: "potter", x: 7.9, z: 4.7, hint: "The potter dropped something behind his jars." },
+        { ref: "Luke 1:34-38", map: "out", x: 6.6, z: 67.6, hint: "Try the darkest corner of the olive grove." },
+      ],
+      world: (api) => { NazWorld.build(api); },
+      setup(api) {
+        A = api; const st = api.state; st.stage = "fetch"; st.night = false; st.slosh = slosh;
+        houseLamps(api);
+        morningFolk(api);
+        setupFinds(api, ch);
+        // the jar on Mary's head (empty to start)
+        jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false;
+        api.player.carryPose = (e) => { e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
+        hudCv = api.ui.jar.querySelector("canvas"); api.ui.jar.hidden = true; slosh.reset(0); carrying = false; hudDrops = [];
+        makeDrops(api);
+        slosh.onSpill = (amt, xi, vi) => {
+          const p = api.player, k = Math.min(5, 1 + Math.round(amt * 900));
+          for (let i = 0; i < k; i++) dropData.push({ x: p.x + (rnd() - 0.5) * 0.1, y: p.y + 1.55, z: p.z, vx: jv.x * 0.8 + (xi - 0.5) * 3 + (rnd() - 0.5) * 1.4, vy: 2 + Math.max(0, vi) * 4 + rnd() * 1.5, vz: jv.z * 0.8 + (rnd() - 0.5) * 1.4 });
+          for (let i = 0; i < Math.min(3, k); i++) hudDrops.push({ x: JX0 + xi * (JX1 - JX0), y: JYM, vx: (xi - 0.5) * 160 + (rnd() - 0.5) * 60, vy: -80 - rnd() * 90, t: 0.9 });
+        };
+        // the well: draw water, refill
+        const out = api.maps.out; out.spots = out.spots.filter((s) => !s.chapter);
+        for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
+        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, prio: 1.2, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : "Draw water"), act: () => drawWater(api) });
+        // Mary's big jar at home
+        const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
+        home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" ? "Pour the water" : "The household jar"), act: () => pour(api) });
+        // Gabriel waits, unseen
+        gab = A.makeEnt({ kind: "npc", map: "mary", look: { ...LOOK.gabriel }, name: "Gabriel", x: 5.4, z: 3.9, face: Math.PI / 2 + 0.5, scale: 0.86 });
+        gab.fly = true; gab.ghost = true; gab.mesh.visible = false; P.wings(gab.c); gab.glow = glowSprite(4.5, "255,236,180", 0); gab.glow.position.set(0, 1.6, -0.3); gab.mesh.add(gab.glow);
+        gab.update = (e) => { e.speed = 0; };
+        // intro
+        api.goal("");
+        api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
+          api.areaBanner("Nazareth", "A city of Galilee");
+          api.goal("Fetch water at the village well");
+          setTimeout(() => api.flash("Nazareth: a quiet farming village of a few hundred people.", 4), 1800);
+        }, { narrate: true });
+      },
+      update(dt, api) {
+        updateFinds(dt, api, ch);
+        updateCarry(dt, api);
+        updateDrops(dt, api);
+        if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * 0.06; gab.c.rig.children.forEach(() => {}); }
+      },
+      onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
+      onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
+      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, { goalAt: A.state.stage === "fetch" ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }); },
+      teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; },
+    };
+    function makeDrops(api) {
+      if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
+      drops.count = 0; dropData = []; api.scene().add(drops);
+    }
+    const M4 = new THREE.Matrix4();
+    function updateDrops(dt, api) {
+      let n = 0; const g = api.maps[api.cur.id].grid;
+      for (const d of dropData) {
+        d.vy -= 22 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        const gr = g.at(d.x, d.z); if (d.y < (gr > 50 ? 0 : gr)) { d.dead = true; if (!d.small) { Sound.sfx("splash"); for (let k = 0; k < 2; k++) dropData.push({ x: d.x, y: (gr > 50 ? 0 : gr) + 0.02, z: d.z, vx: (rnd() - 0.5) * 1.5, vy: 1 + rnd() * 1.2, vz: (rnd() - 0.5) * 1.5, small: true }); } continue; }
+        M4.makeTranslation(d.x, d.y, d.z); if (d.small) M4.scale(new THREE.Vector3(0.6, 0.6, 0.6)); drops.setMatrixAt(n++, M4);
+      }
+      for (let i = dropData.length - 1; i >= 0; i--) if (dropData[i].dead) dropData.splice(i, 1);
+      drops.count = n; drops.instanceMatrix.needsUpdate = true;
+    }
+    function updateCarry(dt, api) {
+      const p = api.player;
+      if (!carrying) return;
+      // the jar follows her body a moment late, as a carried weight does
+      jv.x += (p.vx - jv.x) * Math.min(1, dt / 0.1); jv.z += (p.vz - jv.z) * Math.min(1, dt / 0.1);
+      const ax = (jv.x - lastV.x) / Math.max(dt, 1e-3), az = (jv.z - lastV.z) / Math.max(dt, 1e-3); lastV.x = jv.x; lastV.z = jv.z;
+      // sideways motion slops left/right in the cut-away; forward/back motion shows too, a little less
+      // gentle walking is fine; sharp starts, stops and turns slosh hard
+      const raw = (ax + az * 0.7) * 22, a = Math.sign(raw) * Math.max(0, Math.abs(raw) - 120);
+      if (p.ground && p.speed > 1) { stepT += dt * p.speed * 0.6; if (stepT > 1) { stepT = 0; slosh.kick((x) => (rnd() - 0.5) * 0.06 * Math.sin((x - 0.5) * Math.PI)); } }
+      if (!refilling && slosh.level > 0) slosh.step(Math.min(dt, 1 / 20), a, 0);
+      if (!refilling && api.state.stage === "carry" && slosh.pct() < 6 && !api.state.empty) {
+        slosh.level = 0; api.state.empty = true; Sound.sfx("denied");
+        api.flash("The jar is empty! Go back to the well and fill it again."); api.goal("The jar is empty: refill it at the well");
+      }
+      jar.userData.water.visible = slosh.level > 0.45;
+      const sp = api.toScreen(p.x, api.headY(p) + 1.05, p.z);
+      api.ui.jar.style.left = sp.x + "px"; api.ui.jar.style.top = sp.y + "px";
+      const pct = slosh.pct(); api.ui.jar.querySelector("b").textContent = api.state.empty ? "Empty" : pct + "%";
+      api.ui.jar.classList.toggle("low", pct < 35);
+      if (pouring > 0) pouring -= dt;
+      drawJar(hudCv, slosh, pouring, hudDrops, dt);
+    }
+    async function drawWater(api) {
+      const st = api.state, p = api.player, parts = api.maps.out.wellParts;
+      if (carrying && slosh.pct() >= 97) { api.flash("Deep and cool. Your jar is already full."); return; }
+      api.lock(true); refilling = true;
+      api.faceTo(p, 48, 38); p.face = p.turn;
+      // lower the bucket, haul it up, pour
+      Sound.sfx("haul");
+      await api.tween(700, (u) => { parts.bucket.position.y = 1.0 - u * 1.0; parts.rope.scale.y = 1 + u * 1.0; parts.rope.position.y = 1.4 - u * 0.5; });
+      Sound.sfx("splash");
+      await api.wait(250);
+      await api.tween(900, (u) => { parts.bucket.position.y = 0.0 + u * 1.0; parts.rope.scale.y = 2 - u * 1.0; parts.rope.position.y = 0.9 + u * 0.5; });
+      Sound.sfx("splash");
+      if (!carrying) { carrying = true; api.ui.jar.hidden = false; slosh.reset(0); }
+      const from = slosh.level; slosh.h.fill(0); slosh.v.fill(0); pouring = 1.2;
+      await api.tween(1200, (u) => { slosh.level = from + (slosh.FULL - from) * u; });
+      slosh.reset(); refilling = false; st.empty = false; jv.x = jv.z = lastV.x = lastV.z = 0;
+      api.lock(false);
+      if (st.stage === "fetch") {
+        st.stage = "carry"; Sound.sfx("chime");
+        api.goal("Carry the water home to the big jar");
+        api.flash("Walk smoothly: quick turns, hops and drops throw water out.", 4);
+      } else { api.goal("Carry the water home to the big jar"); api.flash("The jar is full again. Gently now!"); }
+    }
+    async function pour(api) {
+      const st = api.state, p = api.player;
+      if (st.stage === "fetch") { api.flash("The big jar is nearly empty. Fetch water from the well first."); return; }
+      if (st.stage !== "carry") { api.flash("The household jar is full, thanks to you."); return; }
+      if (st.empty || slosh.pct() < 6) { api.flash("Your jar is empty. Go back to the well."); return; }
+      api.lock(true); api.faceTo(p, 2.2, 5.7); p.face = p.turn;
+      const pct = slosh.pct(); Sound.sfx("splash"); pouring = 1.4; refilling = true;
+      const from = slosh.level;
+      await api.tween(1400, (u) => { slosh.level = from * (1 - u); });
+      carrying = false; refilling = false; api.ui.jar.hidden = true; jar.userData.water.visible = false;
+      const stars = pct >= 85 ? 3 : pct >= 55 ? 2 : 1;
+      api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
+      Sound.sfx("chime"); st.stage = "home"; api.goal("");
+      await api.wait(2200);
+      annunciation(api);
+    }
+    async function annunciation(api) {
+      const p = api.player, st = api.state;
+      st.stage = "angel";
+      // the room fills with light, and the angel comes in unto her (Luke 1:28)
+      const room = api.maps.mary;
+      await api.walkTo(p, 3.6, 5.0, 2.2);
+      p.speed = 0; api.faceTo(p, gab.x, gab.z); p.face = p.turn;
+      room.lamp.color.set("#fff2c8");
+      gab.mesh.visible = true; gab.hy = 3.2; gab.y = 3.2; Sound.sfx("heal"); api.camZoom(0.88);
+      await api.tween(1800, (u) => { gab.hy = 3.2 - u * 2.7; gab.y = gab.hy; gab.glow.material.opacity = u * 0.85; });
+      api.faceTo(gab, p.x, p.z);
+      const kneel = (on) => () => { p.pose = on; P.kneel(p.c, on); };
+      api.say([
+        { who: "Gabriel", ref: "Luke 1:28" },
+        { ref: "Luke 1:29", do: kneel(true) },
+        { who: "Gabriel", ref: "Luke 1:30" }, { who: "Gabriel", ref: "Luke 1:31" }, { who: "Gabriel", ref: "Luke 1:32" }, { who: "Gabriel", ref: "Luke 1:33" },
+        { who: "Mary", ref: "Luke 1:34" },
+        { who: "Gabriel", ref: "Luke 1:35" }, { who: "Gabriel", ref: "Luke 1:36" }, { who: "Gabriel", ref: "Luke 1:37" },
+        { who: "Mary", ref: "Luke 1:38", do: kneel(false) },
+      ], async () => {
+        Sound.sfx("unlock");
+        await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
+        gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
+        st.stage = "done";
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; });
+        await api.wait(900);
+        endCard(api);
+      }, { speakers: { Gabriel: gab, Mary: p } });
+    }
+    function endCard(api) {
+      api.end({
+        title: "Highly Favoured", sub: `Pages found: ${api.state.pages.length} of ${ch.pages.length} · Nazareth notes: ${api.state.notes.size} of ${NOTES.length}`,
+        html: pagesHtml(api, ch),
+        buttons: [
+          { label: "Play Joseph's evening", fn: () => { api.stop("next-joseph"); } },
+          { label: "Keep exploring", fn: () => { api.lock(false); api.goal("Explore Nazareth: find the missing pages and notes"); } },
+          { label: "Back to title", fn: () => api.stop("quit") },
+        ],
+      });
+    }
+    return ch;
+  }
+
+  // ------------------------------------------------------------ Joseph's evening
+  function josephChapter() {
+    let angel = null, mary = null, light = "dusk", dusk = [];
+    const ch = {
+      id: "joseph", title: "Fear Not, Joseph", hero: { name: "Joseph", look: { ...LOOK.joseph } },
+      start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
+      light: () => light,
+      pages: [
+        { ref: "Matthew 1:18-19", map: "out", x: 36.2, z: 19.4, y: 2.9, hint: "Joseph's outside stairs lead up to his roof." },
+        { ref: "Matthew 1:20-21", map: "out", x: 92.0, z: 41.6, hint: "Behind the big rock in the sheep pasture." },
+        { ref: "Matthew 1:22-25", map: "out", x: 76.4, z: 3.4, y: 2, hint: "Up on the high terrace, past the watchtower." },
+      ],
+      world: (api) => { NazWorld.build(api); },
+      setup(api) {
+        A = api; const st = api.state; st.stage = "home"; st.night = true; light = "dusk";
+        houseLamps(api); api.applyLight("dusk");
+        duskFolk(api);
+        setupFinds(api, ch);
+        api.player.carryPose = null;
+        // the bed in Joseph's house
+        const room = api.maps.joseph; room.spots = room.spots.filter((s) => !s.chapter); room.lampOff = false;
+        room.spots.push({ chapter: true, x: 2.45, z: 1.6, y: 0.5, r: 1.5, label: () => (st.stage === "bed" ? "Lie down to sleep" : "Joseph's bed"), act: () => sleep(api) });
+        const out = api.maps.out; out.spots = out.spots.filter((s) => !s.chapter);
+        for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
+        // Mary's door in the morning: knock instead of going in
+        const md = out.doors.find((d) => d.house && d.house.id === "mary"); md.onTry = () => { if (st.stage === "mary") { knock(api, md); return false; } return true; };
+        md.label = undefined;
+        const jd = out.doors.find((d) => d.house && d.house.id === "joseph"); jd.onEnter = () => { if (st.stage === "home") { st.stage = "bed"; api.goal("Lie down and rest"); } };
+        angel = A.makeEnt({ kind: "npc", map: "joseph", look: { ...LOOK.gabriel }, name: "The angel of the Lord", x: 3.5, z: 2.6, face: -Math.PI / 2, scale: 0.86 });
+        angel.fly = true; angel.ghost = true; angel.mesh.visible = false; P.wings(angel.c); angel.glow = glowSprite(4.5, "235,235,255", 0); angel.glow.position.set(0, 1.6, -0.3); angel.mesh.add(angel.glow);
+        angel.update = (e) => { e.speed = 0; };
+        api.goal("");
+        api.say([
+          { who: "Farmer", text: "The new door fits like it grew there, Joseph. God keep you. Go home and rest, it's nearly dark." },
+          { ref: "Matthew 1:18" }, { ref: "Matthew 1:19" },
+        ], () => { api.areaBanner("Nazareth", "Evening"); api.goal("Walk home to your house, north of the well"); }, { speakers: { Farmer: api.ents.find((e) => e.name === "Farmer") } });
+      },
+      update(dt, api) {
+        updateFinds(dt, api, ch);
+        if (angel && angel.mesh.visible) angel.y = angel.hy + Math.sin(api.t * 1.6) * 0.06;
+      },
+      drawMap(g, W, H, info) { const s = A.state.stage; NazWorld.drawMap(g, W, H, info, { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }); },
+      teardown() { },
+    };
+    function duskFolk(api) {
+      dusk = [];
+      const add = (e) => (dusk.push(e), e);
+      add(person({ name: "Farmer", look: vlook("villager1", 6), x: 16.2, z: 49.6, face: Math.PI / 2, act: "chat", talk: ["Go on home, Joseph. My wife says you work too hard.", "Thank you again for the door!"] }));
+      add(person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: 51.3, z: 39.4, face: -1.2, act: "draw", greet: ["Good evening, Joseph."], talk: ["Water for the evening meal. Last trip of the day, thank goodness."] }));
+      add(person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Good night!"], talk: ["All here! I counted twice. Good night, Joseph!"] }));
+      add(person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, Joseph."], talk: ["You look troubled, son. Sleep on it. Things look different in the morning."] }));
+      add(person({ name: "Villager", look: vlook("villager1", 2), x: 48, z: 30, walk: 1.4, greet: ["Good night, Joseph.", "Shalom."], route: [[48, 30, 0], [48, 46, 0], [48, 55, 0], [44, 62, 3], [48, 55, 0], [48, 46, 0]] }));
+      add(person({ name: "Villager", look: vlook("villager2", 6), x: 41, z: 38, walk: 1.3, carry: "jar", greet: ["Shalom, Joseph."], route: [[41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 6], [33, 38.3, 0], [41, 38, 0], [49.9, 36.4, 3, "draw"]] }));
+      add(person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["The days grow long and the evenings short, eh, Joseph?"] }));
+      add(person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Still at the wheel. One more jar, then supper."] }));
+      add(person({ map: "family", name: "Grandmother", look: { ...C.villager2, robe: "#5a4a6a", hair: "#d8d0c4" }, x: 2.0, z: 2.25, face: Math.PI, act: "grind", talk: ["Joseph! Have you eaten? You're thin as a fence post."] }));
+      for (let i = 0; i < 8; i++) beast(i % 3 === 2 ? "lamb" : "sheep", 82 + rnd() * 9, 28 + rnd() * 17, [80, 27, 92, 47], { noTag: 4 });
+      for (let i = 0; i < 5; i++) beast("chicken", 13 + rnd() * 9, 48.5 + rnd() * 3.5, [12.5, 48.2, 23.5, 52.5]);
+      beast("donkey", 2.0, 5.5, null, { map: "farm", name: "Donkey", talk: ["Hee-haw!"], talkLabel: "Pat" });
+    }
+    async function sleep(api) {
+      const st = api.state, p = api.player, room = api.maps.joseph;
+      if (st.stage !== "bed") { api.flash(st.stage === "home" ? "Not yet." : "Joseph is rested. Time to go to Mary's house."); return; }
+      st.stage = "dream"; api.lock(true); api.goal("");
+      await api.walkTo(p, 2.35, 1.7, 2);
+      p.speed = 0; p.turn = p.face = -Math.PI / 2; await api.wait(300);
+      // he lies down on the bed, head to the north
+      p.pose = 2; p.ghost = true;
+      const m = p.mesh;
+      await api.tween(700, (u) => { m.position.set(2.35 - u * 0.95, 0.5 + u * 0.55, 1.7 + u * 0.4); m.rotation.set(-Math.PI / 2 * u, (1 - u) * -Math.PI / 2, 0); });
+      Sound.sfx("lamp");
+      await api.tween(1200, (u) => { room.lamp.intensity = 0; room.lampOff = u > 0.5; });
+      api.applyLight("interiorNight");
+      for (let i = 0; i < 3; i++) { zzz(api, m.position.x, m.position.y + 0.4, m.position.z - 0.9); await api.wait(900); }
+      // the dream
+      api.ui.dream.classList.add("on"); await api.wait(1200);
+      angel.mesh.visible = true; angel.hy = 3.0; angel.y = 3.0; Sound.sfx("heal");
+      // the angel's own light fills the dark room
+      const lampPos = room.lamp.position.clone(); room.lamp.color.set("#e8ecff"); room.lamp.position.set(angel.x, 2.4, angel.z + 0.6); room.lampOff = false; room.flame.visible = false;
+      api.camZoom(0.85);
+      await api.tween(1800, (u) => { angel.hy = 3.0 - u * 2.3; angel.glow.material.opacity = u * 0.9; });
+      api.faceTo(angel, m.position.x, m.position.z);
+      api.say([
+        { ref: "Matthew 1:20" },
+        { who: "The angel of the Lord", ref: "Matthew 1:21" },
+        { ref: "Matthew 1:22" }, { ref: "Matthew 1:23" },
+      ], async () => {
+        await api.tween(1500, (u) => { angel.hy = 0.7 + u * 3; angel.glow.material.opacity = 0.9 * (1 - u); });
+        angel.mesh.visible = false; room.lamp.position.copy(lampPos); room.lamp.color.set("#ffb860"); room.lampOff = true;
+        api.ui.dream.classList.remove("on");
+        await api.fade(true, 900);
+        // morning
+        st.night = false; light = "morning"; room.lampOff = false; api.applyLight("interior"); api.camZoom(1);
+        for (const e of dusk) api.removeEnt(e);
+        dusk = [];
+        morningFolk(api, { noJoseph: true, hero: "Joseph" });
+        m.rotation.set(0, 0, 0); p.pose = false; p.ghost = false; api.place(p, "joseph", 2.4, 2.0, Math.PI / 2);
+        await api.wait(400);
+        await api.fade(false, 900);
+        api.lock(false);
+        st.stage = "mary";
+        api.say([{ text: "Joseph wakes. Morning light fills the house.", box: true }], () => {
+          api.goal("Go to Mary's house, on the terrace west of the shop");
+        });
+      }, { narrate: true, speakers: { "The angel of the Lord": angel } });
+    }
+    function zzz(api, x, y, z) { const el = document.createElement("div"); el.className = "vg-zzz"; el.textContent = "Z"; const sp = api.toScreen(x, y, z); el.style.left = sp.x + "px"; el.style.top = sp.y + "px"; api.ui.screen.insertBefore(el, api.ui.fade); setTimeout(() => el.remove(), 2300); }
+    async function knock(api, d) {
+      const p = api.player, st = api.state;
+      st.stage = "end"; api.lock(true); api.goal("");
+      const sx = d.x, sz = d.z + 1.75;
+      await api.walkTo(p, sx, sz, 2.4);
+      p.speed = 0; p.turn = p.face = Math.PI;
+      for (let i = 0; i < 3; i++) { Sound.sfx("step"); p.c.arms[0].rotation.x = -1.8; await api.wait(260); p.c.arms[0].rotation.x = -1.2; await api.wait(140); }
+      await api.wait(500);
+      Sound.sfx("door"); await api.tween(380, (u) => (d.door.rotation.y = u * 1.9));
+      mary = person({ name: "Mary", look: { ...LOOK.mary }, x: d.x, z: d.z + 0.25, face: 0 }); mary.ghost = true; mary.route = null;
+      { const t1 = performance.now(); while (performance.now() - t1 < 600) { const dt = await api.frame(); mary.z += 0.85 * dt; mary.speed = 1; } }
+      mary.speed = 0; mary.ghost = false;
+      p.turn = p.face = Math.PI; api.camZoom(0.8);
+      api.say([{ ref: "Matthew 1:24" }, { ref: "Matthew 1:25" }], async () => {
+        Sound.sfx("unlock");
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "joseph"])]; });
+        await api.wait(600); api.camZoom(1);
+        api.end({
+          title: "Fear Not, Joseph", sub: `Pages found: ${api.state.pages.length} of ${ch.pages.length} · Nazareth notes: ${api.state.notes.size} of ${NOTES.length}`,
+          html: pagesHtml(api, ch),
+          buttons: [
+            { label: "Back to title", fn: () => api.stop("quit") },
+            { label: "Keep exploring", fn: () => { api.lock(false); api.goal("Explore Nazareth: find the missing pages and notes"); } },
+            { label: "Play Mary's morning", fn: () => api.stop("next-mary") },
+          ],
+        });
+      }, { narrate: true });
+    }
+    return ch;
+  }
+
+  // ------------------------------------------------------------ entry from the title menu
+  function open(exitCb) {
+    const after = (reason) => {
+      if (reason === "next-joseph") return VG.run(josephChapter(), after);
+      if (reason === "next-mary") return VG.run(maryChapter(), after);
+      exitCb(reason);
+    };
+    VG.chooser([
+      { label: "Mary's morning (Luke 1)", go: () => VG.run(maryChapter(), after) },
+      { label: "Joseph's evening (Matthew 1)", go: () => VG.run(josephChapter(), after) },
+    ], exitCb);
+  }
+  return { open, maryChapter, josephChapter, NOTES };
+})();

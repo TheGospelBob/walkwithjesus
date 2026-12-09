@@ -77,6 +77,17 @@
                 <button type="button" class="pill" data-value="off">Off</button>
               </div>
             </div>
+            <div class="row">
+              <label for="opt-narrator">Narrator</label>
+              <div class="ctrl"><select id="opt-narrator"></select><button type="button" class="pill" id="opt-preview" aria-label="Hear this narrator">&#9654;</button></div>
+            </div>
+            <div class="row">
+              <span class="label" id="auto-label">Read chapters aloud</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="auto-label" data-setting="autoRead">
+                <button type="button" class="pill" data-value="on">Auto</button>
+                <button type="button" class="pill" data-value="off">On request</button>
+              </div>
+            </div>
           </section>
         </div>
         <div class="options-foot">
@@ -175,7 +186,7 @@
         <button type="button" class="menu-item" id="st-quit">Back to title</button>
       </div>
       <div class="panel st-reader" id="st-reader" hidden>
-        <h2 id="st-reader-h"></h2>
+        <div class="st-reader-top"><h2 id="st-reader-h"></h2><button type="button" class="pill st-read" id="st-reader-read" hidden>&#9654; Read aloud</button></div>
         <p class="sub" id="st-reader-sub"></p>
         <div class="st-reader-body" id="st-reader-body" tabindex="0"></div>
         <div class="row-btns">
@@ -183,6 +194,7 @@
           <button type="button" class="pill" id="st-reader-back">Go back for missing pages</button>
           <button type="button" class="pill" id="st-reader-title">Back to title</button>
         </div>
+        <p class="credit" id="st-reader-credit"></p>
       </div>
     </section>
 
@@ -192,6 +204,7 @@
   <script src="js/vendor/three.min.js"></script>
   <script src="js/bible.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/narration.js"></script>
   <script src="js/input.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>

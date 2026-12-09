@@ -62,7 +62,7 @@ const Input = (() => {
   function focusables() {
     const scope = [...document.querySelectorAll("#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu")].pop();
     if (!scope) return [];
-    return [...scope.querySelectorAll("button:not([disabled]), input, a[href]")].filter((el) => el.offsetParent !== null && !el.hidden);
+    return [...scope.querySelectorAll("button:not([disabled]), input, select:not([disabled]), a[href]")].filter((el) => el.offsetParent !== null && !el.hidden);
   }
   function moveFocus(step) {
     const list = focusables();
@@ -78,7 +78,10 @@ const Input = (() => {
       repeatAt = now + (edge.up || edge.down || edge.left || edge.right ? 380 : 150);
       const d = dirs[0], el = document.activeElement;
       if (titleMenu && (d === "up" || d === "down")) key(d === "up" ? "ArrowUp" : "ArrowDown");
-      else if ((d === "left" || d === "right") && el && el.type === "range") {
+      else if ((d === "left" || d === "right") && el && el.tagName === "SELECT") {
+        el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + (d === "right" ? 1 : -1)));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      } else if ((d === "left" || d === "right") && el && el.type === "range") {
         el.value = Number(el.value) + (d === "right" ? 1 : -1);
         el.dispatchEvent(new Event("input", { bubbles: true }));
       } else moveFocus(d === "up" || d === "left" ? -1 : 1);

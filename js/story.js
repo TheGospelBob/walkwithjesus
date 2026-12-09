@@ -443,7 +443,7 @@ const Story = (() => {
         } else {
           for (let v = a; v <= b; v++) {
             const txt = verse(`${C.book} ${C.ch}:${v}`); if (!txt) continue;
-            const sp = document.createElement("span"); sp.className = "v";
+            const sp = document.createElement("span"); sp.className = "v"; sp.dataset.v = v;
             const num = document.createElement("sup"); num.textContent = v;
             sp.append(num, document.createTextNode(txt + " "));
             sec.append(sp);
@@ -454,10 +454,35 @@ const Story = (() => {
       body.scrollTop = 0;
       const missing = gotPages.size < pages.length;
       ui.readerBack.hidden = !missing;
+      // narration: a Read aloud button, and auto-read if it's switched on in Options
+      const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })(), key = `${C.book} ${C.ch}`;
+      const canRead = (() => { try { return Narration.has(trId, key) && gotPages.size > 0; } catch (e) { return false; } })();
+      ui.readerRead.hidden = !canRead; setReadLabel(false);
+      ui.readerCredit.textContent = canRead ? `Narrated by ${Narration.credit(trId, Settings.get(`narrator.${trId}`))}` : "";
+      if (canRead && Settings.get("autoRead") === "on") setTimeout(() => { if (reading) startReading(); }, 700);
       ui.readerNext.textContent = def.nextLabel || "Next level";
       ui.reader.hidden = false;
       saveProgress();
       setTimeout(() => ui.readerNext.focus(), 50);
+    }
+    function setReadLabel(on) { ui.readerRead.innerHTML = on ? "&#10074;&#10074; Pause" : "&#9654; Read aloud"; }
+    function highlight(v) {
+      ui.readerBody.querySelectorAll(".v.now").forEach((el) => el.classList.remove("now"));
+      const el = v && ui.readerBody.querySelector(`.v[data-v="${v}"]`);
+      if (el) { el.classList.add("now"); const b = ui.readerBody, top = el.offsetTop - b.offsetTop; if (top < b.scrollTop + 20 || top > b.scrollTop + b.clientHeight - 60) b.scrollTo({ top: top - 40, behavior: "smooth" }); }
+    }
+    function startReading() {
+      const C = def.chapter, trId = Bible.current().id;
+      const skip = C.pages.filter((_, i) => !gotPages.has(i));
+      const ok = Narration.play(trId, `${C.book} ${C.ch}`, {
+        narrator: Settings.get(`narrator.${trId}`), skip, volume: 1,
+        onVerse: highlight, onEnd: () => { setReadLabel(false); highlight(0); },
+      });
+      setReadLabel(ok);
+    }
+    function toggleReading() {
+      if (Narration.active()) setReadLabel(Narration.toggle());
+      else startReading();
     }
     function saveProgress() {
       try {
@@ -471,7 +496,7 @@ const Story = (() => {
     function readerInput() {
       if (Input.held("down")) ui.readerBody.scrollTop += 9;
       if (Input.held("up")) ui.readerBody.scrollTop -= 9;
-      const btns = [ui.readerNext, ui.readerBack, ui.readerTitleBtn].filter((b) => !b.hidden);
+      const btns = [ui.readerRead, ui.readerNext, ui.readerBack, ui.readerTitleBtn].filter((b) => !b.hidden);
       const i = btns.indexOf(document.activeElement);
       if (Input.pressed("right")) btns[(i + 1) % btns.length].focus();
       if (Input.pressed("left")) btns[(i - 1 + btns.length) % btns.length].focus();
@@ -556,15 +581,16 @@ const Story = (() => {
         prompt: $("#st-prompt"), promptName: $("#st-prompt-name"), promptKey: $("#st-prompt-key"),
         count: $("#st-count"), flash: $("#st-flash"), pause: $("#st-pause"), goal: $("#st-goal"), goalText: $("#st-goal-text"),
         reader: $("#st-reader"), readerTitle: $("#st-reader-h"), readerSub: $("#st-reader-sub"), readerBody: $("#st-reader-body"),
-        readerNext: $("#st-reader-next"), readerBack: $("#st-reader-back"), readerTitleBtn: $("#st-reader-title"),
+        readerRead: $("#st-reader-read"), readerCredit: $("#st-reader-credit"), readerNext: $("#st-reader-next"), readerBack: $("#st-reader-back"), readerTitleBtn: $("#st-reader-title"),
         locA: $("#st-loc-a"), locB: $("#st-loc-b"), banner: $("#st-banner"),
       };
       // buttons are shared by both levels, so rebind them for whoever is running
       $("#st-resume").onclick = togglePause;
       $("#st-quit").onclick = () => { togglePause(); stop(); };
+      ui.readerRead.onclick = toggleReading;
       ui.readerNext.onclick = () => stop("next");
       ui.readerTitleBtn.onclick = () => stop();
-      ui.readerBack.onclick = () => { ui.reader.hidden = true; reading = false; ended = false; Input.clear(); player.x = Math.min(player.x, def.endX - 3); flash("Find the missing pages, then walk on to finish."); };
+      ui.readerBack.onclick = () => { Narration.stop(); ui.reader.hidden = true; reading = false; ended = false; Input.clear(); player.x = Math.min(player.x, def.endX - 3); flash("Find the missing pages, then walk on to finish."); };
     }
     function start(exitCb) {
       onExit = exitCb;
@@ -597,7 +623,7 @@ const Story = (() => {
       setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read the chapter at the end.`)); }, 3300);
     }
     function stop(reason) {
-      running = false; Input.clear();
+      running = false; Input.clear(); Narration.stop();
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner].forEach((el) => (el.hidden = true));
       if (onExit) onExit(reason);
     }

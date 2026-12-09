@@ -325,7 +325,7 @@ const NazWorld = (() => {
     out.title = null;
     // ground: the painted texture on a big slab, and the land beyond the village
     const gtex = new THREE.CanvasTexture(paintGround()); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
-    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }));
+    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 } });
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
     const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: "#a8a064", roughness: 1 }));
     far.rotation.x = -Math.PI / 2; far.position.set(W / 2, -0.62, D / 2); far.receiveShadow = true; out.group.add(far);

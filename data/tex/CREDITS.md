@@ -11,6 +11,7 @@ released under CC0 (public domain). They were scaled down to 512 px and tinted t
 | ph/wood.jpg | Weathered Planks |
 | ph/roof.jpg, ph/floor.jpg | Dirt Floor |
 | ph/ground.jpg | Dry Ground Rocks (grain for paths and bare earth) |
+| ph/plaza.jpg | Grassy Cobblestone (flagstones around the well, tone-mapped to the clay palette) |
 | ph/grass.jpg | Grass Ground (grain for grassy areas) |
 
 Thanks to the Poly Haven artists. No attribution is required, but it is given gladly.

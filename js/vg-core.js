@@ -120,34 +120,33 @@ const VG = (() => {
   const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   const PH_ALWAYS = { stone: true, rock: true };          // Bobby approved the clay-styled Stone Wall: used in both looks
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uDetailOn: { value: 0 } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 } };   // Bobby approved the ground grain: on in both looks
   let PHT = null;
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
-    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground", "grass"]) {
+    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground", "grass", "plaza"]) {
       const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" || n === "grass" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (n === "stone" || n === "rock") t.repeat.set(0.5, 0.5); PHT[n] = t;   // bigger stones: one photo tile spans 4 units
     }
-    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass;
+    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza;
     return PHT;
   }
   function applyLook() {
     const P = LOOKS.ph ? phTex() : null;
     for (const k in MATS) { const m = MATS[k], src = PH_KEYS[m.userData.key]; if (!src || !m.userData.base) continue; m.map = P || PH_ALWAYS[src] ? phTex()[src] : m.userData.base; m.needsUpdate = true; }
-    DETAIL.uDetailOn.value = P ? 1 : 0;
   }
   function setLookMode(ph) { LOOKS.ph = !!ph; try { localStorage.setItem("wwj.look", ph ? "ph" : "painted"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
-  function groundDetail(m) {
-    if (LOOKS.ph) phTex();
+  // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
+  function groundDetail(m, o = {}) {
+    phTex(); if (o.plaza) DETAIL.uPlaza.value.set(o.plaza.x, o.plaza.z, o.plaza.r);
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uDetailOn = DETAIL.uDetailOn;
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform float uDetailOn;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); diffuseColor.rgb *= mix(1.0, mix(dd, gg, green), 0.65); }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); diffuseColor.rgb *= mix(1.0, mix(dd, gg, green), 0.65); if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uPave, vGdW.xz / 4.0).rgb * 0.92, pm); } }");
     };
-    m.customProgramCacheKey = () => "vgground2";
-    DETAIL.uDetailOn.value = LOOKS.ph ? 1 : 0;
+    m.customProgramCacheKey = () => "vgground3";
     return m;
   }
   function mat(key) {

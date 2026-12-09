@@ -131,6 +131,7 @@
   }
   function closeOptions() {
     Sound.sfx("back");
+    Narration.stop();
     options.hidden = true; title.hidden = false;
     showTitleVerse();
     items.find((b) => b.dataset.action === "options").focus();
@@ -159,7 +160,7 @@
         if (!bibleReady) return;
         Sound.sfx("move");
         await Bible.setTranslation(t.id);
-        renderTranslations();
+        renderTranslations(); renderNarrators();
         list.querySelector('[aria-checked="true"]').focus();
         $("#reading-name").textContent = Bible.current().name;
       });
@@ -167,8 +168,39 @@
     }));
   }
 
+  // ---- Narrator list for the chosen translation (js/narration.js)
+  function renderNarrators() {
+    const sel = $("#opt-narrator"), trId = bibleReady ? Bible.current().id : "kjv";
+    const list = (() => { try { return Narration.narrators(trId); } catch (e) { return []; } })();
+    if (!list.length) {
+      const o = document.createElement("option"); o.textContent = "None for this translation yet";
+      sel.replaceChildren(o); sel.disabled = true; $("#opt-preview").disabled = true; return;
+    }
+    sel.disabled = false; $("#opt-preview").disabled = false;
+    const chosen = Settings.get(`narrator.${trId}`) || list[0].id;
+    sel.replaceChildren(...list.map((n) => {
+      const o = document.createElement("option"); o.value = n.id; o.textContent = `${n.name} · ${n.desc}`; o.selected = n.id === chosen; return o;
+    }));
+  }
+  $("#opt-narrator").addEventListener("change", (e) => {
+    const trId = bibleReady ? Bible.current().id : "kjv";
+    Settings.set(`narrator.${trId}`, e.target.value);
+    Sound.sfx("move");
+    if (Narration.active()) preview();
+  });
+  let previewTimer;
+  function preview() {
+    const trId = bibleReady ? Bible.current().id : "kjv";
+    clearTimeout(previewTimer);
+    const ok = Narration.play(trId, "Matthew 4", { narrator: Settings.get(`narrator.${trId}`) });
+    if (ok) previewTimer = setTimeout(() => Narration.stop(), 9000);
+  }
+  $("#opt-preview").addEventListener("click", () => { if (Narration.active()) { Narration.stop(); clearTimeout(previewTimer); } else preview(); });
+  Narration.load().then(() => { if (!options.hidden) renderNarrators(); }).catch((err) => console.warn("Narration not loaded:", err.message));
+
   function renderOptions() {
     renderTranslations();
+    renderNarrators();
     for (const k of ["music", "sfx"]) {
       $(`#opt-${k}`).value = Settings.get(k);
       $(`#out-${k}`).textContent = Settings.get(k);

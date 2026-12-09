@@ -1638,8 +1638,8 @@ const Prologue = (() => {
         a.npc("villager1", SELLER, "Dove seller", null, { look: LOOK6.seller, z: -1.2 });
         a.npc("villager1", GATE - 2.4, "Levite", null, { look: LOOK6.levite, z: -1.1, y: 3.04 });
         a.npc("villager1", GATE + 4.4, "Levite singer", null, { look: LOOK6.levite, z: -1.2, y: 3.04 });
-        a.npc("villager3", GATE + 24, "Simeon", null, { look: LOOK6.simeon, z: -0.8 });
-        a.npc("villager2", GATE + 28.5, "Anna", null, { look: LOOK6.anna, z: -1.4, sitting: true });
+        a.npc("villager3", GATE + 24, "Simeon", null, { look: LOOK6.simeon, z: -0.8, y: 3.04 });
+        a.npc("villager2", GATE + 28.5, "Anna", null, { look: LOOK6.anna, z: -1.4, y: 3.04, sitting: true });
         a.npc("villager3", PRIEST + 2.4, "Priest", null, { look: LOOK6.priest, z: -1.0 });
       },
       beats: [

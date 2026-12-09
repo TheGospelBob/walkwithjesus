@@ -125,7 +125,7 @@ const VG = (() => {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
     for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground"]) {
-      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
+      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (n === "stone" || n === "rock") t.repeat.set(0.5, 0.5); PHT[n] = t;   // bigger stones: one photo tile spans 4 units
     }
     DETAIL.uDetail.value = PHT.ground;
     return PHT;

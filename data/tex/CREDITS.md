@@ -6,7 +6,7 @@ released under CC0 (public domain). They were scaled down to 512 px and tinted t
 | File | Source texture |
 |------|----------------|
 | ph/plaster.jpg | Clay Plaster |
-| ph/stone.jpg, ph/rock.jpg | Old Stone Wall |
+| ph/stone.jpg, ph/rock.jpg | Stone Wall (smoothed and tone-mapped to look like clay) |
 | ph/cobble.jpg | Cobblestone Floor 01 |
 | ph/wood.jpg | Weathered Planks |
 | ph/roof.jpg, ph/floor.jpg | Dirt Floor |

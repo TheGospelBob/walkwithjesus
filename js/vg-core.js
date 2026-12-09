@@ -840,6 +840,8 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     if (lock) Input.pressed("hop");
     Input.pressed("jump");
     gravity(p, dt);
+    // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
+    if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
     // footsteps
     if (p.ground && p.speed > 1) { p.stepT = (p.stepT || 0) + dt * p.speed; if (p.stepT > 1.5) { p.stepT = 0; Sound.sfx("step"); } }
   }

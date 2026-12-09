@@ -205,7 +205,7 @@ const Story = (() => {
         let y = o.y || 0;
         for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
         c.group.position.set(x, y, o.z ?? -0.6); scene.add(c.group);
-        const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, seeker: !!o.seeker, home: x };
+        const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, seeker: !!o.seeker, errand: !!o.errand, home: x };
         n.pose = { lean: n.sick ? 0.32 : 0, lie: o.lying ? 1 : 0, kneel: o.sitting ? 1 : 0, reach: 0, joy: 0, shake: 0 };
         if (o.lying) block(x - 1.4, y, (o.z ?? -0.6) - 0.5, x + 0.4, y + 0.08, (o.z ?? -0.6) + 0.5, "", { color: "#c8a878", cast: false });
         npcs.push(n); return n;

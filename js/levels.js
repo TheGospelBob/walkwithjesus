@@ -172,6 +172,125 @@ const StoryLevels = (() => {
     ],
   };
 
+  // ---------- Into Galilee: "the kingdom of God is at hand" (Mark 1:14-15, Matthew 4:12-17)
+  // Jesus leaves Nazareth for Capernaum by the sea and begins to preach. Along the road the
+  // player helps busy Galileans so they can come and hear him: bring in the farmer's sheaves,
+  // carry a lost lamb back to the shepherd girl, and carry the widow's water jar home.
+  // (These errands are invented for the game; the preaching lines are Scripture.)
+  const GL = {
+    journey: [2.15, 3.1], title: "The Kingdom Is at Hand", place: "GALILEE", sub: "The road from Nazareth to the sea", scene: "hills",
+    light: { sky: "#fff2dc", ground: "#7a6a52", hemi: 1.3, fill: "#fff0d8", sun: "#ffe8b8", sunI: 1.6, dir: [8, 12, 8] },
+    length: 152, endX: 146, startX: 1,
+    account: { title: "The Kingdom Is at Hand", pages: ["Matthew 4:12-13", "Matthew 4:14-16", "Mark 1:14-15", "Matthew 4:17"] },
+    intro: [{ ref: "Matthew 4:12" }, { ref: "Matthew 4:13" }],
+    pagesHint: "Walk with Jesus toward the sea. Find the 4 pages of your account along the road.",
+    outro: [{ who: "You", text: "Capernaum and the sea are just over the hill. I wonder who else will hear him there." }],
+    endGoal: "Walk on toward the Sea of Galilee",
+    nextLabel: "To the Sea of Galilee",
+    build(a) {
+      a.rock(7, 9, 1.0); a.page(8, 2.9);
+      // the farmer's field: terraces with sheaves to gather
+      a.steps(24, 3, 0.7, 1.2, "rock"); a.rock(27.6, 31, 2.1); a.rock(33, 35, 3.0); a.rock(36.6, 38.6, 1.4);
+      // the shepherd's hillside, with the lamb stranded on a high rock
+      a.rock(52, 54, 1.2); a.rock(56, 57.6, 2.3); a.rock(59.4, 61, 3.4); a.rock(62.8, 65, 4.4); a.page(57, 4.3);
+      a.rock(67, 69, 2.0);
+      // the village well and the widow's house
+      a.rock(84, 86, 0.8); a.house(96, 100, 2.4); a.page(98, 4.6);
+      a.rock(108, 110, 1.3); a.rock(112, 113.6, 2.4);
+      // the hillside where Jesus preaches, looking toward the lake
+      a.rock(126, 129, 1.0); a.page(127.5, 4.0);
+      a.rock(136, 137.6, 1.4);
+      const items = {};
+      const sheaf = (x, y) => { const g = new THREE.Group(); a.block(-0.22, 0, -0.22, 0.22, 0.7, 0.22, "", { color: "#d8b25a", parent: g }); a.block(-0.26, 0.28, -0.26, 0.26, 0.36, 0.26, "", { color: "#8a6a30", parent: g }); a.block(-0.3, 0.7, -0.3, 0.3, 0.95, 0.3, "", { color: "#e8c870", parent: g }); g.position.set(x, y, 0); a.scene().add(g); return { g, x, y }; };
+      items.sheaves = [sheaf(28.6, 2.1), sheaf(34, 3.0), sheaf(37.6, 1.4)];
+      const lamb = new THREE.Group(); a.block(-0.35, 0.3, -0.2, 0.35, 0.7, 0.2, "", { color: "#f4efe4", parent: lamb }); a.block(0.3, 0.5, -0.14, 0.58, 0.8, 0.14, "", { color: "#f4efe4", parent: lamb }); a.block(0.5, 0.58, -0.08, 0.62, 0.7, 0.08, "", { color: "#3a2a28", parent: lamb });
+      for (const [lx, lz] of [[-0.25, -0.12], [-0.25, 0.08], [0.18, -0.12], [0.18, 0.08]]) a.block(lx, 0, lz, lx + 0.08, 0.32, lz + 0.05, "", { color: "#3a2a28", parent: lamb });
+      a.scene().add(lamb); items.lamb = { g: lamb, home: [63.9, 4.4] };
+      const jar = new THREE.Group(); a.block(-0.25, 0, -0.25, 0.25, 0.6, 0.25, "jar", { parent: jar }); a.block(-0.16, 0.6, -0.16, 0.16, 0.75, 0.16, "jar", { parent: jar });
+      a.scene().add(jar); items.jar = { g: jar, home: [80.5, 0] };
+      // the well
+      a.block(79.6, 0, -1.6, 81.4, 0.8, -0.4, "rock"); a.block(79.7, 0.8, -1.5, 79.9, 2.2, -1.3, "", { color: "#5e432a" }); a.block(81.1, 0.8, -1.5, 81.3, 2.2, -1.3, "", { color: "#5e432a" }); a.block(79.6, 2.2, -1.5, 81.4, 2.35, -1.3, "", { color: "#5e432a" });
+      GL.items = items;
+    },
+    people(a) {
+      // reset the errands on every (re)start
+      const it = GL.items; GL.state = { sheaves: 0, lamb: "stuck", jar: "well", joined: 0, carry: null };
+      it.sheaves.forEach((sh) => (sh.g.visible = false));
+      it.lamb.g.position.set(...it.lamb.home, 0); it.lamb.g.position.z = -0.2;
+      it.jar.g.position.set(it.jar.home[0], 0.8, -0.6); it.jar.g.visible = true;
+      a.npc("villager3", 4, "Old man of Nazareth", ["The carpenter's son is leaving Nazareth? Going to live down by the sea, they say.", "Hold jump to go higher."]);
+      a.npc("villager1", 22, "Farmer", null, { errand: true });
+      a.npc("villager2", 49, "Shepherd girl", null, { errand: true, look: { ...Blocky.CAST.villager2, robe: "#8a9a5a", shawl: "#6a7a3a" } });
+      a.npc("villager2", 101.4, "Widow", null, { errand: true, look: { ...Blocky.CAST.villager2, robe: "#5a4a5a", shawl: "#3a2e3a", headcloth: "#d8d0c4" } });
+      a.npc("villager4", 118, "Traveller", "Have you heard him? He says the kingdom is at hand!");
+    },
+    update(dt, s) {
+      const it = GL.items, st = GL.state, p = s.player(); if (!it || !st || !p) return;
+      const t = s.time();
+      // sheaves: picked up when you touch them
+      if (st.sheavesOn) for (const sh of it.sheaves) if (sh.g.visible) {
+        sh.g.rotation.y = Math.sin(t * 2 + sh.x) * 0.2;
+        if (Math.abs(p.x - sh.x) < 0.8 && Math.abs(p.y - sh.y) < 1.2) { sh.g.visible = false; st.sheaves++; s.sparkle(sh.x, sh.y + 0.4, "#ffe08a", 10); Sound.sfx("chime"); s.flash(`Sheaves gathered: ${st.sheaves} of 3`); }
+      }
+      // the lamb: bleats on its rock, then trots after you once you reach it
+      const L = it.lamb.g;
+      if (st.lamb === "stuck") { L.rotation.z = Math.sin(t * 3) * 0.05; if (Math.abs(p.x - L.position.x) < 1 && Math.abs(p.y - L.position.y) < 1.2) { st.lamb = "follow"; Sound.sfx("call"); s.flash("The lamb trots after you. Take it back to the shepherd girl."); } }
+      else if (st.lamb === "follow") { const tx = p.x - 1.1 * (p.face || 1), ty = p.y; L.position.x += (tx - L.position.x) * Math.min(1, dt * 6); L.position.y += (ty - L.position.y) * Math.min(1, dt * 8); L.rotation.y = p.face > 0 ? 0 : Math.PI; }
+      // the water jar: carried on your head
+      const J = it.jar.g;
+      if (st.jar === "carry") J.position.set(p.x, p.y + Blocky.HEAD_TOP + 0.05, 0);
+      else if (st.jar === "well" && st.jarOn && Math.abs(p.x - it.jar.home[0]) < 1 && p.y < 1) { st.jar = "carry"; Sound.sfx("select"); s.flash("You lift the full jar onto your head. Carry it to the widow's house."); }
+    },
+    beats: [
+      {
+        npc: "Jesus", at: 14, prompt: "Walk with Jesus", gate: 13.5,
+        goal: "Walk with Jesus out of Nazareth",
+        blocked: "Jesus has stopped on the road.",
+        run: (s) => s.say([{ ref: "Mark 1:14" }, { who: "You", text: "The people on this road are so busy. If I help them, maybe they'll come and hear him." }], s.next),
+      },
+      {
+        gate: 124, goal: "Help people along the road so they can come and hear Jesus (0 of 3)",
+        blocked: "Some people are still too busy to come. Help them first.",
+        onStart: (s) => s.guideTo(130.5),
+        talk: (n) => n.errand && !n.joined,
+        prompt: (n) => `Talk to the ${n.name.toLowerCase()}`,
+        run: (s, n) => {
+          const st = GL.state, done = (line) => {
+            n.joined = true; st.joined++;
+            s.say([{ who: n.name, text: line }], () => {
+              s.walkTo(n.name, 128 + st.joined * 1.4 + (st.joined === 2 ? 0.4 : 0));
+              s.goal(`Help people along the road so they can come and hear Jesus (${st.joined} of 3)`);
+              if (st.joined === 3) { s.flash("Everyone is on the way. Go and hear Jesus."); s.next(); }
+            });
+          };
+          if (n.name === "Farmer") {
+            if (st.sheaves >= 3) done("The harvest is in! Now, where is this teacher?");
+            else if (!st.sheavesOn) { st.sheavesOn = true; GL.items.sheaves.forEach((sh) => (sh.g.visible = true)); s.say([{ who: n.name, text: "A teacher from Nazareth? I'd love to hear him, but my sheaves are scattered over the terraces. Bring in all three and I'll come." }]); }
+            else s.say([{ who: n.name, text: `${3 - st.sheaves} more sheaves, up on the terraces.` }]);
+          } else if (n.name === "Shepherd girl") {
+            if (st.lamb === "follow" && Math.abs(GL.items.lamb.g.position.x - n.c.group.position.x) < 3) { st.lamb = "home"; GL.items.lamb.g.position.set(n.c.group.position.x + 0.8, 0, -0.2); done("You found her! Thank you. Now I can come and listen."); }
+            else s.say([{ who: n.name, text: "My lamb climbed up the rocks and won't come down. It's on the highest one. I can't leave the flock to fetch it." }]);
+          } else if (n.name === "Widow") {
+            if (st.jar === "carry") { st.jar = "home"; GL.items.jar.g.position.set(n.c.group.position.x - 0.8, 0, -0.6); done("Water for the whole day. Bless you, child. I'll come and hear him."); }
+            else { st.jarOn = true; s.say([{ who: n.name, text: "My jar is still at the well, and it's too heavy for me once it's full. Would you carry it home for me?" }]); }
+          }
+        },
+      },
+      {
+        npc: "Jesus", at: 130.5, prompt: "Hear Jesus preach", gate: 129.8,
+        goal: "Hear Jesus preach on the hillside",
+        blocked: "Jesus is about to speak.",
+        run: (s) => s.say([
+          { who: "Jesus", ref: "Mark 1:15" },
+          { ref: "Matthew 4:14" },
+          { ref: "Matthew 4:15" },
+          { ref: "Matthew 4:16", do: () => s.glow(0.3, 1.2) },
+          { ref: "Matthew 4:17", do: () => s.glow(0, 2) },
+        ], () => { s.celebrate(["Farmer", "Shepherd girl", "Widow"], 2.4); s.next(); }),
+      },
+    ],
+  };
+
   const L1 = {
     journey: [3.15, 4], title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
     light: { sky: "#fff0dc", ground: "#8a6a7a", hemi: 1.3, fill: "#ffe8d0", sun: "#ffd6a0", sunI: 1.6, dir: [8, 12, 8] },
@@ -354,7 +473,7 @@ const StoryLevels = (() => {
   }
 
   // number the levels in story order
-  const ORDER = [J, WD, L1, L2];
+  const ORDER = [J, WD, GL, L1, L2];
   ORDER.forEach((d, i) => (d.n = i + 1));
   return [null, ...ORDER.map((d) => Story.make(d))];
 })();

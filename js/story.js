@@ -517,11 +517,18 @@ const Story = (() => {
       updateCount();
     }
     function updateCount() { ui.count.textContent = `${gotPages.size} / ${pages.length}`; }
-    function openReader() {
-      reading = true; Input.clear(); Sound.sfx("unlock");
+    // mode "end": the chapter page at the end of the level. mode "recap": opened from the
+    // pause menu to read the pages found so far, then back to the pause menu.
+    let recapOpen = false;
+    function openReader(mode = "end") {
+      const recap = mode === "recap";
+      if (recap) { recapOpen = true; ui.pause.hidden = true; } else reading = true;
+      Input.clear(); Sound.sfx(recap ? "select" : "unlock");
       const C = def.chapter;
-      ui.readerTitle.textContent = `${C.book} ${C.ch}`;
-      ui.readerSub.textContent = gotPages.size === pages.length
+      ui.readerTitle.textContent = recap ? `Recap: ${C.book} ${C.ch}` : `${C.book} ${C.ch}`;
+      ui.readerSub.textContent = recap
+        ? `Pages of ${Player.current().name}'s account so far: ${gotPages.size} of ${pages.length}.`
+        : gotPages.size === pages.length
         ? `${Player.current().name}'s account is complete. Here it is beside the whole chapter (${abbr()}).`
         : `${Player.current().name}'s account has ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
       const body = ui.readerBody; body.replaceChildren();
@@ -529,7 +536,8 @@ const Story = (() => {
         const sec = document.createElement("section");
         sec.className = "pg" + (gotPages.has(i) ? "" : " missing");
         if (!gotPages.has(i)) {
-          sec.textContent = `Page ${i + 1} is missing: verses ${a} to ${b}. Go back and find it to read this part.`;
+          sec.textContent = recap ? `Page ${i + 1} not found yet: verses ${a} to ${b}.`
+            : `Page ${i + 1} is missing: verses ${a} to ${b}. Go back and find it to read this part.`;
         } else {
           for (let v = a; v <= b; v++) {
             const txt = verse(`${C.book} ${C.ch}:${v}`); if (!txt) continue;
@@ -543,17 +551,43 @@ const Story = (() => {
       });
       body.scrollTop = 0;
       const missing = gotPages.size < pages.length;
-      ui.readerBack.hidden = !missing;
+      ui.readerBack.hidden = recap || !missing;
+      ui.readerNext.hidden = recap; ui.readerTitleBtn.hidden = recap; ui.readerClose.hidden = !recap;
       // narration: a Read aloud button, and auto-read if it's switched on in Options
       const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })(), key = `${C.book} ${C.ch}`;
       const canRead = (() => { try { return Narration.has(trId, key) && gotPages.size > 0; } catch (e) { return false; } })();
       ui.readerRead.hidden = !canRead; setReadLabel(false);
       ui.readerCredit.textContent = canRead ? `Narrated by ${Narration.credit(trId, Settings.get(`narrator.${trId}`))}` : "";
-      if (canRead && Settings.get("autoRead") === "on") setTimeout(() => { if (reading) startReading(); }, 700);
+      if (canRead && !recap && Settings.get("autoRead") === "on") setTimeout(() => { if (reading) startReading(); }, 700);
       ui.readerNext.textContent = def.nextLabel || "Next level";
+      ui.readerKeys.textContent = Input.device() === "pad"
+        ? "D-pad left and right: choose  ·  A: select  ·  Up and down: scroll"
+        : "Arrow keys: choose and scroll  ·  Enter: select";
       ui.reader.hidden = false;
-      saveProgress();
-      setTimeout(() => ui.readerNext.focus(), 50);
+      if (!recap) saveProgress();
+      setTimeout(() => (canRead ? ui.readerRead : recap ? ui.readerClose : ui.readerNext).focus(), 50);
+    }
+    function closeRecap() {
+      Narration.stop(); recapOpen = false; ui.reader.hidden = true;
+      ui.pause.hidden = false; Sound.sfx("back"); $("#st-recap").focus();
+    }
+
+    // ---------- "are you sure?" before anything that leaves the level
+    let confirmReturn = null;
+    function ask(title, text, yesLabel, onYes) {
+      confirmReturn = document.activeElement;
+      $("#st-confirm-h").textContent = title; $("#st-confirm-p").textContent = text;
+      $("#st-confirm-yes").textContent = yesLabel;
+      $("#st-confirm-yes").onclick = () => { closeConfirm(true); onYes(); };
+      $("#st-confirm-no").onclick = () => closeConfirm();
+      $("#st-confirm").hidden = false; $("#st-confirm-dim").hidden = false;
+      Sound.sfx("denied"); Input.clear();
+      setTimeout(() => $("#st-confirm-no").focus(), 30);
+    }
+    const confirmOpen = () => !$("#st-confirm").hidden;
+    function closeConfirm(chosen) {
+      $("#st-confirm").hidden = true; $("#st-confirm-dim").hidden = true; Input.clear();
+      if (!chosen) { Sound.sfx("back"); if (confirmReturn && confirmReturn.focus) confirmReturn.focus(); }
     }
     function setReadLabel(on) { ui.readerRead.innerHTML = on ? "&#10074;&#10074; Pause" : "&#9654; Read aloud"; }
     function highlight(v) {
@@ -583,27 +617,18 @@ const Story = (() => {
         localStorage.setItem("wwj.save", JSON.stringify(s));
       } catch (e) { /* storage may be blocked */ }
     }
-    function readerInput() {
-      if (Input.held("down")) ui.readerBody.scrollTop += 9;
-      if (Input.held("up")) ui.readerBody.scrollTop -= 9;
-      const btns = [ui.readerRead, ui.readerNext, ui.readerBack, ui.readerTitleBtn].filter((b) => !b.hidden);
-      const i = btns.indexOf(document.activeElement);
-      if (Input.pressed("right")) btns[(i + 1) % btns.length].focus();
-      if (Input.pressed("left")) btns[(i - 1 + btns.length) % btns.length].focus();
-      // Up also counts as jump, so pressing up to scroll must not press a button
-      const up = Input.pressed("up"), jump = Input.pressed("jump"), act = Input.pressed("act");
-      Input.pressed("down");
-      if ((jump && !up) || act) (btns[i] || btns[0]).click();
-    }
-
     // ---------- frame
     function frame(ts) {
       if (!running) return;
       const dt = Math.min(0.033, (ts - (last || ts)) / 1000); last = ts;
-      if (Input.pressed("pause") && !reading) togglePause();
+      if (Input.pressed("pause")) {          // Esc, Start or B: close the top thing first
+        if (confirmOpen()) closeConfirm();
+        else if (!$("#options-screen").hidden) { /* Options handles its own Back */ }
+        else if (recapOpen) closeRecap();
+        else if (!reading) togglePause();
+      }
       if (!paused) {
         t += dt;
-        if (reading) readerInput();
         updateDialogue();
         updatePlayer(dt);
         updateGuide(dt);
@@ -682,15 +707,19 @@ const Story = (() => {
         prompt: $("#st-prompt"), promptName: $("#st-prompt-name"), promptKey: $("#st-prompt-key"),
         count: $("#st-count"), flash: $("#st-flash"), pause: $("#st-pause"), goal: $("#st-goal"), goalText: $("#st-goal-text"),
         reader: $("#st-reader"), readerTitle: $("#st-reader-h"), readerSub: $("#st-reader-sub"), readerBody: $("#st-reader-body"),
+        readerClose: $("#st-reader-close"), readerKeys: $("#st-reader-keys"),
         readerRead: $("#st-reader-read"), readerCredit: $("#st-reader-credit"), readerNext: $("#st-reader-next"), readerBack: $("#st-reader-back"), readerTitleBtn: $("#st-reader-title"),
         locA: $("#st-loc-a"), locB: $("#st-loc-b"), banner: $("#st-banner"),
       };
       // buttons are shared by both levels, so rebind them for whoever is running
       $("#st-resume").onclick = togglePause;
-      $("#st-quit").onclick = () => { togglePause(); stop(); };
+      $("#st-quit").onclick = () => ask("Quit to the title screen?", "Your progress in this level so far will be lost.", "Quit", () => { togglePause(); stop(); });
+      $("#st-recap").onclick = () => openReader("recap");
+      $("#st-options").onclick = () => { ui.pause.hidden = true; WWJ.openOptions(() => { ui.pause.hidden = false; Input.clear(); $("#st-options").focus(); }); };
+      ui.readerClose.onclick = closeRecap;
       ui.readerRead.onclick = toggleReading;
-      ui.readerNext.onclick = () => stop("next");
-      ui.readerTitleBtn.onclick = () => stop();
+      ui.readerNext.onclick = () => ask(`${def.nextLabel || "Go on to the next level"}?`, "This chapter page will close. Your pages are saved.", "Go on", () => stop("next"));
+      ui.readerTitleBtn.onclick = () => ask("Return to the title screen?", "This chapter page will close. Your pages are saved.", "Go to title", () => stop());
       ui.readerBack.onclick = () => { Narration.stop(); ui.reader.hidden = true; reading = false; ended = false; Input.clear(); player.x = Math.min(player.x, def.endX - 3); flash("Find the missing pages, then walk on to finish."); };
     }
     function start(exitCb) {
@@ -719,9 +748,9 @@ const Story = (() => {
       guide = api.npc("jesus", gx, "Jesus", null, { z: GUIDE_Z });
       Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null });
       for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(gx - 1.2 * (followers.length), 0, -0.6); } }
-      dlg = null; ended = false; reading = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
+      dlg = null; ended = false; reading = false; recapOpen = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
       pages.forEach((p) => (p.g.visible = true));
-      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader].forEach((el) => (el.hidden = true));
+      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, $("#st-confirm"), $("#st-confirm-dim")].forEach((el) => (el.hidden = true));
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
@@ -732,7 +761,7 @@ const Story = (() => {
     }
     function stop(reason) {
       running = false; Input.clear(); Narration.stop();
-      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner].forEach((el) => (el.hidden = true));
+      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner, $("#st-confirm"), $("#st-confirm-dim")].forEach((el) => (el.hidden = true));
       if (onExit) onExit(reason);
     }
     return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs, solids, guide }) };

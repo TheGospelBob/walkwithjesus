@@ -228,18 +228,31 @@
       <div class="panel lv-pause" id="st-pause" hidden>
         <h2>Paused</h2>
         <button type="button" class="menu-item selected" id="st-resume">Resume</button>
-        <button type="button" class="menu-item" id="st-quit">Back to title</button>
+        <button type="button" class="menu-item" id="st-recap">Scripture recap</button>
+        <button type="button" class="menu-item" id="st-options">Options</button>
+        <button type="button" class="menu-item" id="st-quit">Quit to title</button>
       </div>
-      <div class="panel st-reader" id="st-reader" hidden>
+      <div class="panel st-reader" id="st-reader" data-linear hidden>
         <div class="st-reader-top"><h2 id="st-reader-h"></h2><button type="button" class="pill st-read" id="st-reader-read" hidden>&#9654; Read aloud</button></div>
         <p class="sub" id="st-reader-sub"></p>
-        <div class="st-reader-body" id="st-reader-body" tabindex="0"></div>
+        <div class="st-reader-body" id="st-reader-body" tabindex="-1" data-scroll></div>
         <div class="row-btns">
           <button type="button" class="btn-back" id="st-reader-next">Next level</button>
           <button type="button" class="pill" id="st-reader-back">Go back for missing pages</button>
           <button type="button" class="pill" id="st-reader-title">Back to title</button>
+          <button type="button" class="btn-back" id="st-reader-close" hidden>Back to pause menu</button>
         </div>
         <p class="credit" id="st-reader-credit"></p>
+        <p class="st-keys" id="st-reader-keys"></p>
+      </div>
+      <div class="dim st-confirm-dim" id="st-confirm-dim" hidden></div>
+      <div class="panel st-confirm" id="st-confirm" data-linear role="alertdialog" aria-labelledby="st-confirm-h" hidden>
+        <h2 id="st-confirm-h"></h2>
+        <p id="st-confirm-p"></p>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="st-confirm-no">Stay</button>
+          <button type="button" class="pill" id="st-confirm-yes">Leave</button>
+        </div>
       </div>
     </section>
 

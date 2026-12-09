@@ -268,3 +268,14 @@ body.nav-pad #stage .cyc-val:focus { outline: 3px solid #fff3cc; }
 .ti-rule span:last-child { background: linear-gradient(90deg, #c9a24a, transparent); }
 .ti-rule i { width: 10px; height: 10px; background: #c9a24a; transform: rotate(45deg); }
 #title-screen .hint { right: 20px; top: 18px; bottom: auto; width: 150px; padding: 8px 12px; font-size: 12px; background: rgba(30, 23, 32, .72); }
+
+/* Pause menu extras, confirm dialog and Options over a level */
+#options-screen { z-index: 30; }
+#story-screen .st-confirm-dim { position: absolute; inset: 0; z-index: 40; background: rgba(10, 8, 14, .62); }
+.st-confirm-dim[hidden], .st-confirm[hidden] { display: none; }
+.st-confirm { z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 440px; padding: 22px 26px; text-align: center; background: rgba(36, 28, 22, .98); }
+.st-confirm h2 { margin: 0 0 8px; font: 700 24px/1.2 Cinzel, serif; color: var(--gold); }
+.st-confirm p { margin: 0 0 18px; font-size: 16px; line-height: 1.45; color: var(--cream-soft); }
+.st-confirm .row-btns { display: flex; justify-content: center; gap: 14px; }
+.st-confirm .row-btns button { height: 44px; min-width: 130px; }
+.st-keys { margin: 6px 0 0; font-size: 12px; color: var(--muted); }

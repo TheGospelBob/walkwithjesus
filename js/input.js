@@ -56,14 +56,22 @@ const Input = (() => {
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("lv-pause") || vis("lv-end") || vis("st-pause");
+    return vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
-  const SCOPES = "#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), " +
+  // A confirm dialog always wins; otherwise the last open menu in page order.
+  const SCOPES = "#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
+  function scopeEl() {
+    const c = document.querySelector("#st-confirm:not([hidden])");
+    if (c) return c;
+    const o = document.querySelector("#options-screen:not([hidden]) .options-panel");
+    if (o) return o;
+    return [...document.querySelectorAll(SCOPES)].pop() || null;
+  }
   function focusables() {
-    const scope = [...document.querySelectorAll(SCOPES)].pop();
+    const scope = scopeEl();
     if (!scope) return [];
     return [...scope.querySelectorAll("button:not([disabled]), input, select, a[href]")]
       .filter((el) => el.offsetParent !== null && !el.hidden && el.tabIndex >= 0);
@@ -74,6 +82,10 @@ const Input = (() => {
     if (!list.length) return;
     const cur = document.activeElement;
     if (!list.includes(cur)) { list[0].focus(); return; }
+    const scope = scopeEl();
+    if (scope && scope.hasAttribute("data-linear") && (d === "left" || d === "right")) {   // a simple row of choices
+      const i = list.indexOf(cur); list[(i + (d === "right" ? 1 : -1) + list.length) % list.length].focus(); return;
+    }
     const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     // Up and down go to the nearest row, then the closest control in it.
     // Left and right stay in the same row when they can.
@@ -131,6 +143,9 @@ const Input = (() => {
   }
   function navigate(d) {
     const el = document.activeElement;
+    // up and down scroll a long text (the chapter page) before moving between buttons
+    const sc = (d === "up" || d === "down") && scopeEl() && scopeEl().querySelector("[data-scroll]");
+    if (sc) { sc.scrollTop += d === "down" ? 70 : -70; return; }   // left and right move between its buttons
     if ((d === "left" || d === "right") && adjust(el, d === "right" ? 1 : -1)) return;
     moveFocus(d);
   }

@@ -125,7 +125,11 @@
 
   // ---- Options
   const title = $("#title-screen"), options = $("#options-screen");
-  function openOptions() {
+  // Options can also be opened from the pause menu in a level; onBack returns there.
+  let optionsBack = null;
+  window.WWJ = { openOptions: (onBack) => { optionsBack = onBack; openOptions(true); } };
+  function openOptions(fromGame) {
+    if (fromGame !== true) optionsBack = null;
     title.hidden = true; options.hidden = false;
     renderOptions();
     ($('.tr[aria-checked="true"]') || $(".tr")).focus();
@@ -133,7 +137,9 @@
   function closeOptions() {
     Sound.sfx("back");
     Narration.stop();
-    options.hidden = true; title.hidden = false;
+    options.hidden = true;
+    if (optionsBack) { const cb = optionsBack; optionsBack = null; cb(); return; }
+    title.hidden = false;
     showTitleVerse();
     items.find((b) => b.dataset.action === "options").focus();
   }
@@ -243,11 +249,11 @@
 
   // ---- Keyboard
   document.addEventListener("keydown", (e) => {
-    if (anyRunning() || Creator.isOpen()) return;
     if (!options.hidden) {
-      if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeOptions(); }
       return;
     }
+    if (anyRunning() || Creator.isOpen()) return;
     if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); select(sel + 1); enabled()[sel].focus(); }
     else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
     else if (e.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); activate(enabled()[sel]); }

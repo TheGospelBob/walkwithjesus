@@ -928,10 +928,11 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     // shadows of moving people refresh every other frame once quality has stepped down
     if (perf.level >= 1) renderer.shadowMap.needsUpdate = perf.frame % 2 === 0;
     perf.acc += perf.rawDt || dt; perf.n++;
+    if (perf.show && perf.el && perf.frame % 6 === 0) { const a = Input.axis(); perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : ""); }
     if (perf.acc < 1) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
-    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:4px;font:700 12px monospace;color:#9f9;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !perf.show; }
-    perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3`;
+    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !perf.show; }
+    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3`;
     if (perf.fps < 50 && !lock) { if (++perf.low >= 3 && perf.level < 3) { perf.low = 0; setQuality(perf.level + 1); } } else perf.low = 0;
   }
   function setQuality(lv) {

@@ -362,6 +362,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
   <button type="button" class="menu-item" id="vg-p-items">Items</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
+  <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
   <div class="panel vg-qlog" id="vg-qlog" hidden><h3>Journal</h3><div id="vg-q-list"></div><div id="vg-q-col"></div><h4>Badges</h4><div class="bd" id="vg-q-bd"></div><div class="sel" id="vg-q-sel"></div></div></div>
@@ -884,6 +885,47 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
 
   // ---------------------------------------------------------------- player control
+  // ---- never trapped: squeezed between walls, or dropped into a pocket with no way out
+  // How much open ground can she reach from here by walking, stepping and hopping (dropping down is always fine)?
+  function reachCount(e, cap) {
+    const g = maps[e.map].grid, R = e.r, HOP = 1.15, W = g.W, D = g.D, c = g.cell;
+    const si = Math.floor((e.x - g.x0) / c), sj = Math.floor((e.z - g.z0) / c);
+    if (si < 0 || sj < 0 || si >= W || sj >= D) return cap;
+    const seen = new Set([sj * W + si]), q = [[si, sj, e.y]];
+    while (q.length && seen.size < cap) {
+      const [i, j, h] = q.pop();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + a, nj = j + b, k = nj * W + ni;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= D || seen.has(k)) continue;
+        const x = g.x0 + (ni + 0.5) * c, z = g.z0 + (nj + 0.5) * c, pass = g.maxAt(x, z, R * 0.8);
+        if (pass > 50 || pass > h + HOP) continue;
+        seen.add(k); q.push([ni, nj, pass]);
+      }
+    }
+    return seen.size;
+  }
+  // Walls overlapping her body (a hop that ended in a narrow slot): slide to the nearest spot she fits.
+  function unwedge(p) {
+    const g = maps[p.map].grid;
+    if (g.maxAt(p.x, p.z, p.r) <= p.y + STEP) return false;
+    for (let rad = 0.1; rad <= 1.6; rad += 0.1) for (let a = 0; a < 16; a++) {
+      const x = p.x + Math.cos(a / 16 * Math.PI * 2) * rad, z = p.z + Math.sin(a / 16 * Math.PI * 2) * rad, top = g.maxAt(x, z, p.r);
+      if (top <= p.y + STEP && top > p.y - 3) { p.x = x; p.z = z; return true; }
+    }
+    return false;
+  }
+  let rescuing = false;
+  async function rescue(p, to) {
+    if (rescuing) return; rescuing = true; lock++;
+    await fade(true, 350);
+    // step back from the edge she fell from, so she doesn't tip straight over it again
+    const g = maps[p.map].grid, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
+    let x = to.x, z = to.z;
+    for (const k of [0.9, 0.6, 0.3]) { const cx = to.x + dx / d * k, cz = to.z + dz / d * k; if (Math.abs(g.maxAt(cx, cz, p.r) - to.y) < 0.06) { x = cx; z = cz; break; } }
+    p.x = x; p.z = z; p.y = to.y; p.vx = p.vz = p.vy = 0; p.ground = true; Input.clear();
+    await fade(false, 350); lock = Math.max(0, lock - 1); rescuing = false;
+    flash("Mary climbs back out.", 2.2);
+  }
   function controlPlayer(dt) {
     const p = player;
     let ax = 0, az = 0;
@@ -905,7 +947,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (!lock && !paused && Input.pressed("hop") && p.ground) { p.vy = 6.4; p.ground = false; Sound.sfx("jump"); if (p.c) p.c.squash = -0.4; }
     if (lock) Input.pressed("hop");
     Input.pressed("jump");
+    const wasAir = !p.ground;
+    { const g = maps[p.map].grid; if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely
     gravity(p, dt);
+    if (p.ground) unwedge(p);
+    p.openT = (p.openT || 0) + dt;
+    if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 160) >= 160) p.safeOpen = { ...p.safe }; }
+    // landed after a real drop: if the spot has no way out (a gap between houses), lift her back to where she jumped from
+    if (wasAir && p.ground && p.safe && p.safe.map === p.map && p.safe.y - p.y > 0.6 && reachCount(p, 160) < 160) rescue(p, p.safe);
+    // pushing for a long time without getting anywhere: same rescue
+    if (!lock && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 4.5 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 160) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
     // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
     if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
     // footsteps
@@ -1250,6 +1301,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
     $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
+    $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
+      if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your progress in this chapter so far will be lost.", () => { closePause(); stop("quit"); });
     ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };

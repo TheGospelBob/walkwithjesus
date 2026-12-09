@@ -80,7 +80,7 @@ const Story = (() => {
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
     const cam = { lead: 0, goal: 0, v: 0 };
-    let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability();
+    let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability(), locked = false;
 
     // ---------- world building
     function block(x0, y0, z0, x1, y1, z1, kind, o = {}) {
@@ -177,7 +177,7 @@ const Story = (() => {
       },
       page(x, y) { pages.push({ x, y, i: pages.length }); },
       npc(kind, x, name, line, o = {}) {
-        const c = Blocky.character(Blocky.CAST[kind] || Blocky.CAST.villager1);
+        const c = Blocky.character(o.look || Blocky.CAST[kind] || Blocky.CAST.villager1);
         // never stand inside a crate, jetty or wall: step up onto whatever is there
         let y = o.y || 0;
         for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
@@ -237,7 +237,7 @@ const Story = (() => {
     function gateX() { const b = def.beats[beatI]; return b ? b.gate : (allBeatsDone() ? Infinity : Infinity); }
     const allBeatsDone = () => beatI >= def.beats.length;
     function updatePlayer(dt) {
-      const free = !dlg && !ended && !reading;
+      const free = !dlg && !ended && !reading && !locked;
       const left = free && Input.held("left"), right = free && Input.held("right");
       const dir = (right ? 1 : 0) - (left ? 1 : 0);
       if (free && Input.pressed("jump")) player.buffer = BUFFER;
@@ -438,8 +438,9 @@ const Story = (() => {
       if (tail) el.style.setProperty("--tail", Math.max(18, Math.min(w - 18, s.x - left)) + "px");
     }
     const npcBy = (name) => npcs.find((m) => m.name === name);
+    const heroName = () => (def.hero ? def.hero.name : Player.current().name);
     const headOf = (who) => () => {
-      if (who === "You" || who === Player.current().name) return { x: player.x, y: player.y + Blocky.HEAD_TOP + 0.15, z: 0 };
+      if (who === "You" || who === heroName()) return { x: player.x, y: player.y + Blocky.HEAD_TOP + 0.15, z: 0 };
       const n = npcBy(who); if (!n) return { x: player.x, y: Blocky.HEAD_TOP, z: 0 };
       const p = n.c.group.position; return { x: p.x, y: p.y + Blocky.HEAD_TOP + 0.15, z: p.z };
     };
@@ -470,6 +471,11 @@ const Story = (() => {
       guideBusy: () => !!(guide && guide.goTo),
       guideTo(x, cb) { if (!guide) { if (cb) cb(); return; } guide.goTo = { x, cb }; },
       me: () => Player.current(),
+      // hooks for chapters with their own mini-games (see prologue.js)
+      lock(v) { locked = !!v; if (v) { player.vx = 0; } },
+      api, scene: () => scene, camera: () => camera, player: () => player, hero: () => jc, time: () => t,
+      sparkle, puff, toScreen, busy: () => !!dlg || ended || reading || paused,
+      teleport(x, y = 0) { player.x = x; player.y = y; player.vx = player.vy = 0; jc.group.position.set(x, y, 0); camX = Math.max(def.camMin ?? 6, x); cam.goal = camX; cam.v = 0; },
     };
     function nextBeat() {
       beatI++;
@@ -532,10 +538,10 @@ const Story = (() => {
       const C = def.chapter;
       ui.readerTitle.textContent = recap ? `Recap: ${C.book} ${C.ch}` : `${C.book} ${C.ch}`;
       ui.readerSub.textContent = recap
-        ? `Pages of ${Player.current().name}'s account so far: ${gotPages.size} of ${pages.length}.`
+        ? `Pages of ${heroName()}'s account so far: ${gotPages.size} of ${pages.length}.`
         : gotPages.size === pages.length
-        ? `${Player.current().name}'s account is complete. Here it is beside the whole chapter (${abbr()}).`
-        : `${Player.current().name}'s account has ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
+        ? `${heroName()}'s account is complete. Here it is beside the whole chapter (${abbr()}).`
+        : `${heroName()}'s account has ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
       const body = ui.readerBody; body.replaceChildren();
       C.pages.forEach(([a, b], i) => {
         const sec = document.createElement("section");
@@ -614,6 +620,7 @@ const Story = (() => {
       else startReading();
     }
     function saveProgress() {
+      if (def.save) { def.save([...gotPages]); return; }
       try {
         const s = JSON.parse(localStorage.getItem("wwj.save") || "{}");
         s.completed = [...new Set([...(s.completed || []), def.n])].sort();
@@ -638,6 +645,7 @@ const Story = (() => {
         updatePlayer(dt);
         updateGuide(dt);
         updateFollowers(dt);
+        if (def.update) def.update(dt, story);
         // talk prompt
         const tg = !dlg && !ended && !reading ? talkTarget() : null;
         if ((tg && tg.n) !== (promptFor && promptFor.n) || (tg && promptFor && tg.beat !== promptFor.beat)) {
@@ -748,12 +756,16 @@ const Story = (() => {
       def.people(api);
       // the player's own character, and Jesus walking just ahead
       if (jc) scene.remove(jc.group);
-      jc = Blocky.character(Player.blocky()); scene.add(jc.group);
-      ab = Player.ability();
+      jc = Blocky.character(def.hero ? def.hero.look : Player.blocky()); scene.add(jc.group);
+      ab = def.hero ? { jump: 1, run: 1, acc: 1, float: 1, reach: 1, ...(def.hero.fx || {}) } : Player.ability();
+      locked = false;
       resetPlayer();
       const gx = (def.startX || 1) + 3;
-      guide = api.npc("jesus", gx, "Jesus", null, { z: GUIDE_Z });
-      Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null });
+      guide = null;
+      if (def.guide !== false) {
+        guide = api.npc("jesus", gx, "Jesus", null, { z: GUIDE_Z });
+        Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null });
+      }
       for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(gx - 1.2 * (followers.length), 0, -0.6); } }
       dlg = null; ended = false; reading = false; recapOpen = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
       pages.forEach((p) => (p.g.visible = true));
@@ -761,10 +773,11 @@ const Story = (() => {
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
+      if (def.onStart) def.onStart(story);
       camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
-      ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
+      ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `${def.label || `Level ${def.n}`} · ${def.chapter.book} ${def.chapter.ch}`;
       ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
-      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);
+      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(def.pagesHint || `Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);
     }
     function stop(reason) {
       running = false; Input.clear(); Narration.stop();

@@ -1,0 +1,363 @@
+// The prologue: the story before the ministry, played as the people who were there
+// (Luke 1-2, Matthew 1-2). Bobby picked this on 2026-12-09: Mary for the first chapters,
+// a short turn as Joseph, a young shepherd in the fields. The player's own follower
+// is made in the character creator when the ministry begins.
+//
+//   Prologue.chapters      story levels in order (made with Story.make)
+//   Prologue.progress()    { done: [index...], pages: {index: [...]} }
+//   Prologue.nextIndex()   the first chapter not finished yet, or -1 when all are done
+const Prologue = (() => {
+  const B = Blocky, V = B.V;
+  const LOOK = {
+    mary: { skin: "#f0d0b0", hair: "#3a2618", beard: null, robe: "#3f6fae", trim: "#d8c890", headcloth: "#a9c0e0", shawl: "#2f5a96", sashStyle: "belt", sash: "#e8d9b0", brow: "#3a2618" },
+    joseph: { skin: "#e4c09a", hair: "#4a3220", beard: "#4a3220", robe: "#8a6a44", trim: "#6a5034", sash: "#5a4026", sashStyle: "belt", headcloth: "#c9b48a", band: "#6a4a2a" },
+    gabriel: { skin: "#f6dcc0", hair: "#d8a850", hair2: "#c89640", beard: null, robe: "#fbf8f0", trim: "#e8b84a", sash: "#e8b84a", sashStyle: "stepped", cord: "#c89640", brow: "#c89640" },
+    neighbour: { ...B.CAST.villager2, robe: "#9a6a4a", shawl: "#7a4a30" },
+    potter: { ...B.CAST.villager3, robe: "#8a7a5a" },
+    boy: { ...B.CAST.villager4, beard: null, robe: "#c89a5a", sash: "#7a5a30" },
+  };
+
+  // ---------- shared bits
+  function save(key, gotPages) {
+    try {
+      const s = JSON.parse(localStorage.getItem("wwj.save") || "{}");
+      const p = s.prologue || (s.prologue = { done: [], pages: {} });
+      p.done = [...new Set([...(p.done || []), key])].sort((a, b) => a - b);
+      p.pages = p.pages || {};
+      p.pages[key] = [...new Set([...(p.pages[key] || []), ...gotPages])].sort((a, b) => a - b);
+      localStorage.setItem("wwj.save", JSON.stringify(s));
+    } catch (e) { /* storage may be blocked */ }
+  }
+  function progress() {
+    try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").prologue || { done: [], pages: {} }; } catch (e) { return { done: [], pages: {} }; }
+  }
+  // Angel wings: stacked feather columns with a gold edge, fixed to the character's back.
+  function wings(c) {
+    const out = [];
+    for (const s of [1, -1]) {
+      const w = new THREE.Group(); w.position.set(s * 3.2 * V, 6 * V, -2.2 * V); w.rotation.y = s * -0.35;
+      const cols = [[0, 1.8, 3, 15.5], [1.8, 3.6, 2.4, 16.5], [3.6, 5.4, 3.4, 17], [5.4, 7.2, 5, 16.6], [7.2, 8.8, 7.5, 15.6], [8.8, 10.2, 10.5, 14.4]];
+      cols.forEach(([a, b, y0, y1], i) => B.box(w, s > 0 ? a : -b, y0, -0.5 - i * 0.05, s > 0 ? b : -a, y1, 0.5, i % 2 ? "#f6f0e2" : "#ffffff"));
+      B.box(w, s > 0 ? 0 : -10.4, 15.2, -0.7, s > 0 ? 10.4 : 0, 16, 0.7, "#e8b84a");
+      c.rig.add(w); out.push(w);
+    }
+    return out;
+  }
+  let glowTex = null;
+  function glowSprite(size, color = "255,236,180") {
+    if (!glowTex) {
+      const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,.45)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128); glowTex = new THREE.CanvasTexture(c);
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(`rgb(${color})`), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+    s.scale.set(size, size, 1); return s;
+  }
+  // Kneel by shortening the robe and lowering the head and arms; stand undoes it.
+  function kneel(c, on) {
+    if (!!c.kneeling === on) return;
+    const d = 0.5;
+    c.body.scale.y = on ? 0.6 : 1;
+    c.head.position.y += on ? -d : d; c.arms.forEach((a) => (a.position.y += on ? -d : d));
+    c.legs.forEach((l) => (l.visible = !on));
+    c.kneeling = on;
+  }
+  function jarMesh() {
+    const g = new THREE.Group();
+    B.box(g, -2, 0, -2, 2, 3.6, 2, "#b8704a"); B.box(g, -1.2, 3.6, -1.2, 1.2, 4.6, 1.2, "#a8603a");
+    B.box(g, -2.1, 1.6, -2.1, 2.1, 2.1, 2.1, "#8a4a2a"); B.box(g, -1.4, 4.4, -1.4, 1.4, 4.8, 1.4, "#c88058");
+    const water = B.box(g, -1, 4.62, -1, 1, 4.7, 1, "#8ec4e6", false);
+    g.userData.water = water;
+    return g;
+  }
+  // limestone village pieces for Nazareth
+  function village(a) {
+    return {
+      house(x0, x1, top, o = {}) {
+        const z0 = o.z0 ?? -1.4, z1 = o.z1 ?? 1.0;
+        a.block(x0, 0, z0, x1, top, z1, "lime");
+        a.block(x0 - 0.15, top, z0 - 0.12, x1 + 0.15, top + 0.2, z1 + 0.12, "", { color: "#9a8468" });
+        a.block((x0 + x1) / 2 - 0.42, 0, z1, (x0 + x1) / 2 + 0.42, Math.min(1.7, top - 0.3), z1 + 0.03, "", { color: "#3a2a20", cast: false });
+        if (o.vine) for (let k = 0; k < 6; k++) a.block(x0 + 0.1 + k * 0.25, top - 0.3 - (k % 3) * 0.35, z1, x0 + 0.4 + k * 0.25, top - (k % 3) * 0.35, z1 + 0.06, "", { color: k % 2 ? "#5a7a3a" : "#6e9040", cast: false });
+        if (!o.decor) a.solid(x0, x1, top + 0.2);
+      },
+      wall(x0, x1, top = 0.9) { a.block(x0, 0, -0.6, x1, top, 0.6, "lime"); a.block(x0 - 0.05, top, -0.62, x1 + 0.05, top + 0.12, 0.62, "", { color: "#b8a080" }); a.solid(x0, x1, top + 0.12); },
+      well(x) {
+        for (let i = 0; i < 6; i++) { const ang = i / 6 * Math.PI * 2; a.block(x + Math.cos(ang) * 0.75 - 0.32, 0, Math.sin(ang) * 0.75 - 1.6, x + Math.cos(ang) * 0.75 + 0.32, 0.85, Math.sin(ang) * 0.75 - 1.0, "rock"); }
+        a.block(x - 0.95, 0, -1.4, x - 0.85, 2.2, -1.2, "", { color: "#5e432a" }); a.block(x + 0.85, 0, -1.4, x + 0.95, 2.2, -1.2, "", { color: "#5e432a" });
+        a.block(x - 0.95, 2.1, -1.4, x + 0.95, 2.25, -1.2, "", { color: "#5e432a" });
+        a.block(x - 0.12, 1.3, -1.36, x + 0.12, 2.1, -1.24, "", { color: "#c8b088" });
+      },
+      cistern(x) { a.block(x - 0.8, 0, -1.6, x + 0.8, 0.7, -0.6, "rock"); a.block(x - 0.62, 0.62, -1.45, x + 0.62, 0.72, -0.75, "", { color: "#7eb4d8", cast: false }); },
+      olive(x, z = -1.8, s = 1) {
+        a.block(x - 0.15 * s, 0, z - 0.15, x + 0.15 * s, 1.5 * s, z + 0.15, "", { color: "#5a4a3e" });
+        for (const [dx, dy, w] of [[0, 1.9, 1.1], [-0.6, 1.6, 0.8], [0.6, 1.7, 0.8], [0.1, 2.4, 0.7]]) a.block(x + (dx - w / 2) * s, (dy - 0.35) * s, z - 0.55, x + (dx + w / 2) * s, (dy + 0.35) * s, z + 0.55, "", { color: dy > 2 ? "#a8a878" : "#7a845a" });
+      },
+      awning(x0, x1, top = 2.6) { a.awning(x0, x1, top, "cloth2"); },
+      crates(x) { a.crate(x, 0, 1.1); a.crate(x + 1.15, 0, 1.1); a.crate(x + 0.55, 1.1, 1.1); },
+    };
+  }
+
+  // =====================================================================
+  // Chapter 1 · Nazareth: Mary carries water home, and the angel Gabriel comes to her.
+  // Mini-game: a full water jar on her head. Speeding up, stopping short, jumping and
+  // bumping into goats all slosh it; tilt too far and it spills. Rooftop pages are worth
+  // the risk. If it runs dry, she refills at the cistern in the middle of the village.
+  // =====================================================================
+  function chapter1() {
+    const HOME = 104, WELL = 4, CISTERN = 58;
+    const goats = [];
+    let jar = null, hud = null, carrying = false, water = 100, tilt = 0, tv = 0, prevVx = 0, wasGround = true, spillAt = 0, best = 0;
+    let gabriel = null, gWings = null, gGlow = null, gHalo = null, scene = null, hemi = null, glory = 0, gabY = 8, gabTarget = 8, maryKneel = false, deliverPct = 0;
+
+    function makeHud() {
+      if (hud) return hud;
+      hud = document.createElement("div");
+      hud.className = "pr-jar"; hud.hidden = true;
+      hud.innerHTML = `<svg viewBox="0 0 40 46" aria-hidden="true"><defs><clipPath id="prJarClip"><path d="M14 4h12v5c6 3 10 9 10 18 0 9-7 15-16 15S4 36 4 27c0-9 4-15 10-18z"/></clipPath></defs>
+        <g clip-path="url(#prJarClip)"><rect x="0" y="0" width="40" height="46" fill="#3a2418"/><rect class="w" x="0" y="20" width="40" height="30" fill="#8ec4e6"/></g>
+        <path d="M14 4h12v5c6 3 10 9 10 18 0 9-7 15-16 15S4 36 4 27c0-9 4-15 10-18z" fill="none" stroke="#f0c75e" stroke-width="2.4"/></svg>
+        <div class="tilt"><i></i></div>`;
+      document.getElementById("story-screen").appendChild(hud);
+      if (!document.getElementById("pr-style")) {
+        const st = document.createElement("style"); st.id = "pr-style";
+        st.textContent = `.pr-jar{position:absolute;z-index:6;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+        .pr-jar[hidden]{display:none}.pr-jar svg{width:30px;height:34px}.pr-jar .tilt{width:46px;height:6px;border-radius:3px;background:rgba(20,14,16,.7);position:relative;overflow:hidden}
+        .pr-jar .tilt::before{content:"";position:absolute;inset:0 30%;background:rgba(240,199,94,.35)}.pr-jar .tilt i{position:absolute;top:0;width:6px;height:6px;border-radius:3px;background:#f3e6c8;left:20px}
+        .pr-jar.warn .tilt i{background:#ff8a5a}.pr-jar.spill svg{animation:prShake .18s infinite}
+        @keyframes prShake{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+        .pr-result{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:7;text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:prRise .6s ease-out}
+        .pr-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.pr-result span{font-size:17px}
+        .pr-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
+        @keyframes prRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}`;
+        document.head.appendChild(st);
+      }
+      return hud;
+    }
+    function result(title, sub, stars) {
+      const el = document.createElement("div"); el.className = "pr-result";
+      el.innerHTML = `<b></b>${stars != null ? `<div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<span></span>`;
+      el.querySelector("b").textContent = title; el.querySelector("span").textContent = sub;
+      document.getElementById("story-screen").appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+    function startCarry(s) {
+      carrying = true; water = 100; tilt = 0; tv = 0; jar.visible = true; makeHud().hidden = false;
+      s.flash("Carry the water home. Run smoothly: sudden stops, big jumps and goats will slosh it.");
+      Sound.sfx("chime");
+    }
+    function spill(s, amount) {
+      water = Math.max(0, water - amount);
+      const p = s.player();
+      if (s.time() - spillAt > 0.05) {
+        spillAt = s.time();
+        s.puff(p.x + Math.sign(tilt) * 0.35, p.y + 2.3, 2, "#9ccbe8");
+      }
+      if (water <= 0 && carrying) {
+        carrying = false; jar.visible = false; hud.hidden = true; Sound.sfx("denied");
+        const back = p.x > CISTERN + 2 ? CISTERN : WELL;
+        s.flash(back === CISTERN ? "The jar is empty! Mary goes back to refill it at the cistern." : "The jar is empty! Back to the well to fill it again.");
+        s.lock(true);
+        setTimeout(() => { s.teleport(back + 1.2); s.lock(false); startCarry(s); }, 1200);
+      }
+    }
+    function updateCarry(dt, s) {
+      const p = s.player(), c = s.hero();
+      if (!carrying) return;
+      const ax = (p.vx - prevVx) / Math.max(dt, 0.001); prevVx = p.vx;
+      let kick = 0;
+      if (p.ground && !wasGround) kick += Math.min(0.9, Math.abs(p.lastVy || 0) * 0.035) * (Math.random() < 0.5 ? -1 : 1);
+      if (!p.ground && wasGround && p.vy > 0) kick += (Math.random() - 0.5) * 0.25;
+      wasGround = p.ground; if (!p.ground) p.lastVy = p.vy;
+      for (const g of goats) if (g.bumped) { kick += g.bumped; g.bumped = 0; }
+      // a damped pendulum pushed by acceleration: smooth running keeps it steady
+      tv += (-ax * 0.0042 - 26 * tilt - 4.2 * tv) * dt + kick;
+      if (Math.abs(p.vx) > 1 && p.ground) tv += Math.sin(s.time() * 9.4) * 0.6 * dt;
+      tilt += tv * dt;
+      tilt = Math.max(-0.75, Math.min(0.75, tilt));
+      const over = Math.abs(tilt) - 0.24;
+      if (over > 0) spill(s, over * 260 * dt);
+      // jar sits on Mary's head, steadied by her raised hand
+      jar.position.set(p.x + Math.sin(tilt) * 0.2, p.y + c.rig.position.y + 1.95 * c.rig.scale.y, 0.02);
+      jar.rotation.z = -tilt;
+      jar.userData.water.scale.y = 1; jar.userData.water.visible = water > 5;
+      c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35;
+      // floating HUD above her head
+      const sp = s.toScreen({ x: p.x, y: p.y + 3.15, z: 0 });
+      hud.style.left = sp.x + "px"; hud.style.top = sp.y + "px";
+      hud.querySelector(".w").setAttribute("y", String(42 - water * 0.34));
+      hud.querySelector(".tilt i").style.left = (20 + Math.max(-1, Math.min(1, tilt / 0.5)) * 20) + "px";
+      hud.classList.toggle("warn", Math.abs(tilt) > 0.17); hud.classList.toggle("spill", over > 0);
+    }
+    function updateGoats(dt, s) {
+      const p = s.player();
+      for (const g of goats) {
+        g.t -= dt;
+        if (g.t <= 0) { g.dir = Math.random() < 0.3 ? 0 : (Math.random() < 0.5 ? -1 : 1); g.t = 1 + Math.random() * 2.2; }
+        if (g.x < g.a) g.dir = 1; if (g.x > g.b) g.dir = -1;
+        g.x += g.dir * 1.5 * dt;
+        g.hop = Math.max(0, g.hop - dt);
+        g.m.position.set(g.x, g.dir ? Math.abs(Math.sin(s.time() * 8 + g.a)) * 0.08 : 0, g.z);
+        g.m.rotation.y = g.dir ? (g.dir > 0 ? 0 : Math.PI) : g.m.rotation.y;
+        g.head.rotation.z = g.dir ? 0 : -0.5 + Math.sin(s.time() * 3) * 0.1;      // grazing
+        if (Math.abs(p.x - g.x) < 0.75 && p.y < 0.75 && g.cool <= 0) {
+          g.cool = 1.2; const d = Math.sign(p.x - g.x) || 1;
+          p.vx = d * 9; p.vy = 6; p.ground = false; g.bumped = d * 0.9; Sound.sfx("denied");
+          s.flash("Baa! Mind the goats.");
+        }
+        g.cool -= dt;
+      }
+    }
+    function goat(a, x0, x1, z = 0.05) {
+      const m = new THREE.Group(), C = "#e8e2d4", D = "#5a4a3e";
+      B.box(m, -3.6, 3, -1.8, 3.6, 7, 1.8, C);
+      for (const [x, zz] of [[-2.6, -1.1], [2.2, -1.1], [-2.6, 1.1], [2.2, 1.1]]) B.box(m, x - 0.55, 0, zz - 0.55, x + 0.55, 3.2, zz + 0.55, D);
+      const head = new THREE.Group(); head.position.set(3.4, 6.2, 0); m.add(head);
+      B.box(head, 0, -1.4, -1.3, 3.2, 1.6, 1.3, C); B.box(head, 0.4, 1.4, -1.1, 1.2, 3.2, -0.5, D); B.box(head, 0.4, 1.4, 0.5, 1.2, 3.2, 1.1, D);
+      B.box(head, 2.2, -2.6, -0.4, 3, -1.4, 0.4, "#d8d0c0"); B.box(head, 2.2, 0.2, 1.3, 2.8, 0.8, 1.4, "#141414"); B.box(head, 2.2, 0.2, -1.4, 2.8, 0.8, -1.3, "#141414");
+      B.box(m, -4.4, 6, -0.3, -3.6, 7.6, 0.3, C);
+      a.scene().add(m);
+      goats.push({ m, head, x: (x0 + x1) / 2, a: x0, b: x1, z, dir: 0, t: 0, hop: 0, cool: 0, bumped: 0 });
+    }
+
+    const def = {
+      n: "p1", label: "Prologue", title: "Highly Favoured", place: "NAZARETH", sub: "A city of Galilee", scene: "nazareth",
+      light: { sky: "#fff4e0", ground: "#8a7a6a", hemi: 1.35, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.6, dir: [8, 12, 8] },
+      length: 118, endX: 113, startX: 1.5, guide: false,
+      hero: { name: "Mary", look: LOOK.mary },
+      chapter: { book: "Luke", ch: 1, pages: [[26, 29], [30, 33], [34, 38]] },
+      pagesHint: "Find the 3 pages of Luke 1 hidden around the village.",
+      intro: [{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }],
+      outro: [{ ref: "Luke 1:39" }],
+      endGoal: "Walk on through the village",
+      nextLabel: "Continue the story",
+      save: (got) => save(1, got),
+      build(a) {
+        const v = village(a);
+        v.well(WELL); v.olive(9, -2.2, 1.1);
+        v.wall(13, 15.5);                                    // a low wall to hop: gently
+        v.house(19, 23, 1.8); v.house(23.6, 27, 2.9, { vine: true }); a.page(25.3, 4.9);
+        v.olive(31, -2.4);
+        v.wall(40, 41.4, 0.7); v.wall(45, 46.4, 0.7);
+        v.awning(49, 52.5); v.crates(53.5);
+        v.cistern(CISTERN);
+        v.house(63, 67, 2.2); v.house(67.6, 71, 3.3); v.house(71.6, 74, 2.2); a.page(69.3, 5.3);
+        v.olive(77, -2.2, 1.2);
+        a.steps(82, 3, 0.6, 0.9, "lime"); v.house(84.7, 88, 1.8);
+        v.wall(93, 94.6, 0.8); a.page(93.8, 2.7);
+        v.house(HOME - 2, HOME + 3.5, 3.0, { z0: -3.8, z1: -1.7, decor: true, vine: true });    // Mary's home, set back from the lane
+        a.block(HOME - 0.6, 0, -1.6, HOME + 0.4, 0.9, -0.8, "jar");                          // the big water jar by her door
+        v.olive(HOME + 7, -2.4, 1.2); v.house(HOME + 10, HOME + 14, 2.0);
+        // movable things that belong to this chapter
+        scene = a.scene ? a.scene() : null;
+      },
+      people(a) {
+        a.npc("villager2", WELL + 2.4, "Neighbour", null, { look: LOOK.neighbour });
+        a.npc("villager4", 17, "Boy", ["Shalom, Mary! Race you to the cistern! ...Oh, you've got water. Never mind.", "If you jump, it splashes. Everybody knows that."], { look: LOOK.boy });
+        a.npc("villager3", 55.5, "Potter", "Your jar is a good one, Mary. I made it myself! Steady hands, now.", { look: LOOK.potter });
+        a.npc("villager1", 79, "Shepherd", "Mind my goats, they wander wherever they like.");
+        gabriel = a.npc("villager1", HOME + 2.6, "Gabriel", null, { look: LOOK.gabriel, z: 0.2 });
+      },
+      beats: [
+        {
+          npc: "Neighbour", prompt: "Fill your water jar", gate: 12,
+          goal: "Fill your water jar at the well",
+          blocked: "Mary hasn't filled her water jar yet.",
+          run: (s) => s.say([
+            { who: "Neighbour", text: "Good morning, Mary! Here, I'll help you lift it. Steady... there." },
+            { who: "Neighbour", text: "Walk smoothly now. Rushing only spills it." },
+          ], () => { startCarry(s); s.next(); }),
+        },
+        {
+          auto: HOME - 1.5, gate: HOME - 0.6,
+          goal: "Carry the water home without spilling",
+          blocked: "Mary is home.",
+          run: (s) => deliver(s),
+        },
+      ],
+      onStart(s) {
+        scene = s.scene();
+        hemi = scene.children.find((o) => o.isHemisphereLight);
+        if (!jar) { jar = jarMesh(); scene.add(jar); }
+        jar.visible = false; carrying = false; water = 100; tilt = tv = 0; prevVx = 0; glory = 0; gabY = gabTarget = 8; maryKneel = false;
+        makeHud().hidden = true;
+        if (!goats.length) { const api = { scene: () => scene }; goat(api, 33, 39); goat(api, 74, 80, -0.3); goat(api, 86, 92, 0.1); }
+        // the angel waits, unseen, above the house
+        const c = gabriel.c;
+        if (!c.wings) { c.wings = wings(c); gGlow = glowSprite(7); gGlow.position.set(0, 1.3, -0.3); c.group.add(gGlow); gHalo = glowSprite(2.6, "255,250,225"); gHalo.position.set(0, 2.3, 0.2); c.group.add(gHalo); }
+        else { c.group.add(gGlow); c.group.add(gHalo); }
+        if (!c.shaft) {
+          const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256; const g = cv.getContext("2d");
+          const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, "rgba(255,240,200,0)"); gr.addColorStop(0.5, "rgba(255,244,214,1)"); gr.addColorStop(1, "rgba(255,240,200,0)");
+          g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+          const fade = g.createLinearGradient(0, 0, 0, 256); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.3, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,.4)");
+          g.globalCompositeOperation = "destination-in"; g.fillStyle = fade; g.fillRect(0, 0, 64, 256);
+          c.shaft = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+          scene.add(c.shaft);
+        }
+        c.shaft.position.set(HOME + 2.6, 7.4, -1.2); c.shaft.material.opacity = 0;
+        c.group.visible = false; c.group.position.y = 8;
+        // shorter re-sets of the beats (they're plain objects reused on restart)
+        def.beats[1].auto = HOME - 1.5;
+      },
+      update(dt, s) {
+        updateGoats(dt, s);
+        updateCarry(dt, s);
+        // the angel: descend, hover, and the light of his coming
+        const c = gabriel.c;
+        gabY += (gabTarget - gabY) * Math.min(1, dt * 1.4);
+        c.group.position.y = gabY + Math.sin(s.time() * 1.6) * 0.08;
+        c.group.visible = gabY < 7.8;
+        gGlow.material.opacity += ((c.group.visible ? 0.75 : 0) * glory - gGlow.material.opacity) * Math.min(1, dt * 2);
+        gHalo.material.opacity = gGlow.material.opacity * 0.8;
+        c.shaft.material.opacity = gGlow.material.opacity * 0.55; c.shaft.rotation.z = -0.12 + Math.sin(s.time() * 0.7) * 0.02;
+        c.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.05 + Math.sin(s.time() * 2.2) * 0.08)));
+        if (hemi) hemi.intensity = def.light.hemi + glory * 0.5;
+        const m = s.hero(); if (maryKneel) { kneel(m, true); m.turn = 0.6; }
+      },
+    };
+    function deliver(s) {
+      s.lock(true);
+      const pct = Math.round(water);
+      deliverPct = pct; best = Math.max(best, pct);
+      carrying = false; hud.hidden = true;
+      jar.position.set(HOME - 0.1, 0.9, -1.2); jar.rotation.z = 0; jar.visible = false;
+      const stars = pct >= 90 ? 3 : pct >= 60 ? 2 : 1;
+      s.sparkle(HOME - 0.1, 0.9, "#bfe4ff", 18, 1.6); Sound.sfx("unlock");
+      result(pct >= 99 ? "Not a drop spilled!" : pct >= 60 ? "Water carried home" : "Home at last", `${pct}% of the water reached the jar`, stars);
+      setTimeout(() => annunciation(s), 2600);
+    }
+    function annunciation(s) {
+      s.flash("Something is different about the light...");
+      Sound.sfx("call");
+      glory = 1; gabTarget = 0.45;
+      s.sparkle(HOME + 2.6, 2.5, "#fff4c8", 40, -1.5);
+      setTimeout(() => {
+        s.say([
+          { who: "Gabriel", ref: "Luke 1:28" },
+          { ref: "Luke 1:29", do: () => { maryKneel = true; } },
+          { who: "Gabriel", ref: "Luke 1:30" },
+          { who: "Gabriel", ref: "Luke 1:31" },
+          { who: "Gabriel", ref: "Luke 1:32" },
+          { who: "Gabriel", ref: "Luke 1:33" },
+          { who: "Mary", ref: "Luke 1:34" },
+          { who: "Gabriel", ref: "Luke 1:35", do: () => s.sparkle(HOME, 1, "#fff8d8", 30, 2) },
+          { who: "Gabriel", ref: "Luke 1:36" },
+          { who: "Gabriel", ref: "Luke 1:37" },
+          { who: "Mary", ref: "Luke 1:38", do: () => { maryKneel = false; kneel(s.hero(), false); } },
+        ], () => {
+          maryKneel = false; kneel(s.hero(), false);
+          gabTarget = 9; glory = 0; s.sparkle(HOME + 2.6, 1, "#fff4c8", 30, 3);
+          setTimeout(() => { s.lock(false); s.next(); s.flash("Walk on. Mary has much to ponder."); }, 1400);
+        });
+      }, 2600);
+    }
+    return Story.make(def);
+  }
+
+  const chapters = [chapter1()];
+  return {
+    chapters, progress, LOOK, wings, kneel,
+    nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },
+  };
+})();

@@ -24,6 +24,10 @@ const Input = (() => {
   };
   function onKey(e) {
     if (e.isTrusted) setDevice("kbd");
+    if (gameMode() && overlayOpen()) {          // menus get their keys untouched (Enter clicks the focused button); releases still count
+      if (e.type === "keyup") for (const n of KEYS[e.key] || []) if (n in held) held[n] = false;
+      return;
+    }
     if (!gameMode()) return;
     const names = KEYS[e.key];
     if (!names) return;
@@ -132,12 +136,12 @@ const Input = (() => {
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("vg-pause") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
+    return vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
-  const SCOPES = "#vg-chooser:not([hidden]), #vg-end:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
+  const SCOPES = "#vg-chooser:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
   function scopeEl() {
     const c = document.querySelector("#st-confirm:not([hidden]), #vg-confirm:not([hidden])");

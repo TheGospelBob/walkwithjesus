@@ -215,6 +215,7 @@ const VG = (() => {
 #village-screen:has(.vg-narr:not([hidden])) .vg-mini,#village-screen:has(.vg-map:not([hidden])) .vg-mini,#village-screen:has(.vg-end:not([hidden])) .vg-mini{opacity:0}
 .vg-count{position:absolute;right:24px;top:20px;display:flex;gap:16px;pointer-events:none;font:700 17px Nunito,sans-serif;color:#fff3d6;text-shadow:0 1px 3px #000}
 .vg-count span{display:flex;align-items:center;gap:6px}.vg-count i{font-style:normal;color:#f0c75e;font-size:19px}
+.vg-count span.bump{animation:vgbump .5s}@keyframes vgbump{40%{transform:scale(1.35)}}
 .vg-prompt{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border-radius:16px;
   background:rgba(28,20,24,.86);color:#fff3d6;font:700 14px Nunito,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .vg-prompt b{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#3a8ad8;color:#fff;font:800 13px Nunito,sans-serif}
@@ -265,6 +266,11 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-qlog .bd button i{font-style:normal;font-size:20px}.vg-qlog .bd button em{display:none}.vg-qlog .bd button.no{opacity:.5}.vg-qlog .bd button.no i{filter:grayscale(1)}
 .vg-qlog .bd button:focus,.vg-qlog .bd button:hover{border-color:#f0c75e;opacity:1;outline:none}
 .vg-qlog .sel{margin-top:6px;min-height:34px;font:600 12.5px/1.35 Nunito,sans-serif;color:#fff3d6;background:rgba(0,0,0,.22);border-radius:8px;padding:6px 8px}.vg-qlog .sel b{color:#f0c75e}
+.vg-shop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;padding:16px 18px;color:#fff3d6;font:600 14px Nunito,sans-serif}.vg-shop[hidden]{display:none}
+.vg-shop h2{margin:0;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-shop .sub{margin:2px 0 10px;text-align:center;color:#e8d8b8}
+.vg-shop #vg-shop-list{display:flex;flex-direction:column;gap:5px}.vg-shop #vg-shop-list button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;cursor:pointer}
+.vg-shop #vg-shop-list button:focus,.vg-shop #vg-shop-list button:hover{border-color:#f0c75e}.vg-shop #vg-shop-list button i{font-style:normal;font-size:22px;width:28px;text-align:center}.vg-shop #vg-shop-list button b{flex:1}.vg-shop #vg-shop-list button em{font-style:normal;color:#f0c75e}
+.vg-shop #vg-shop-list button.own{opacity:.55}.vg-shop #vg-shop-list button.own em{color:#7ad07a}.vg-shop .info{min-height:38px;margin:9px 0 6px;font:600 12.5px/1.35 Nunito,sans-serif;color:#e8d8b8}.vg-shop .row-btns{display:flex;justify-content:center}
 .vg-pause{position:absolute;left:calc(50% - 165px);top:50%;transform:translate(-50%,-50%);width:290px;padding:16px;display:flex;flex-direction:column;gap:4px}
 .vg-pause h2{margin:0 0 8px;font:700 26px/1.1 Cinzel,serif;color:var(--gold,#f0c75e);text-align:center}
 .vg-confirm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:18px 20px;text-align:center}
@@ -283,6 +289,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-help,.vg-goal,.vg-jar{transition:opacity .2s}
 #village-screen:has(#vg-pause:not([hidden])) .vg-toast,#village-screen:has(#vg-pause:not([hidden])) .vg-flash,#village-screen:has(#vg-pause:not([hidden])) .vg-bubble.small,#village-screen:has(#vg-pause:not([hidden])) .vg-mini{opacity:0}
 .vg-mini,.vg-count{z-index:2}
+#village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
 .vg-help{position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
 `;
     document.head.appendChild(st);
@@ -295,7 +302,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="vg-area" id="vg-area"></div>
 <div class="vg-goal" id="vg-goal"></div>
 <canvas class="vg-mini" id="vg-mini" width="200" height="150"></canvas>
-<div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span></div>
+<div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i>◉</i><b id="vg-coins">0</b></span></div>
 <div class="vg-help" id="vg-help"></div>
 <div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
 <div class="vg-bubble" id="vg-bubble" hidden><div class="n"><span id="vg-b-name"></span><em id="vg-b-ref"></em></div><div id="vg-b-text"></div><div class="more">▼</div></div>
@@ -307,6 +314,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="vg-fade" id="vg-fade"></div>
 <div class="panel vg-end" id="vg-end" hidden><h2 id="vg-end-h"></h2><p class="sub" id="vg-end-sub"></p><div class="pages" id="vg-end-pages" data-scroll tabindex="-1"></div><div class="row-btns" id="vg-end-btns"></div></div>
 <div class="vg-toast" id="vg-toast"><span class="ic"></span><span><small></small><b></b></span></div>
+<div class="panel vg-shop" id="vg-shop" hidden><h2 id="vg-shop-h"></h2><p class="sub" id="vg-shop-sub"></p><div id="vg-shop-list"></div><div class="info" id="vg-shop-info"></div><div class="row-btns"><button type="button" class="btn-back" id="vg-shop-close">Done</button></div></div>
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
 <div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2>
   <button type="button" class="menu-item" id="vg-p-resume">Resume</button>
@@ -320,7 +328,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     $("#stage").appendChild(s);
     const q = (id) => s.querySelector("#" + id);
     ui = {
-      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"), toast: q("vg-toast"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
+      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
       prompt: q("vg-prompt"), promptK: q("vg-prompt-k"), promptT: q("vg-prompt-t"),
       bubble: q("vg-bubble"), bName: q("vg-b-name"), bRef: q("vg-b-ref"), bText: q("vg-b-text"),
       jar: q("vg-jar"), flash: q("vg-flash"), narr: q("vg-narr"), nRef: q("vg-n-ref"), nWho: q("vg-n-who"), nText: q("vg-n-text"),
@@ -395,7 +403,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   // An entity walks on its map's grid. kind: "player" | "npc" | "animal"
   function makeEnt(o) {
     const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
-    if (e.look) { e.c = Blocky.character(e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); }
+    if (e.look) { e.c = Blocky.character(e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
     e.turn = e.face;
     if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
     if (e.map) place(e, e.map, e.x, e.z, e.face);
@@ -406,6 +414,16 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     const m = maps[mapId]; e.map = mapId; e.x = x; e.z = z; if (face != null) { e.face = face; e.turn = face; }
     e.y = m.grid.maxAt(x, z, e.r * 0.6); if (e.y > 50) e.y = 0; e.vy = 0;
     if (e.mesh) { m.group.add(e.mesh); e.mesh.position.set(x, e.y, z); e.mesh.rotation.y = e.turn; }
+  }
+  // swap a character's look (an outfit), keeping position; extra things on the old rig move across
+  function setLook(e, look) {
+    const old = e.mesh, oldRig = e.c && e.c.rig, base = oldRig && oldRig.userData.baseKids;
+    e.look = look; e.c = Blocky.character(look); e.mesh = e.c.group; e.mesh.scale.copy(old.scale);
+    e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    if (oldRig && base) for (const k of [...oldRig.children]) if (!base.includes(k)) e.c.rig.add(k);
+    e.c.rig.userData.baseKids = [...e.c.rig.children];
+    if (old.parent) old.parent.add(e.mesh); if (old.parent) old.parent.remove(old);
+    e.mesh.position.copy(old.position); e.mesh.rotation.y = old.rotation.y; e.c.turn = e.mesh.rotation.y;
   }
   function removeEnt(e) { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); }
   const STEP = 0.34;
@@ -1000,6 +1018,41 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     toast(b.icon || "🏅", "Badge earned", b.title); Input.rumble && Input.rumble("page");
     return true;
   }
+  function coins() { return vload().coins || 0; }
+  function addCoins(n, why) {
+    let c = 0; vsave((v) => { v.coins = Math.max(0, (v.coins || 0) + n); c = v.coins; });
+    ui.coins.textContent = c;
+    const box = ui.coins.parentElement; box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
+    if (why) toast("◉", n > 0 ? `+${n} prutah` : `${n} prutah`, why);
+    Sound.sfx(n > 0 ? "catch" : "back");
+    return c;
+  }
+  // a small shop: { title, sub, items: [{ id, icon, name, desc, price, owned }], buy(item) -> true if bought }
+  function shop(o) {
+    lock++; const list = ui.shop.querySelector("#vg-shop-list"), info = ui.shop.querySelector("#vg-shop-info");
+    ui.shop.querySelector("#vg-shop-h").textContent = o.title;
+    const draw = () => {
+      ui.shop.querySelector("#vg-shop-sub").textContent = `${o.sub || ""}  You have ${coins()} prutah.`;
+      list.innerHTML = "";
+      for (const it of o.items) {
+        const b = document.createElement("button"), own = it.owned && it.owned(); b.type = "button"; b.className = own ? "own" : "";
+        b.innerHTML = "<i></i><b></b><em></em>"; b.querySelector("i").textContent = it.icon; b.querySelector("b").textContent = it.name; b.querySelector("em").textContent = own ? "Owned" : `${it.price} ◉`;
+        b.onfocus = b.onmouseenter = () => { info.textContent = it.desc; };
+        b.onclick = () => {
+          if (it.owned && it.owned()) { info.textContent = "You already have this."; return; }
+          if (coins() < it.price) { info.textContent = `You need ${it.price - coins()} more prutah. The potter pays for smashing his cracked rejects.`; Sound.sfx("denied"); return; }
+          addCoins(-it.price, null); if (o.buy(it) !== false) { toast(it.icon, "Bought", it.name); Sound.sfx("chime"); } draw(); setTimeout(() => (list.children[o.items.indexOf(it)] || list.firstChild).focus(), 10);
+        };
+        list.appendChild(b);
+      }
+    };
+    draw(); info.textContent = o.hint || "Pick something to see what it is.";
+    ui.shop.hidden = false; setTimeout(() => list.firstChild && list.firstChild.focus(), 40);
+    const close = () => { ui.shop.hidden = true; lock = Math.max(0, lock - 1); Input.clear(); document.removeEventListener("keydown", esc); if (o.done) o.done(); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", esc);
+    ui.shop.querySelector("#vg-shop-close").onclick = close;
+  }
   function renderLog() {
     ui.qlog.hidden = false;
     const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
@@ -1068,6 +1121,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     autoWalk, walkTo, applyLight, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
+    coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
     addProp, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
@@ -1098,7 +1152,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
-    clearProps(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
+    clearProps(); ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
     if (ch.world) ch.world(api);                                        // builds the maps once
     player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3 });
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };

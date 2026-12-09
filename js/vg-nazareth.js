@@ -269,9 +269,17 @@ const Nazareth = (() => {
     // whoever is nearest (and grown) says something about the broken jar
     let best = null, bd = 8;
     for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === pr.map && e.mesh && e.mesh.visible && (e.scale || 0.8) > 0.7) { const d = Math.hypot(e.x - pr.x, e.z - pr.z); if (d < bd) { bd = d; best = e; } }
+    if (pr.kind === "reject") return;          // the potter's cracked rejects are meant to be smashed
     if (best) { api.faceTo(best, pr.x, pr.z); api.pop(best, OWNER_LINES[(rnd() * OWNER_LINES.length) | 0], 2.6); }
+    // making it right: Mary pays the owner back if she has a coin
+    if (api.coins() > 0) setTimeout(() => api.addCoins(-1, "You paid to replace the pot"), 900);
   }
   const L = () => NazWorld.L;
+  function gritBreak(api, pr) {
+    const st = api.state; st.broken = (st.broken || 0) + 1; if (st.broken >= 5) api.badge("oops");
+    if (pr.kind === "reject") { st.grit = (st.grit || 0) + 1; if (st.coinObjs) dropCoin(api, pr.x, pr.z, pr.map); if (st.grit >= 12) { api.badge("grit"); api.questDone("grit"); } else api.quest("grit", { step: `Smash the grey cracked jars: ${st.grit} broken. Spend coins at the market.` }); }
+    else propReact(api, pr, null);
+  }
 
   // ------------------------------------------------------------ badges, wildflowers, and the side tasks (all invented, true to village life)
   const BADGES = [
@@ -282,7 +290,9 @@ const Nazareth = (() => {
     { id: "flowers", icon: "🌺", title: "Flowers of the field", desc: "Find all 10 red anemones around the village." },
     { id: "notes", icon: "✦", title: "Note keeper", desc: "Find every Nazareth note." },
     { id: "explorer", icon: "🧭", title: "Village explorer", desc: "Visit every part of Nazareth." },
-    { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay jars. The potter thanks you." },
+    { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay pots (smashing the potter's cracked rejects counts)." },
+    { id: "grit", icon: "🔨", title: "Potter's helper", desc: "Smash 12 of the potter's cracked rejects into grit." },
+    { id: "home", icon: "🏠", title: "A cozy home", desc: "Buy every keepsake at the market for Mary's house." },
   ];
   const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12]];
   let flowerGeo = null, flowerMats = null;
@@ -326,6 +336,7 @@ const Nazareth = (() => {
         { label: "Nazareth notes", n: st.notes ? st.notes.size : 0, of: NOTES.length },
         { label: "Red anemones", n: (v.flowers || []).length, of: FLOWERS.length },
         { label: "Villagers greeted", n: Math.min(10, st.talked ? st.talked.size : 0), of: 10 },
+        { label: "Keepsakes for Mary's home", n: KEEPSAKES.filter(owned).length, of: KEEPSAKES.length },
       ];
     },
     onTalk(e, api) { if (e.kind !== "npc" || !e.look) return; api.state.talked.add(e.name + "@" + Math.round(e.x) + "," + Math.round(e.z)); if (api.state.talked.size >= 10) api.badge("hello"); },
@@ -415,11 +426,88 @@ const Nazareth = (() => {
       if (p.x > pa.x0 + 0.6 && p.x < pa.x1 && p.z > pa.z0 && p.z < pa.z1) {
         api.dropHeld(); h.state = "gone"; h.respawn = 0; if (h.mesh.parent) h.mesh.parent.remove(h.mesh);
         const g = beast("goat", p.x + 1, p.z, [pa.x0 + 1, pa.z0 + 1, pa.x1 - 1, pa.z1 - 1], { noTag: 4, name: "Kid" }); g.mesh.scale.setScalar(0.62);
-        st.kid = "done"; api.questDone("kid"); api.badge("found"); api.pop(boy, "You found her!", 2.5); Sound.sfx("chime");
+        st.kid = "done"; api.questDone("kid"); api.badge("found"); setTimeout(() => api.addCoins(2, "The shepherd boy's thanks"), 1200); api.pop(boy, "You found her!", 2.5); Sound.sfx("chime");
       }
     };
   }
 
+  // ------------------------------------------------------------ the potter's yard: cracked rejects smashed into grit for new clay (invented, true to the craft)
+  const REJECTS = [[26, 42.3], [27.2, 42.6], [25.8, 43.7], [27.1, 43.9], [26.2, 45], [27.4, 45.2]];
+  function crackedPotMesh() {
+    const g = potMesh(0.95, "#9a8a78");
+    const crack = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: "#2a1e18" })); crack.position.set(0.05, 0.28, 0.205); crack.rotation.z = 0.35; g.add(crack);
+    const c2 = crack.clone(); c2.position.set(-0.07, 0.36, 0.205); c2.rotation.z = -0.5; c2.scale.y = 0.6; g.add(c2);
+    return g;
+  }
+  let coinGeo = null, coinMat = null;
+  function dropCoin(api, x, z, map) {
+    if (!coinGeo) { coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12); coinMat = new THREE.MeshStandardMaterial({ color: "#b8803a", metalness: 0.6, roughness: 0.35, emissive: "#3a2008", emissiveIntensity: 0.6 }); }
+    const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.x = Math.PI / 2; m.castShadow = true;
+    const y = Math.max(0, api.maps[map].grid.maxAt(x, z, 0.1)); m.position.set(x, y + 0.5, z); api.maps[map].group.add(m);
+    api.state.coinObjs.push({ m, x, z, map, y, t: 0, vy: 3 });
+  }
+  function updateCoins(dt, api) {
+    const p = api.player;
+    for (const c of api.state.coinObjs || []) {
+      if (c.got) continue;
+      c.t += dt; c.vy -= 16 * dt; c.m.position.y = Math.max(c.y + 0.22, c.m.position.y + c.vy * dt); if (c.m.position.y <= c.y + 0.22) c.vy = 0;
+      c.m.rotation.z += dt * 4;
+      if (c.t > 0.45 && p.map === c.map && Math.hypot(p.x - c.x, p.z - c.z) < 0.9) { c.got = true; c.m.parent && c.m.parent.remove(c.m); api.addCoins(1, null); api.flash("A bronze prutah!", 1.6); }
+    }
+  }
+  function potterTask(api) {
+    const st = api.state; st.coinObjs = []; st.grit = 0; st.potterOK = false;
+    const ap = person({ name: "Potter's apprentice", look: vlook("villager4", 6), x: 24.9, z: 45.9, face: Math.PI / 2, act: "work", greet: ["Mind the shards!"] });
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); ap.c.rig.add(bang);
+    ap.talk = () => !st.potterOK ? [
+      "Those grey jars cracked in the kiln. No good for oil or water now.",
+      "We smash them to grit and mix the grit into new clay, so the next jars don't crack. Hard work for my arms!",
+      "Help me? Pick one up and throw it down hard. My master pays a prutah for every jar you break. Just these grey ones, mind, not the neighbours' pots!",
+    ] : ["More cracked ones come out of the kiln all the time. Smash away!", `You've broken ${st.grit} so far. Spend your coins at the market by the well.`];
+    ap.onTalked = () => { if (!st.potterOK) { st.potterOK = true; bang.visible = false; api.quest("grit", { title: "Grit for the potter", step: "Smash the potter's grey cracked jars west of his house. Each one pays a prutah." }); } };
+    // a heap of old shards, and the rejects themselves
+    const heap = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ color: "#8a7a68", roughness: 1 });
+    for (let i = 0; i < 26; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.14 + rnd() * 0.16, 0.05, 0.12 + rnd() * 0.14), hm); k.position.set(24.6 + rnd() * 1.1, 0.03 + rnd() * 0.12, 42.1 + rnd() * 0.9); k.rotation.set(rnd(), rnd() * 3, rnd()); k.castShadow = true; heap.add(k); }
+    api.maps.out.group.add(heap); st.heap = heap;
+    for (const [x, z] of REJECTS) api.addProp({ map: "out", x, z, r: 0.27, mesh: crackedPotMesh(), color: "#9a8a78", name: "cracked jar", kind: "reject", respawn: 25 });
+  }
+  // the market: spend coins on keepsakes for Mary's house and a new shawl (all invented)
+  const SHOP = {
+    "Potter's wife": { title: "The potter's stall", sub: "Lamps and little jars from the wheel.", items: [{ id: "lamp", icon: "🪔", name: "Clay oil lamp", desc: "A small lamp for the niche by Mary's bed. Every house in Nazareth burned olive oil for light.", price: 3 }] },
+    "Bread seller": { title: "The bread stall", sub: "Barley loaves, baked this morning.", items: [{ id: "bread", icon: "🫓", name: "Basket of barley loaves", desc: "Round flat loaves for the family table. Barley bread was the food of ordinary village families.", price: 2 }] },
+    "Fig seller": { title: "The fig stall", sub: "Fresh and dried figs from the terraces.", items: [{ id: "figs", icon: "🟤", name: "String of dried figs", desc: "Pressed figs threaded on a cord to hang on the wall. They keep for months.", price: 2 }] },
+    "Olive seller": { title: "The olive stall", sub: "Olives and oil from the press.", items: [{ id: "oil", icon: "🫒", name: "Jar of olive oil", desc: "Oil for the lamp, for cooking and for bread. A household treasure.", price: 3 }] },
+    "Wool seller": { title: "The wool stall", sub: "Wool spun and dyed in the village.", items: [{ id: "shawl", icon: "🧣", name: "Madder-red shawl", desc: "A shawl dyed red with madder root. Mary wears it right away.", price: 4, outfit: { shawl: "#a8323a", headcloth: "#e8d0b0" } }] },
+  };
+  const KEEPSAKES = ["lamp", "bread", "figs", "oil"];
+  function owned(id) { return (loadV().owned || []).includes(id); }
+  function marketSetup(api, wearJar) {
+    for (const e of api.ents) {
+      const sh = SHOP[e.name]; if (!sh || e.map !== "out") continue;
+      const oldTalk = e.talk; e.talkLabel = "Talk / Buy";
+      e.talk = () => { api.faceTo(e, api.player.x, api.player.z); api.shop({ ...sh, items: sh.items.map((it) => ({ ...it, owned: () => owned(it.id) })), hint: Array.isArray(oldTalk) ? oldTalk[0] : sh.sub, buy: (it) => buyItem(api, it, wearJar) }); return null; };
+    }
+    placeKeepsakes(api);
+    if (owned("shawl")) wear(api, SHOP["Wool seller"].items[0].outfit, wearJar);
+  }
+  function buyItem(api, it, wearJar) {
+    saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
+    if (it.outfit) wear(api, it.outfit, wearJar);
+    else { placeKeepsakes(api); api.flash(`The ${it.name.toLowerCase()} is waiting in Mary's house.`, 3); }
+    if (KEEPSAKES.every(owned)) api.badge("home");
+  }
+  function wear(api, outfit, wearJar) { if (api.player.name !== "Mary") return; api.setLook(api.player, { ...api.player.look, ...outfit }); if (wearJar) wearJar(); }
+  function placeKeepsakes(api) {
+    const room = api.maps.mary, st = api.state; if (!room) return;
+    if (st.keep) for (const m of st.keep) m.parent && m.parent.remove(m);
+    st.keep = [];
+    const add = (g) => { const y = room.grid.maxAt(g.position.x, g.position.z, 0.15); if (y < 50 && !g.userData.wall) g.position.y = Math.max(0, y); g.traverse((n) => { if (n.isMesh) n.castShadow = true; }); room.group.add(g); st.keep.push(g); };
+    const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o }), bx = (g, w, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); g.add(k); return k; };
+    if (owned("lamp")) { const g = new THREE.Group(); bx(g, 0.5, 0.5, 0.4, 0, 0.25, 0, M("#7a5a3a")); bx(g, 0.24, 0.08, 0.14, 0, 0.54, 0, M("#b8704a")); bx(g, 0.05, 0.08, 0.05, 0.12, 0.62, 0, M("#ffd070", { emissive: "#ffb040", emissiveIntensity: 1.5 })); g.scale.setScalar(0.7); g.position.set(4.6, 0.5, 1.9); add(g); }
+    if (owned("bread")) { const g = new THREE.Group(); bx(g, 0.6, 0.2, 0.6, 0, 0.1, 0, M("#c8a050")); for (let i = 0; i < 3; i++) bx(g, 0.3, 0.06, 0.3, -0.12 + i * 0.12, 0.23 + i * 0.05, 0, M("#d8a868")); g.position.set(3.4, 0.5, 5.6); add(g); }
+    if (owned("figs")) { const g = new THREE.Group(); bx(g, 0.02, 0.9, 0.02, 0, 0.45, 0, M("#6a5030")); for (let i = 0; i < 6; i++) bx(g, 0.12, 0.1, 0.1, 0, 0.1 + i * 0.14, 0, M("#6a4028")); g.position.set(5.5, 0.5, 1.4); add(g); }
+    if (owned("oil")) { const g = potMesh(0.8, "#c88a5a"); g.position.set(1.2, 0.5, 4.8); add(g); }
+  }
   function setupFinds(api, ch) {
     for (const m of findMeshes) if (m.parent) m.parent.remove(m);
     findMeshes = [];
@@ -559,7 +647,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh;
         houseLamps(api);
         morningFolk(api);
-        setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api);
+        setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar));
         // the jar on Mary's head (empty to start)
         jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
         api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
@@ -612,7 +700,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
-        updateExtras(dt, api); if (api.state.kidCheck) api.state.kidCheck();
+        updateExtras(dt, api); updateCoins(dt, api); if (api.state.kidCheck) api.state.kidCheck();
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(13.7, 2.35 + Math.sin(api.t * 4) * 0.12, 21.65); st.jarGlow.position.set(13.7, 1.45, 21.65); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
@@ -621,8 +709,8 @@ const Nazareth = (() => {
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
       ...sharedHooks,
-      canPickUp() { return jar && jar.visible ? "Your hands are busy holding the water jar on your head." : true; },
-      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); if (api.state.broken >= 5) api.badge("oops"); },
+      canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
+      onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
@@ -794,7 +882,7 @@ const Nazareth = (() => {
         if (angel && angel.mesh.visible) angel.y = angel.hy + Math.sin(api.t * 1.6) * 0.06;
       },
       ...sharedHooks,
-      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); if (api.state.broken >= 5) api.badge("oops"); },
+      onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const s = A.state.stage; return { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },

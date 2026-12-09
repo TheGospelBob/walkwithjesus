@@ -243,28 +243,170 @@ const Prologue = (() => {
 
   // =====================================================================
   // Chapter 1 · Nazareth: Mary carries water home, and the angel Gabriel comes to her.
-  // Mini-game: a full water jar on her head. Speeding up, stopping short, jumping and
-  // bumping into goats all slosh it; tilt too far and it spills. Rooftop pages are worth
-  // the risk. If it runs dry, she refills at the cistern in the middle of the village.
+  // Mini-game: the water in her jar is simulated as a sloshing surface (a row of
+  // spring-linked water columns). Running and stopping rock it; hard landings throw it
+  // up the neck and out in real droplets that splash and darken the ground. Walk the
+  // steps instead of leaping off ledges, mind the goats and the springy plank over the
+  // channel. If the jar runs dry, walk back to the well (or the cistern) to refill.
+  // (The errand, the villagers and their lines are invented around Luke 1:26-38.)
   // =====================================================================
+  // The water inside a jar, as N columns of water joined by springs (a 1D wave equation).
+  // ax/ay are the jar's accelerations; land(u) is a sudden stop of a fall at speed u.
+  function makeSlosh(o = {}) {
+    const N = o.n || 24, h = new Float32Array(N), v = new Float32Array(N), dx = 1 / N;
+    const NECK0 = 0.36, NECK1 = 0.64, SHOULDER = 1.0, MOUTH = 1.2, FULL = 0.8;
+    const xs = Array.from({ length: N }, (_, i) => (i + 0.5) / N), neck = xs.map((x) => x > NECK0 && x < NECK1);
+    const K = { c: 4.2, damp: 2.8, kx: 0.1, land: 0.2, land0: 10, amp: 0.01, ...o.k };
+    const S = { N, h, v, xs, neck, level: FULL, FULL, MOUTH, SHOULDER, NECK0, NECK1, K, onSpill: null };
+    const zm = (f) => { let m = 0; for (let i = 0; i < N; i++) m += f[i]; m /= N; for (let i = 0; i < N; i++) f[i] -= m; };
+    S.reset = (lv = FULL) => { h.fill(0); v.fill(0); S.level = lv; };
+    S.pct = () => Math.max(0, Math.min(100, Math.round(S.level / FULL * 100)));
+    S.kick = (shape) => { const t = new Float32Array(N); for (let i = 0; i < N; i++) t[i] = shape(xs[i], i); zm(t); for (let i = 0; i < N; i++) v[i] += t[i]; };
+    // a hard landing: the water keeps falling, then rebounds up the middle and out of the neck
+    S.land = (u) => {
+      const e = Math.max(0, u - K.land0) * K.land; if (e <= 0) return; const r = Math.random() - 0.5;
+      S.kick((x) => e * (Math.cos((x - 0.5) * Math.PI * 2) + r * 0.6 * Math.sin((x - 0.5) * Math.PI)));
+      for (let i = 0; i < N; i++) v[i] += h[i] * Math.min(3, u * K.amp * 6);
+    };
+    S.slope = () => (h[N - 2] + h[N - 1] - h[0] - h[1]) / 2;
+    S.step = (dt, ax, ay) => {
+      if (S.level <= 0) return 0;
+      let spilled = 0; const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n;
+      const ge = Math.max(0.15, (58.8 + ay) / 58.8), c2 = K.c * K.c * ge * Math.min(1, 0.4 + S.level);
+      for (let s = 0; s < n; s++) {
+        for (let i = 0; i < N; i++) {
+          const l = h[i > 0 ? i - 1 : 0], r = h[i < N - 1 ? i + 1 : N - 1];
+          v[i] += (c2 * (l + r - 2 * h[i]) / (dx * dx) * 0.0016 - K.damp * v[i] - ax * K.kx * (xs[i] - 0.5)) * d;
+        }
+        for (let i = 0; i < N; i++) h[i] += v[i] * d;
+        // the shoulders of the jar turn water toward the neck; whatever rises past the mouth is gone
+        for (let i = 0; i < N; i++) {
+          const y = S.level + h[i];
+          if (!neck[i] && y > SHOULDER) { const e = y - SHOULDER, j = xs[i] < 0.5 ? Math.ceil(NECK0 * N) : Math.floor(NECK1 * N) - 1; h[i] -= e; h[j] += e; v[j] += Math.max(0, v[i]) * 0.5; v[i] = Math.min(0, v[i]) * -0.3; }
+          else if (neck[i] && y > MOUTH) { const e = y - MOUTH; h[i] -= e; S.level -= e * dx; spilled += e * dx; if (S.onSpill) S.onSpill(e * dx, xs[i], v[i]); v[i] *= 0.5; }
+        }
+      }
+      zm(h);
+      if (S.level < 0) S.level = 0;
+      return spilled;
+    };
+    return S;
+  }
+
   function chapter1() {
     const HOME = 104, WELL = 4, CISTERN = 58;
+    const CH0 = 67, CH1 = 71, TER = 1.2, LEDGE = 1.5;                // the irrigation channel and its terraces; the high street
     const goats = [];
-    let jar = null, hud = null, carrying = false, water = 100, tilt = 0, tv = 0, prevVx = 0, wasGround = true, spillAt = 0, best = 0;
-    let gabriel = null, gWings = null, gGlow = null, gHalo = null, scene = null, hemi = null, glory = 0, gabY = 8, gabTarget = 8, maryKneel = false, deliverPct = 0;
+    const slosh = makeSlosh();
+    let jar = null, hud = null, hcv = null, hctx = null, carrying = false, filled = false, empty = false, refilling = 0, pouring = 0;
+    let jvx = 0, pjvx = 0, pjy = null, pvy = 0, wasGround = true, lastVy = 0, spillCd = 0, splashCd = 0, hudDrops = [], stepT = 0;
+    let drops = null, dropData = [], spots = [], plank = null, plankSol = null, pd = 0, pdv = 0;
+    let gabriel = null, gGlow = null, gHalo = null, scene = null, hemi = null, glory = 0, gabY = 8, gabTarget = 8, maryKneel = false, deliverPct = 0, best = 0;
 
+    function jarStyle() {
+      if (document.getElementById("pr-style-jar")) return;
+      const st = document.createElement("style"); st.id = "pr-style-jar";
+      st.textContent = `.pr-jar2{position:absolute;z-index:6;pointer-events:none;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:1px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+        .pr-jar2[hidden]{display:none}.pr-jar2 canvas{width:74px;height:89px}
+        .pr-jar2 b{font:700 11px/1 system-ui,sans-serif;color:#f6ecd4;background:rgba(24,16,14,.72);padding:2px 6px;border-radius:8px;letter-spacing:.02em}
+        .pr-jar2.low b{color:#ffb08a}.pr-jar2.empty canvas{animation:prJarPulse .7s ease-in-out infinite alternate}
+        @keyframes prJarPulse{from{opacity:1}to{opacity:.55}}`;
+      document.head.appendChild(st);
+    }
     function makeHud() {
       if (hud) return hud;
-      hud = document.createElement("div");
-      hud.className = "pr-jar"; hud.hidden = true;
-      hud.innerHTML = `<svg viewBox="0 0 40 46" aria-hidden="true"><defs><clipPath id="prJarClip"><path d="M14 4h12v5c6 3 10 9 10 18 0 9-7 15-16 15S4 36 4 27c0-9 4-15 10-18z"/></clipPath></defs>
-        <g clip-path="url(#prJarClip)"><rect x="0" y="0" width="40" height="46" fill="#3a2418"/><rect class="w" x="0" y="20" width="40" height="30" fill="#8ec4e6"/></g>
-        <path d="M14 4h12v5c6 3 10 9 10 18 0 9-7 15-16 15S4 36 4 27c0-9 4-15 10-18z" fill="none" stroke="#f0c75e" stroke-width="2.4"/></svg>
-        <div class="tilt"><i></i></div>`;
+      jarStyle();
+      hud = document.createElement("div"); hud.className = "pr-jar2"; hud.hidden = true;
+      hcv = document.createElement("canvas"); hcv.width = 116; hcv.height = 140; hctx = hcv.getContext("2d");
+      const lab = document.createElement("b"); lab.textContent = "100%";
+      hud.append(hcv, lab);
       document.getElementById("story-screen").appendChild(hud);
-      style();
       return hud;
     }
+    // the jar seen in cut-away: the live water surface, foam where it moves fast, droplets leaving the neck
+    const JX0 = 18, JX1 = 98, JY0 = 128, JYS = 52, NX0 = 18 + 80 * 0.36, NX1 = 18 + 80 * 0.64, JYM = 22;
+    const jy = (y) => JY0 - y * (JY0 - JYS);              // jar units (0 floor, 1 shoulder, 1.2 mouth) to canvas
+    function jarPath(g, grow = 0) {
+      g.beginPath();
+      g.moveTo(NX0 - grow, JYM - grow); g.lineTo(NX0 - grow, JYS - 6); g.quadraticCurveTo(JX0 - grow, JYS - 2, JX0 - grow, JYS + 22);
+      g.lineTo(JX0 + 4 - grow, JY0 - 10); g.quadraticCurveTo(JX0 + 8, JY0 + grow, 58, JY0 + grow); g.quadraticCurveTo(JX1 - 8, JY0 + grow, JX1 - 4 + grow, JY0 - 10);
+      g.lineTo(JX1 + grow, JYS + 22); g.quadraticCurveTo(JX1 + grow, JYS - 2, NX1 + grow, JYS - 6); g.lineTo(NX1 + grow, JYM - grow); g.closePath();
+    }
+    function drawHud(dt) {
+      const g = hctx, W = hcv.width, H = hcv.height;
+      g.clearRect(0, 0, W, H);
+      // clay jar body
+      jarPath(g, 5); g.fillStyle = "#9a5a34"; g.fill();
+      g.fillStyle = "#c27a4c"; g.fillRect(NX0 - 9, JYM - 9, NX1 - NX0 + 18, 8);            // the lip
+      jarPath(g, 0); g.fillStyle = "#2c1a14"; g.fill();
+      g.save(); jarPath(g, 0); g.clip();
+      if (slosh.level > 0.002 || pouring > 0) {
+        const N = slosh.N, pts = [];
+        for (let i = 0; i < N; i++) pts.push([JX0 + slosh.xs[i] * (JX1 - JX0), jy(slosh.level + slosh.h[i])]);
+        const grd = g.createLinearGradient(0, JYS - 20, 0, JY0); grd.addColorStop(0, "#9fd4f2"); grd.addColorStop(1, "#3c7fb0");
+        g.beginPath(); g.moveTo(0, H); g.lineTo(0, pts[0][1]);
+        for (const [x, y] of pts) g.lineTo(x, y);
+        g.lineTo(W, pts[N - 1][1]); g.lineTo(W, H); g.closePath(); g.fillStyle = grd; g.fill();
+        // the bright skin of the surface and foam where it is moving fast
+        g.beginPath(); g.moveTo(0, pts[0][1]); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(W, pts[N - 1][1]);
+        g.strokeStyle = "rgba(240,250,255,.9)"; g.lineWidth = 2.5; g.stroke();
+        for (let i = 0; i < N; i++) if (Math.abs(slosh.v[i]) > 0.35) { g.fillStyle = `rgba(255,255,255,${Math.min(0.8, Math.abs(slosh.v[i]) * 0.5)})`; g.fillRect(pts[i][0] - 2, pts[i][1] - 2, 4, 3); }
+      }
+      if (pouring > 0) { g.fillStyle = "rgba(170,215,245,.85)"; g.fillRect(56, 0, 5, jy(slosh.level)); }
+      g.restore();
+      jarPath(g, 0); g.strokeStyle = "#f0c75e"; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = "rgba(255,240,200,.25)"; g.beginPath(); g.moveTo(JX0 + 8, JYS + 18); g.lineTo(JX0 + 10, JY0 - 22); g.stroke();
+      // droplets thrown out of the neck
+      for (const d of hudDrops) { d.vy += 300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.t -= dt; g.fillStyle = `rgba(160,210,245,${Math.max(0, Math.min(1, d.t * 2))})`; g.fillRect(d.x - 2, d.y - 2, 4, 4); }
+      hudDrops = hudDrops.filter((d) => d.t > 0 && d.y < H + 4);
+    }
+
+    // ---- real droplets in the world: little blocky beads that fall, splash and leave a wet mark
+    function makeDrops(sc) {
+      const geo = new THREE.BoxGeometry(0.075, 0.075, 0.075), mat = new THREE.MeshLambertMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.35 });
+      drops = new THREE.InstancedMesh(geo, mat, 160); drops.count = 0; drops.frustumCulled = false; drops.castShadow = false; sc.add(drops);
+      const sg = new THREE.BoxGeometry(1, 0.01, 1);
+      for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: "#3a2a1c", transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.receiveShadow = true; sc.add(m); spots.push({ m, t: 0 }); }
+    }
+    function surfaceAt(s, x) { let top = 0; for (const q of s.solids()) if (x > q.x0 && x < q.x1 && q.top > top && q.top < 6) top = q.top; if (x > CH0 && x < CH1 && top < 0.2) top = -0.1; return top; }
+    function spot(x, y) {
+      const sp = spots.reduce((a, b) => (a.t < b.t ? a : b));
+      sp.t = 7; sp.m.visible = true; const k = 0.25 + Math.random() * 0.3; sp.m.scale.set(k * 1.4, 1, k); sp.m.position.set(x + (Math.random() - 0.5) * 0.2, y + 0.012, 0.15 + (Math.random() - 0.5) * 0.5);
+    }
+    function emit(x, y, vx, vy, small) { if (dropData.length < 160) dropData.push({ x, y, z: 0.02, vx, vy, vz: (Math.random() - 0.5) * 1.2, small }); }
+    const tmpM = new THREE.Matrix4(), tmpS = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3();
+    function updateDrops(dt, s) {
+      if (!drops) return;
+      let n = 0;
+      for (const d of dropData) {
+        d.vy -= 24 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        const ground = surfaceAt(s, d.x);
+        if (d.y <= ground && d.vy < 0) {
+          d.dead = true;
+          if (!d.small) { if (ground > -0.05) spot(d.x, ground); for (let k = 0; k < 2; k++) emit(d.x, ground + 0.02, d.vx * 0.3 + (Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.5, true); if (splashCd <= 0) { Sound.sfx("splash"); splashCd = 0.35; } }
+          continue;
+        }
+        tmpP.set(d.x, d.y, d.z); const k = d.small ? 0.55 : 1; tmpS.set(k, k * (1 + Math.min(1.5, Math.abs(d.vy) * 0.08)), k);
+        tmpM.compose(tmpP, tmpQ, tmpS); drops.setMatrixAt(n++, tmpM);
+      }
+      dropData = dropData.filter((d) => !d.dead);
+      drops.count = n; drops.instanceMatrix.needsUpdate = true;
+      for (const sp of spots) if (sp.t > 0) { sp.t -= dt; sp.m.material.opacity = Math.min(0.45, sp.t * 0.12); if (sp.t <= 0) sp.m.visible = false; }
+      splashCd -= dt;
+    }
+
+    // water leaving the jar: droplets in the world and in the cut-away
+    slosh.onSpill = (amt, xi, vi) => {
+      if (spillCd > 0 && amt < 0.002) return;
+      spillCd = 0.03;
+      const p = storyRef && storyRef.player(); if (!p || !jar) return;
+      const mx = jar.position.x + (xi - 0.5) * 0.12, my = jar.position.y + 0.5;
+      const k = Math.min(6, 1 + Math.round(amt * 900));
+      for (let i = 0; i < k; i++) emit(mx, my, jvx * 0.85 + (xi - 0.5) * 4 + (Math.random() - 0.5) * 1.6, 2.2 + Math.max(0, vi) * 5 + Math.random() * 1.8);
+      for (let i = 0; i < Math.min(4, k); i++) hudDrops.push({ x: JX0 + xi * (JX1 - JX0), y: JYM, vx: (xi - 0.5) * 160 + (Math.random() - 0.5) * 60, vy: -80 - Math.random() * 90 - Math.max(0, vi) * 60, t: 0.9 });
+    };
+    let storyRef = null;
+
     function result(title, sub, stars) {
       const el = document.createElement("div"); el.className = "pr-result";
       el.innerHTML = `<b></b>${stars != null ? `<div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<span></span>`;
@@ -273,53 +415,100 @@ const Prologue = (() => {
       setTimeout(() => el.remove(), 4200);
     }
     function startCarry(s) {
-      carrying = true; water = 100; tilt = 0; tv = 0; jar.visible = true; makeHud().hidden = false;
-      s.flash("Carry the water home. Run smoothly: sudden stops, big jumps and goats will slosh it.");
+      carrying = true; filled = true; empty = false; slosh.reset(); jar.visible = true; makeHud().hidden = false;
+      jvx = pjvx = s.player().vx; pjy = null;
+      setHome();
+      s.flash("Carry the water home. Hard landings throw it out of the jar: take the steps, not the leaps.");
       Sound.sfx("chime");
     }
-    function spill(s, amount) {
-      water = Math.max(0, water - amount);
-      const p = s.player();
-      if (s.time() - spillAt > 0.05) {
-        spillAt = s.time();
-        s.puff(p.x + Math.sign(tilt) * 0.35, p.y + 2.3, 2, "#9ccbe8");
-      }
-      if (water <= 0 && carrying) {
-        carrying = false; jar.visible = false; hud.hidden = true; Sound.sfx("denied");
-        const back = p.x > CISTERN + 2 ? CISTERN : WELL;
-        s.flash(back === CISTERN ? "The jar is empty! Mary goes back to refill it at the cistern." : "The jar is empty! Back to the well to fill it again.");
-        s.lock(true);
-        setTimeout(() => { s.teleport(back + 1.2); s.lock(false); startCarry(s); }, 1200);
-      }
+    // the home beat waits for water: an empty jar can't be delivered
+    function setHome() {
+      const b = def.beats[1];
+      b.auto = empty ? 1e9 : HOME - 1.5; b.gate = empty ? HOME - 2.2 : HOME - 0.6;
+      b.blocked = empty ? "The jar is empty. Go back to the well and fill it again." : "Mary is home.";
+    }
+    function runDry(s) {
+      empty = true; setHome(); Sound.sfx("denied");
+      const back = s.player().x > CISTERN + 1 ? "the cistern" : "the well";
+      s.flash(`The jar is empty! Go back to ${back} to fill it again.`);
+      s.goal(`The jar is empty: refill it at ${back}`);
+    }
+    function refill(s, at) {
+      refilling = 1.4; pouring = 1.4; s.lock(true); Sound.sfx("splash");
+      const from = slosh.level; slosh.h.fill(0); slosh.v.fill(0);
+      const wasEmpty = empty;
+      const step = () => {
+        slosh.level = from + (slosh.FULL - from) * (1 - Math.max(0, pouring) / 1.4);
+        if (pouring > 0) return requestAnimationFrame(step);
+        slosh.reset(); empty = false; setHome(); s.lock(false);
+        s.goal("Carry the water home without spilling");
+        s.flash(wasEmpty ? `The jar is full again. Gently now!` : `Mary tops up her jar at ${at}.`);
+      };
+      requestAnimationFrame(step);
     }
     function updateCarry(dt, s) {
       const p = s.player(), c = s.hero();
       if (!carrying) return;
-      const ax = (p.vx - prevVx) / Math.max(dt, 0.001); prevVx = p.vx;
-      let kick = 0;
-      if (p.ground && !wasGround) kick += Math.min(0.9, Math.abs(p.lastVy || 0) * 0.035) * (Math.random() < 0.5 ? -1 : 1);
-      if (!p.ground && wasGround && p.vy > 0) kick += (Math.random() - 0.5) * 0.25;
-      wasGround = p.ground; if (!p.ground) p.lastVy = p.vy;
-      for (const g of goats) if (g.bumped) { kick += g.bumped; g.bumped = 0; }
-      // a damped pendulum pushed by acceleration: smooth running keeps it steady
-      tv += (-ax * 0.0042 - 26 * tilt - 4.2 * tv) * dt + kick;
-      if (Math.abs(p.vx) > 1 && p.ground) tv += Math.sin(s.time() * 9.4) * 0.6 * dt;
-      tilt += tv * dt;
-      tilt = Math.max(-0.75, Math.min(0.75, tilt));
-      const over = Math.abs(tilt) - 0.24;
-      if (over > 0) spill(s, over * 260 * dt);
-      // jar sits on Mary's head, steadied by her raised hand
-      jar.position.set(p.x + Math.sin(tilt) * 0.2, p.y + c.rig.position.y + 1.95 * c.rig.scale.y, 0.02);
+      dt = Math.min(dt, 1 / 20);
+      spillCd -= dt;
+      // the jar rides on her head: it follows her body a moment late, as a carried weight does
+      jvx += (p.vx - jvx) * Math.min(1, dt / 0.1);
+      const ax = (jvx - pjvx) / dt; pjvx = jvx;
+      const y = p.y, vy = pjy == null ? 0 : (y - pjy) / dt; pjy = y;
+      const ay = p.ground && wasGround ? Math.max(-120, Math.min(120, (vy - pvy) / dt)) : 0; pvy = vy;
+      if (p.ground && !wasGround) slosh.land(Math.abs(lastVy));
+      if (!p.ground) lastVy = p.vy;
+      for (const g of goats) if (g.bumped) { const d = g.bumped; slosh.kick((x) => d * 0.9 * (x - 0.5) + 0.5 * Math.cos((x - 0.5) * Math.PI * 2)); g.bumped = 0; }
+      if (plankSol && onPlank(p)) slosh.kick((x) => -ay * dt * 0.012 * Math.cos((x - 0.5) * Math.PI * 2));
+      // a little sway from her steps
+      if (p.ground && Math.abs(p.vx) > 1) { stepT += dt * Math.abs(p.vx) * 0.62; if (stepT > 1) { stepT = 0; slosh.kick((x) => (Math.random() - 0.5) * 0.06 * Math.sin((x - 0.5) * Math.PI)); } }
+      wasGround = p.ground;
+      if (!refilling && !empty) slosh.step(dt, ax, ay);
+      if (!empty && !refilling && slosh.pct() < 6) { slosh.level = 0; runDry(s); }
+      // refill at the well or the cistern: just stand there
+      if (!refilling && filled && p.ground && slosh.pct() < 97) {
+        if (Math.abs(p.x - WELL) < 1.6) refill(s, "the well");
+        else if (Math.abs(p.x - CISTERN) < 1.3) refill(s, "the cistern");
+      }
+      if (refilling > 0) { refilling -= dt; pouring -= dt; if (refilling <= 0) refilling = 0; }
+      // the jar on her head, steadied by her raised hand; the visible water tilts with the slosh
+      const tilt = Math.max(-0.25, Math.min(0.25, (p.vx - jvx) * 0.035 + slosh.slope() * 0.4));
+      jar.position.set(p.x + Math.sin(tilt) * 0.12, p.y + c.rig.position.y + 1.95 * c.rig.scale.y, 0.02);
       jar.rotation.z = -tilt;
-      jar.userData.water.scale.y = 1; jar.userData.water.visible = water > 5;
+      const wt = jar.userData.water; wt.visible = slosh.level > 0.45; wt.rotation.z = Math.max(-0.5, Math.min(0.5, slosh.slope() * 2.2)) + tilt;
       c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35;
-      // floating HUD above her head
-      const sp = s.toScreen({ x: p.x, y: p.y + 3.15, z: 0 });
+      // the cut-away jar above her head
+      const sp = s.toScreen({ x: p.x, y: p.y + 3.25, z: 0 });
       hud.style.left = sp.x + "px"; hud.style.top = sp.y + "px";
-      hud.querySelector(".w").setAttribute("y", String(42 - water * 0.34));
-      hud.querySelector(".tilt i").style.left = (20 + Math.max(-1, Math.min(1, tilt / 0.5)) * 20) + "px";
-      hud.classList.toggle("warn", Math.abs(tilt) > 0.17); hud.classList.toggle("spill", over > 0);
+      const pct = slosh.pct(); hud.querySelector("b").textContent = empty ? "Empty" : pct + "%";
+      hud.classList.toggle("low", pct < 35); hud.classList.toggle("empty", empty);
+      drawHud(dt);
     }
+    // the plank over the channel bends under her and springs back
+    function onPlank(p) { return p.ground && p.x > plankSol.x0 - 0.1 && p.x < plankSol.x1 + 0.1 && Math.abs(p.y - plankSol.top) < 0.08; }
+    function updatePlank(dt, s) {
+      if (!plank) return;
+      const p = s.player(), on = onPlank(p), L = plankSol.x1 - plankSol.x0, u = Math.max(0, Math.min(1, (p.x - plankSol.x0) / L));
+      const load = on ? 0.16 * Math.sin(Math.PI * u) : 0;
+      if (on && !plank.wasOn) pdv += Math.min(2.5, Math.abs(plank.lastVy || 0) * 0.08);
+      if (on && Math.abs(p.vx) > 1) { plank.st = (plank.st || 0) + dt; if (plank.st > 0.26) { plank.st = 0; pdv += 0.32; } }
+      if (!p.ground) plank.lastVy = p.vy;
+      plank.wasOn = on;
+      pdv += (-170 * (pd - load) - 2.4 * pdv) * Math.min(dt, 1 / 30); pd += pdv * Math.min(dt, 1 / 30);
+      plankSol.top = TER - pd * Math.sin(Math.PI * u);
+      if (on) { p.y = plankSol.top; s.hero().group.position.y = p.y; }
+      plank.segs.forEach((m, i) => { const uu = (i + 0.5) / plank.segs.length; m.position.y = TER - pd * Math.sin(Math.PI * uu); m.rotation.z = -pd * Math.cos(Math.PI * uu) * Math.PI / L * 0.9; });
+    }
+    function buildPlank(a) {
+      const g = new THREE.Group(), n = 9, x0 = CH0 - 0.25, x1 = CH1 + 0.25, w = (x1 - x0) / n, M = new THREE.MeshLambertMaterial({ color: "#8a6440" }), Md = new THREE.MeshLambertMaterial({ color: "#6a4a2e" });
+      const geo = new THREE.BoxGeometry(w + 0.02, 0.16, 0.9), rope = new THREE.BoxGeometry(0.06, 0.06, 0.95), segs = [];
+      for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, i % 3 === 1 ? Md : M); m.position.set(x0 + (i + 0.5) * w, TER, 0); m.castShadow = m.receiveShadow = true; const r = new THREE.Mesh(rope, Md); r.position.set(0, -0.08, 0); m.add(r); g.add(m); segs.push(m); }
+      // the geometry's top sits at TER: shift the boards down by half their thickness
+      g.position.y = -0.08; a.scene().add(g);
+      a.solid(x0, x1, TER, "plank");
+      plank = { g, segs };
+    }
+
     function updateGoats(dt, s) {
       const p = s.player();
       for (const g of goats) {
@@ -327,13 +516,12 @@ const Prologue = (() => {
         if (g.t <= 0) { g.dir = Math.random() < 0.3 ? 0 : (Math.random() < 0.5 ? -1 : 1); g.t = 1 + Math.random() * 2.2; }
         if (g.x < g.a) g.dir = 1; if (g.x > g.b) g.dir = -1;
         g.x += g.dir * 1.5 * dt;
-        g.hop = Math.max(0, g.hop - dt);
-        g.m.position.set(g.x, g.dir ? Math.abs(Math.sin(s.time() * 8 + g.a)) * 0.08 : 0, g.z);
+        g.m.position.set(g.x, g.dir ? Math.abs(Math.sin(s.time() * 8 + g.a)) * 0.05 : 0, g.z);
         g.m.rotation.y = g.dir ? (g.dir > 0 ? 0 : Math.PI) : g.m.rotation.y;
         g.head.rotation.z = g.dir ? 0 : -0.5 + Math.sin(s.time() * 3) * 0.1;      // grazing
         if (Math.abs(p.x - g.x) < 0.75 && p.y < 0.75 && g.cool <= 0) {
           g.cool = 1.2; const d = Math.sign(p.x - g.x) || 1;
-          p.vx = d * 9; p.vy = 6; p.ground = false; g.bumped = d * 0.9; Sound.sfx("denied");
+          p.vx = d * 7; p.vy = 4.5; p.ground = false; g.bumped = d; Sound.sfx("denied");
           s.flash("Baa! Mind the goats.");
         }
         g.cool -= dt;
@@ -343,12 +531,12 @@ const Prologue = (() => {
       const m = new THREE.Group(), C = "#e8e2d4", D = "#5a4a3e";
       B.box(m, -3.6, 3, -1.8, 3.6, 7, 1.8, C);
       for (const [x, zz] of [[-2.6, -1.1], [2.2, -1.1], [-2.6, 1.1], [2.2, 1.1]]) B.box(m, x - 0.55, 0, zz - 0.55, x + 0.55, 3.2, zz + 0.55, D);
-      const head = new THREE.Group(); head.position.set(3.4, 6.2, 0); m.add(head);
+      const head = new THREE.Group(); head.position.set(0.34, 0.62, 0); m.add(head);     // (in world units: the boxes are in tenths)
       B.box(head, 0, -1.4, -1.3, 3.2, 1.6, 1.3, C); B.box(head, 0.4, 1.4, -1.1, 1.2, 3.2, -0.5, D); B.box(head, 0.4, 1.4, 0.5, 1.2, 3.2, 1.1, D);
       B.box(head, 2.2, -2.6, -0.4, 3, -1.4, 0.4, "#d8d0c0"); B.box(head, 2.2, 0.2, 1.3, 2.8, 0.8, 1.4, "#141414"); B.box(head, 2.2, 0.2, -1.4, 2.8, 0.8, -1.3, "#141414");
       B.box(m, -4.4, 6, -0.3, -3.6, 7.6, 0.3, C);
       a.scene().add(m);
-      goats.push({ m, head, x: (x0 + x1) / 2, a: x0, b: x1, z, dir: 0, t: 0, hop: 0, cool: 0, bumped: 0 });
+      goats.push({ m, head, x: (x0 + x1) / 2, a: x0, b: x1, z, dir: 0, t: 0, cool: 0, bumped: 0 });
     }
 
     const def = {
@@ -367,26 +555,34 @@ const Prologue = (() => {
         const v = village(a);
         v.well(WELL); v.olive(9, -2.2, 1.1);
         v.wall(13, 15.5);                                    // a low wall to hop: gently
-        v.house(19, 23, 1.8); v.house(23.6, 27, 2.9, { vine: true }); a.page(25.3, 4.9);
+        v.house(19, 23, 1.8); v.house(23.6, 27, 2.9, { vine: true }); a.page(25.3, 4.9);     // a rooftop page: worth a splash?
         v.olive(31, -2.4);
         v.wall(40, 41.4, 0.7); v.wall(45, 46.4, 0.7);
         v.awning(49, 52.5); v.crates(53.5);
         v.cistern(CISTERN);
-        v.house(63, 67, 2.2); v.house(67.6, 71, 3.3); v.house(71.6, 74, 2.2); a.page(69.3, 5.3);
-        v.olive(77, -2.2, 1.2);
-        a.steps(82, 3, 0.6, 0.9, "lime"); v.house(84.7, 88, 1.8);
-        v.wall(93, 94.6, 0.8); a.page(93.8, 2.7);
+        // terraced gardens with an irrigation channel; a springy plank bridges it
+        a.steps(CH0 - 5.6, 2, TER / 2, 0.9, "lime");
+        a.block(CH0 - 3.8, 0, -1.3, CH0, TER, 2.25, "lime"); a.solid(CH0 - 3.8, CH0, TER);
+        a.water(CH0, CH1, 0.45, 0);
+        a.block(CH1, 0, -1.3, CH1 + 5.8, TER, 2.25, "lime"); a.solid(CH1, CH1 + 5.8, TER);
+        a.steps(CH1 + 7.6, 2, TER / 2, -0.9, "lime");
+        buildPlank(a); a.page((CH0 + CH1) / 2, TER + 2.3);
+        v.olive(CH1 + 3, -2.0, 0.9);
+        // the high street: walk down its steps, or leap off the edge and lose water
+        a.steps(88, 3, LEDGE / 3, 0.8, "lime");
+        a.block(90.4, 0, -1.3, 97.2, LEDGE, 1.0, "lime"); a.solid(90.4, 97.2, LEDGE);
+        a.steps(98.8, 2, LEDGE / 3, -0.8, "lime");
+        v.house(91, 94.4, LEDGE + 1.6, { z0: -3.6, z1: -1.5, decor: true, vine: true }); a.page(95.2, LEDGE + 2.2);
         v.house(HOME - 2, HOME + 3.5, 3.0, { z0: -3.8, z1: -1.7, decor: true, vine: true });    // Mary's home, set back from the lane
         a.block(HOME - 0.6, 0, -1.6, HOME + 0.4, 0.9, -0.8, "jar");                          // the big water jar by her door
         v.olive(HOME + 7, -2.4, 1.2); v.house(HOME + 10, HOME + 14, 2.0);
-        // movable things that belong to this chapter
         scene = a.scene ? a.scene() : null;
       },
       people(a) {
         a.npc("villager2", WELL + 2.4, "Neighbour", null, { look: LOOK.neighbour });
         a.npc("villager4", 17, "Boy", ["Shalom, Mary! Race you to the cistern! ...Oh, you've got water. Never mind.", "If you jump, it splashes. Everybody knows that."], { look: LOOK.boy });
-        a.npc("villager3", 55.5, "Potter", "Your jar is a good one, Mary. I made it myself! Steady hands, now.", { look: LOOK.potter });
-        a.npc("villager1", 79, "Shepherd", "Mind my goats, they wander wherever they like.");
+        a.npc("villager3", 55.5, "Potter", ["Your jar is a good one, Mary. I made it myself!", "Spilled some? The cistern is just here. Stand by it and top up."], { look: LOOK.potter });
+        a.npc("villager1", 81, "Shepherd", "Mind my goats, they wander wherever they like.");
         gabriel = a.npc("villager1", HOME + 2.6, "Gabriel", null, { look: LOOK.gabriel, z: 0.2 });
       },
       beats: [
@@ -396,7 +592,7 @@ const Prologue = (() => {
           blocked: "Mary hasn't filled her water jar yet.",
           run: (s) => s.say([
             { who: "Neighbour", text: "Good morning, Mary! Here, I'll help you lift it. Steady... there." },
-            { who: "Neighbour", text: "Walk smoothly now. Rushing only spills it." },
+            { who: "Neighbour", text: "Walk smoothly now. Every jump throws some out. And if it runs dry, come back and fill it again." },
           ], () => { startCarry(s); s.next(); }),
         },
         {
@@ -407,12 +603,17 @@ const Prologue = (() => {
         },
       ],
       onStart(s) {
+        storyRef = s;
         scene = s.scene();
         hemi = scene.children.find((o) => o.isHemisphereLight);
         if (!jar) { jar = jarMesh(); scene.add(jar); }
-        jar.visible = false; carrying = false; water = 100; tilt = tv = 0; prevVx = 0; glory = 0; gabY = gabTarget = 8; maryKneel = false;
+        if (!drops) makeDrops(scene);
+        dropData = []; hudDrops = []; spots.forEach((q) => { q.t = 0; q.m.visible = false; });
+        plankSol = s.solids().find((q) => q.kind === "plank"); pd = pdv = 0;
+        jar.visible = false; carrying = false; filled = false; empty = false; refilling = pouring = 0; slosh.reset();
+        jvx = pjvx = 0; pjy = null; pvy = 0; wasGround = true; glory = 0; gabY = gabTarget = 8; maryKneel = false;
         makeHud().hidden = true;
-        if (!goats.length) { const api = { scene: () => scene }; goat(api, 33, 39); goat(api, 74, 80, -0.3); goat(api, 86, 92, 0.1); }
+        if (!goats.length) { const api = { scene: () => scene }; goat(api, 33, 39); goat(api, 80, 86, -0.3); goat(api, 82.5, 87.5, 0.1); }
         // the angel waits, unseen, above the house
         const c = gabriel.c;
         if (!c.wings) { c.wings = wings(c); gGlow = glowSprite(7); gGlow.position.set(0, 1.3, -0.3); c.group.add(gGlow); gHalo = glowSprite(2.6, "255,250,225"); gHalo.position.set(0, 2.3, 0.2); c.group.add(gHalo); }
@@ -428,12 +629,13 @@ const Prologue = (() => {
         }
         c.shaft.position.set(HOME + 2.6, 7.4, -1.2); c.shaft.material.opacity = 0;
         c.group.visible = false; c.group.position.y = 8;
-        // shorter re-sets of the beats (they're plain objects reused on restart)
-        def.beats[1].auto = HOME - 1.5;
+        setHome();
       },
       update(dt, s) {
         updateGoats(dt, s);
+        updatePlank(dt, s);
         updateCarry(dt, s);
+        updateDrops(dt, s);
         // the angel: descend, hover, and the light of his coming
         const c = gabriel.c;
         gabY += (gabTarget - gabY) * Math.min(1, dt * 1.4);
@@ -449,13 +651,14 @@ const Prologue = (() => {
     };
     function deliver(s) {
       s.lock(true);
-      const pct = Math.round(water);
+      const pct = slosh.pct();
       deliverPct = pct; best = Math.max(best, pct);
       carrying = false; hud.hidden = true;
-      jar.position.set(HOME - 0.1, 0.9, -1.2); jar.rotation.z = 0; jar.visible = false;
-      const stars = pct >= 90 ? 3 : pct >= 60 ? 2 : 1;
-      s.sparkle(HOME - 0.1, 0.9, "#bfe4ff", 18, 1.6); Sound.sfx("unlock");
-      result(pct >= 99 ? "Not a drop spilled!" : pct >= 60 ? "Water carried home" : "Home at last", `${pct}% of the water reached the jar`, stars);
+      // she pours what's left into the big jar by the door
+      jar.visible = false;
+      const stars = pct >= 80 ? 3 : pct >= 50 ? 2 : 1;
+      s.sparkle(HOME - 0.1, 0.9, "#bfe4ff", 18, 1.6); Sound.sfx("splash"); setTimeout(() => Sound.sfx("unlock"), 300);
+      result(pct >= 99 ? "Not a drop spilled!" : pct >= 80 ? "Water carried home" : pct >= 50 ? "Home, a little lighter" : "Home at last", `${pct}% of the water reached the jar`, stars);
       setTimeout(() => annunciation(s), 2600);
     }
     function annunciation(s) {
@@ -483,7 +686,7 @@ const Prologue = (() => {
         });
       }, 2600);
     }
-    return Story.make(def);
+    const L1 = Story.make(def); L1.dbg = () => ({ slosh, empty: () => empty, plank: () => plankSol, drops: () => dropData.length, pd: () => pd }); return L1;
   }
 
 

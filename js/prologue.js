@@ -1500,7 +1500,7 @@ const Prologue = (() => {
 
   const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5()];
   return {
-    chapters, progress, LOOK, wings, kneel,
+    chapters, progress, LOOK, wings, kneel, donkeyMesh,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },
   };
 })();

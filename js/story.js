@@ -590,7 +590,10 @@ const Story = (() => {
       const i = btns.indexOf(document.activeElement);
       if (Input.pressed("right")) btns[(i + 1) % btns.length].focus();
       if (Input.pressed("left")) btns[(i - 1 + btns.length) % btns.length].focus();
-      if (Input.pressed("jump") || Input.pressed("act")) (btns[i] || btns[0]).click();
+      // Up also counts as jump, so pressing up to scroll must not press a button
+      const up = Input.pressed("up"), jump = Input.pressed("jump"), act = Input.pressed("act");
+      Input.pressed("down");
+      if ((jump && !up) || act) (btns[i] || btns[0]).click();
     }
 
     // ---------- frame

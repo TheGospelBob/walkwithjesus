@@ -16,7 +16,7 @@
   }
   window.addEventListener("resize", fit);
   fit();
-  Scene.start($("#scene"));
+  TitleScene.start();
 
   // ---- Toast
   let toastTimer;
@@ -45,7 +45,8 @@
   function refreshContinue() {
     const hasSave = (() => { try { return !!localStorage.getItem("wwj.save"); } catch (e) { return false; } })();
     cont.disabled = !hasSave;
-    cont.querySelector(".note").textContent = hasSave ? "" : "No save yet";
+    const who = hasSave && Player.get();
+    cont.querySelector(".note").textContent = !hasSave ? "No save yet" : who ? `${who.name}'s account` : "";
   }
   refreshContinue();
   const enabled = () => items.filter((b) => !b.disabled);
@@ -100,7 +101,7 @@
   // ---- Character creator: a new game starts by making your own follower
   function withCreator(then) {
     title.hidden = true;
-    Creator.open(() => then(), () => {
+    Creator.open(() => { TitleScene.refresh(); then(); }, () => {
       title.hidden = false; refreshContinue(); select(0, true); items[0].focus();
     });
   }

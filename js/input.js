@@ -40,7 +40,7 @@ const Input = (() => {
   // ---- gamepad
   const prev = {};
   let padHeld = { left: false, right: false, up: false, down: false, jump: false, act: false };
-  let repeatAt = 0;
+  let repeatAt = 0, menuDir = null;
   // Tuned for an Xbox controller (the browser's "standard" layout). Other pads that use the
   // standard layout (PlayStation, Switch Pro, 8BitDo...) work the same way by button position.
   //   A (bottom) jump / select   B (right) back, also talks in a level   X (left) talk   Y (top) talk
@@ -64,23 +64,34 @@ const Input = (() => {
     for (const gp of pads) {
       if (!gp || !gp.connected) continue;
       const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
-      const [lx, ly] = stick(gp.axes[0] || 0, gp.axes[1] || 0);
-      const [rx, ry] = stick(gp.axes[2] || 0, gp.axes[3] || 0);
+      // Remember where each axis rests when the pad first appears. An axis that rests far off
+      // centre (a trigger reported as an axis, or a hat) is ignored so it can't hold a direction.
+      if (!rest[gp.index] || rest[gp.index].id !== gp.id) rest[gp.index] = { id: gp.id, a: gp.axes.map((v) => v) };
+      const R = rest[gp.index].a, ax = (i) => (Math.abs(R[i] || 0) > 0.5 ? 0 : gp.axes[i] || 0);
+      const [lx, ly] = stick(ax(0), ax(1));
+      const [rx, ry] = gp.mapping === "standard" ? stick(ax(2), ax(3)) : [0, 0];
       const x = Math.abs(lx) > Math.abs(rx) ? lx : rx, y = Math.abs(ly) > Math.abs(ry) ? ly : ry;
       // some pads report the d-pad as a hat axis (axes[9]) instead of buttons 12-15
       const hat = gp.mapping !== "standard" && gp.axes.length > 9 ? gp.axes[9] : 2;
       const hatDir = hat > 1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
       if (activePad !== gp.id) { activePad = gp.id; padType = kind(gp.id); }
       pad = gp;
+      // Stick directions switch on at about half tilt and only off again near the centre
+      // (hysteresis), so a stick held near the edge can't flicker and fire a burst of menu moves.
+      // (x and y are already past the deadzone and rescaled to 0..1.)
+      const sd = stickDir, ON = 0.35, OFF = 0.12;
+      sd.left = x < (sd.left ? -OFF : -ON); sd.right = x > (sd.right ? OFF : ON);
+      sd.up = y < (sd.up ? -OFF : -ON); sd.down = y > (sd.down ? OFF : ON);
       return {
-        left: b(14) || !!hatDir.left || x < -0.35, right: b(15) || !!hatDir.right || x > 0.35,
-        up: b(12) || !!hatDir.up || y < -0.45, down: b(13) || !!hatDir.down || y > 0.45,
+        left: b(14) || !!hatDir.left || sd.left, right: b(15) || !!hatDir.right || sd.right,
+        up: b(12) || !!hatDir.up || sd.up, down: b(13) || !!hatDir.down || sd.down,
         jump: b(0), act: b(1) || b(2) || b(3), back: b(1), pause: b(9) || b(8), lb: b(4) || b(6), rb: b(5) || b(7),
       };
     }
     return null;
   }
   let pad = null;
+  const rest = {}, stickDir = { left: false, right: false, up: false, down: false };
   // Rumble, where the browser supports it (Chrome and Edge do for Xbox pads).
   const RUMBLE = {
     tap: [60, 0.0, 0.35], land: [70, 0.25, 0.2], page: [120, 0.15, 0.6], select: [40, 0, 0.25],
@@ -212,10 +223,14 @@ const Input = (() => {
   function menuInput(s, edge, now) {
     const titleMenu = !document.getElementById("title-screen").hidden;
     const dirs = ["up", "down", "left", "right"].filter((d) => s[d]);
-    const fire = dirs.length && (edge.up || edge.down || edge.left || edge.right || now > repeatAt);
+    const dir = dirs[0] || null;
+    const newPress = dir && dir !== menuDir;          // a new direction, not a wobble while holding one
+    menuDir = dir;
+    const fire = dir && (newPress || now > repeatAt);
     if (fire) {
-      repeatAt = now + (edge.up || edge.down || edge.left || edge.right ? 380 : 140);
-      const d = dirs[0];
+      // one step per press; holding repeats only after a pause, and not too fast
+      repeatAt = now + (newPress ? 500 : 230);
+      const d = dir;
       if (titleMenu && (d === "up" || d === "down")) key(d === "up" ? "ArrowUp" : "ArrowDown");
       else navigate(d);
     }

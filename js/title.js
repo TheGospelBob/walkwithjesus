@@ -185,9 +185,12 @@
     }
     sel.disabled = false; $("#opt-preview").disabled = false;
     const chosen = Settings.get(`narrator.${trId}`) || list[0].id;
-    sel.replaceChildren(...list.map((n) => {
+    const opt = (n) => {
       const o = document.createElement("option"); o.value = n.id; o.textContent = `${n.name} · ${n.desc}`; o.selected = n.id === chosen; return o;
-    }));
+    };
+    const group = (label, items) => { const g = document.createElement("optgroup"); g.label = label; g.append(...items.map(opt)); return g; };
+    const ai = list.filter((n) => !n.human), people = list.filter((n) => n.human);
+    sel.replaceChildren(...(people.length ? [group("AI voices", ai), group("Human readers (LibriVox)", people)] : ai.map(opt)));
   }
   $("#opt-narrator").addEventListener("change", (e) => {
     const trId = bibleReady ? Bible.current().id : "kjv";
@@ -199,7 +202,8 @@
   function preview() {
     const trId = bibleReady ? Bible.current().id : "kjv";
     clearTimeout(previewTimer);
-    const ok = Narration.play(trId, "Matthew 4", { narrator: Settings.get(`narrator.${trId}`) });
+    const narrator = Settings.get(`narrator.${trId}`);
+    const ok = Narration.play(trId, Narration.sample(trId, narrator) || "Matthew 4", { narrator });
     if (ok) previewTimer = setTimeout(() => Narration.stop(), 9000);
   }
   $("#opt-preview").addEventListener("click", () => { if (Narration.active()) { Narration.stop(); clearTimeout(previewTimer); } else preview(); });

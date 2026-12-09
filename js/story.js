@@ -557,7 +557,7 @@ const Story = (() => {
       const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })(), key = `${C.book} ${C.ch}`;
       const canRead = (() => { try { return Narration.has(trId, key) && gotPages.size > 0; } catch (e) { return false; } })();
       ui.readerRead.hidden = !canRead; setReadLabel(false);
-      ui.readerCredit.textContent = canRead ? `Narrated by ${Narration.credit(trId, Settings.get(`narrator.${trId}`))}` : "";
+      ui.readerCredit.textContent = canRead ? `Narrated by ${Narration.credit(trId, Settings.get(`narrator.${trId}`), key)}` : "";
       if (canRead && !recap && Settings.get("autoRead") === "on") setTimeout(() => { if (reading) startReading(); }, 700);
       ui.readerNext.textContent = def.nextLabel || "Next level";
       ui.readerKeys.textContent = Input.device() === "pad"

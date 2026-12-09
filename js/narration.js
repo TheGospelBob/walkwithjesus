@@ -5,10 +5,14 @@
 //   Narration.has("kjv", "Matthew 4")     // is this chapter recorded for this translation?
 //   Narration.play("kjv", "Matthew 4", { narrator, skip: [[7, 11]], onVerse(v), onEnd() })
 //   Narration.toggle(); Narration.stop(); Narration.playing()
+//   Narration.credit("kjv", narrator, "Mark 1")   // who actually reads that chapter
+//   Narration.sample("kjv", narrator)     // a chapter this narrator has recorded, for previews
 //
 // Recordings live in data/audio/<translation>/<narrator>/<book>-<chapter>.mp3 and are
 // listed in data/audio/index.json. Narrators are kept per translation, so a new
-// translation only needs its own folder and entry.
+// translation only needs its own folder and entry. Not every narrator has every chapter
+// (the LibriVox readers each recorded one), so a chapter the chosen narrator hasn't read
+// is played by another narrator of the same kind: human for human, AI voice for AI voice.
 const Narration = (() => {
   let manifest = null, audio = null, timer = null, cur = null;
 
@@ -25,6 +29,19 @@ const Narration = (() => {
     const list = narrators(id);
     return list.find((n) => n.id === wanted) || list[0];
   }
+  // the narrator who will actually read this chapter
+  function resolve(id, chapter, wanted) {
+    const t = tr(id), n = pick(id, wanted);
+    const recs = t && t.chapters[chapter];
+    if (!n || !recs) return n;
+    if (recs[n.id]) return n;
+    const list = narrators(id).filter((x) => recs[x.id]);
+    return list.find((x) => !!x.human === !!n.human) || list[0] || n;
+  }
+  function sample(id, wanted) {
+    const t = tr(id), n = pick(id, wanted); if (!t || !n) return null;
+    return Object.keys(t.chapters).find((c) => t.chapters[c][n.id]) || null;
+  }
 
   function stop() {
     clearInterval(timer); timer = null;
@@ -34,8 +51,8 @@ const Narration = (() => {
   function play(id, chapter, o = {}) {
     stop();
     const t = tr(id); if (!t || !t.chapters[chapter]) return false;
-    const n = pick(id, o.narrator);
-    const rec = t.chapters[chapter][n.id]; if (!rec) return false;
+    const n = resolve(id, chapter, o.narrator);
+    const rec = n && t.chapters[chapter][n.id]; if (!rec) return false;
     const starts = rec.verses, skip = o.skip || [];
     const missing = (v) => skip.some(([a, b]) => v >= a && v <= b);
     const verseAt = (time) => { let v = 0; for (let i = 0; i < starts.length; i++) if (time >= starts[i] - 0.05) v = i + 1; return v; };
@@ -47,7 +64,7 @@ const Narration = (() => {
     audio.addEventListener("ended", done);
     audio.addEventListener("error", done);
     timer = setInterval(() => {
-      if (!audio || audio.paused) return;
+      if (!audio || audio.paused || audio.seeking) return;
       let v = verseAt(audio.currentTime);
       if (v && missing(v)) {                       // jump over pages the player hasn't found
         const nx = nextPresent(v);
@@ -65,9 +82,9 @@ const Narration = (() => {
     return !audio.paused;
   }
   return {
-    load, narrators, has, play, stop, toggle,
+    load, narrators, has, play, stop, toggle, sample,
     playing: () => !!audio && !audio.paused,
     active: () => !!audio,
-    credit: (id, narrator) => { const n = pick(id, narrator); return n ? n.credit : ""; },
+    credit: (id, narrator, chapter) => { const n = chapter ? resolve(id, chapter, narrator) : pick(id, narrator); return n ? n.credit : ""; },
   };
 })();

@@ -12,7 +12,8 @@
 // The player is their own character (see player.js). Jesus is a guide who walks
 // ahead to the next story beat, and disciples who are called follow behind him.
 const Story = (() => {
-  const GRAV = -40, JUMP_V = 13.2, HOLD_GRAV = 0.5, MAX_RUN = 7.5, ACC = 48, DEC = 56, AIR_ACC = 30;
+  // Tuned for snappy control (2026-12-09): quick to top speed, quick to stop, short hang time.
+  const GRAV = -58, JUMP_V = 15.6, HOLD_GRAV = 0.62, MAX_RUN = 7.2, ACC = 95, DEC = 120, AIR_ACC = 65, FALL = 1.45, CUT = 0.5;
   const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.4;
   const CAM_Z = 22, FOV = 32, GROUND_PX = 468;
   const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * Math.PI / 180);
@@ -78,6 +79,7 @@ const Story = (() => {
     let running = false, paused = false, onExit = null, last = 0, t = 0;
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
+    const cam = { lead: 0, goal: 0, v: 0 };
     let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability();
 
     // ---------- world building
@@ -235,18 +237,19 @@ const Story = (() => {
       const dir = (right ? 1 : 0) - (left ? 1 : 0);
       if (free && Input.pressed("jump")) player.buffer = BUFFER;
       const acc = (player.ground ? ACC : AIR_ACC) * ab.acc, maxRun = MAX_RUN * ab.run;
-      if (dir) { player.vx += dir * acc * dt; player.face = dir; }
-      else { const d = (player.ground ? DEC : DEC * 0.3) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
+      if (dir) { const turning = Math.sign(player.vx) === -dir; player.vx += dir * acc * (turning ? 1.8 : 1) * dt; player.face = dir; }
+      else { const d = (player.ground ? DEC : DEC * 0.45) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
       player.vx = Math.max(-maxRun, Math.min(maxRun, player.vx));
       player.coyote = player.ground ? COYOTE : player.coyote - dt;
       player.buffer -= dt;
       if (player.buffer > 0 && player.coyote > 0) {
-        player.vy = JUMP_V * ab.jump; player.ground = false; player.coyote = 0; player.buffer = 0;
+        player.vy = JUMP_V * ab.jump; player.ground = false; player.coyote = 0; player.buffer = 0; player.cut = false;
         jc.squash = -0.6; Sound.sfx("jump"); puff(player.x, player.y + 0.05, 4);
       }
       const holding = free && Input.held("jump");
-      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV * ab.float : player.vy < 0 ? (holding && ab.float < 1 ? 0.8 : 1.25) : 1);
-      player.vy = Math.max(-24, player.vy + g * dt);
+      if (!holding && player.vy > 0 && !player.cut) { player.vy *= CUT; player.cut = true; }   // let go early for a short hop
+      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV * ab.float : player.vy < 0 ? (holding && ab.float < 1 ? 0.8 : FALL) : 1);
+      player.vy = Math.max(-28, player.vy + g * dt);
       const prevY = player.y, prevX = player.x;
       let nx = Math.max(-2, Math.min(def.length + 2, player.x + player.vx * dt));
       const gx = gateX();
@@ -609,9 +612,16 @@ const Story = (() => {
         });
         props.forEach((o) => { if (o.bob) { o.g.position.y = o.y + Math.sin(t * 1.1 + o.ph) * 0.06; o.g.rotation.z = Math.sin(t * 0.9 + o.ph) * 0.03; } });
       }
-      // camera follows with a little look-ahead; it never tilts so the painted ground stays aligned
-      const tx = Math.max(def.camMin ?? 6, Math.min(def.length - 6, player.x + player.face * 1.8));
-      camX += (tx - camX) * Math.min(1, dt * 5);
+      // Camera: holds still inside a dead zone, eases in a small look-ahead from actual
+      // speed (not facing, so turning around doesn't swing the view), and follows with a
+      // critically damped spring so it never lurches. It never tilts, keeping the painted ground aligned.
+      const runK = Math.max(-1, Math.min(1, player.vx / MAX_RUN));
+      cam.lead += (runK * 1.6 - cam.lead) * Math.min(1, dt * 1.6);
+      const focus = player.x + cam.lead, DZ = 1.1;
+      if (focus > cam.goal + DZ) cam.goal = focus - DZ; else if (focus < cam.goal - DZ) cam.goal = focus + DZ;
+      const goal = Math.max(def.camMin ?? 6, Math.min(def.length - 6, cam.goal));
+      const w = 5.5, x = camX - goal, a = -w * w * x - 2 * w * cam.v;
+      cam.v += a * dt; camX += cam.v * dt;
       camera.position.set(camX, CAM_Y, CAM_Z); camera.lookAt(camX, CAM_Y, 0);
       dirLight.position.set(camX + def.light.dir[0], def.light.dir[1], def.light.dir[2]); dirLight.target.position.set(camX, 0, 0);
       shadowPlane.position.x = camX;
@@ -675,7 +685,7 @@ const Story = (() => {
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
-      camX = Math.max(def.camMin ?? 6, player.x); t = 0; Input.clear();
+      camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
       ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
       ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
       setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);

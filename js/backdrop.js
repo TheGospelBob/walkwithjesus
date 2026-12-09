@@ -139,7 +139,7 @@ galilee:{place:'Sea of Galilee, dawn',verse:'"Follow me, and I will make you fis
       for(let j=0;j<9;j++){c.beginPath();c.moveTo(xx+2,f(xx)-42+j*4);c.quadraticCurveTo(xx+47,f(xx)-10+j*3,xx+92,f(xx+90)-38+j*4);c.stroke()}for(let j=0;j<12;j++){c.beginPath();c.moveTo(xx+6+j*7.5,f(xx)-40+Math.sin(j/11*3.14)*20);c.lineTo(xx+6+j*7.5,f(xx)-8+Math.sin(j/11*3.14)*20);c.stroke()}
       c.fillStyle='#8a5e3a';blob(c,xx+130,f(xx)+2,14,8);c.fillStyle='#ad7a4c';blob(c,xx+130,f(xx)-4,12,3)})}}},
   {t:'hero'},
-  {t:'tile',sp:1.5,blur:6,y0:250,seed:41,paint(c,r){for(let x=80;x<TW;x+=330+r()*420){const sd=r()*1e9|0,big=r()<.35;W(x,xx=>{const q=rng(sd);if(big)rock(c,q,xx,600,90+q()*50,80,{rock:'#2c2626',rim:'#ffcf9c',ld:1});reeds(c,q,xx+(big?60:0),570,140+q()*120,'#363626','#5b4030')})}}}
+  {t:'tile',sp:1.18,blur:6,y0:250,seed:41,paint(c,r){for(let x=80;x<TW;x+=330+r()*420){const sd=r()*1e9|0,big=r()<.35;W(x,xx=>{const q=rng(sd);if(big)rock(c,q,xx,600,90+q()*50,80,{rock:'#2c2626',rim:'#ffcf9c',ld:1});reeds(c,q,xx+(big?60:0),570,140+q()*120,'#363626','#5b4030')})}}}
   ]}},
 capernaum:{place:'Capernaum, sunset',verse:'"And they went into Capernaum; and straightway on the sabbath day he entered into the synagogue, and taught."',ref:'Mark 1:21',
   sky:[[0,'#2a2a5e'],[.3,'#7a3d6e'],[.55,'#d65f4c'],[.76,'#f79a4a'],[.92,'#ffcf7a'],[1,'#ffe0a0']],sun:{f:.28,y:276,r:30,core:'#fff1c4',glow:'#ff9a4a',ga:.95},
@@ -162,7 +162,7 @@ capernaum:{place:'Capernaum, sunset',verse:'"And they went into Capernaum; and s
     for(let row=0;row<7;row++){const y0=470+row*11+row*row*.8,hh=8+row*1.6;for(let x=-r()*30;x<TW+40;){const w=22+r()*30+row*4,X=x;const col=jit('#3e3638',r,24);W(X,xx=>{c.fillStyle=rgba(col);c.beginPath();c.roundRect(xx,f(xx)-466+y0,w,hh,3);c.fill();c.fillStyle='rgba(255,170,110,.32)';c.fillRect(xx+2,f(xx)-466+y0,w-4,1.4)});x+=w+2.5}}}},
   {t:'hero'},
   {t:'fx',d:motesFx(55,'#ffd59a',120,470,.9,false,83)},
-  {t:'tile',sp:1.5,blur:6,y0:40,seed:91,paint(c,r){for(let x=60;x<TW;x+=560+r()*520){const sd=r()*1e9|0,k=r();W(x,xx=>{const q=rng(sd);if(k<.22)palm(c,q,xx,620,560,{trunk:'#1c1416',leaf:'#181512',rim:'#ff9a5a',ld:-1});
+  {t:'tile',sp:1.18,blur:6,y0:40,seed:91,paint(c,r){for(let x=60;x<TW;x+=560+r()*520){const sd=r()*1e9|0,k=r();W(x,xx=>{const q=rng(sd);if(k<.22)palm(c,q,xx,620,560,{trunk:'#1c1416',leaf:'#181512',rim:'#ff9a5a',ld:-1});
       else{for(let j=0;j<3;j++){const jx=xx+j*46,jh=50+q()*30;c.fillStyle='#2a1a16';c.beginPath();c.ellipse(jx,560-jh*.4,22,jh*.6,0,0,6.28);c.fill();c.fillRect(jx-9,560-jh*1.05,18,12);c.fillStyle='rgba(255,150,90,.35)';c.beginPath();c.ellipse(jx-8,560-jh*.45,5,jh*.45,0,0,6.28);c.fill()}}})}}}
   ]}},
 night:{place:'A Galilean hillside, night',verse:'"He went out into a mountain to pray, and continued all night in prayer to God."',ref:'Luke 6:12',
@@ -185,7 +185,7 @@ night:{place:'A Galilean hillside, night',verse:'"He went out into a mountain to
     for(let i=0;i<1400;i++){const x=r()*TW,y=f(x)+r()**.7*80,h=4+r()*9,b=(r()-.5)*5,col=jit('#2a4440',r,24);W(x,xx=>{c.strokeStyle=rgba(col,.8);c.lineWidth=1.2;c.beginPath();c.moveTo(xx,y);c.lineTo(xx+b,y-h);c.stroke();if(y<f(xx)+16){c.fillStyle='rgba(190,210,250,.5)';c.fillRect(xx+b-.5,y-h,1.2,1.5)}})}}},
   {t:'hero'},
   {t:'fx',d:motesFx(40,'#e8ff9a',250,500,.8,true,151)},
-  {t:'tile',sp:1.5,blur:5.5,y0:280,seed:161,paint(c,r){for(let x=50;x<TW;x+=280+r()*380){const sd=r()*1e9|0;W(x,xx=>{const q=rng(sd);reeds(c,q,xx,575,120+q()*130,'#060b0d',null);if(q()<.5){c.strokeStyle='#05090b';c.lineWidth=3;c.beginPath();c.moveTo(xx+40,575);c.lineTo(xx+46,400);c.stroke();c.fillStyle='#070c10';blob(c,xx+46,396,12,10);c.fillStyle='rgba(160,140,220,.35)';blob(c,xx+46,388,8,4)}})}}}
+  {t:'tile',sp:1.18,blur:5.5,y0:280,seed:161,paint(c,r){for(let x=50;x<TW;x+=280+r()*380){const sd=r()*1e9|0;W(x,xx=>{const q=rng(sd);reeds(c,q,xx,575,120+q()*130,'#060b0d',null);if(q()<.5){c.strokeStyle='#05090b';c.lineWidth=3;c.beginPath();c.moveTo(xx+40,575);c.lineTo(xx+46,400);c.stroke();c.fillStyle='#070c10';blob(c,xx+46,396,12,10);c.fillStyle='rgba(160,140,220,.35)';blob(c,xx+46,388,8,4)}})}}}
   ]}}
 };
 

@@ -61,12 +61,13 @@
     const a = btn.dataset.action;
     Sound.sfx("select");
     if (a === "options") openOptions();
-    else if (a === "start") startLevel(1);
+    else if (a === "start") newGame();
     else if (a === "proto") startProto();
     else if (a === "continue") {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
-      if (LEVELS[next]) startLevel(next);
-      else toast(`You've finished every level so far. Level ${next} is coming soon.`);
+      if (!LEVELS[next]) toast(`You've finished every level so far. Level ${next} is coming soon.`);
+      else if (!Player.get()) withCreator(() => startLevel(next));   // saves from before the creator existed
+      else startLevel(next);
     }
   }
   items.forEach((b) => {
@@ -96,6 +97,14 @@
       toast("The 3D test needs WebGL, which this browser didn't allow.");
     }
   }
+  // ---- Character creator: a new game starts by making your own follower
+  function withCreator(then) {
+    title.hidden = true;
+    Creator.open(() => then(), () => {
+      title.hidden = false; refreshContinue(); select(0, true); items[0].focus();
+    });
+  }
+  function newGame() { withCreator(() => startLevel(1)); }
   function savedProgress() {
     try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").completed || []; } catch (e) { return []; }
   }
@@ -233,7 +242,7 @@
 
   // ---- Keyboard
   document.addEventListener("keydown", (e) => {
-    if (anyRunning()) return;
+    if (anyRunning() || Creator.isOpen()) return;
     if (!options.hidden) {
       if (e.key === "Escape") { e.preventDefault(); closeOptions(); }
       return;

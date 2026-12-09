@@ -1,6 +1,8 @@
 // The story levels, in the order of Jesus's ministry.
 // Scripture lines use { ref } and come from Bible.verse() in the chosen translation.
 // Lines with { text } are invented for the game (townsfolk, small talk); Bobby may correct them.
+// The player is their own young follower. Jesus walks ahead (beat.at is where he waits)
+// and speaks only Scripture. Beats with npc "Jesus" start when the player reaches him.
 const StoryLevels = (() => {
   const L1 = {
     n: 1, title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
@@ -33,7 +35,7 @@ const StoryLevels = (() => {
       a.npc("villager1", 5, "Fish seller", ["Fresh fish! Well, yesterday's fish. Nobody caught a thing last night.", "Try jumping up on those rocks. Hold jump to go higher."]);
       a.npc("villager3", 17, "Old fisherman", "Forty years on this lake, and I've never seen a crowd like the one gathering up ahead.");
       a.npc("villager2", 24.5, "Woman", "Everyone's come to hear the teacher from Nazareth.");
-      a.npc("villager4", 27, "Listener", "Are you the one they're talking about?");
+      a.npc("villager4", 27, "Listener", "Have you come to hear the teacher too?");
       a.npc("simon", 69.5, "Simon", null);
       a.npc("andrew", 72.3, "Andrew", null);
       a.npc("villager1", 98, "Net mender", "Zebedee and his sons are just down the shore, mending their nets.");
@@ -44,36 +46,36 @@ const StoryLevels = (() => {
     },
     beats: [
       {
-        npc: "Listener", prompt: "Preach to the crowd", gate: 29,
-        goal: "Walk along the shore and preach to the crowd",
-        blocked: "The crowd is waiting to hear you. Speak to them.",
+        npc: "Jesus", at: 30.1, prompt: "Listen to Jesus", gate: 29,
+        goal: "Follow Jesus along the shore",
+        blocked: "Jesus is speaking to the crowd. Stop and listen.",
         run: (s) => s.say([
           { ref: "Matthew 4:17" },
-          { who: "Listener", text: "The kingdom of heaven? Here? Teacher, we're listening!" },
+          { who: "Listener", text: "Did you hear that? The kingdom of heaven is at hand!" },
           { who: "Woman", text: "The fishermen down the shore should hear this too." },
         ], s.next),
       },
       {
-        npc: "Simon", prompt: "Call Simon and Andrew", gate: 74,
-        goal: "Find Simon and Andrew casting their net",
-        blocked: "Simon and Andrew are casting their net here. Speak with them.",
+        npc: "Jesus", at: 75.1, prompt: "Watch Jesus call Simon and Andrew", gate: 74,
+        goal: "Follow Jesus to Simon and Andrew's boat",
+        blocked: "Jesus has stopped beside Simon and Andrew. Go and see.",
         run: (s) => s.say([
           { ref: "Matthew 4:18" },
           { who: "Jesus", ref: "Matthew 4:19" },
           { ref: "Matthew 4:20", do: () => { s.join("Simon"); s.join("Andrew"); } },
           { who: "Simon", text: "Andrew, leave the net. We're going with him!" },
-        ], () => { s.flash("Simon and Andrew now walk with you."); s.next(); }),
+        ], () => { s.flash("Simon and Andrew now follow Jesus."); s.next(); }),
       },
       {
-        npc: "James", prompt: "Call James and John", gate: 121,
-        goal: "Find James and John mending nets with their father",
-        blocked: "James and John are mending nets in their father's boat. Speak with them.",
+        npc: "Jesus", at: 122.1, prompt: "Watch Jesus call James and John", gate: 121,
+        goal: "Follow Jesus to Zebedee's boat",
+        blocked: "Jesus is calling James and John. Go and see.",
         run: (s) => s.say([
           { ref: "Matthew 4:21" },
-          { who: "Jesus", text: "James! John! Come, follow me." },
           { ref: "Matthew 4:22", do: () => { s.join("James"); s.join("John"); } },
           { who: "Zebedee", text: "Go, my sons. The hired men and I will finish the nets." },
-        ], () => { s.flash("James and John now walk with you."); s.next(); }),
+          { who: "Simon", text: `${s.me().name}, isn't it? You've been following us all morning. Come on, walk with us!` },
+        ], () => { s.flash("James and John now follow Jesus. So do you."); s.next(); }),
       },
     ],
   };
@@ -119,9 +121,9 @@ const StoryLevels = (() => {
     },
     beats: [
       {
-        npc: "Ruler of the synagogue", prompt: "Teach in the synagogue", gate: 60,
-        goal: "Go up the street to the synagogue",
-        blocked: "The people are gathered at the synagogue. Go in and teach.",
+        npc: "Jesus", at: 54.4, prompt: "Listen to Jesus teach", gate: 53.4,
+        goal: "Follow Jesus up the street to the synagogue",
+        blocked: "Jesus is teaching in the synagogue. Go in and listen.",
         run: (s) => s.say([
           { ref: "Mark 1:22" },
           { ref: "Mark 1:23" },
@@ -134,9 +136,9 @@ const StoryLevels = (() => {
         ], s.next),
       },
       {
-        npc: "Simon's wife's mother", prompt: "Take her by the hand", gate: 109,
-        goal: "Go to Simon's house",
-        blocked: "Simon's wife's mother lies sick with a fever. Go to her.",
+        npc: "Jesus", at: 106.7, prompt: "Go in with Jesus", gate: 105.6,
+        goal: "Follow Jesus to Simon's house",
+        blocked: "Jesus has gone to Simon's house. Go in with him.",
         run: (s) => s.say([
           { ref: "Mark 1:29" },
           { ref: "Mark 1:30" },
@@ -145,29 +147,35 @@ const StoryLevels = (() => {
         ], s.next),
       },
       {
-        gate: 146, goal: "Heal the sick waiting in the street (0 of 5)",
-        blocked: "People are still waiting to be healed.",
+        at: 112, gate: 146, goal: "Bring Jesus to the sick waiting in the street (0 of 5)",
+        blocked: "People are still waiting for Jesus.",
         onStart: (s) => s.say([{ ref: "Mark 1:32" }, { ref: "Mark 1:33" }]),
-        talk: (n) => n.sick,
-        prompt: (n) => `Heal the ${n.name.toLowerCase()}`,
+        talk: (n) => n.sick && !n.waiting,
+        prompt: (n) => `Bring Jesus to the ${n.name.toLowerCase()}`,
         run: (s, n) => {
-          s.heal(n.name);
-          const left = s.sickLeft();
-          s.goal(`Heal the sick waiting in the street (${5 - left} of 5)`);
-          const thanks = {
-            "Lame man": "I can walk! Look, I can walk!",
-            "Sick fisherman": "The pain is gone. I can go back out on the lake!",
-            "Old man": "I feel young again! Praise God!",
-            "Woman with a fever": "My fever is gone. Bless you, Rabbi!",
-            "Blind beggar": "I can see! I can see the sunset!",
-          };
-          s.say([{ who: n.name, text: thanks[n.name] || "Thank you!" }], () => {
-            if (left === 0) s.say([{ ref: "Mark 1:34" }], s.next);
-          });
+          if (s.guideBusy()) { s.flash("Jesus is with someone else. Wait a moment."); return; }
+          n.waiting = true;
+          s.flash(`Jesus is coming to the ${n.name.toLowerCase()}.`);
+          s.guideTo(n.c.group.position.x - 1.3, () => healOne(s, n));
         },
       },
     ],
   };
+  function healOne(s, n) {
+    s.heal(n.name);
+    const left = s.sickLeft();
+    s.goal(`Bring Jesus to the sick waiting in the street (${5 - left} of 5)`);
+    const thanks = {
+      "Lame man": "I can walk! Look, I can walk!",
+      "Sick fisherman": "The pain is gone. I can go back out on the lake!",
+      "Old man": "I feel young again! Praise God!",
+      "Woman with a fever": "My fever is gone. Bless you, Rabbi!",
+      "Blind beggar": "I can see! I can see the sunset!",
+    };
+    s.say([{ who: n.name, text: thanks[n.name] || "Thank you!" }], () => {
+      if (left === 0) s.say([{ ref: "Mark 1:34" }], s.next);
+    });
+  }
 
   return [null, Story.make(L1), Story.make(L2)];
 })();

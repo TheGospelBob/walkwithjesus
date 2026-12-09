@@ -3,8 +3,8 @@
 ## Text
 King James Version (1611/1769). Public domain.
 
-## Voices
-The chapter recordings in `kjv/` were generated with **Kokoro-82M** text-to-speech
+## AI voices
+The George, Michael, Emma and Hope recordings in `kjv/` were generated with **Kokoro-82M** text-to-speech
 (model by hexgrad, Apache License 2.0), run with the `kokoro-onnx` package (MIT License)
 and its v1.0 model and voice files. Kokoro's voices are released under Apache 2.0, so these
 recordings can be shipped with the game, including commercially.
@@ -22,6 +22,28 @@ verses, then joined into one MP3 per chapter (48 kbps mono). The verse start tim
 spelled out phonetically for the voice (Esaias, Zabulon, Nephthalim, Capernaum, Zebedee, Decapolis).
 
 Not used: Coqui XTTS (its model license forbids commercial use).
+
+## Human readers (LibriVox)
+These chapter recordings are by LibriVox volunteers. All LibriVox recordings are in the
+public domain (https://librivox.org/pages/public-domain/), so they can be shipped with the
+game, including commercially. Credit to the readers is a courtesy, not a requirement.
+
+| Narrator | Chapter | Source |
+|---|---|---|
+| Michael Packard | Matthew 4 | *Bible (KJV) NT 01: Matthew*, https://librivox.org/matthew-king-james-version/ (file `matthew_04_kjv_64kb.mp3`, https://archive.org/details/matthew_kjv_mp_librivox) |
+| Sundiata | Mark 1 | *Bible (KJV) NT 02: Mark*, https://librivox.org/gospel-of-mark-king-james-version/ (file `gospelofmark_01_kjv_64kb.mp3`, chapters 1 and 2, https://archive.org/details/mark_kjv_sw_librivox) |
+| Greg Giordano | Mark 1 | *Bible Passages Collection 001*, https://librivox.org/bible-passages-collection-001/ (file `bpc001_18_mark1kjv_gg_64kb.mp3`, https://archive.org/details/bpc001_1609_librivox) |
+
+How they were prepared: each file was trimmed to the chapter itself (the LibriVox spoken
+introduction and closing were cut, and Sundiata's file was cut at the start of chapter 2),
+normalized to about the same loudness as the AI voices, and saved as 64 kbps mono MP3.
+The verse start times in `index.json` were found with Windows speech recognition matched
+against the KJV text, then checked by hand. Sundiata's reading leaves out Mark 1:26, so
+that verse is not highlighted when he reads.
+
+Each reader recorded only one of the two chapters. When the chosen reader hasn't recorded
+the chapter on screen, the game plays another LibriVox reader for it (Michael Packard for
+Matthew 4, Sundiata for Mark 1) and the credit line names who is reading.
 
 ## Adding a translation
 Add a folder `data/audio/<translation id>/<narrator>/` and a matching entry under

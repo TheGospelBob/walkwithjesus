@@ -94,7 +94,7 @@ const Story = (() => {
     }
     const solid = (x0, x1, top, kind = "block") => solids.push({ x0, x1, top, kind });
     const api = {
-      block,
+      block, scene: () => scene,
       solid,
       rock(x0, x1, top, depth = 1.5) {        // a stepped, blocky boulder
         const w = x1 - x0;
@@ -474,7 +474,7 @@ const Story = (() => {
       // hooks for chapters with their own mini-games (see prologue.js)
       lock(v) { locked = !!v; if (v) { player.vx = 0; } },
       api, scene: () => scene, camera: () => camera, player: () => player, hero: () => jc, time: () => t,
-      sparkle, puff, toScreen, busy: () => !!dlg || ended || reading || paused,
+      sparkle, puff, toScreen, busy: () => !!dlg || ended || reading || paused, solids: () => solids, isLocked: () => locked,
       teleport(x, y = 0) { player.x = x; player.y = y; player.vx = player.vy = 0; jc.group.position.set(x, y, 0); camX = Math.max(def.camMin ?? 6, x); cam.goal = camX; cam.v = 0; },
     };
     function nextBeat() {
@@ -773,6 +773,7 @@ const Story = (() => {
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
+      for (const id of ["pr-tint", "pr-fade"]) { const o = document.getElementById(id); if (o) { o.style.transition = "none"; o.style.opacity = "0"; } }   // prologue overlays never carry over
       if (def.onStart) def.onStart(story);
       camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
       ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `${def.label || `Level ${def.n}`} · ${def.chapter.book} ${def.chapter.ch}`;

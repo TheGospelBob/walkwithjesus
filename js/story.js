@@ -12,7 +12,8 @@
 // The player is their own character (see player.js). Jesus is a guide who walks
 // ahead to the next story beat, and disciples who are called follow behind him.
 const Story = (() => {
-  const GRAV = -40, JUMP_V = 13.2, HOLD_GRAV = 0.5, MAX_RUN = 7.5, ACC = 48, DEC = 56, AIR_ACC = 30;
+  // Tuned for snappy control (2026-12-09): quick to top speed, quick to stop, short hang time.
+  const GRAV = -58, JUMP_V = 15.6, HOLD_GRAV = 0.62, MAX_RUN = 7.2, ACC = 95, DEC = 120, AIR_ACC = 65, FALL = 1.45, CUT = 0.5;
   const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.4;
   const CAM_Z = 22, FOV = 32, GROUND_PX = 468;
   const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * Math.PI / 180);
@@ -78,6 +79,7 @@ const Story = (() => {
     let running = false, paused = false, onExit = null, last = 0, t = 0;
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
+    const cam = { lead: 0, goal: 0, v: 0 };
     let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability();
 
     // ---------- world building
@@ -122,11 +124,11 @@ const Story = (() => {
         solid(x0, x1, top, "oneway");
       },
       netRack(x) {
-        block(x, 0, -1.6, x + 0.15, 2.8, -1.45, "", { color: "#5e432a" }); block(x + 4, 0, -1.6, x + 4.15, 2.8, -1.45, "", { color: "#5e432a" });
-        block(x, 2.7, -1.6, x + 4.15, 2.85, -1.45, "", { color: "#5e432a" });
+        block(x, 0, -2.3, x + 0.15, 2.8, -2.15, "", { color: "#5e432a" }); block(x + 4, 0, -2.3, x + 4.15, 2.8, -2.15, "", { color: "#5e432a" });
+        block(x, 2.7, -2.3, x + 4.15, 2.85, -2.15, "", { color: "#5e432a" });
         const net = new THREE.MeshLambertMaterial({ color: "#efe2c2", transparent: true, opacity: 0.55 });
-        for (let k = 0; k < 9; k++) { const m = block(x + 0.3 + k * 0.42, 0.8, -1.55, x + 0.34 + k * 0.42, 2.7, -1.53, ""); m.material = net; }
-        for (let k = 0; k < 5; k++) { const m = block(x + 0.15, 0.9 + k * 0.4, -1.55, x + 4, 0.93 + k * 0.4, -1.53, ""); m.material = net; }
+        for (let k = 0; k < 9; k++) { const m = block(x + 0.3 + k * 0.42, 0.8, -2.25, x + 0.34 + k * 0.42, 2.7, -2.23, ""); m.material = net; }
+        for (let k = 0; k < 5; k++) { const m = block(x + 0.15, 0.9 + k * 0.4, -2.25, x + 4, 0.93 + k * 0.4, -2.23, ""); m.material = net; }
       },
       // a fishing boat drawn up at the water's edge, behind the path, with a mast and furled sail
       fishingBoat(x, z = -2.6) {
@@ -174,8 +176,11 @@ const Story = (() => {
       page(x, y) { pages.push({ x, y, i: pages.length }); },
       npc(kind, x, name, line, o = {}) {
         const c = Blocky.character(Blocky.CAST[kind] || Blocky.CAST.villager1);
-        c.group.position.set(x, o.y || 0, o.z ?? -0.6); scene.add(c.group);
-        const n = { c, x, y: o.y || 0, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, home: x };
+        // never stand inside a crate, jetty or wall: step up onto whatever is there
+        let y = o.y || 0;
+        for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
+        c.group.position.set(x, y, o.z ?? -0.6); scene.add(c.group);
+        const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, home: x };
         if (n.sick) { c.rig.rotation.x = 0.32; c.rig.position.y = -0.05; }
         npcs.push(n); return n;
       },
@@ -235,18 +240,19 @@ const Story = (() => {
       const dir = (right ? 1 : 0) - (left ? 1 : 0);
       if (free && Input.pressed("jump")) player.buffer = BUFFER;
       const acc = (player.ground ? ACC : AIR_ACC) * ab.acc, maxRun = MAX_RUN * ab.run;
-      if (dir) { player.vx += dir * acc * dt; player.face = dir; }
-      else { const d = (player.ground ? DEC : DEC * 0.3) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
+      if (dir) { const turning = Math.sign(player.vx) === -dir; player.vx += dir * acc * (turning ? 1.8 : 1) * dt; player.face = dir; }
+      else { const d = (player.ground ? DEC : DEC * 0.45) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
       player.vx = Math.max(-maxRun, Math.min(maxRun, player.vx));
       player.coyote = player.ground ? COYOTE : player.coyote - dt;
       player.buffer -= dt;
       if (player.buffer > 0 && player.coyote > 0) {
-        player.vy = JUMP_V * ab.jump; player.ground = false; player.coyote = 0; player.buffer = 0;
+        player.vy = JUMP_V * ab.jump; player.ground = false; player.coyote = 0; player.buffer = 0; player.cut = false;
         jc.squash = -0.6; Sound.sfx("jump"); puff(player.x, player.y + 0.05, 4);
       }
       const holding = free && Input.held("jump");
-      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV * ab.float : player.vy < 0 ? (holding && ab.float < 1 ? 0.8 : 1.25) : 1);
-      player.vy = Math.max(-24, player.vy + g * dt);
+      if (!holding && player.vy > 0 && !player.cut) { player.vy *= CUT; player.cut = true; }   // let go early for a short hop
+      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV * ab.float : player.vy < 0 ? (holding && ab.float < 1 ? 0.8 : FALL) : 1);
+      player.vy = Math.max(-28, player.vy + g * dt);
       const prevY = player.y, prevX = player.x;
       let nx = Math.max(-2, Math.min(def.length + 2, player.x + player.vx * dt));
       const gx = gateX();
@@ -284,6 +290,48 @@ const Story = (() => {
       for (const s of solids) if (s.kind !== "oneway" && x + 0.3 > s.x0 && x - 0.3 < s.x1 && s.top > h) h = s.top;
       return h;
     }
+    // Shared walking physics for Jesus and the disciples: the same gravity and solid
+    // obstacles as the player, a body half-width, hopping up onto anything in the way,
+    // and landing on one-way platforms (jetties, awnings) when coming down onto them.
+    const NPC_G = 58, NPC_HALF = 0.32;
+    function floorAt(x, prevY) {
+      let h = 0;
+      for (const s of solids) {
+        if (x + NPC_HALF <= s.x0 || x - NPC_HALF >= s.x1 || s.top <= h) continue;
+        if (s.kind !== "oneway" || prevY >= s.top - 0.02) h = s.top;
+      }
+      return h;
+    }
+    function wallAhead(x, y, dir, reach) {        // tallest solid top just ahead that's above our feet
+      let h = 0;
+      for (const s of solids) {
+        if (s.kind === "oneway" || s.top <= y + 0.12) continue;
+        const front = x + dir * (NPC_HALF + reach);
+        if (dir > 0 ? (s.x0 < front && s.x1 > x) : (s.x1 > front && s.x0 < x)) h = Math.max(h, s.top);
+      }
+      return h;
+    }
+    function walk(b, p, want, dt, accel = 9) {
+      b.vx += (want - b.vx) * Math.min(1, dt * accel);
+      const dir = Math.sign(want) || Math.sign(b.vx);
+      if (b.ground && dir && Math.abs(b.vx) > 0.3) {
+        const h = wallAhead(p.x, p.y, dir, 0.55 + Math.abs(b.vx) * 0.08);
+        if (h && h - p.y < 4.2) { b.vy = Math.sqrt(2 * NPC_G * (h - p.y + 0.55)); b.ground = false; b.c.squash = -0.5; }
+      }
+      // move sideways only where the body fits (blocks are walls below their tops)
+      const nx = p.x + b.vx * dt;
+      let blocked = false;
+      for (const s of solids) {
+        if (s.kind === "oneway" || p.y >= s.top - 0.05) continue;
+        if (nx + NPC_HALF > s.x0 && nx - NPC_HALF < s.x1) { blocked = true; break; }
+      }
+      if (!blocked) p.x = nx; else b.vx = 0;
+      const prevY = p.y;
+      b.vy = Math.max(-28, b.vy - NPC_G * (b.vy < 0 ? 1.3 : 1) * dt); p.y += b.vy * dt;
+      const floor = floorAt(p.x, prevY);
+      if (p.y <= floor) { if (!b.ground && b.vy < -5) b.c.squash = 0.4; p.y = floor; b.vy = 0; b.ground = true; }
+      else if (p.y > floor + 0.02) b.ground = false;
+    }
     function guideTarget() {
       if (guide.goTo) return guide.goTo.x;
       const b = def.beats[beatI];
@@ -300,18 +348,7 @@ const Story = (() => {
       // he walks, but hurries to catch up if the player has run on ahead of him
       const speed = GUIDE_SPEED + Math.max(0, Math.min(5, (player.x - gp.x - 2) * 1.2));
       const want = dir * Math.min(speed, Math.abs(dx) * 3 + 1);
-      guide.vx += (want - guide.vx) * Math.min(1, dt * 8);
-      // hop up onto rocks and roofs instead of walking through them
-      const ahead = heightAt(gp.x + Math.sign(guide.vx || dir) * 0.5);
-      if (guide.ground && dir && ahead > gp.y + 0.15) {
-        guide.vy = Math.sqrt(2 * 40 * (ahead - gp.y + 0.45)); guide.ground = false; guide.c.squash = -0.5;
-      }
-      const nx = gp.x + guide.vx * dt;
-      if (heightAt(nx) <= gp.y + 0.05) gp.x = nx; else guide.vx = 0;
-      guide.vy -= 40 * dt; gp.y += guide.vy * dt;
-      const floor = heightAt(gp.x);
-      if (gp.y <= floor) { if (!guide.ground && guide.vy < -5) guide.c.squash = 0.4; gp.y = floor; guide.vy = 0; guide.ground = true; }
-      else if (gp.y > floor + 0.02) guide.ground = false;
+      walk(guide, gp, want, dt, 8);
       gp.z += (GUIDE_Z - gp.z) * Math.min(1, dt * 4);
       guide.x = gp.x; guide.y = gp.y;
       if (Math.abs(guide.vx) > 0.4) guide.c.turn = Math.sign(guide.vx) * 1.2;
@@ -328,12 +365,15 @@ const Story = (() => {
         const idx = Math.min(trail.length - 1, 11 + i * 10);
         const lead = guide ? guide.c.group.position : player;
         const p = n.c.group.position, target = trail[idx] || { x: lead.x - 1.4 * (i + 1), y: lead.y, f: 1 };
-        const dx = target.x - p.x, dy = target.y - p.y;
-        const k = Math.min(1, dt * 10);
-        const vx = (dx * k) / dt;
-        p.x += dx * k; p.y += dy * k; p.z += (-0.5 - (i % 2) * 0.5 - p.z) * Math.min(1, dt * 3);
+        // walk (and hop) along Jesus's path with real physics, never through things
+        if (n.vx === undefined) { n.vx = 0; n.vy = 0; n.ground = true; }
+        const dx = target.x - p.x;
+        const want = Math.abs(dx) < 0.2 ? 0 : Math.sign(dx) * Math.min(9, Math.abs(dx) * 3 + 1.5);
+        walk(n, p, want, dt, 10);
+        p.z += (-0.3 - (i % 2) * 0.4 - p.z) * Math.min(1, dt * 3);
+        const vx = n.vx;
         if (Math.abs(vx) > 0.4) n.c.turn = Math.sign(vx) * 1.2; else if (!dlg) n.c.turn = Math.sign(lead.x - p.x) * 0.5;
-        Blocky.animate(n.c, { speed: Math.min(1, Math.abs(vx) / MAX_RUN), air: Math.abs(dy) > 0.05 ? dy : 0, dt, t: t + i });
+        Blocky.animate(n.c, { speed: Math.min(1, Math.abs(vx) / MAX_RUN), air: n.ground ? 0 : n.vy, dt, t: t + i });
         n.x = p.x; n.y = p.y;
       });
     }
@@ -609,9 +649,16 @@ const Story = (() => {
         });
         props.forEach((o) => { if (o.bob) { o.g.position.y = o.y + Math.sin(t * 1.1 + o.ph) * 0.06; o.g.rotation.z = Math.sin(t * 0.9 + o.ph) * 0.03; } });
       }
-      // camera follows with a little look-ahead; it never tilts so the painted ground stays aligned
-      const tx = Math.max(def.camMin ?? 6, Math.min(def.length - 6, player.x + player.face * 1.8));
-      camX += (tx - camX) * Math.min(1, dt * 5);
+      // Camera: holds still inside a dead zone, eases in a small look-ahead from actual
+      // speed (not facing, so turning around doesn't swing the view), and follows with a
+      // critically damped spring so it never lurches. It never tilts, keeping the painted ground aligned.
+      const runK = Math.max(-1, Math.min(1, player.vx / MAX_RUN));
+      cam.lead += (runK * 1.6 - cam.lead) * Math.min(1, dt * 1.6);
+      const focus = player.x + cam.lead, DZ = 1.1;
+      if (focus > cam.goal + DZ) cam.goal = focus - DZ; else if (focus < cam.goal - DZ) cam.goal = focus + DZ;
+      const goal = Math.max(def.camMin ?? 6, Math.min(def.length - 6, cam.goal));
+      const w = 5.5, x = camX - goal, a = -w * w * x - 2 * w * cam.v;
+      cam.v += a * dt; camX += cam.v * dt;
       camera.position.set(camX, CAM_Y, CAM_Z); camera.lookAt(camX, CAM_Y, 0);
       dirLight.position.set(camX + def.light.dir[0], def.light.dir[1], def.light.dir[2]); dirLight.target.position.set(camX, 0, 0);
       shadowPlane.position.x = camX;
@@ -675,7 +722,7 @@ const Story = (() => {
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
-      camX = Math.max(def.camMin ?? 6, player.x); t = 0; Input.clear();
+      camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
       ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
       ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
       setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);
@@ -685,7 +732,7 @@ const Story = (() => {
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner].forEach((el) => (el.hidden = true));
       if (onExit) onExit(reason);
     }
-    return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs }) };
+    return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs, solids, guide }) };
   }
   return { make, PPU };
 })();

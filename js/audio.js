@@ -166,10 +166,11 @@ const Sound = (() => {
     startWaves(); setTimeout(gull, 4000);
   }
   let duckK = 1;                 // lowered while a chapter is read aloud
+  let holdK = 1;                 // 0 while a mini-game plays its own music
   function apply(ramp = 0.05) {
     if (!ac) return;
     const t = ac.currentTime;
-    musicBus.gain.setTargetAtTime(vol(musicLevel) * duckK, t, ramp);
+    musicBus.gain.setTargetAtTime(vol(musicLevel) * duckK * holdK, t, ramp);
     sfxBus.gain.setTargetAtTime(vol(sfxLevel) * Math.max(duckK, 0.35), t, ramp);
     ambBus.gain.setTargetAtTime(vol(sfxLevel) * duckK, t, ramp);
   }
@@ -186,5 +187,9 @@ const Sound = (() => {
     setSfx: (l) => { sfxLevel = l; apply(); },
     duck: (on) => { const k = on ? 0.18 : 1; if (k !== duckK) { duckK = k; apply(on ? 0.25 : 0.6); } },
     started: () => !!ac,
+    // for mini-games that play their own music in time with the game
+    ctx: () => ac,
+    musicVol: () => vol(musicLevel),
+    holdMusic: (on) => { holdK = on ? 0 : 1; apply(0.4); },
   };
 })();

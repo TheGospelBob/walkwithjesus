@@ -867,12 +867,6 @@ const Prologue = (() => {
     const NIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.75, fill: "#c8d0ff", sun: "#9ab0ff", sunI: 0.55, dir: [8, 12, 8] };
     const MORN = { sky: "#fff4e0", ground: "#8a7a6a", hemi: 1.35, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.6, dir: [8, 12, 8] };
     let scene = null, door = null, bench = null, ang = null, angelN = null, game = null, el = null, swing = 0, asleep = false;
-    const BPM = 92, BEAT = 60 / BPM;
-    const ROUNDS = [
-      { name: "Saw the planks", verb: "Saw", beats: [0, 1, 2, 3, 4, 5, 6, 7] },
-      { name: "Plane them smooth", verb: "Plane", beats: [0, 1, 2, 2.5, 3, 4, 5, 6, 6.5, 7] },
-      { name: "Nail the crossbars", verb: "Hammer", beats: [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7] },
-    ];
     function buildDoor() {
       door = new THREE.Group(); door.position.set(WORK + 0.4, 1.05, -0.95);
       door.planks = []; door.bars = []; door.nails = [];
@@ -889,96 +883,287 @@ const Prologue = (() => {
       door.bars.forEach((m) => (m.visible = false)); door.nails.forEach((m) => (m.visible = false));
       door.position.set(WORK + 0.4, 1.05, -0.95); door.rotation.set(0, 0, 0);
     }
+    // ---- "The Carpenter's Song": an original rhythm game at Joseph's bench. Notes for three
+    // tools slide along a lane to the hit line in time with a frame-drum and oud tune built
+    // in code. Perfect/Good/Miss timing, a combo multiplier and a "Steady hands" meter: let it
+    // run out and the plank splits, and that piece starts over.
+    const LANES = [{ tool: "Saw", pad: 0, key: ["KeyJ"] }, { tool: "Plane", pad: 2, key: ["KeyK"] }, { tool: "Hammer", pad: 3, key: ["KeyL"] }];
+    const DEV = {
+      xbox: { g: ["A", "X", "Y"], c: ["#4caf50", "#2f7fe0", "#f2b21c"] },
+      ps: { g: ["✕", "□", "△"], c: ["#6f9cff", "#ec7ac2", "#3cc8a0"] },
+      switch: { g: ["B", "Y", "X"], c: ["#d8a85a", "#d8a85a", "#d8a85a"] },
+      kbd: { g: ["J", "K", "L"], c: ["#c8904a", "#a8783e", "#e0b060"] },
+    };
+    const device = () => { const j = Input.glyph("jump"); return j === "A" ? "xbox" : j === "✕" ? "ps" : j === "B" ? "switch" : "kbd"; };
+    const MOTIF = {
+      A: [[0, 62, 1], [1, 63, 0.5], [1.5, 66, 0.5], [2, 67, 1], [3, 66, 0.5], [3.5, 63, 0.5]],
+      B: [[0, 69, 1.5], [1.5, 70, 0.5], [2, 69, 0.5], [2.5, 67, 0.5], [3, 66, 1]],
+      C: [[0, 67, 0.5], [0.5, 66, 0.5], [1, 63, 0.5], [1.5, 62, 0.5], [2, 63, 1], [3, 62, 1]],
+      D: [[0, 66, 0.5], [0.5, 67, 0.5], [1, 69, 1], [2, 63, 1], [3, 62, 1]],
+    };
+    const ROUNDS = [
+      { name: "Saw the planks", bpm: 88, up: 0, chart: ["S0 S1 S2 S3", "S0 S1 S2 S3", "S0 S1 S1.5 S2 S3", "S0 S1 S2", "S0 S0.5 S1 S2 S2.5 S3", "S0 S1 S1.5 S2 S3 S3.5", "S0 S0.5 S1 S1.5 S2 S3", "S0 S1 S2"] },
+      { name: "Plane them smooth", bpm: 96, up: 0, chart: ["S0 S1 P2-1.5", "S0 S1 P2-1.5", "S0 S0.5 S1 P2 P3", "P0-2 S3", "S0 P1 S2 P3", "S0 S0.5 P1-1 S3", "P0 P0.5 S1 S1.5 P2 P3", "P0-3"] },
+      { name: "Nail the crossbars", bpm: 104, up: 12, chart: ["H0 H0.5 S1 P2 H3", "H0 H0.5 S1 S2 H3 H3.5", "S0 P1 H2 H2.5 S3", "P0-1.5 H2 H2.5 H3", "S0 S0.5 H1 P2 P2.5 H3", "H0 S0.5 H1 P1.5 H2 S3", "S0 P0.5 H1 S1.5 P2 H2.5 H3 H3.5", "H0 H1 H2 H3"] },
+    ];
+    const INTRO = 2, WIN_P = 0.055, WIN_G = 0.115, WIN_M = 0.16, SPEED = 250, HITX = 74;
+    const keysDown = new Set(), keyQ = [];
+    let audio = null, cv = null, cx = null, toolAnim = { lane: 0, t: 1 }, autoplay = false;
+
+    // ---------- the music, scheduled on the audio clock so notes and sound stay locked together
+    function startAudio(R, at) {
+      const ac = Sound.ctx && Sound.ctx();
+      if (!ac || ac.state !== "running") return null;
+      const out = ac.createGain(); out.gain.value = 0.9 * Math.max(0.2, Sound.musicVol()); out.connect(ac.destination);
+      const b = 60 / R.bpm, t0 = ac.currentTime + 0.25, bars = INTRO + 8 + 1;
+      const noise = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+      const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      function pluck(t, m, dur, v = 0.16) {        // an oud-like pluck: bright attack that mellows as it rings
+        const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.35);
+        const g = ac.createGain(); env(g, t, 0.004, v, Math.min(1.4, dur * b + 0.35));
+        for (const [type, det] of [["triangle", 0], ["sawtooth", 6]]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = hz(m); o.detune.value = det; o.connect(f); o.start(t); o.stop(t + dur * b + 0.8); }
+        f.connect(g).connect(out);
+      }
+      function dum(t, v = 0.55) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.16); env(g, t, 0.003, v, 0.32); o.connect(g).connect(out); o.start(t); o.stop(t + 0.4); }
+      function tek(t, v = 0.22, f0 = 3200) { const s = ac.createBufferSource(); s.buffer = noise; const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = f0; f.Q.value = 2.2; const g = ac.createGain(); env(g, t, 0.002, v, 0.07); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 0.12); }
+      // a low drone on D and A
+      const dr = ac.createGain(); dr.gain.setValueAtTime(0.0001, t0); dr.gain.exponentialRampToValueAtTime(0.05, t0 + 2); dr.gain.setValueAtTime(0.05, t0 + (bars - 1) * 4 * b); dr.gain.exponentialRampToValueAtTime(0.0001, t0 + bars * 4 * b);
+      const df = ac.createBiquadFilter(); df.type = "lowpass"; df.frequency.value = 320; df.connect(dr).connect(out);
+      for (const m of [38, 45]) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz(m); o.connect(df); o.start(t0); o.stop(t0 + bars * 4 * b + 0.1); }
+      for (let bar = 0; bar < bars; bar++) {
+        const tb = t0 + bar * 4 * b;
+        if (bar === bars - 1) { dum(tb, 0.6); pluck(tb, 62 + R.up, 3, 0.2); pluck(tb, 69 + R.up, 3, 0.1); break; }
+        // maqsum: DUM tek - tek DUM - tek -
+        dum(tb); tek(tb + 0.5 * b); tek(tb + 1.5 * b); dum(tb + 2 * b, 0.45); tek(tb + 3 * b);
+        if (R.bpm > 90) for (let k = 0; k < 8; k++) tek(tb + k * 0.5 * b, 0.05, 6500);       // a light riq shimmer
+        if (bar === INTRO - 1) for (let k = 0; k < 4; k++) tek(tb + k * b, 0.35, 1800);      // count-in
+        if (bar >= INTRO) { const mo = MOTIF["ABCD"[(bar - INTRO) % 4]], up = bar - INTRO >= 4 ? R.up : 0; for (const [x, m, d] of mo) pluck(tb + x * b, m + up, d); }
+      }
+      return { ac, out, t0, lat: ac.outputLatency || ac.baseLatency || 0 };
+    }
+    function stopAudio(fast) {
+      if (!audio) return; const { ac, out } = audio;
+      out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(0, ac.currentTime, fast ? 0.03 : 0.25);
+      setTimeout(() => out.disconnect(), 1500); audio = null;
+    }
+    function toolSound(lane, good) {
+      const ac = Sound.ctx && Sound.ctx(); if (!ac || ac.state !== "running") return;
+      const t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+      const v = 0.5 * Math.max(0.25, Sound.musicVol()) * (good ? 1 : 0.6);
+      if (lane === 2) {        // hammer on a nail
+        const o = ac.createOscillator(); o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(380, t + 0.05);
+        g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g); o.start(t); o.stop(t + 0.14); return;
+      }
+      const len = lane === 1 ? 0.22 : 0.12, s = ac.createBufferSource(), buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (lane === 0 ? (0.6 + 0.4 * Math.sin(i / d.length * Math.PI * 6)) : 1);
+      s.buffer = buf; const f = ac.createBiquadFilter(); f.type = lane === 1 ? "highpass" : "bandpass"; f.frequency.setValueAtTime(lane === 1 ? 2500 : 1600, t); if (!lane) f.frequency.exponentialRampToValueAtTime(800, t + len);
+      g.gain.setValueAtTime(v * (lane === 1 ? 0.5 : 0.8), t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(f).connect(g); s.start(t);
+    }
+    function thud() {
+      const ac = Sound.ctx && Sound.ctx(); if (!ac || ac.state !== "running") { Sound.sfx("denied"); return; }
+      const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.15);
+      g.gain.setValueAtTime(0.35 * Math.max(0.25, Sound.musicVol()), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.22);
+    }
+
+    // ---------- input: keyboard events carry their own time; pad buttons are read every frame
+    const onKey = (e) => {
+      if (!game || game.state !== "play") return;
+      const lane = LANES.findIndex((l) => l.key.includes(e.code)); if (lane < 0) return;
+      e.preventDefault();
+      const late = Math.max(0, Math.min(0.1, (performance.now() - e.timeStamp) / 1000)), t = clock() - late;     // a busy frame shouldn't make a good press late
+      if (e.type === "keydown") { if (e.repeat || keysDown.has(lane)) return; keysDown.add(lane); keyQ.push({ lane, down: true, t }); }
+      else { keysDown.delete(lane); keyQ.push({ lane, down: false, t }); }
+    };
+    addEventListener("keydown", onKey); addEventListener("keyup", onKey);
+    let padPrev = [false, false, false];
+    function padState() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : []; const out = [false, false, false];
+      for (const gp of pads) if (gp && gp.connected) LANES.forEach((l, i) => { const b = gp.buttons[l.pad]; if (b && (b.pressed || b.value > 0.5)) out[i] = true; });
+      return out;
+    }
+    const clock = () => !game ? 0 : audio ? audio.ac.currentTime - audio.t0 - audio.lat : performance.now() / 1000 - game.p0;
+    const isDown = (lane) => keysDown.has(lane) || padPrev[lane];
+
     function gameUi() {
       style();
-      if (!document.getElementById("pr-rh-style")) {
-        const st = document.createElement("style"); st.id = "pr-rh-style";
-        st.textContent = `.pr-rhythm{position:absolute;left:50%;top:92px;transform:translateX(-50%);z-index:7;width:560px;text-align:center;color:#f3e6c8;text-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none}
-        .pr-rhythm[hidden]{display:none}.pr-rhythm .lbl{font:700 22px Cinzel,serif;color:#f0c75e;text-shadow:0 2px 0 #5a3d12}
-        .pr-rhythm .lane{position:relative;height:54px;margin-top:8px;border-radius:27px;background:linear-gradient(rgba(20,14,16,.55),rgba(20,14,16,.75));border:2px solid rgba(201,162,74,.8);overflow:hidden}
-        .pr-rhythm .target{position:absolute;left:44px;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #f0c75e;box-shadow:0 0 12px rgba(240,199,94,.6)}
-        .pr-rhythm .target.pulse{animation:prPulse .18s ease-out}@keyframes prPulse{from{transform:scale(1.25)}to{transform:scale(1)}}
-        .pr-rhythm .note{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:7px;background:linear-gradient(#e8c890,#a8783e);border:2px solid #5a3d1a;box-shadow:0 2px 4px rgba(0,0,0,.4);display:grid;place-items:center;font:700 13px Nunito,sans-serif;color:#3a2410;text-shadow:none}
-        .pr-rhythm .note.hit{opacity:0;transform:scale(1.8);transition:all .2s}.pr-rhythm .note.miss{background:#6a5a50;opacity:.5}
-        .pr-rhythm .judge{height:26px;font:700 20px Nunito,sans-serif;margin-top:6px}.pr-rhythm .judge.p{color:#ffe08a}.pr-rhythm .judge.g{color:#c8e8a0}.pr-rhythm .judge.m{color:#ff9a7a}
-        .pr-rhythm .hint{font-size:14px;color:#e9d8b4}.pr-rhythm>div{text-align:center;width:100%}`;
+      if (!document.getElementById("pr-rh2-style")) {
+        const st = document.createElement("style"); st.id = "pr-rh2-style";
+        st.textContent = `.pr-rh{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:7;width:620px;color:#f3e6c8;text-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none;text-align:center}
+        .pr-rh[hidden]{display:none}.pr-rh .top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 6px}
+        .pr-rh .lbl{font:700 21px Cinzel,serif;color:#f0c75e;text-shadow:0 2px 0 #5a3d12;text-align:left}
+        .pr-rh .combo{font:800 18px Nunito,sans-serif;color:#fff2c8;min-width:120px;text-align:right}.pr-rh .combo i{font-style:normal;color:#f0c75e;margin-left:6px}
+        .pr-rh .hp{display:flex;align-items:center;gap:8px;margin:5px 6px 4px;font:700 12px Nunito,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#e9d8b4}
+        .pr-rh .bar{flex:1;height:9px;border-radius:5px;background:rgba(20,14,16,.75);border:1px solid rgba(201,162,74,.7);overflow:hidden}
+        .pr-rh .bar i{display:block;height:100%;width:70%;background:linear-gradient(90deg,#d9a441,#f6e08a);transition:width .12s}.pr-rh.danger .bar i{background:linear-gradient(90deg,#b8442c,#ff8a5a)}
+        .pr-rh canvas{width:620px;height:150px;display:block;border-radius:14px;background:linear-gradient(rgba(28,18,14,.62),rgba(20,12,10,.82));border:2px solid rgba(201,162,74,.8)}
+        .pr-rh .hint{position:static;display:block;width:100%;text-align:center;white-space:nowrap;font:700 15px Nunito,sans-serif;color:#f3e6c8;margin-top:6px;background:none;padding:0;transform:none}
+        .pr-rh .big{position:absolute;left:0;right:0;top:66px;font:800 46px Cinzel,serif;color:#fff2c8;text-shadow:0 3px 0 #5a3d12,0 0 18px rgba(240,199,94,.6)}
+        .pr-rh .big.fail{color:#ffb08a;font-size:30px;top:76px}`;
         document.head.appendChild(st);
       }
       if (!el) {
-        el = document.createElement("div"); el.className = "pr-rhythm"; el.hidden = true;
-        el.innerHTML = `<div class="lbl"></div><div class="lane"><div class="target"></div></div><div class="judge"></div><div class="hint"></div>`;
+        el = document.createElement("div"); el.className = "pr-rh"; el.hidden = true;
+        el.innerHTML = `<div class="top"><div class="lbl"></div><div class="combo"></div></div><div class="hp"><span>Steady hands</span><div class="bar"><i></i></div></div><canvas width="1240" height="300"></canvas><div class="hint"></div><div class="big"></div>`;
         document.getElementById("story-screen").appendChild(el);
+        cv = el.querySelector("canvas"); cx = cv.getContext("2d");
       }
       return el;
     }
+    function parseChart(R) {
+      const map = { S: 0, P: 1, H: 2 }, notes = [], b = 60 / R.bpm;
+      R.chart.forEach((bar, i) => bar.split(" ").forEach((tok) => {
+        const m = tok.match(/^([SPH])([\d.]+)(?:-([\d.]+))?$/); if (!m) return;
+        const t = ((INTRO + i) * 4 + parseFloat(m[2])) * b;
+        notes.push({ lane: map[m[1]], t, end: m[3] ? t + parseFloat(m[3]) * b : 0, state: 0 });
+      }));
+      return notes;
+    }
     function startGame(s) {
-      s.lock(true); gameUi().hidden = false;
-      game = { round: -1, score: 0, max: 0, s, done: false };
-      nextRound();
+      s.lock(true); gameUi().hidden = false; Sound.holdMusic(true);
+      game = { s, round: 0, total: { p: 0, g: 0, n: 0 }, score: 0, state: "idle" };
+      startRound();
     }
-    function nextRound() {
-      game.round++;
+    function doorFor(round) {     // the door as it stood when this piece began
+      door.planks.forEach((m) => { m.visible = round > 0; m.material.color.set(round > 1 ? "#b88a58" : "#7a5636"); });
+      door.bars.forEach((m) => (m.visible = false)); door.nails.forEach((m) => (m.visible = false));
+    }
+    function startRound() {
       const R = ROUNDS[game.round];
-      if (!R) { finishGame(); return; }
-      const t0 = game.s.time() + BEAT * 3;
-      game.notes = R.beats.map((b) => ({ t: t0 + b * BEAT, state: 0, el: null }));
-      game.max += R.beats.length * 2; game.hits = 0;
-      el.querySelector(".lbl").textContent = R.name;
-      el.querySelector(".hint").textContent = `Press ${Input.glyph("jump") || "A"} as each piece reaches the ring`;
-      el.querySelector(".judge").textContent = ""; el.querySelector(".judge").className = "judge";
-      el.querySelectorAll(".note").forEach((n) => n.remove());
-      const lane = el.querySelector(".lane");
-      for (const n of game.notes) { n.el = document.createElement("div"); n.el.className = "note"; n.el.textContent = "✦"; lane.appendChild(n.el); }
-      game.lastBeat = Math.floor((game.s.time() - t0) / BEAT);
+      doorFor(game.round);
+      Object.assign(game, { R, notes: parseChart(R), b: 60 / R.bpm, hp: 70, combo: 0, best: 0, hits: 0, p: 0, g: 0, miss: 0, state: "play", pops: [], dust: [], holds: [null, null, null], flashL: [0, 0, 0] });
+      game.endT = Math.max(...game.notes.map((n) => n.end || n.t)) + game.b * 3;
+      keyQ.length = 0; keysDown.clear(); padPrev = padState();
+      audio = startAudio(R, 0); game.p0 = performance.now() / 1000 + 0.25;
+      el.querySelector(".lbl").textContent = `${game.round + 1}/3 · ${R.name}`;
+      el.querySelector(".big").textContent = ""; el.querySelector(".big").className = "big";
+      hint(true);
     }
-    function judge(txt, cls) { const j = el.querySelector(".judge"); j.textContent = txt; j.className = "judge " + cls; }
-    function hitFx(s, quality) {
-      const R = ROUNDS[game.round], i = game.hits++;
-      swing = 1;
-      s.puff(WORK + 0.4 + (Math.random() - 0.5) * 1.4, 1.2, quality === 2 ? 5 : 3, R.verb === "Hammer" ? "#9a9a9a" : "#e8cfa0");
-      Sound.sfx(R.verb === "Hammer" ? "door" : quality === 2 ? "haul" : "step");
-      // the door takes shape as the work goes on
-      if (R.verb === "Saw") { const k = Math.min(5, Math.floor(i * 6 / R.beats.length)); door.planks.slice(0, k + 1).forEach((m) => (m.visible = true)); }
-      if (R.verb === "Plane") { const k = Math.min(5, Math.floor(i * 6 / R.beats.length)); door.planks[k].material.color.set("#b88a58"); }
-      if (R.verb === "Hammer") { door.bars.forEach((m) => (m.visible = true)); const n = door.nails[Math.min(11, i)]; if (n) n.visible = true; }
+    function hint(force) {
+      const d = device(); if (!force && d === game.dev) return; game.dev = d;
+      const used = [...new Set(game.notes.map((n) => n.lane))].sort();
+      el.querySelector(".hint").textContent = used.map((l) => `${DEV[d].g[l]} ${LANES[l].tool.toLowerCase()}`).join(" · ") + (used.includes(1) ? " · hold for long strokes" : "");
+    }
+    function pop(lane, txt, col) { game.pops.push({ lane, txt, col, t: 0.7 }); }
+    function judgeHit(n, d, s) {
+      const q = Math.abs(d) <= WIN_P ? 2 : 1;
+      n.state = 1; game.combo++; game.best = Math.max(game.best, game.combo); game.hits++;
+      if (q === 2) { game.p++; game.hp = Math.min(100, game.hp + 3); pop(n.lane, "Perfect", "#ffe08a"); } else { game.g++; game.hp = Math.min(100, game.hp + 1); pop(n.lane, d < 0 ? "Early" : "Late", "#c8e8a0"); }
+      game.score += (q === 2 ? 100 : 50) * Math.min(4, 1 + Math.floor(game.combo / 10));
+      if (n.end) game.holds[n.lane] = n;
+      toolSound(n.lane, q === 2); toolAnim = { lane: n.lane, t: 0 }; swing = 1;
+      for (let k = 0; k < (q === 2 ? 8 : 4); k++) game.dust.push({ x: HITX, y: laneY(n.lane), vx: 40 + Math.random() * 160, vy: -60 - Math.random() * 120, t: 0.6, c: n.lane === 2 ? "#c8c8d0" : "#f0d8a8" });
+      s.puff(WORK + 0.4 + (Math.random() - 0.5) * 1.4, 1.2, q === 2 ? 4 : 2, n.lane === 2 ? "#9a9a9a" : "#e8cfa0");
+      buildDoor3(n.lane);
+    }
+    function miss(n, txt = "Miss") {
+      n.state = 2; game.combo = 0; game.miss++; game.hp -= 11; pop(n.lane, txt, "#ff9a7a"); thud();
+      if (game.hp <= 0) fail();
+    }
+    function buildDoor3(lane) {        // the door takes shape as the work goes on
+      const R = game.round, k = game.hits, total = game.notes.length;
+      if (R === 0) door.planks.slice(0, Math.min(6, 1 + Math.floor(k * 6 / total))).forEach((m) => (m.visible = true));
+      if (R === 1) door.planks.slice(0, Math.min(6, 1 + Math.floor(k * 6 / total))).forEach((m) => m.material.color.set("#b88a58"));
+      if (R === 2) { door.bars.forEach((m) => (m.visible = true)); if (lane === 2) { const nl = door.nails.find((m) => !m.visible); if (nl) nl.visible = true; } }
+    }
+    function fail() {
+      game.state = "fail"; stopAudio(true); Sound.sfx("rip");
+      const big = el.querySelector(".big"); big.className = "big fail"; big.textContent = "The plank split! Start this piece again.";
+      game.s.puff(WORK + 0.4, 1.2, 10, "#c8a878");
+      setTimeout(() => { if (game && game.state === "fail") startRound(); }, 2600);
+    }
+    function roundDone() {
+      game.state = "done"; stopAudio(false);
+      const n = game.notes.length; game.total.p += game.p; game.total.g += game.g; game.total.n += n;
+      const acc = Math.round(((game.p + game.g * 0.6) / n) * 100);
+      const big = el.querySelector(".big"); big.className = "big"; big.textContent = game.miss === 0 ? "Flawless!" : acc >= 80 ? "Well done!" : "Done!";
+      Sound.sfx("chime");
+      setTimeout(() => { if (!game) return; game.round++; if (game.round >= ROUNDS.length) finishGame(); else startRound(); }, 1800);
+    }
+    const laneY = (l) => 50 + l * 100;
+    function draw(t) {
+      const g = cx, W = cv.width, Hh = cv.height, d = DEV[game.dev || "kbd"], b = game.b, k = 2;
+      g.clearRect(0, 0, W, Hh);
+      const used = new Set(game.notes.map((n) => n.lane));
+      // beat lines scrolling with the music; bar lines stronger
+      for (let i = Math.floor(t / b) - 1; i < t / b + 12; i++) { const x = (HITX + (i * b - t) * SPEED) * k; if (x < 0 || x > W) continue; g.fillStyle = i % 4 === 0 ? "rgba(240,199,94,.28)" : "rgba(240,199,94,.09)"; g.fillRect(x - (i % 4 ? 1 : 2), 6, i % 4 ? 2 : 4, Hh - 12); }
+      for (let l = 0; l < 3; l++) {
+        const y = laneY(l), on = used.has(l);
+        g.fillStyle = on ? "rgba(255,240,210,.06)" : "rgba(0,0,0,.18)"; g.fillRect(0, y - 40, W, 80);
+        // the hit ring with the button to press
+        const lit = isDown(l) || game.flashL[l] > 0;
+        g.beginPath(); g.arc(HITX * k, y, 36, 0, Math.PI * 2); g.fillStyle = lit ? d.c[l] : "rgba(20,14,12,.6)"; g.fill();
+        g.lineWidth = 5; g.strokeStyle = on ? d.c[l] : "rgba(160,140,110,.4)"; g.stroke();
+        g.fillStyle = on ? "#fff8e8" : "rgba(220,200,170,.4)"; g.font = `800 ${d.g[l].length > 1 ? 22 : 32}px Nunito,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(d.g[l], HITX * k, y + 2);
+        g.fillStyle = on ? "rgba(255,240,210,.7)" : "rgba(200,180,150,.3)"; g.font = "700 20px Nunito,sans-serif"; g.textAlign = "left"; g.fillText(LANES[l].tool, (HITX + 44) * k - 40, y - 26);
+      }
+      for (const n of game.notes) {
+        if (n.state === 1 && !(n.end && game.holds[n.lane] === n)) continue;
+        if (n.state === 2 && t - n.t > 0.5) continue;
+        const x = (HITX + (n.t - t) * SPEED) * k, y = laneY(n.lane);
+        if (x > W + 60) continue;
+        if (n.end) { const x2 = (HITX + (n.end - t) * SPEED) * k, xs = Math.max(n.state === 1 ? HITX * k : x, x); if (x2 > xs) { g.fillStyle = n.state === 2 ? "rgba(120,100,90,.4)" : d.c[n.lane] + "99"; g.fillRect(xs, y - 14, x2 - xs, 28); g.beginPath(); g.arc(x2, y, 14, 0, Math.PI * 2); g.fill(); } }
+        if (n.state === 1) continue;
+        g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.fillStyle = n.state === 2 ? "#6a5a50" : d.c[n.lane]; g.fill();
+        g.lineWidth = 4; g.strokeStyle = "rgba(255,248,230,.9)"; g.stroke();
+        g.fillStyle = "#fff"; g.font = `800 ${d.g[n.lane].length > 1 ? 20 : 34}px Nunito,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(d.g[n.lane], x, y + 2);
+      }
+      for (const q of game.dust) { g.fillStyle = q.c; g.globalAlpha = Math.max(0, q.t / 0.6); g.fillRect(q.x * k, q.y + (0.6 - q.t) * 0, 8, 8); }
+      g.globalAlpha = 1;
+      for (const p of game.pops) { g.globalAlpha = Math.min(1, p.t * 2); g.fillStyle = p.col; g.font = "800 30px Nunito,sans-serif"; g.textAlign = "left"; g.fillText(p.txt, (HITX + 46) * k, laneY(p.lane) + 6 - (0.7 - p.t) * 40); }
+      g.globalAlpha = 1;
+      // the count-in
+      const beatN = Math.floor(t / b) - (INTRO - 1) * 4;
+      if (t >= 0 && beatN >= 0 && beatN < 4) { g.fillStyle = "rgba(255,242,200,.9)"; g.font = "800 90px Cinzel,serif"; g.textAlign = "center"; g.fillText(String(4 - beatN), W / 2, Hh / 2 + 8); }
+      else if (t < (INTRO - 1) * 4 * b) { g.fillStyle = "rgba(255,242,200,.75)"; g.font = "800 50px Cinzel,serif"; g.textAlign = "center"; g.fillText("Ready...", W / 2, Hh / 2); }
     }
     function updateGame(dt, s) {
-      if (!game || game.done) return;
-      const now = s.time(), lane = el.querySelector(".lane"), W = lane.clientWidth, SPEED = 210;
-      const R = ROUNDS[game.round], t0 = game.notes[0].t - R.beats[0] * BEAT;
-      const beat = Math.floor((now - t0) / BEAT);
-      if (beat !== game.lastBeat) { game.lastBeat = beat; const tg = el.querySelector(".target"); tg.classList.remove("pulse"); void tg.offsetWidth; tg.classList.add("pulse"); }
-      for (const n of game.notes) {
-        if (n.state === 0) {
-          const x = 44 + (n.t - now) * SPEED;
-          n.el.style.left = x + "px"; n.el.style.display = x > W + 30 ? "none" : "";
-          if (now - n.t > 0.2) { n.state = 3; n.el.classList.add("miss"); judge("Miss", "m"); }
+      if (!game) return;
+      if (game.state === "play" && s.busy()) { stopAudio(true); game.state = "paused"; return; }
+      if (game.state === "paused") { if (!s.busy()) startRound(); return; }
+      if (game.state !== "play") { if (game.state === "fail" || game.state === "done") draw(game.lastT || 0); return; }
+      const t = clock(); game.lastT = t; hint(false);
+      // gather presses and releases: keyboard events with their times, pad edges this frame
+      const ev = keyQ.splice(0); const ps = padState();
+      ps.forEach((v, l) => { if (v !== padPrev[l]) ev.push({ lane: l, down: v, t }); }); padPrev = ps;
+      if (autoplay) for (const n of game.notes) if (n.state === 0 && t >= n.t) { judgeHit(n, 0, s); if (n.end) { /* held to the end */ } }
+      for (const e of ev) {
+        if (e.down) {
+          game.flashL[e.lane] = 0.12;
+          let best = null; for (const n of game.notes) if (n.state === 0 && n.lane === e.lane && Math.abs(n.t - e.t) < WIN_M && (!best || Math.abs(n.t - e.t) < Math.abs(best.t - e.t))) best = n;
+          if (best && Math.abs(best.t - e.t) <= WIN_G) judgeHit(best, e.t - best.t, s);
+          else if (best) miss(best, e.t < best.t ? "Too early" : "Too late");
+          else { game.hp -= 2; if (game.hp <= 0) return fail(); }
+        } else {
+          const h = game.holds[e.lane];
+          if (h && e.t < h.end - 0.12) { game.holds[e.lane] = null; game.combo = 0; game.hp -= 6; pop(e.lane, "Let go!", "#ff9a7a"); thud(); if (game.hp <= 0) return fail(); }
         }
+        if (game.state !== "play") return;
       }
-      if (Input.pressed("jump")) {
-        let best = null;
-        for (const n of game.notes) if (n.state === 0 && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
-        const d = best ? Math.abs(best.t - now) : 9;
-        if (d < 0.075) { best.state = 1; game.score += 2; best.el.classList.add("hit"); judge("Perfect!", "p"); hitFx(s, 2); }
-        else if (d < 0.16) { best.state = 2; game.score += 1; best.el.classList.add("hit"); judge("Good", "g"); hitFx(s, 1); }
-        else { judge("Too early", "m"); Sound.sfx("denied"); }
-      }
-      if (game.notes.every((n) => n.state)) {
-        game.done = true;
-        setTimeout(() => { game.done = false; nextRound(); }, 900);
-      }
+      // holds that reached their end; notes that slipped past
+      game.holds.forEach((h, l) => { if (h && (t >= h.end || autoplay && t >= h.end)) { game.holds[l] = null; game.score += 50; pop(l, "Smooth!", "#ffe08a"); } else if (h && l === 1 && Math.random() < 0.5) game.dust.push({ x: HITX + 8, y: laneY(1), vx: 60 + Math.random() * 90, vy: -40 - Math.random() * 60, t: 0.5, c: "#f4e0b0" }); });
+      for (const n of game.notes) if (n.state === 0 && t - n.t > WIN_M) { miss(n); if (game.state !== "play") return; }
+      for (const q of game.dust) { q.t -= dt; q.x += q.vx * dt * 0.5; q.y += q.vy * dt; q.vy += 400 * dt; }
+      game.dust = game.dust.filter((q) => q.t > 0);
+      for (const p of game.pops) p.t -= dt; game.pops = game.pops.filter((p) => p.t > 0);
+      for (let l = 0; l < 3; l++) game.flashL[l] = Math.max(0, game.flashL[l] - dt);
+      el.querySelector(".bar i").style.width = Math.max(0, game.hp) + "%"; el.classList.toggle("danger", game.hp < 30);
+      const mult = Math.min(4, 1 + Math.floor(game.combo / 10));
+      el.querySelector(".combo").innerHTML = game.combo >= 3 ? `${game.combo} combo<i>×${mult}</i>` : "";
+      draw(t);
+      if (t > game.endT) roundDone();
     }
     function finishGame() {
-      const s = game.s, pct = game.score / game.max;
-      game = null; el.hidden = true;
+      const s = game.s, T = game.total, pct = (T.p + T.g * 0.6) / Math.max(1, T.n);
+      game = null; el.hidden = true; stopAudio(false); Sound.holdMusic(false);
       // make sure the door is whole, then stand it up
       door.planks.forEach((m) => { m.visible = true; m.material.color.set("#b88a58"); }); door.bars.forEach((m) => (m.visible = true)); door.nails.forEach((m) => (m.visible = true));
       door.rotation.x = -Math.PI / 2 + 0.12; door.position.set(WORK + 1.9, 1.0, -1.3);
-      const stars = pct >= 0.85 ? 3 : pct >= 0.55 ? 2 : 1;
+      const stars = pct >= 0.85 ? 3 : pct >= 0.6 ? 2 : 1;
       Sound.sfx("unlock"); s.sparkle(WORK + 1.9, 0.6, "#ffe8a8", 20);
       const r = document.createElement("div"); r.className = "pr-result";
-      r.innerHTML = `<b>${pct >= 0.55 ? "A fine new door" : "A new door"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
-      r.querySelector("span").textContent = `${Math.round(pct * 100)}% of the strokes on the beat. ${pct >= 0.85 ? "The potter will be delighted." : pct >= 0.55 ? "Good, honest work." : "It will hold... mostly."}`;
+      r.innerHTML = `<b>${pct >= 0.6 ? "A fine new door" : "A new door"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+      r.querySelector("span").textContent = `${Math.round(pct * 100)}% of the strokes on the beat. ${pct >= 0.85 ? "The potter will be delighted." : pct >= 0.6 ? "Good, honest work." : "It will hold... mostly."}`;
       document.getElementById("story-screen").appendChild(r); setTimeout(() => r.remove(), 4000);
       setTimeout(() => evening(s), 3600);
     }
@@ -1062,6 +1247,7 @@ const Prologue = (() => {
         if (!door) buildDoor(); resetDoor();
         if (ang) scene.remove(ang.shaft);
         ang = angel(angelN.c, scene, "200,215,255");
+        if (game) { stopAudio(true); Sound.holdMusic(false); }
         game = null; asleep = false; swing = 0; if (el) el.hidden = true;
         backdrop("nazEve"); relight(scene, def.light);
         def.beats[0].auto = WORK - 1;
@@ -1071,12 +1257,17 @@ const Prologue = (() => {
         updateGame(dt, s);
         if (ang) ang.update(dt, s.time());
         const h = s.hero();
-        if (swing > 0) { swing = Math.max(0, swing - dt * 5); h.arms[0].rotation.x = -0.6 - Math.sin(swing * Math.PI) * 1.4; }
+        if (game) {          // the stroke of each tool: saw back and forth, plane pushed with both hands, hammer up and down
+          toolAnim.t += dt; const k = Math.max(0, 1 - toolAnim.t * 3.5), holding = game.holds && game.holds[1];
+          if (holding || toolAnim.lane === 1) { const push = holding ? 0.5 + Math.sin(toolAnim.t * 7) * 0.5 : k; h.arms.forEach((a) => { a.rotation.x = -1.0 - push * 0.6; a.rotation.z = 0; }); }
+          else if (toolAnim.lane === 0) { h.arms[0].rotation.x = -1.1 + Math.sin(toolAnim.t * 22) * 0.55 * k; h.arms[1].rotation.x = -0.7; }
+          else { h.arms[0].rotation.x = -0.5 - Math.sin(Math.min(1, toolAnim.t * 5) * Math.PI) * 1.7; h.arms[1].rotation.x = -0.8; }
+        } else if (swing > 0) { swing = Math.max(0, swing - dt * 5); h.arms[0].rotation.x = -0.6 - Math.sin(swing * Math.PI) * 1.4; }
         if (game) { h.turn = 0.5; h.group.rotation.y = 0.5; }
         if (asleep) { kneel(h, true); h.head.rotation.x = 0.5; h.arms[0].rotation.x = -0.9; h.arms[1].rotation.x = -0.9; }
       },
     };
-    return Story.make(def);
+    const L3 = Story.make(def); L3.dbg = () => ({ game: () => game, auto: (v) => (autoplay = v), audio: () => !!audio, clock }); return L3;
   }
 
   // =====================================================================

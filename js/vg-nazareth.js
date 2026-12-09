@@ -22,6 +22,68 @@ const Nazareth = (() => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: new THREE.Color(`rgb(${color})`), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op }));
     s.scale.set(size, size, 1); return s;
   }
+  // ---- wooden signposts for the Nazareth notes: a painted board with a picture and the place name
+  let signsSolid = false;
+  function signIcon(g, kind, cx, cy, s) {
+    const ink = "#3a2412"; g.lineWidth = s * 0.09; g.strokeStyle = ink; g.lineCap = g.lineJoin = "round";
+    const fill = (c) => { g.fillStyle = c; g.fill(); g.stroke(); };
+    g.save(); g.translate(cx, cy);
+    if (kind === "wheat") { for (const a of [-0.35, 0, 0.35]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, s * 0.5); g.lineTo(0, -s * 0.2); g.stroke(); for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(-s * 0.07, -s * 0.2 - i * s * 0.1, s * 0.06, s * 0.1, -0.5, 0, 7); fill("#e8c050"); g.beginPath(); g.ellipse(s * 0.07, -s * 0.2 - i * s * 0.1, s * 0.06, s * 0.1, 0.5, 0, 7); fill("#e8c050"); } g.restore(); } }
+    else if (kind === "cliff") { g.beginPath(); g.moveTo(-s * 0.5, s * 0.45); g.lineTo(-s * 0.5, -s * 0.15); g.lineTo(-s * 0.1, -s * 0.3); g.lineTo(s * 0.1, -s * 0.25); g.lineTo(s * 0.15, s * 0.45); g.closePath(); fill("#b89468"); g.beginPath(); g.moveTo(s * 0.15, s * 0.45); g.lineTo(s * 0.5, s * 0.45); g.stroke(); g.beginPath(); g.moveTo(-s * 0.5, -s * 0.15); g.lineTo(-s * 0.1, -s * 0.3); g.lineTo(s * 0.1, -s * 0.25); g.strokeStyle = "#6a9a40"; g.stroke(); }
+    else if (kind === "olive") { g.beginPath(); g.moveTo(-s * 0.4, s * 0.35); g.quadraticCurveTo(0, -s * 0.1, s * 0.4, -s * 0.4); g.stroke(); for (const [x, y, a] of [[-s * 0.2, s * 0.05, -0.8], [s * 0.15, -s * 0.15, 0.6], [s * 0.3, -s * 0.38, -0.6]]) { g.beginPath(); g.ellipse(x, y, s * 0.16, s * 0.06, a, 0, 7); fill("#7a9a50"); } for (const [x, y] of [[-s * 0.02, s * 0.15], [s * 0.18, s * 0.02]]) { g.beginPath(); g.ellipse(x, y, s * 0.08, s * 0.1, 0.3, 0, 7); fill("#4a3a5a"); } }
+    else if (kind === "saw") { g.beginPath(); g.moveTo(-s * 0.45, -s * 0.1); g.lineTo(s * 0.3, -s * 0.1); g.lineTo(s * 0.3, s * 0.12); for (let x = s * 0.3; x > -s * 0.45; x -= s * 0.1) { g.lineTo(x - s * 0.05, s * 0.2); g.lineTo(x - s * 0.1, s * 0.12); } g.closePath(); fill("#c8ccd0"); g.beginPath(); VG.roundRect(g, s * 0.25, -s * 0.22, s * 0.25, s * 0.42, s * 0.08); fill("#a8743e"); }
+    else if (kind === "jar") { g.beginPath(); g.moveTo(-s * 0.12, -s * 0.42); g.lineTo(s * 0.12, -s * 0.42); g.lineTo(s * 0.1, -s * 0.3); g.quadraticCurveTo(s * 0.42, -s * 0.15, s * 0.28, s * 0.25); g.quadraticCurveTo(s * 0.15, s * 0.45, 0, s * 0.45); g.quadraticCurveTo(-s * 0.15, s * 0.45, -s * 0.28, s * 0.25); g.quadraticCurveTo(-s * 0.42, -s * 0.15, -s * 0.1, -s * 0.3); g.closePath(); fill("#d07a48"); g.beginPath(); g.moveTo(-s * 0.25, 0); g.lineTo(s * 0.25, 0); g.strokeStyle = "#f0c8a0"; g.stroke(); }
+    else if (kind === "road") { g.beginPath(); g.moveTo(-s * 0.1, -s * 0.45); g.lineTo(s * 0.1, -s * 0.45); g.lineTo(s * 0.4, s * 0.45); g.lineTo(-s * 0.4, s * 0.45); g.closePath(); fill("#d8b884"); g.setLineDash([s * 0.08, s * 0.08]); g.beginPath(); g.moveTo(0, -s * 0.4); g.lineTo(0, s * 0.42); g.strokeStyle = "#fff4d8"; g.stroke(); g.setLineDash([]); }
+    else if (kind === "scroll") { g.beginPath(); g.rect(-s * 0.3, -s * 0.3, s * 0.6, s * 0.6); fill("#f2e2b8"); for (const x of [-s * 0.36, s * 0.36]) { g.beginPath(); VG.roundRect(g, x - s * 0.07, -s * 0.42, s * 0.14, s * 0.84, s * 0.06); fill("#a8743e"); } for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-s * 0.2, -s * 0.18 + i * s * 0.12); g.lineTo(s * 0.2, -s * 0.18 + i * s * 0.12); g.lineWidth = s * 0.04; g.stroke(); } }
+    else if (kind === "coin") { for (const [x, y] of [[-s * 0.14, s * 0.08], [s * 0.16, -s * 0.06]]) { g.beginPath(); g.arc(x, y, s * 0.26, 0, 7); fill("#c8904a"); g.beginPath(); g.arc(x, y, s * 0.13, 0, 7); g.lineWidth = s * 0.05; g.stroke(); g.lineWidth = s * 0.09; } }
+    else if (kind === "sheep") { g.beginPath(); for (const [x, y] of [[-s * 0.18, 0], [0, -s * 0.12], [s * 0.18, 0], [0, s * 0.1]]) { g.moveTo(x + s * 0.2, y); g.arc(x, y, s * 0.2, 0, 7); } fill("#fbf6ea"); g.beginPath(); VG.roundRect(g, s * 0.28, -s * 0.18, s * 0.2, s * 0.22, s * 0.06); fill("#3a2a20"); g.beginPath(); g.moveTo(-s * 0.15, s * 0.25); g.lineTo(-s * 0.15, s * 0.45); g.moveTo(s * 0.15, s * 0.25); g.lineTo(s * 0.15, s * 0.45); g.stroke(); }
+    else if (kind === "tower") { g.beginPath(); g.moveTo(-s * 0.2, s * 0.45); g.lineTo(-s * 0.15, -s * 0.3); g.lineTo(s * 0.15, -s * 0.3); g.lineTo(s * 0.2, s * 0.45); g.closePath(); fill("#d8c098"); g.beginPath(); g.rect(-s * 0.22, -s * 0.42, s * 0.44, s * 0.14); fill("#c8a878"); g.beginPath(); g.rect(-s * 0.05, s * 0.2, s * 0.1, s * 0.25); fill("#5a3a22"); for (const x of [-s * 0.42, s * 0.42]) { g.beginPath(); g.arc(x, s * 0.3, s * 0.1, 0, 7); fill("#6a4a7a"); } }
+    else if (kind === "pot") { g.beginPath(); g.ellipse(0, s * 0.38, s * 0.45, s * 0.1, 0, 0, 7); fill("#8a6a4a"); g.beginPath(); g.moveTo(-s * 0.15, -s * 0.35); g.quadraticCurveTo(-s * 0.4, 0, -s * 0.2, s * 0.32); g.lineTo(s * 0.2, s * 0.32); g.quadraticCurveTo(s * 0.4, 0, s * 0.15, -s * 0.35); g.closePath(); fill("#c8784a"); }
+    else if (kind === "spindle") { g.beginPath(); g.moveTo(0, -s * 0.45); g.lineTo(0, s * 0.45); g.stroke(); g.beginPath(); g.ellipse(0, -s * 0.05, s * 0.2, s * 0.26, 0, 0, 7); fill("#e8dcc4"); for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(-s * 0.18, -s * 0.05 + i * s * 0.08); g.lineTo(s * 0.18, -s * 0.05 + i * s * 0.08 + s * 0.04); g.lineWidth = s * 0.03; g.stroke(); } g.lineWidth = s * 0.09; g.beginPath(); g.ellipse(0, s * 0.32, s * 0.16, s * 0.05, 0, 0, 7); fill("#a8743e"); }
+    g.restore();
+  }
+  function signBoard(n) {
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192; const g = cv.getContext("2d");
+    // planks
+    const pl = ["#b07a46", "#a87040", "#b88250"]; for (let i = 0; i < 3; i++) { g.fillStyle = pl[i]; g.fillRect(0, i * 64, 512, 64); g.fillStyle = "rgba(60,30,10,.35)"; g.fillRect(0, i * 64 + 61, 512, 3); g.fillStyle = "rgba(255,230,180,.25)"; g.fillRect(0, i * 64 + 2, 512, 3); }
+    let sd = n.id.length * 13; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 60; i++) { g.strokeStyle = r() < 0.5 ? "rgba(90,50,20,.18)" : "rgba(255,230,180,.12)"; g.lineWidth = 1.5; const y = r() * 192; g.beginPath(); g.moveTo(r() * 200, y); g.bezierCurveTo(200 + r() * 100, y + (r() - 0.5) * 8, 300, y + (r() - 0.5) * 8, 512, y + (r() - 0.5) * 6); g.stroke(); }
+    g.strokeStyle = "#4a2a14"; g.lineWidth = 10; VG.roundRect(g, 5, 5, 502, 182, 18); g.stroke();
+    for (const [x, y] of [[22, 22], [490, 22], [22, 170], [490, 170]]) { g.fillStyle = "#3a2412"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.fillStyle = "#c8a070"; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2, 0, 7); g.fill(); }
+    // picture on a parchment disc
+    g.fillStyle = "#3a2412"; g.beginPath(); g.arc(96, 96, 66, 0, 7); g.fill(); g.fillStyle = "#f4e6c4"; g.beginPath(); g.arc(96, 96, 60, 0, 7); g.fill();
+    signIcon(g, n.icon || "scroll", 96, 96, 96);
+    // name, burnt in, wrapped to two lines when long
+    const name = n.title.replace(/^The /, "").toUpperCase(), words = name.split(" ");
+    let size = 46; g.textAlign = "center"; g.textBaseline = "middle";
+    const lines = []; const fit = () => { lines.length = 0; let line = ""; g.font = `700 ${size}px Cinzel, Georgia, serif`; for (const w of words) { const t = line ? line + " " + w : w; if (g.measureText(t).width > 320 && line) { lines.push(line); line = w; } else line = t; } lines.push(line); };
+    fit(); while ((lines.length > 2 || lines.some((l) => g.measureText(l).width > 330)) && size > 26) { size -= 2; fit(); }
+    const cy = 96 - (lines.length - 1) * size * 0.55;
+    lines.forEach((l, i) => { g.fillStyle = "rgba(255,230,190,.35)"; g.fillText(l, 341, cy + i * size * 1.1 + 2); g.fillStyle = "#2e1a0c"; g.fillText(l, 340, cy + i * size * 1.1); });
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  function signpost(n) {
+    const g = new THREE.Group(), wood = VG.mat("wood"), woodD = VG.mat("woodD");
+    const bx = (w, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = true; k.receiveShadow = true; g.add(k); return k; };
+    bx(0.16, 1.55, 0.16, -0.65, 0.775, 0, woodD); bx(0.16, 1.55, 0.16, 0.65, 0.775, 0, woodD);
+    bx(0.24, 0.12, 0.24, -0.65, 1.6, 0, wood); bx(0.24, 0.12, 0.24, 0.65, 1.6, 0, wood);
+    const face = new THREE.MeshStandardMaterial({ map: signBoard(n), roughness: 0.9 });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.64, 0.1), [wood, wood, wood, wood, face, wood]); board.position.set(0, 1.18, 0.1); board.rotation.x = -0.12; board.castShadow = true; g.add(board);
+    for (const x of [-0.5, 0.2, 0.55]) bx(0.12, 0.08 + (x + 1) * 0.04, 0.12, x, 0.04, 0.12, VG.mat("grassTuft"));
+    return g;
+  }
+  // a small parchment badge with a scroll that bobs over signs you haven't read yet
+  let badgeTex = null;
+  function signBadge() {
+    if (!badgeTex) {
+      const cv = document.createElement("canvas"); cv.width = cv.height = 96; const g = cv.getContext("2d");
+      g.fillStyle = "rgba(255,220,120,.35)"; g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fill();
+      g.fillStyle = "#5a3a10"; g.beginPath(); g.arc(48, 48, 34, 0, 7); g.fill(); g.fillStyle = "#f6cf5a"; g.beginPath(); g.arc(48, 48, 29, 0, 7); g.fill();
+      signIcon(g, "scroll", 48, 48, 46);
+      badgeTex = new THREE.CanvasTexture(cv); badgeTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true, depthWrite: false, depthTest: false })); s.scale.set(0.8, 0.8, 1); s.renderOrder = 5; return s;
+  }
   function animal(kind) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const box = (grp, x0, y0, z0, x1, y1, z1, col) => Blocky.box(grp, x0, y0, z0, x1, y1, z1, col);
@@ -229,12 +291,18 @@ const Nazareth = (() => {
 
   // ------------------------------------------------------------ pages and notes
   const NOTES = [
-    { id: "brow", x: 4.4, z: 41.5, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
-    { id: "threshing", x: 13.8, z: 31.6, title: "The threshing floor", text: "After harvest, sheaves were spread on a hard, flat floor and trampled or crushed with a sledge. Then the grain was tossed into the wind: the light chaff blew away and the heavy grain fell back (compare Ruth 3:2 and Matthew 3:12).", tag: "Daily life" },
-    { id: "press", x: 26, z: 52.4, title: "The olive press", text: "Olives were crushed under a heavy stone and the pulp pressed for oil, used for lamps, cooking and anointing. Rock-cut presses, cisterns and storage pits have been found on the slopes of ancient Nazareth.", tag: "Daily life and archaeology" },
-    { id: "tekton", x: 39.2, z: 23.6, title: "The carpenter", text: "Joseph is called a carpenter (Greek: tekton) in Matthew 13:55, and Jesus is called one too in Mark 6:3. A tekton was a builder who worked mostly in wood, and sometimes stone: doors, roof beams, ploughs and yokes.", tag: "Scripture: Matthew 13:55, Mark 6:3" },
-    { id: "well", x: 45.0, z: 39.6, title: "Water for the day", text: "Every household needed water, and women usually carried it home in clay jars, often on the head or shoulder. Nazareth's water came from a spring. Today a fountain called Mary's Well marks the traditional spot.", tag: "Tradition, not Scripture: the Gospels don't name Nazareth's spring. We show it as a well." },
-    { id: "road", x: 49.6, z: 66.5, title: "A village no one expected", text: "Nazareth was a small farming village of perhaps a few hundred people. It is never named in the Old Testament, which is why Nathanael later asked, \"Can there any good thing come out of Nazareth?\" (John 1:46).", tag: "Scripture: John 1:45-46" },
+    { id: "brow", icon: "cliff", x: 4.4, z: 41.5, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
+    { id: "threshing", icon: "wheat", x: 13.8, z: 31.6, title: "The threshing floor", text: "After harvest, sheaves were spread on a hard, flat floor and trampled or crushed with a sledge. Then the grain was tossed into the wind: the light chaff blew away and the heavy grain fell back (compare Ruth 3:2 and Matthew 3:12).", tag: "Daily life" },
+    { id: "press", icon: "olive", x: 26, z: 52.4, title: "The olive press", text: "Olives were crushed under a heavy stone and the pulp pressed for oil, used for lamps, cooking and anointing. Rock-cut presses, cisterns and storage pits have been found on the slopes of ancient Nazareth.", tag: "Daily life and archaeology" },
+    { id: "tekton", icon: "saw", x: 39.2, z: 23.6, title: "The carpenter", text: "Joseph is called a carpenter (Greek: tekton) in Matthew 13:55, and Jesus is called one too in Mark 6:3. A tekton was a builder who worked mostly in wood, and sometimes stone: doors, roof beams, ploughs and yokes.", tag: "Scripture: Matthew 13:55, Mark 6:3" },
+    { id: "well", icon: "jar", x: 45.0, z: 39.6, title: "Water for the day", text: "Every household needed water, and women usually carried it home in clay jars, often on the head or shoulder. Nazareth's water came from a spring. Today a fountain called Mary's Well marks the traditional spot.", tag: "Tradition, not Scripture: the Gospels don't name Nazareth's spring. We show it as a well." },
+    { id: "road", icon: "road", x: 49.6, z: 66.5, title: "A village no one expected", text: "Nazareth was a small farming village of perhaps a few hundred people. It is never named in the Old Testament, which is why Nathanael later asked, \"Can there any good thing come out of Nazareth?\" (John 1:46).", tag: "Scripture: John 1:45-46" },
+    { id: "synagogue", icon: "scroll", x: 60.2, z: 24.4, title: "The synagogue", text: "Luke 4:16 says that in Nazareth, \"as his custom was, he went into the synagogue on the sabbath day, and stood up for to read.\" The village met there to hear the Law and the Prophets read and explained.", tag: "Scripture: Luke 4:16. No synagogue building from this time has been found at Nazareth, so ours is a guess." },
+    { id: "market", icon: "coin", x: 54.6, z: 45.8, title: "Small coins", text: "A village market traded grain, oil, figs, pots and cloth. The smallest bronze coin was the lepton, the \"mite\". Jesus later praised a poor widow who gave two of them, \"all that she had\" (Mark 12:41-44).", tag: "Scripture: Mark 12:41-44" },
+    { id: "pasture", icon: "sheep", x: 77.4, z: 39.4, title: "Sheep and shepherds", text: "Flocks grazed on the hills by day and were brought into a fold at night. Jesus said the sheep know their shepherd's voice: \"he calleth his own sheep by name, and leadeth them out\" (John 10:3).", tag: "Scripture: John 10:1-5" },
+    { id: "tower", icon: "tower", x: 69.6, z: 7.3, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: he \"gathered out the stones thereof... and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
+    { id: "potter", icon: "pot", x: 34.0, z: 47.4, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
+    { id: "weaver", icon: "spindle", x: 58.6, z: 34.2, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
@@ -559,15 +627,20 @@ const Nazareth = (() => {
     out.spots = out.spots.filter((s) => !s.note);
     st.noteObjs = [];
     for (const n of NOTES) {
-      const spr = glowSprite(0.9, "255,240,190", 0.9); spr.position.set(n.x, 1.1, n.z); out.group.add(spr); findMeshes.push(spr);
-      const spot = { note: true, x: n.x, z: n.z, r: 1.5, label: "Look closer", prio: 0.2, act: () => {
+      const gy = Math.max(0, out.grid.maxAt(n.x, n.z - 0.2, 0.05)), y = gy > 50 ? 0 : gy;
+      const sign = signpost(n); sign.scale.setScalar(1.45); sign.position.set(n.x, y, n.z - 0.2); out.group.add(sign); findMeshes.push(sign);
+      if (!signsSolid) { out.grid.solid(n.x - 1.06, n.z - 0.42, n.x - 0.82, n.z - 0.02); out.grid.solid(n.x + 0.82, n.z - 0.42, n.x + 1.06, n.z - 0.02); }
+      const spr = signBadge(); spr.position.set(n.x, y + 3.0, n.z - 0.2); out.group.add(spr); findMeshes.push(spr);
+      const spot = { note: true, x: n.x, z: n.z + 0.4, r: 1.9, label: "Read sign", prio: 0.2, act: () => {
         api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); if (st.notes.size >= NOTES.length) api.badge("notes"); }
         counts(api);
       } };
-      out.spots.push(spot); st.noteObjs.push({ n, spr });
+      out.spots.push(spot); st.noteObjs.push({ n, spr, y });
     }
+    signsSolid = true;
     counts(api);
   }
+  function signList() { const got = (A && A.state.notes) || new Set(); return NOTES.map((n) => ({ x: n.x, z: n.z, read: got.has(n.id), icon: n.icon })); }
   function counts(api) {
     const st = api.state;
     api.ui.pages.textContent = `${st.pages.length} / ${st.pageObjs.length}`;
@@ -586,7 +659,7 @@ const Nazareth = (() => {
         saveV("p", (v) => { v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
       }
     }
-    for (const o of st.noteObjs) { o.spr.material.opacity = st.notes.has(o.n.id) ? 0.18 : 0.55 + Math.sin(t * 3 + o.n.x) * 0.35; o.spr.scale.setScalar(0.8 + Math.sin(t * 2.2 + o.n.z) * 0.15); }
+    for (const o of st.noteObjs) { const read = st.notes.has(o.n.id); o.spr.visible = !read; if (!read) { o.spr.position.y = o.y + 3.0 + Math.sin(t * 2.6 + o.n.x) * 0.12; o.spr.material.opacity = 0.85 + Math.sin(t * 3 + o.n.z) * 0.15; } }
   }
   function pagesHtml(api, ch) {
     const got = new Set([...(loadV().pages[ch.id] || []), ...api.state.pages]);
@@ -749,7 +822,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
@@ -921,7 +994,7 @@ const Nazareth = (() => {
       ...sharedHooks,
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const s = A.state.stage; return { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
+      mapExtra() { const s = A.state.stage; return { signs: signList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { teardownExtras(A); },

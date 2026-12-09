@@ -672,6 +672,8 @@ const NazWorld = (() => {
     label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
     label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
     label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);
+    // signposts (Nazareth notes)
+    for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
     // task markers
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.strokeStyle = "#5a3a10"; g.lineWidth = 3; g.beginPath(); g.arc(mx, my - 18, 13, 0, 7); g.fill(); g.stroke(); g.font = "900 18px Nunito, sans-serif"; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("!", mx, my - 12); }
     // goal star
@@ -690,7 +692,8 @@ const NazWorld = (() => {
     g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, 110, 150, 300, 200, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
     g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText("CURRENT OBJECTIVE:", 130, 184);
     g.font = "700 23px Cinzel, serif"; g.fillStyle = "#fbf1dc"; wrap(g, (info.goal || "Explore the village").toUpperCase(), 130, 218, 262, 27, 4);
-    if (info.inside) { g.font = "italic 700 19px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, 130, 334); }
+    if (info.inside) { g.font = "italic 700 19px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, 130, 344); }
+    if (extra.signs) { const left = extra.signs.filter((x) => !x.read).length; signMark(g, 146, 324, 1.4, false); g.textAlign = "left"; g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#f0dcb0"; g.fillText(left ? `${left} sign${left > 1 ? "s" : ""} to read` : "All signs read", 170, 324); }
     compass(g, Wc - 210, 190, 70);
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
@@ -709,6 +712,7 @@ const NazWorld = (() => {
     g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
     const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
     g.drawImage(toyMapCanvas(), X(0), Y(0), W * ppu, D * ppu);
+    for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 0.62, sg.read);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }
     // the goal: a star, or an arrow on the rim pointing to it
@@ -732,6 +736,14 @@ const NazWorld = (() => {
     g.strokeStyle = "#c89a58"; g.lineWidth = 3; VG.roundRect(g, 1.5, 1.5, Wc - 3, Hc - 3, 13); g.stroke();
     g.font = "700 11px Cinzel, serif"; g.fillStyle = "#fff3d6"; g.textAlign = "center"; g.fillText("N", Wc / 2, 13);
     if (info.inside) { g.fillStyle = "rgba(20,14,10,.72)"; g.fillRect(0, Hc - 22, Wc, 22); g.font = "700 12px Nunito, sans-serif"; g.fillStyle = "#fff3d6"; g.fillText(info.inside, Wc / 2, Hc - 7); }
+  }
+  // a little signpost marker; unread ones get a gold badge
+  function signMark(g, x, y, sc, read) {
+    g.save(); g.translate(x, y); g.scale(sc, sc);
+    g.fillStyle = "#3a2412"; g.fillRect(-1.5, -4, 3, 12); VG.roundRect(g, -10, -14, 20, 11, 3); g.fill();
+    g.fillStyle = read ? "#b8946a" : "#d8a860"; VG.roundRect(g, -8.5, -12.5, 17, 8, 2); g.fill();
+    if (!read) { g.fillStyle = "#5a3a10"; g.beginPath(); g.arc(9, -16, 6.5, 0, 7); g.fill(); g.fillStyle = "#ffd65a"; g.beginPath(); g.arc(9, -16, 5, 0, 7); g.fill(); g.fillStyle = "#5a3a10"; g.fillRect(8, -19.5, 2, 4.5); g.fillRect(8, -13.8, 2, 2); }
+    g.restore();
   }
   function wrap(g, text, x, y, maxW, lh, maxLines = 2) {
     const words = text.split(" "); let line = "", n = 0;

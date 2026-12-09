@@ -15,3 +15,7 @@ released under CC0 (public domain). They were scaled down to 512 px and tinted t
 | ph/grass.jpg | Grass Ground (grain for grassy areas) |
 
 Thanks to the Poly Haven artists. No attribution is required, but it is given gladly.
+
+## Hand-painted textures (data/tex/toy)
+
+`toy/stone.jpg`, `toy/rock.jpg`, `toy/plaza.jpg`, `toy/grass.jpg` and `toy/ground.jpg` are original. They were painted by a script for this game (`tools/paint_textures.py`), with no outside assets. These are now used for all stone and the ground instead of the photo versions.

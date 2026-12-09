@@ -119,6 +119,8 @@ const VG = (() => {
   // Optional "detailed" look: CC0 photo textures from Poly Haven, tinted to the clay palette (data/tex/ph, credits in data/tex/CREDITS.md)
   const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  // Hand-painted, toy-like textures made for this game (data/tex/toy, painted by a script, no outside assets)
+  const TOY = { stone: true, rock: true, plaza: true, ground: true, grass: true };
   const PH_ALWAYS = { stone: true, rock: true };          // Bobby approved the clay-styled Stone Wall: used in both looks
   const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 } };   // Bobby approved the ground grain: on in both looks
   let PHT = null;
@@ -126,7 +128,7 @@ const VG = (() => {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
     for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground", "grass", "plaza"]) {
-      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" || n === "grass" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (n === "stone" || n === "rock") t.repeat.set(0.5, 0.5); PHT[n] = t;   // bigger stones: one photo tile spans 4 units
+      const toy = TOY[n], t = ld.load(`data/tex/${toy ? "toy" : "ph"}/${n}.jpg`); t.colorSpace = n === "ground" || n === "grass" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza;
     return PHT;

@@ -866,6 +866,20 @@ const Story = (() => {
       if (!recap) saveProgress();
       setTimeout(() => (canRead ? ui.readerRead : recap ? ui.readerClose : ui.readerNext).focus(), 50);
     }
+    // End of the level: Scripture was already narrated in play, so reading the chapter is offered, not forced
+    // (Bobby, 2026-12-09). Continue is the default button; the recap stays in the pause menu too.
+    let endAsking = false;
+    function endChoice() {
+      reading = true; saveProgress();
+      const missing = pages.length - gotPages.size, no = $("#st-confirm-no"), noLabel = no.textContent;
+      const restore = () => { endAsking = false; no.textContent = noLabel; };
+      endAsking = true;
+      ask(def.endTitle || "Chapter complete", `You found ${gotPages.size} of ${pages.length} pages of ${heroName()}'s account.` + (missing ? " The recap shows which are missing, and you can go back for them." : " Read the whole account now, or go on?"),
+        def.nextLabel || "Continue", () => { restore(); reading = false; stop("next"); });
+      no.textContent = "Recap the chapter";
+      no.onclick = () => { restore(); closeConfirm(true); reading = false; openReader(); };
+      setTimeout(() => $("#st-confirm-yes").focus(), 40);
+    }
     function closeRecap() {
       Narration.stop(); recapOpen = false; ui.reader.hidden = true;
       ui.pause.hidden = false; Sound.sfx("back"); $("#st-recap").focus();
@@ -922,7 +936,7 @@ const Story = (() => {
       if (!running) return;
       const dt = Math.min(0.033, (ts - (last || ts)) / 1000); last = ts;
       if (Input.pressed("pause")) {          // Esc, Start or B: close the top thing first
-        if (confirmOpen()) closeConfirm();
+        if (confirmOpen()) { if (endAsking) $("#st-confirm-yes").click(); else closeConfirm(); }
         else if (!$("#options-screen").hidden) { /* Options handles its own Back */ }
         else if (recapOpen) closeRecap();
         else if (!reading) togglePause();
@@ -955,7 +969,7 @@ const Story = (() => {
         if (!dlg && !mini && b && b.auto != null && !autoFired.has(beatI) && player.x >= b.auto) { autoFired.add(beatI); b.run(story); }
         if (!dlg && !ended && allBeatsDone() && player.x >= def.endX) {
           ended = true; ui.prompt.hidden = true;
-          say(def.outro, openReader);
+          say(def.outro, endChoice);
         }
         // pages
         for (const p of pages) {
@@ -1102,7 +1116,7 @@ const Story = (() => {
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner, $("#st-confirm"), $("#st-confirm-dim")].forEach((el) => (el.hidden = true));
       if (onExit) onExit(reason);
     }
-    return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs, solids, guide }) };
+    return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs, solids, guide, endChoice }) };
   }
   return { make, PPU };
 })();

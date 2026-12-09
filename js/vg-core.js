@@ -210,6 +210,9 @@ const VG = (() => {
 .vg-area.show{opacity:1}.vg-area small{display:block;font:700 13px Nunito,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f3dca8;margin-top:3px}
 .vg-goal{position:absolute;left:28px;bottom:20px;pointer-events:none;color:#fff3d6;font:700 15px Nunito,sans-serif;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6);max-width:480px}
 .vg-goal::before{content:"◆ ";color:#f0c75e}
+.vg-mini{position:absolute;right:20px;top:50px;width:200px;height:150px;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));transition:opacity .25s}
+.vg-mini[hidden]{display:none}
+#village-screen:has(.vg-narr:not([hidden])) .vg-mini,#village-screen:has(.vg-map:not([hidden])) .vg-mini,#village-screen:has(.vg-end:not([hidden])) .vg-mini{opacity:0}
 .vg-count{position:absolute;right:24px;top:20px;display:flex;gap:16px;pointer-events:none;font:700 17px Nunito,sans-serif;color:#fff3d6;text-shadow:0 1px 3px #000}
 .vg-count span{display:flex;align-items:center;gap:6px}.vg-count i{font-style:normal;color:#f0c75e;font-size:19px}
 .vg-prompt{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border-radius:16px;
@@ -235,7 +238,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   box-shadow:0 10px 40px rgba(0,0,0,.6);font:600 16px/1.5 Nunito,sans-serif;border:3px solid #8a6a3a}
 .vg-note h3{margin:0 0 8px;font:700 22px Cinzel,serif;color:#7a4a1a}.vg-note .k{font:800 12px Nunito,sans-serif;letter-spacing:2px;color:#a07a4a;text-transform:uppercase}
 .vg-note .tag{margin-top:10px;font-size:13px;color:#8a6a4a}.vg-note .cl{margin-top:12px;text-align:right;font:800 13px Nunito,sans-serif;color:#7a5a3a}
-.vg-flash{position:absolute;left:50%;top:84px;transform:translateX(-50%);padding:8px 18px;border-radius:20px;background:rgba(24,18,22,.86);color:#fff3d6;
+.vg-flash{position:absolute;left:50%;top:84px;max-width:430px;text-align:center;transform:translateX(-50%);padding:8px 18px;border-radius:20px;background:rgba(24,18,22,.86);color:#fff3d6;
   font:700 15px Nunito,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
 .vg-flash.on{opacity:1}
 .vg-jar{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
@@ -274,6 +277,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="vg-dream" id="vg-dream"></div>
 <div class="vg-area" id="vg-area"></div>
 <div class="vg-goal" id="vg-goal"></div>
+<canvas class="vg-mini" id="vg-mini" width="200" height="150"></canvas>
 <div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span></div>
 <div class="vg-help" id="vg-help"></div>
 <div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
@@ -296,7 +300,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     $("#stage").appendChild(s);
     const q = (id) => s.querySelector("#" + id);
     ui = {
-      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"),
+      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"),
       prompt: q("vg-prompt"), promptK: q("vg-prompt-k"), promptT: q("vg-prompt-t"),
       bubble: q("vg-bubble"), bName: q("vg-b-name"), bRef: q("vg-b-ref"), bText: q("vg-b-text"),
       jar: q("vg-jar"), flash: q("vg-flash"), narr: q("vg-narr"), nRef: q("vg-n-ref"), nWho: q("vg-n-who"), nText: q("vg-n-text"),
@@ -749,6 +753,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     for (const e of ents) if (e.map === cur.id) animateEnt(e, dt);
     if (chapter.update) chapter.update(dt, api);
     if (cur.update) cur.update(dt, api);
+    drawMiniMap(dt);
     // exits from rooms
     if (cur.exits && !lock) for (const ex of cur.exits) if (player.x > ex.x0 && player.x < ex.x1 && player.z > ex.z0 && player.z < ex.z1 && (!ex.when || ex.when())) { exitRoom(ex.to); break; }
     // areas
@@ -797,7 +802,14 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
     mapT = 0; drawMapNow();
   }
-  let mapT = 0;
+  let mapT = 0, miniT = 0;
+  // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
+  function drawMiniMap(dt) {
+    if (!chapter.drawMini) { ui.mini.hidden = true; return; }
+    ui.mini.hidden = false; miniT += dt; if (miniT < 0.08) return; miniT = 0;
+    const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
+    chapter.drawMini(ui.mini.getContext("2d"), ui.mini.width, ui.mini.height, { x: at.x, z: at.z, face: at.face, t, inside: cur.interior ? cur.title : null });
+  }
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };

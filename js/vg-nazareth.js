@@ -432,7 +432,9 @@ const Nazareth = (() => {
       },
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
-      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, { goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }); },
+      mapExtra() { return { goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
+      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
+      drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; },
     };
     function makeDrops(api) {
@@ -596,7 +598,9 @@ const Nazareth = (() => {
         updateFinds(dt, api, ch);
         if (angel && angel.mesh.visible) angel.y = angel.hy + Math.sin(api.t * 1.6) * 0.06;
       },
-      drawMap(g, W, H, info) { const s = A.state.stage; NazWorld.drawMap(g, W, H, info, { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }); },
+      mapExtra() { const s = A.state.stage; return { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
+      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
+      drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { },
     };
     function duskFolk(api) {

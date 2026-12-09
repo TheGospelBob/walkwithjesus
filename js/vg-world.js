@@ -618,6 +618,53 @@ const NazWorld = (() => {
     void bar;
     if (extra.footnote) { g.font = "italic 600 18px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; g.fillText(extra.footnote, Wc / 2, Hc - 118); }
   }
+  // ------------------------------------------------------------ the corner minimap: a close view around the player, north up
+  let miniBase = null; const MPX = 5;
+  function miniBaseCanvas() {
+    if (miniBase) return miniBase;
+    const cv = document.createElement("canvas"); cv.width = W * MPX; cv.height = D * MPX; const g = cv.getContext("2d");
+    g.drawImage(paintGround(), 0, 0, cv.width, cv.height);
+    const P = (v) => v * MPX;
+    for (const t of L.trees) { g.fillStyle = t.k === "fig" ? "#5f8a3e" : "#7d9a58"; g.beginPath(); g.arc(P(t.x), P(t.z), 0.9 * MPX * t.s, 0, 7); g.fill(); }
+    const box = (x0, z0, x1, z1, col) => { g.fillStyle = "rgba(50,30,15,.35)"; g.fillRect(P(x0) + 2, P(z0) + 2, P(x1 - x0), P(z1 - z0)); g.fillStyle = col; g.fillRect(P(x0), P(z0), P(x1 - x0), P(z1 - z0)); g.strokeStyle = "#7a5a3a"; g.lineWidth = 1.5; g.strokeRect(P(x0), P(z0), P(x1 - x0), P(z1 - z0)); };
+    for (const h of L.houses) { box(h.x0, h.z0, h.x1, h.z1, h.color === "plasterR" ? "#e8c0a0" : "#f0e2c2"); g.fillStyle = "#6a4428"; g.fillRect(P(h.door) - 3, P(h.z1) - 3, 6, 4); }
+    const sh = L.shop; box(sh.x0, sh.z0, sh.x1, sh.z1, "#c8a060");
+    for (const st of L.stalls) box(st.x - 1.4, st.z - 0.8, st.x + 1.4, st.z + 1.2, "#f2ecdc");
+    const wl = L.well; g.fillStyle = "#a8987a"; g.beginPath(); g.arc(P(wl.x), P(wl.z), 1.3 * MPX, 0, 7); g.fill(); g.fillStyle = "#3a7ab0"; g.beginPath(); g.arc(P(wl.x), P(wl.z), 0.75 * MPX, 0, 7); g.fill();
+    const pa = L.pasture; g.strokeStyle = "#7a5a3a"; g.lineWidth = 2; g.setLineDash([5, 3]); g.strokeRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0)); g.setLineDash([]);
+    return (miniBase = cv);
+  }
+  function drawMini(g, Wc, Hc, info, extra = {}) {
+    const ppu = 4.8;                             // px per world unit: about 40 x 30 units in view
+    g.clearRect(0, 0, Wc, Hc);
+    g.save(); VG.roundRect(g, 0, 0, Wc, Hc, 14); g.clip();
+    g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
+    const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
+    g.drawImage(miniBaseCanvas(), X(0), Y(0), W * ppu, D * ppu);
+    // quest givers and other marks
+    for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }
+    // the goal: a star, or an arrow on the rim pointing to it
+    if (extra.goalAt) {
+      let gx = X(extra.goalAt.x), gy = Y(extra.goalAt.z); const pad = 12;
+      const inside = gx > pad && gx < Wc - pad && gy > pad && gy < Hc - pad;
+      if (inside) star(g, gx, gy, 8 + Math.sin(info.t * 5), "#3ac060", "#1a6a30");
+      else {
+        const a = Math.atan2(gy - cy, gx - cx), s = Math.min((Wc / 2 - pad) / Math.abs(Math.cos(a) || 1e-6), (Hc / 2 - pad) / Math.abs(Math.sin(a) || 1e-6));
+        gx = cx + Math.cos(a) * s; gy = cy + Math.sin(a) * s;
+        g.save(); g.translate(gx, gy); g.rotate(a); g.fillStyle = "#3ac060"; g.strokeStyle = "#1a6a30"; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-3, 0); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke(); g.restore();
+      }
+    }
+    // the player: a dot with a facing wedge (face 0 = +z = down on the map)
+    g.save(); g.translate(cx, cy); g.rotate(-(info.face || 0));
+    g.fillStyle = "rgba(255,240,180,.45)"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 18, Math.PI / 2 - 0.5, Math.PI / 2 + 0.5); g.closePath(); g.fill();
+    g.restore();
+    g.fillStyle = extra.heroColor || "#3f6fae"; g.strokeStyle = "#fff8e0"; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, 5.5, 0, 7); g.fill(); g.stroke();
+    g.restore();
+    g.strokeStyle = "#c89a58"; g.lineWidth = 3; VG.roundRect(g, 1.5, 1.5, Wc - 3, Hc - 3, 13); g.stroke();
+    g.font = "700 11px Cinzel, serif"; g.fillStyle = "#fff3d6"; g.textAlign = "center"; g.fillText("N", Wc / 2, 13);
+    if (info.inside) { g.fillStyle = "rgba(20,14,10,.72)"; g.fillRect(0, Hc - 22, Wc, 22); g.font = "700 12px Nunito, sans-serif"; g.fillStyle = "#fff3d6"; g.fillText(info.inside, Wc / 2, Hc - 7); }
+  }
   function wrap(g, text, x, y, maxW, lh, maxLines = 2) {
     const words = text.split(" "); let line = "", n = 0;
     for (const w of words) { const t = line ? line + " " + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines) return; } else line = t; }
@@ -634,5 +681,5 @@ const NazWorld = (() => {
     g.fillText("N", x, y - r - 16); g.fillText("S", x, y + r + 30); g.fillText("E", x + r + 26, y + 8); g.fillText("W", x - r - 26, y + 8);
   }
 
-  return { build, L, drawMap, F, jar, paintGround };
+  return { build, L, drawMap, drawMini, F, jar, paintGround };
 })();

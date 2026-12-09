@@ -157,6 +157,14 @@ const VG = (() => {
     m.needsUpdate = true;
   }
   function applyLook() { for (const k in MATS) paintMat(MATS[k]); TOYU.uToy.value = LOOKS.classic ? 0 : 1; if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic); if (ui && ui.gl) ui.gl.classList.toggle("painted", !LOOKS.classic); }
+  // camera angle: high (steep, see the most ground), medium (classic three-quarter) or low (close, see faces)
+  const VIEWS = {
+    high: { label: "High", out: { y: 21, z: 15.5 }, in: { y: 13.5, z: 9.8 } },
+    medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
+    low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
+  };
+  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view") || "medium"; } catch (e) { return "high"; } })() };
+  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view", k); } catch (e) {} }
   function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
   // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
@@ -426,6 +434,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="menu-item" id="vg-p-items">Items</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
   <button type="button" class="menu-item" id="vg-p-look">Look: Painted</button>
+  <button type="button" class="menu-item" id="vg-p-view">Camera: High</button>
   <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
@@ -913,13 +922,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // ---------------------------------------------------------------- camera
   function camGoal() {
     const c = cur.cam || {};
-    const off = cur.interior ? { y: 13.5, z: 9.8 } : { y: 21, z: 15.5 };
+    const V = VIEWS[VIEW.k] || VIEWS.high, off = cur.interior ? V.in : V.out;
     let tx = player.x, tz = player.z;
     if (!cur.interior) { tx += Math.sin(player.face) * Math.min(1, player.speed / 4) * 1.4; tz += Math.cos(player.face) * Math.min(1, player.speed / 4) * 1.0; }
     const b = cur.camBounds || cur.bounds;
     if (b) { tx = clamp(tx, b.x0, b.x1); tz = clamp(tz, b.z0, b.z1); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
-    return { tx, ty: cur.interior ? 0.4 : player.y * 0.6, tz, oy: off.y * camZoom, oz: off.z * camZoom };
+    return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   function snapCam() { const g = camGoal(); camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
@@ -1368,6 +1377,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
     const lookLbl = () => ($("#vg-p-look").textContent = "Look: " + (LOOKS.classic ? "Classic" : "Painted"));
     lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(LOOKS.classic); lookLbl(); };
+    const viewLbl = () => ($("#vg-p-view").textContent = "Camera: " + VIEWS[VIEW.k].label);
+    viewLbl(); $("#vg-p-view").onclick = () => { const ks = Object.keys(VIEWS); setView(ks[(ks.indexOf(VIEW.k) + 1) % ks.length]); viewLbl(); };
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
@@ -1425,7 +1436,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
   };
 })();

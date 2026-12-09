@@ -92,6 +92,7 @@ const Blocky = (() => {
     eyeGap: 1.1, eyeW: 1.2, eyeH: 1.2, eyeLift: 0.6, backDrop: 3.5,
   };
   const HIP = 1.5, TOP = HIP + S.bodyH;
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return "#" + ((c(n >> 16) << 16) | (c((n >> 8) & 255) << 8) | c(n & 255)).toString(16).padStart(6, "0"); };
   const side = (s, a, b) => (s > 0 ? [a, b] : [-b, -a]);
 
   function character(o) {
@@ -150,7 +151,23 @@ const Blocky = (() => {
     const head = new THREE.Group(); head.position.set(0, TOP * V, 0); rig.add(head);
     const fy = 0.6, top = fy + S.faceH + S.foreH;
     box(head, -W + 1, fy, -HD + 1, W - 1, top, HD, o.skin);
-    if (o.headcloth) {
+    const veil = o.headcloth && !o.beard && !o.band ? (typeof o.veil === "string" ? o.veil : o.headcloth) : null;
+    if (veil) {
+      // a woman's veil: draped over the crown, framing the face, hanging past the chin and down the back,
+      // with a little hair showing at the forehead so it reads as cloth over hair, not a bare head
+      const hem = shade(veil, 0.8), hair = o.hair || "#3a2618";
+      box(head, -W - 0.2, top - 0.3, -HD - 0.3, W + 0.2, top + 1.7, HD + 0.4, veil, true, true);            // crown
+      box(head, -W + 0.1, top - 0.7, HD + 0.1, W - 0.1, top + 0.1, HD + 0.6, hem, false, true);              // folded front edge
+      box(head, -W + 1.3, top - 1.5, HD - 0.2, W - 1.3, top - 0.6, HD + 0.15, hair, false);                // hair at the forehead
+      mirror((s) => {
+        const [a, b] = side(s, W - 1.1, W + 0.3); box(head, a, fy - 2.2, -HD - 0.3, b, top, HD + 0.2, veil, true, true);   // sides past the chin
+        const [c, d] = side(s, W - 1.6, W - 1.0); box(head, c, top - 3.2, HD - 0.4, d, top - 0.6, HD + 0.1, hair, false);  // locks by the cheeks
+        const [g0, g1] = side(s, W - 1.4, W + 1.1); box(head, g0, fy - 3.4, -HD - 0.2, g1, fy - 1.4, HD - 1.2, veil, true, true);   // falls over the shoulder
+        const [e, f] = side(s, W - 0.9, W + 0.35); box(head, e, fy - 2.4, HD - 0.3, f, fy - 1.6, HD + 0.25, hem, false, true); // hem at the front
+      });
+      box(head, -W - 0.1, fy - 5.0, -HD - 0.5, W + 0.1, top + 1.2, -HD + 1.5, veil, true, true);            // drape down the back
+      box(head, -W, fy - 5.6, -HD - 0.45, W, fy - 4.8, -HD + 1.4, hem, false, true);                         // its hem
+    } else if (o.headcloth) {
       box(head, -W, fy + 1.5, -HD, W, top + 1.6, HD - 2.2, o.headcloth, true, true);
       box(head, -W + 0.4, top - 0.4, -HD, W - 0.4, top + 1.6, HD + 0.2, o.headcloth, true, true);
       mirror((s) => { const [a, b] = side(s, W - 1.2, W); box(head, a, -1, -HD, b, top, HD - 0.6, o.headcloth, true, true); });

@@ -206,7 +206,7 @@ const Story = (() => {
         for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
         c.group.position.set(x, y, o.z ?? -0.6); scene.add(c.group);
         const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, seeker: !!o.seeker, errand: !!o.errand, home: x };
-        n.pose = { lean: n.sick ? 0.32 : 0, lie: o.lying ? 1 : 0, kneel: o.sitting ? 1 : 0, reach: 0, joy: 0, shake: 0 };
+        n.pose = { lean: n.sick ? 0.32 : 0, lie: o.lying ? 1 : 0, kneel: o.sitting ? 1 : 0, reach: 0, joy: 0, shake: 0, cradle: 0 };
         if (o.lying) block(x - 1.4, y, (o.z ?? -0.6) - 0.5, x + 0.4, y + 0.08, (o.z ?? -0.6) + 0.5, "", { color: "#c8a878", cast: false });
         npcs.push(n); return n;
       },
@@ -406,13 +406,15 @@ const Story = (() => {
       if (P.lie) r.position.y += 0.42 * P.lie;
       if (P.kneel) { r.position.y -= 0.42 * P.kneel; n.c.legs.forEach((l) => (l.rotation.x = -1.45 * P.kneel)); }
       if (P.reach) { n.c.arms[1].rotation.x = -1.5 * P.reach; n.c.arms[0].rotation.x = -0.4 * P.reach; }
+      if (P.cradle) n.c.arms.forEach((a, i) => { a.rotation.x = -1.15 * P.cradle; a.rotation.z = (i ? 0.35 : -0.35) * P.cradle; });   // holding a child
       if (P.joy) {
         n.c.arms.forEach((a, i) => { a.rotation.x = -2.9 * P.joy; a.rotation.z = (i ? -0.5 : 0.5) * P.joy; });
         r.position.y += Math.abs(Math.sin(t * 9 + (n.x || 0))) * 0.55 * P.joy;
       }
     }
     function tween(n, key, to, dur, done) {
-      if (!n.pose) n.pose = { lean: 0, lie: 0, kneel: 0, reach: 0, joy: 0, shake: 0 };
+      if (!n.pose) n.pose = { lean: 0, lie: 0, kneel: 0, reach: 0, joy: 0, shake: 0, cradle: 0 };
+      if (n.pose[key] === undefined) n.pose[key] = 0;
       const from = n.pose[key];
       acts.push({ t: 0, dur, fn: (k) => (n.pose[key] = from + (to - from) * (k * k * (3 - 2 * k))), done });
     }

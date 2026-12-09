@@ -882,40 +882,120 @@ const Prologue = (() => {
   // away from roadside thistles, and press on through a rain shower. Night falls at
   // Bethlehem: knock on doors until someone points to the stable, then make it ready.
   // =====================================================================
-  // A limestone cave stable with a timber lean-to, a manger, the child, an ox and a clay lamp.
-  function buildStable(a, scene, STABLE) {
-    let manger, baby, babyGlow, lamp;
-    // a limestone cave with a timber lean-to, a manger and an ox
-    a.block(STABLE - 7, 0, -4.6, STABLE + 6, 5.6, -3.2, "rock");
-    a.block(STABLE - 7, 3.4, -3.4, STABLE - 4.2, 5.6, 0.6, "rock"); a.solid(STABLE - 7, STABLE - 4.2, 3.4);
-    a.block(STABLE + 3.4, 2.4, -3.4, STABLE + 6, 5.6, 0.6, "rock"); a.solid(STABLE + 3.4, STABLE + 6, 2.4);
-    a.block(STABLE - 4.2, 4.4, -3.4, STABLE + 3.4, 5.6, -1.2, "rock");
-    a.block(STABLE - 5.6, 5.6, -4.4, STABLE + 4.8, 6.3, -1.8, "rock"); a.block(STABLE - 3.4, 6.3, -4.2, STABLE + 2.6, 6.8, -2.4, "rock");   // the hill rounds over the cave
-    a.block(STABLE - 2.2, 6.8, -4, STABLE + 0.6, 7.1, -2.8, "", { color: "#5a6a3a" });
-    a.block(STABLE - 4.4, 3.0, -1.2, STABLE + 3.6, 3.2, -0.9, "", { color: "#3a2a1e" });
-    for (const x of [STABLE - 4.2, STABLE + 3.2]) a.block(x, 0, -1.1, x + 0.22, 3.0, -0.9, "", { color: "#3a2a1e" });
-    a.block(STABLE - 4.2, 0.02, -3.2, STABLE + 3.4, 0.08, -0.4, "", { color: "#8a7040", cast: false });
-    a.rock(STABLE - 9.5, STABLE - 8, 1.6); a.rock(STABLE - 8, STABLE - 7, 2.5);
-    manger = new THREE.Group(); const mb = (...q) => B.box(manger, ...q);
+  // ---------- pixel textures (same approach as the Capernaum look test): tiny canvases, nearest filtering,
+  // UVs in world units so every surface shows pixels of the same size
+  const PIX = (() => {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), rgb = (c) => `rgb(${c.map((v) => Math.max(0, Math.min(255, v | 0))).join(",")})`;
+    const shade = (c, k) => c.map((v) => v * k);
+    const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    function tex(size, paint, world) {
+      const cv = document.createElement("canvas"); cv.width = cv.height = size; paint(cv.getContext("2d"), size);
+      const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.userData.world = world; return t;
+    }
+    const bricks = (base, o = {}) => { const r = rnd(o.seed || 7), C = hex(base), bw = o.bw || 8, bh = o.bh || 4; return tex(32, (g, n) => {
+      g.fillStyle = rgb(shade(C, 0.45)); g.fillRect(0, 0, n, n);
+      for (let y = 0; y < n; y += bh) { const off = (y / bh) % 2 ? bw / 2 : 0;
+        for (let x = -off; x < n; x += bw) { const w = bw - 1 - (r() < 0.2 ? 2 : 0), c = shade(C, 0.82 + r() * 0.3);
+          g.fillStyle = rgb(c); g.fillRect(x, y, w, bh - 1); g.fillStyle = rgb(shade(c, 1.18)); g.fillRect(x, y, w, 1); g.fillStyle = rgb(shade(c, 0.78)); g.fillRect(x, y + bh - 2, w, 1);
+          if (o.moss && r() < 0.08) { g.fillStyle = "rgba(90,110,50,.55)"; g.fillRect(x, y + bh - 2, w * 0.6, 1); } } } }, o.world || 2); };
+    const planks = (base, o = {}) => { const r = rnd(o.seed || 3), C = hex(base); return tex(32, (g, n) => {
+      for (let y = 0; y < n; y += 4) { const c = shade(C, 0.8 + r() * 0.35); g.fillStyle = rgb(c); g.fillRect(0, y, n, 4); g.fillStyle = rgb(shade(c, 0.6)); g.fillRect(0, y + 3, n, 1);
+        g.fillStyle = rgb(shade(c, 1.15)); g.fillRect(0, y, n, 1); for (let k = 0; k < 2; k++) { g.fillStyle = rgb(shade(c, 0.7)); g.fillRect((r() * n) | 0, y + 1, 1, 2); } } }, o.world || 2); };
+    const noise = (base, amt, world = 2, seed = 5) => { const r = rnd(seed), C = hex(base); return tex(32, (g, n) => {
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = rgb(shade(C, 1 - amt / 2 + r() * amt)); g.fillRect(x, y, 1, 1); } }, world); };
+    const straw = (base, world = 1.4, seed = 9) => { const r = rnd(seed), C = hex(base); return tex(32, (g, n) => {
+      g.fillStyle = rgb(shade(C, 0.7)); g.fillRect(0, 0, n, n);
+      for (let k = 0; k < 140; k++) { const x = (r() * n) | 0, y = (r() * n) | 0, c = shade(C, 0.75 + r() * 0.5); g.fillStyle = rgb(c); g.fillRect(x, y, 1, 2 + ((r() * 4) | 0)); } }, world); };
+    let M = null;
+    function mats() {
+      if (M) return M;
+      const T = {
+        wall: bricks("#a8845a", { seed: 4, bw: 8, bh: 4 }), stone: bricks("#7c7084", { seed: 1, moss: true, world: 2.4 }), stoneDk: bricks("#5e5468", { seed: 2, moss: true, world: 2.4 }),
+        wood: planks("#6e4a2c"), woodLt: planks("#8e6640", { seed: 6 }), thatch: straw("#c8a050"), floor: straw("#a88a48", 1.2, 4), hay: straw("#dcb860", 1, 12),
+        clay: noise("#b0683a", 0.25), crate: planks("#8a6238", { seed: 8, world: 1 }), lime: bricks("#e0cfa8", { seed: 5, bw: 10, bh: 5 }),
+      };
+      M = {}; for (const k in T) M[k] = new THREE.MeshLambertMaterial({ map: T[k] });
+      return M;
+    }
+    function box(parent, x0, y0, z0, x1, y1, z1, mat, o = {}) {
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, w = (mat.map && mat.map.userData.world) || 2;
+      for (let i = 0; i < P.count; i++) { const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+        if (ny > 0.5) U.setXY(i, x / w, z / w); else if (nx > 0.5) U.setXY(i, z / w, y / w); else U.setXY(i, x / w, y / w); }
+      const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = true; parent.add(m); return m;
+    }
+    return { mats, box };
+  })();
+
+  // The stable at Bethlehem (Bobby's concept): a timber shelter with a straw roof against a brick wall,
+  // built into a terraced hillside, with a hanging lantern, a manger, the ox, sheep, hay and jars.
+  // No star (Luke has none at the birth; the star belongs to the wise men, Matthew 2).
+  // A blocky date palm: a leaning, ringed trunk and drooping fronds.
+  function palm(x, y, z, k = 1) {
+    const g = new THREE.Group(), M = PIX.mats();
+    let px = 0;
+    for (let i = 0; i < 9; i++) { const nx = px + 0.05 * i * 0.3; PIX.box(g, nx - 0.14, i * 0.42, -0.14, nx + 0.14, i * 0.42 + 0.4, 0.14, i % 2 ? M.wood : M.woodLt); px = nx; }
+    const top = new THREE.Group(); top.position.set(px, 3.8, 0); g.add(top);
+    for (let f = 0; f < 7; f++) {
+      const fr = new THREE.Group(); fr.rotation.y = (f / 7) * Math.PI * 2; top.add(fr);
+      for (let j = 0; j < 5; j++) B.box(fr, j * 4, -j * j * 0.9, -1.4 + j * 0.15, j * 4 + 4.4, -j * j * 0.9 + 1.2, 1.4 - j * 0.15, j % 2 ? "#4f6a30" : "#5f7c38");
+    }
+    B.box(top, -1.4, -1.6, -1.4, 1.4, 0.2, 1.4, "#8a5a2a");
+    g.position.set(x, y, z); g.scale.setScalar(k); return g;
+  }
+  function buildStable(a, scene, S) {
+    const M = PIX.mats(), bx = (...q) => PIX.box(scene, ...q);
+    // the hillside behind: two stone terraces with a path and a few shrubs
+    bx(S - 9, 0, -7.2, S + 8, 2.3, -4.2, M.stone); bx(S - 9.1, 2.3, -7.3, S + 8.1, 2.5, -4.1, M.stoneDk);
+    bx(S - 6.5, 0, -10.5, S + 5.5, 3.7, -7.2, M.stoneDk); bx(S - 6.6, 3.7, -10.6, S + 5.6, 3.9, -7.1, M.stone);
+    for (const [x, y, z, k] of [[S - 7.6, 2.5, -5.6, 1.0], [S + 6.6, 2.5, -5.8, 0.85], [S - 4.2, 3.9, -8.8, 1.15], [S + 3.4, 3.9, -8.6, 0.9]]) scene.add(palm(x, y, z, k));
+    // floor of trodden straw, the brick back wall and low side walls
+    bx(S - 5.2, 0.01, -3.7, S + 4.4, 0.07, -0.3, M.floor, { cast: false });
+    bx(S - 5.4, 0, -4.1, S + 4.6, 3.9, -3.7, M.wall);
+    bx(S - 5.4, 0, -3.7, S - 5.0, 2.2, -1.6, M.wall); bx(S + 4.2, 0, -3.7, S + 4.6, 2.2, -1.6, M.wall);
+    // timber posts, beams and the sloping straw roof with a ragged fringe
+    for (const x of [S - 5.3, S - 0.6, S + 4.3]) { bx(x - 0.13, 0, -0.62, x + 0.13, 3.55, -0.36, M.wood); bx(x - 0.13, 0, -3.66, x + 0.13, 3.9, -3.4, M.wood); }
+    bx(S - 5.9, 3.45, -0.7, S + 4.9, 3.75, -0.3, M.wood); bx(S - 5.9, 3.85, -3.9, S + 4.9, 4.1, -3.5, M.wood);
+    for (let x = S - 5; x <= S + 4.2; x += 1.55) { const r = bx(x - 0.09, 3.6, -3.7, x + 0.09, 3.78, -0.3, M.woodLt); r.rotation.x = 0; }
+    const roof = new THREE.Group(); roof.position.set(0, 3.75, -0.1); roof.rotation.x = 0.22; scene.add(roof);
+    PIX.box(roof, S - 6.2, 0, -4.4, S + 5.2, 0.42, 0.55, M.thatch);
+    PIX.box(roof, S - 6.4, 0.32, -4.3, S + 5.4, 0.55, 0.45, M.thatch);
+    for (let x = S - 6.1; x < S + 5.1; x += 0.32) { const h = 0.18 + ((x * 7.3) % 1) * 0.32; PIX.box(roof, x, -h, 0.38, x + 0.22, 0.05, 0.55, M.thatch, { cast: false }); }
+    // hay stacked against the back wall, a hay loft on the left (one-way, for gathering straw), jars and crates
+    bx(S - 4.9, 0, -3.6, S - 3.3, 1.0, -2.6, M.hay); bx(S - 4.6, 1.0, -3.6, S - 3.6, 1.6, -2.8, M.hay);
+    bx(S - 4.95, 2.05, -3.65, S - 2.9, 2.25, -1.8, M.woodLt); a.solid(S - 4.95, S - 2.9, 2.25, "oneway");
+    for (const x of [S - 4.8, S - 3.05]) bx(x - 0.08, 0, -1.95, x + 0.08, 2.05, -1.8, M.wood);
+    for (const [x, z, h] of [[S + 3.4, -3.2, 0.8], [S + 3.9, -2.8, 0.6], [S - 6.3, 0.4, 0.75]]) { bx(x - 0.25, 0, z - 0.25, x + 0.25, h, z + 0.25, M.clay); bx(x - 0.16, h, z - 0.16, x + 0.16, h + 0.12, z + 0.16, M.clay); }
+    // outside on the left: a boulder and a stack of crates to climb (straw is kept up there)
+    a.rock(S - 9.5, S - 8, 1.6);
+    bx(S - 8, 0, -0.7, S - 6.9, 1.25, 0.7, M.crate); bx(S - 8, 1.25, -0.6, S - 6.9, 2.5, 0.6, M.crate); a.solid(S - 8, S - 6.9, 2.5);
+    // the manger with its hay, and the child
+    const manger = new THREE.Group(); const mb = (...q) => B.box(manger, ...q);
     mb(-6, 0, -3, -5, 4, 3, "#6a4a30"); mb(5, 0, -3, 6, 4, 3, "#6a4a30"); mb(-6.5, 3, -3.4, 6.5, 6, 3.4, "#7a5636");
     manger.hay = new THREE.Group(); manger.add(manger.hay);
     B.box(manger.hay, -6, 5.6, -2.8, 6, 6.6, 2.8, "#d8b860"); for (let i = -5; i < 6; i += 2) B.box(manger.hay, i, 6.4, -2.6, i + 1.6, 7.2, 2.6, "#e8c870");
-    manger.position.set(STABLE - 0.4, 0, -1.9); scene.add(manger);
-    baby = new THREE.Group(); const bb = (...q) => B.box(baby, ...q);
+    manger.position.set(S - 0.4, 0, -1.9); scene.add(manger);
+    const baby = new THREE.Group(); const bb = (...q) => B.box(baby, ...q);
     bb(-3.2, 0, -1.6, 2.4, 2.6, 1.6, "#f6efe0"); bb(-3.0, 0.6, -1.7, 2.2, 1.2, 1.7, "#e6dcc6");
     bb(2.2, 0.1, -1.7, 5.4, 3.2, 1.7, "#f4d4b2"); bb(2.4, 2.4, -1.8, 5.5, 3.4, 1.8, "#6e4a34"); bb(4.0, 1.6, 1.7, 4.6, 2.1, 1.8, "#141414");
-    baby.position.set(STABLE - 0.6, 0.74, -1.9); baby.rotation.y = 0.25; scene.add(baby);
-    babyGlow = glowSprite(4, "255,220,150"); babyGlow.position.set(STABLE - 0.4, 1.0, -1.5); scene.add(babyGlow);
+    baby.position.set(S - 0.6, 0.74, -1.9); baby.rotation.y = 0.25; scene.add(baby);
+    const babyGlow = glowSprite(4, "255,220,150"); babyGlow.position.set(S - 0.4, 1.0, -1.5); scene.add(babyGlow);
+    // the ox, and two sheep lying in the straw
     const ox = new THREE.Group(); const ob = (...q) => B.box(ox, ...q);
     ob(-6, 6, -3, 6, 13, 3, "#6a4a3a"); for (const [x, z] of [[-4.5, -2], [4, -2], [-4.5, 2], [4, 2]]) ob(x - 1, 0, z - 1, x + 1, 6.4, z + 1, "#4a3428");
     ob(5.5, 8, -2.4, 10, 13, 2.4, "#6a4a3a"); ob(9, 8.4, -2, 11, 11, 2, "#c8b0a0"); ob(6, 13, -3.6, 7, 14, -2.2, "#e8e0c8"); ob(6, 13, 2.2, 7, 14, 3.6, "#e8e0c8");
-    ox.position.set(STABLE + 2.4, 0, -2.6); ox.rotation.y = Math.PI - 0.5; ox.scale.setScalar(0.95); scene.add(ox);
-    lamp = new THREE.Group(); B.box(lamp, -1.4, 0, -0.9, 1.4, 1, 0.9, "#a8603a"); B.box(lamp, 1, 0.6, -0.4, 2, 1.2, 0.4, "#a8603a");
-    lamp.flame = B.box(lamp, 1.6, 1.2, -0.2, 2, 2.2, 0.2, "#ffd27a", false);
-    lamp.glow = glowSprite(5, "255,180,90"); lamp.glow.position.set(0.18, 0.3, 0.1); lamp.add(lamp.glow);
-    lamp.position.set(STABLE + 1.2, 1.0, -2.1); scene.add(lamp);
-    a.block(STABLE + 0.9, 0, -2.4, STABLE + 1.6, 1.0, -1.8, "rock");
-    return { manger, baby, babyGlow, lamp };
+    ox.position.set(S + 2.5, 0, -2.7); ox.rotation.y = Math.PI - 0.5; ox.scale.setScalar(0.95); scene.add(ox);
+    for (const [x, z, r] of [[S - 2.4, -3.0, 0.4], [S + 1.2, -3.2, -2.6]]) { const sh = lambMesh(true); sh.position.set(x, -0.12, z); sh.rotation.y = r; sh.legs.forEach((l) => (l.visible = false)); scene.add(sh); }
+    // the lantern hangs from the front beam; it warms the whole stable once lit
+    const lamp = new THREE.Group(); const lb = (...q) => B.box(lamp, ...q);
+    lb(-1.6, 0, -1.6, 1.6, 0.6, 1.6, "#3a2a1e"); lb(-1.6, 3.4, -1.6, 1.6, 4, 1.6, "#3a2a1e"); lb(-0.4, 4, -0.4, 0.4, 7.4, 0.4, "#2a1e16");
+    for (const [x, z] of [[-1.5, -1.5], [1.2, -1.5], [-1.5, 1.2], [1.2, 1.2]]) lb(x, 0.6, z, x + 0.3, 3.4, z + 0.3, "#3a2a1e");
+    lamp.flame = B.box(lamp, -1.1, 0.6, -1.1, 1.1, 3.3, 1.1, "#ffd27a", false);
+    lamp.glow = glowSprite(4.5, "255,180,90"); lamp.glow.position.set(0, 0.2, 0.1); lamp.add(lamp.glow);
+    lamp.light = new THREE.PointLight("#ffb060", 0, 9, 1.6); lamp.light.position.set(0, 0.1, 0.3); lamp.add(lamp.light);
+    lamp.position.set(S + 1.4, 2.72, -0.5); scene.add(lamp);
+    return { manger, baby, babyGlow, lamp, lampX: S + 1.4, straw: [[S - 8.75, 1.6], [S - 7.45, 2.5], [S - 3.9, 2.25]] };
   }
 
   function chapter4() {
@@ -925,7 +1005,7 @@ const Prologue = (() => {
     const DUSK = { sky: "#ffe0c8", ground: "#5a4a50", hemi: 1.15, fill: "#ffd8c0", sun: "#ffb070", sunI: 1.5, dir: [-9, 10, 8] };
     const stones = [], thistles = [], doors = [], straws = [];
     let scene = null, donkey = null, rope = null, maryN = null, dk = null, rain = null, rainOn = 0, raining = false, night = false, knocks = 0;
-    let stepTo = null, lamp = null, lampLit = false, manger = null, baby = null, babyGlow = null, ask = prompter(), ready = false, born = false;
+    let stepTo = null, stb = null, lamp = null, lampLit = false, manger = null, baby = null, babyGlow = null, ask = prompter(), ready = false, born = false;
     const LOOK4 = {
       inn: { ...B.CAST.villager3, robe: "#7a5a3a", headcloth: "#d8c8a8", band: "#5a3a22" },
       house1: { ...B.CAST.villager1 }, house2: { ...B.CAST.villager2 }, house3: { ...B.CAST.villager4, beard: "#2a2018" },
@@ -969,7 +1049,7 @@ const Prologue = (() => {
     const def = {
       n: "p4", label: "Prologue", title: "No Room", place: "THE ROAD SOUTH", sub: "From Galilee into Judaea", scene: "road",
       light: DUSK,
-      length: 150, endX: STABLE + 1.9, startX: 4, guide: false,
+      length: 150, endX: STABLE + 2.7, startX: 4, guide: false,
       hero: { name: "Joseph", look: LOOK.joseph },
       chapter: { book: "Luke", ch: 2, pages: [[1, 3], [4, 5], [6, 7]] },
       pagesHint: "Find the 3 pages of Luke 2 on the way to Bethlehem.",
@@ -987,7 +1067,7 @@ const Prologue = (() => {
         const v = village(a);
         doorAt(a, TOWN + 6, 0); doorAt(a, TOWN + 13, 1); doorAt(a, TOWN + 20, 2); doorAt(a, TOWN + 27, 3);
         v.olive(TOWN + 31, -2.4, 1.1); v.house(TOWN + 34, TOWN + 38, 2.0);
-        ({ manger, baby, babyGlow, lamp } = buildStable(a, scene, STABLE));
+        stb = buildStable(a, scene, STABLE); ({ manger, baby, babyGlow, lamp } = stb);
       },
       people(a) {
         a.npc("villager4", 36.5, "Traveller", ["Going to Bethlehem too? Half of Galilee is on this road for the taxing.", "Clouds over the hills. We'll be wet before evening."], { look: LOOK4.traveller });
@@ -998,13 +1078,13 @@ const Prologue = (() => {
       beats: [
         { auto: TOWN - 6, gate: TOWN - 5.5, goal: "Lead the donkey to Bethlehem", blocked: "Bethlehem is just ahead.", run: (s) => nightfall(s) },
         { gate: STABLE - 5.5, goal: "Find somewhere to stay (knock on the doors)", blocked: "Someone may still have room. Knock on the doors.", run: () => {} },
-        { auto: STABLE + 9, gate: STABLE + 2.0, goal: "Make the stable ready: clean straw (0 of 3) and light the lamp", blocked: "Make the stable ready first.", run: () => {} },
+        { auto: STABLE + 9, gate: STABLE + 2.9, goal: "Make the stable ready: clean straw (0 of 3) and light the lantern", blocked: "Make the stable ready first.", run: () => {} },
       ],
       onStart(s) {
         scene = s.scene();
         if (!donkey) { donkey = donkeyMesh(); scene.add(donkey); rope = new THREE.Mesh(new THREE.BoxGeometry(1, 0.035, 0.035), B.mat("#8a6a3a")); scene.add(rope); }
         if (!rain) rain = rainFx(scene);
-        if (!stones.length) { for (const x of [24, 40, 52, 78]) stoneAt(s.api, x); thistleAt(14); thistleAt(70); strawAt(STABLE - 7.5, 2.5); strawAt(STABLE - 5.6, 3.4); strawAt(STABLE - 9.0, 1.6); }
+        if (!stones.length) { for (const x of [24, 40, 52, 78]) stoneAt(s.api, x); thistleAt(14); thistleAt(70); for (const [x, y] of stb.straw) strawAt(x, y); }
         const sol = s.solids();
         for (const st of stones) { st.cleared = false; st.g.visible = true; st.g.position.set(st.x, 0, 0); st.g.rotation.set(0, 0, 0); st.fly = 0; if (!sol.includes(st.solid)) sol.push(st.solid); }
         for (const t of thistles) { t.eaten = false; t.g.visible = true; t.g.scale.setScalar(1); }
@@ -1013,7 +1093,7 @@ const Prologue = (() => {
         dk = { x: 1.8, vx: 0, munch: 0, phase: 0 };
         kneel(maryN.c, true);
         raining = false; rainOn = 0; rain.set(0); night = false; knocks = 0; stepTo = null; lampLit = false; ready = false; born = false;
-        lamp.glow.material.opacity = 0; lamp.flame.visible = false; babyGlow.material.opacity = 0; baby.visible = false;
+        lamp.glow.material.opacity = 0; lamp.light.intensity = 0; lamp.flame.visible = false; babyGlow.material.opacity = 0; baby.visible = false;
         tintLayer().style.opacity = "0"; backdrop("road"); relight(scene, DUSK);
         def.beats[0].auto = TOWN - 6; def.beats[2].auto = STABLE + 9;
         def.place = "THE ROAD SOUTH"; def.sub = "From Galilee into Judaea";
@@ -1059,7 +1139,7 @@ const Prologue = (() => {
         // doors open and close
         for (const d of doors) { d.open += (d.target - d.open) * Math.min(1, dt * 5); d.pivot.rotation.y = -d.open * 1.6; d.glow.material.opacity = d.open * 0.9; }
         // the lamp and the child
-        if (lampLit) { lamp.glow.material.opacity = 0.75 + Math.sin(t * 11) * 0.08 + Math.sin(t * 27) * 0.05; lamp.flame.scale.y = 1 + Math.sin(t * 13) * 0.2; }
+        if (lampLit) { lamp.glow.material.opacity = 0.75 + Math.sin(t * 11) * 0.08 + Math.sin(t * 27) * 0.05; lamp.light.intensity = lamp.glow.material.opacity * 7; lamp.rotation.z = Math.sin(t * 1.3) * 0.04; }
         if (born) babyGlow.material.opacity += (0.85 - babyGlow.material.opacity) * Math.min(1, dt);
         ask.update(s, interactables(s));
       },
@@ -1070,7 +1150,7 @@ const Prologue = (() => {
       if (dk.munch) list.push({ x: dk.x + 1.2, y: 0, h: 2.6, r: 4.5, label: "Coax the donkey", act: () => coax(s) });
       if (night && !ready) for (const d of doors) if (!d.done) list.push({ x: d.x, z: -1.3, h: 2.2, label: d.i === 2 ? "Knock at the inn" : "Knock on the door", act: () => knock(s, d) });
       if (night && knocks >= 4) for (const st of straws) if (!st.got) list.push({ x: st.x, y: st.y, h: 1.2, label: "Gather clean straw", act: () => gather(s, st) });
-      if (night && knocks >= 4 && !lampLit) list.push({ x: STABLE + 1.2, y: 0, h: 2.2, z: -2, label: "Light the lamp", act: () => lightLamp(s) });
+      if (night && knocks >= 4 && !lampLit) list.push({ x: stb.lampX, y: 0, h: 3.4, z: -0.5, label: "Light the lantern", act: () => lightLamp(s) });
       return list;
     }
     function clearStone(s, st) {
@@ -1115,15 +1195,15 @@ const Prologue = (() => {
       manger.hay.scale.y = 0.5 + n * 0.2;
       checkReady(s);
     }
-    function lightLamp(s) { lampLit = true; lamp.flame.visible = true; Sound.sfx("lamp"); s.sparkle(STABLE + 1.4, 1.4, "#ffc870", 14); checkReady(s); }
+    function lightLamp(s) { lampLit = true; lamp.flame.visible = true; Sound.sfx("lamp"); s.sparkle(stb.lampX, 2.8, "#ffc870", 14); checkReady(s); }
     function checkReady(s) {
       const n = straws.filter((x) => x.got).length;
-      s.goal(`Make the stable ready: clean straw (${n} of 3) and ${lampLit ? "the lamp is lit" : "light the lamp"}`);
+      s.goal(`Make the stable ready: clean straw (${n} of 3) and ${lampLit ? "the lantern is lit" : "light the lantern"}`);
       if (n >= 3 && lampLit && !ready) { ready = true; setTimeout(() => birth(s), 900); }
     }
     function birth(s) {
       s.lock(true); ask.hide();
-      s.teleport(STABLE + 1.2);
+      s.teleport(STABLE + 2.05);
       fade("#0a0604", true, 1800);
       setTimeout(() => {
         maryN.c.group.position.set(STABLE - 1.7, 0, -1.3); maryN.x = STABLE - 1.7; maryN.y = 0; maryN.c.turn = 0.8; maryN.c.group.rotation.y = 0.8;
@@ -1355,11 +1435,12 @@ const Prologue = (() => {
         gloryLayer().style.opacity = gloryK.toFixed(3);
         // shepherds sore afraid: on their knees until they decide to go
         if (kneelAll) { kneel(h, true); for (const n of ["Old shepherd", "Shepherd"].map(s.npc)) if (n) kneel(n.c, true); }
+        if (phase === "manger") ["Old shepherd", "Shepherd"].forEach((nm, i) => { const n = s.npc(nm); if (n) { n.c.group.position.set(STABLE - 4.5 - i * 1.15, 0, -0.9 + i * 0.5); n.vx = n.vy = 0; n.c.turn = 0.7; } });
         // the run: swap the painted world behind quick fades
         if (phase === "run" && swapped === 0 && p.x > ROAD) { swapped = 1; swap(s, "roadNight", "THE ROAD TO BETHLEHEM", "Running through the night"); }
         if (phase === "run" && swapped === 1 && p.x > TOWN) { swapped = 2; swap(s, "bethlehem", "BETHLEHEM", "The city of David"); }
         if (babyOn) st.babyGlow.material.opacity += (0.85 - st.babyGlow.material.opacity) * Math.min(1, dt);
-        st.lamp.glow.material.opacity = 0.75 + Math.sin(t * 11) * 0.08;
+        st.lamp.glow.material.opacity = 0.75 + Math.sin(t * 11) * 0.08; st.lamp.light.intensity = st.lamp.glow.material.opacity * 7; st.lamp.rotation.z = Math.sin(t * 1.3) * 0.04;
         ask.update(s, phase === "lambs" ? lambs.filter((L) => L.state === "wild" && !carried).map((L) => ({ x: L.x, y: L.yy, h: 1.0, label: "Pick up the lamb", act: () => pickUp(s, L) })) : []);
       },
     };
@@ -1406,7 +1487,6 @@ const Prologue = (() => {
     function manger(s) {
       s.lock(true); phase = "manger"; babyOn = true; Sound.sfx("heal");
       s.teleport(STABLE - 3.3); s.hero().turn = 0.7;
-      ["Old shepherd", "Shepherd"].forEach((nm, i) => { const n = s.npc(nm); if (n) { n.c.group.position.set(STABLE - 4.6 - i * 1.1, 0, -0.6); n.vx = 0; n.vy = 0; } });
       kneelAll = true;
       s.say([{ ref: "Luke 2:16" },
         { who: "Young shepherd", text: "An angel told us! A Saviour, Christ the Lord, wrapped in swaddling clothes, lying in a manger. And here he is." },
@@ -1418,9 +1498,451 @@ const Prologue = (() => {
     const L5 = Story.make(def); L5.dbg = () => ({ lambs, host, ang, scene, phase: () => phase }); return L5;
   }
 
-  const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5()];
+  // =====================================================================
+  // Chapter 6 · "A Light to Lighten the Gentiles" (Luke 2:22-38). Mary brings the child to the
+  // temple with Joseph and an offering of two young pigeons. A song game with the Levites at
+  // the gate, then Simeon takes the child in his arms, and Anna gives thanks.
+  // (Luke 2:39 is left out here: in Matthew the wise men still come to Bethlehem first.)
+  // =====================================================================
+  function babyMesh() {
+    const g = new THREE.Group(), bb = (...q) => B.box(g, ...q);
+    bb(-3.2, 0, -1.6, 2.4, 2.6, 1.6, "#f6efe0"); bb(-3.0, 0.6, -1.7, 2.2, 1.2, 1.7, "#e6dcc6");
+    bb(2.2, 0.1, -1.7, 5.4, 3.2, 1.7, "#f4d4b2"); bb(2.4, 2.4, -1.8, 5.5, 3.4, 1.8, "#6e4a34"); bb(4.0, 1.6, 1.7, 4.6, 2.1, 1.8, "#141414");
+    return g;
+  }
+  function cageMesh() {
+    const g = new THREE.Group(), bx = (...q) => B.box(g, ...q);
+    bx(-2.4, 0, -1.6, 2.4, 0.5, 1.6, "#8a6238"); bx(-2.4, 3.4, -1.6, 2.4, 3.8, 1.6, "#8a6238");
+    for (const x of [-2.3, -1.15, 0, 1.15, 2.1]) { bx(x, 0.5, 1.4, x + 0.2, 3.4, 1.6, "#a87a48"); bx(x, 0.5, -1.6, x + 0.2, 3.4, -1.4, "#a87a48"); }
+    for (const x of [-1.2, 1.0]) { bx(x - 0.8, 0.5, -0.6, x + 0.8, 1.8, 0.6, "#c8c4bc"); bx(x + 0.5, 1.4, -0.4, x + 1.2, 2.2, 0.4, "#b8b4ae"); bx(x + 1.2, 1.7, -0.15, x + 1.5, 1.9, 0.15, "#d89a50"); }
+    bx(-0.4, 3.8, -0.2, 0.4, 4.6, 0.2, "#6a4a2e");
+    return g;
+  }
+  function chapter6() {
+    const SELLER = 12, STEPS = 20, GATE = 42, SIMEON_AT = 62, PRIEST = 102;
+    const DAY = { sky: "#fff4e0", ground: "#8a7a6a", hemi: 1.25, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.7, dir: [-9, 12, 8] };
+    const LOOK6 = {
+      simeon: { ...B.CAST.villager3, hair: "#e8e4dc", beard: "#f0ece4", robe: "#d8ccb0", sash: "#6a7aa0", sashStyle: "belt", brow: "#d8d4cc" },
+      anna: { ...B.CAST.villager2, hair: "#c8c4bc", robe: "#5a4a6a", shawl: "#3a3048", headcloth: "#d8d0c4", skin: "#e0c0a0" },
+      levite: { ...B.CAST.villager1, robe: "#f4f0e6", trim: "#d8c8a0", sash: "#3a5a9a", sashStyle: "stepped", headcloth: "#f4f0e6", band: "#3a5a9a" },
+      priest: { ...B.CAST.villager3, hair: "#3a2a1e", beard: "#3a2a1e", robe: "#f8f6f0", sash: "#8a2a4a", sashStyle: "stepped", headcloth: "#f8f6f0", band: "#d8b84a" },
+      seller: { ...B.CAST.villager1, robe: "#8a5a3a", sash: "#c89a40", headcloth: "#b89a70" },
+      pilgrimA: { ...B.CAST.villager4, robe: "#6a7a5a", headcloth: "#d8c8a8" }, pilgrimB: { ...B.CAST.villager2, robe: "#9a5a4a", shawl: "#7a3a2a" },
+      pilgrimC: { ...B.CAST.villager1, robe: "#4a5a7a", headcloth: "#c8b898" },
+    };
+    // Psalm 122:1-2 (KJV) and Psalm 121:1-2, sung on the way up (the Psalms of degrees)
+    const SONG = [
+      "I was glad when they said unto me,", "Let us go into the house of the LORD.",
+      "Our feet shall stand within thy gates, O Jerusalem.", "I will lift up mine eyes unto the hills, from whence cometh my help.",
+    ];
+    let scene = null, baby = null, cage = null, crowd = [], game = null, el = null, held = "mary";
+    function ui() {
+      if (el) return el;
+      style();
+      const st = document.createElement("style");
+      st.textContent = `.pr-song{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:7;width:520px;padding:10px 16px 10px;text-align:center;display:block;color:#f3e6c8;pointer-events:none}
+        .pr-song[hidden]{display:none}.pr-song .lbl{font:700 15px/1 Cinzel,serif;color:#f0c75e;letter-spacing:2px}.pr-song .row{display:flex;justify-content:center;gap:10px;margin:12px 0 8px}
+        .pr-song .k{width:46px;height:46px;border-radius:10px;background:rgba(20,14,16,.65);border:2px solid rgba(240,199,94,.35);font:700 24px/42px system-ui;color:#e9d8b4;transition:transform .12s,background .12s}
+        .pr-song .k.lit{background:#f0c75e;color:#2a1a0a;transform:scale(1.12);border-color:#fff2c0}.pr-song .k.ok{background:#6a9a4a;color:#fff}.pr-song .k.bad{background:#b04a3a;color:#fff}
+        .pr-song .line{font:italic 17px/1.35 Georgia,serif;text-align:center}.pr-song .line:empty{display:none}.pr-song .hint{font-size:14px;color:#e9d8b4;margin-top:4px;text-align:center}`;
+      document.head.appendChild(st);
+      el = document.createElement("div"); el.className = "panel pr-song"; el.hidden = true;
+      el.innerHTML = `<div class="lbl">A SONG OF DEGREES</div><div class="row"></div><div class="line"></div><div class="hint"></div>`;
+      document.getElementById("story-screen").appendChild(el);
+      return el;
+    }
+    const ARROW = { up: "↑", down: "↓", left: "←", right: "→" }, DIRS = ["up", "down", "left", "right"];
+    function startSong(s, done) {
+      s.lock(true); const u = ui(); u.hidden = false;
+      game = { round: 0, lens: [3, 4, 5, 6], seq: [], i: 0, mode: "show", t: 0, miss: 0, done };
+      newRound(); u.querySelector(".line").textContent = "";
+    }
+    function newRound() {
+      const g = game, n = g.lens[g.round];
+      while (g.seq.length < n) g.seq.push(DIRS[Math.floor(Math.random() * 4)]);
+      g.i = 0; g.mode = "show"; g.t = -0.6;
+      const row = el.querySelector(".row"); row.innerHTML = g.seq.map(() => `<div class="k">·</div>`).join("");
+      el.querySelector(".hint").textContent = "Listen to the Levites...";
+    }
+    function updateSong(dt, s) {
+      const g = game; if (!g) return;
+      const keys = [...el.querySelectorAll(".k")];
+      g.t += dt;
+      if (g.mode === "show") {
+        const step = Math.floor(g.t / 0.62), within = g.t - step * 0.62;
+        keys.forEach((k, i) => { k.classList.toggle("lit", i === step && within < 0.45); k.textContent = i <= step && g.t > 0 ? ARROW[g.seq[i]] : "·"; });
+        if (g.t > 0 && within < dt && step < g.seq.length) { Sound.sfx("chime"); singers(0.6); }
+        if (step >= g.seq.length) { g.mode = "play"; g.i = 0; keys.forEach((k) => { k.textContent = "·"; k.classList.remove("lit"); }); el.querySelector(".hint").textContent = "Now you: sing it back with the d-pad or arrow keys"; }
+        return;
+      }
+      if (g.mode === "wait") { if (g.t > 0.9) { if (g.round >= g.lens.length) finishSong(s); else newRound(); } return; }
+      for (const d of DIRS) if (Input.pressed(d)) {
+        const k = keys[g.i];
+        if (d === g.seq[g.i]) { k.textContent = ARROW[d]; k.classList.add("ok"); Sound.sfx("select"); g.i++; s.hero().arms[1].rotation.x = -2.4; }
+        else { k.textContent = ARROW[d]; k.classList.add("bad"); Sound.sfx("denied"); g.miss++; g.mode = "wait"; g.t = 0; el.querySelector(".hint").textContent = "Not quite. Listen again..."; setTimeout(() => keys.forEach((x) => x.classList.remove("ok", "bad")), 600); return; }
+        if (g.i >= g.seq.length) {
+          el.querySelector(".line").textContent = SONG[g.round]; Sound.sfx("heal"); singers(1);
+          g.round++; g.mode = "wait"; g.t = 0; el.querySelector(".hint").textContent = g.round < g.lens.length ? "Beautiful. Next verse..." : "";
+        }
+        break;
+      }
+      Input.pressed("jump"); Input.pressed("act");
+    }
+    function finishSong(s) {
+      const g = game; game = null; el.hidden = true;
+      const stars = g.miss === 0 ? 3 : g.miss <= 2 ? 2 : 1;
+      const r = document.createElement("div"); r.className = "pr-result";
+      r.innerHTML = `<b>${g.miss === 0 ? "Sung without a slip!" : "A joyful noise"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+      r.querySelector("span").textContent = "Psalms 122 and 121"; document.getElementById("story-screen").appendChild(r); setTimeout(() => r.remove(), 3800);
+      setTimeout(() => { s.lock(false); g.done(); }, 1200);
+    }
+    function singers(k) { for (const n of ["Levite", "Levite singer"]) { const L = def._story && def._story.npc(n); if (L) L.hop = 0.6 * k; } }
+    const def = {
+      n: "p6", label: "Prologue", title: "A Light to the Gentiles", place: "THE TEMPLE", sub: "Jerusalem, forty days later", scene: "temple",
+      light: DAY,
+      length: 112, endX: PRIEST + 3.5, startX: 4, guide: false,
+      hero: { name: "Mary", look: LOOK.mary },
+      startFollowers: ["Joseph"],
+      chapter: { book: "Luke", ch: 2, pages: [[22, 24], [25, 32], [33, 38]] },
+      pagesHint: "Find the 3 pages of Luke 2 in the temple courts.",
+      intro: [{ ref: "Luke 2:22" }, { who: "Joseph", text: "Here we are, Mary. We'll need an offering first. Two young pigeons, as the law says." }],
+      outro: [{ who: "Mary", text: "Simeon... and Anna... I will keep every word of this in my heart." }],
+      endGoal: "",
+      nextLabel: "Continue the story",
+      save: (got) => save(6, got),
+      build(a) {
+        scene = a.scene();
+        const v = village(a);
+        v.awning(SELLER - 1.6, SELLER + 1.6);
+        a.crate(SELLER + 2.2, 0, 1.0);
+        a.page(SELLER + 2.7, 2.4);
+        // the great southern stairway up to the gates, in white limestone
+        for (let i = 0; i < 4; i++) { const x0 = STEPS + i * 2.2, top = (i + 1) * 0.76; a.block(x0, 0, -2.8, x0 + 2.2, top, 0.9, "lime"); a.solid(x0, x0 + 2.2, top); }
+        a.block(STEPS + 8.8, 0, -2.8, GATE + 30, 3.04, 0.9, "lime"); a.solid(STEPS + 8.8, GATE + 30, 3.04);
+        // the gate: two towers and a lintel the path passes beneath
+        a.block(GATE - 1.2, 3.04, -4.6, GATE - 0.4, 8.2, -2.8, "lime"); a.block(GATE + 2.4, 3.04, -4.6, GATE + 3.2, 8.2, -2.8, "lime");
+        a.block(GATE - 1.4, 7.2, -4.8, GATE + 3.4, 8.4, -2.6, "lime");
+        a.block(GATE - 0.4, 3.04, -4.6, GATE + 2.4, 7.2, -4.5, "", { color: "#2a2018", cast: false }); a.block(GATE - 3, 0, -4.8, GATE + 30, 3.04, -2.8, "lime");
+        // the court: a colonnade along the back, a raised walk and a page high on a column base
+        for (let x = GATE + 6; x < GATE + 30; x += 2.6) { a.block(x - 0.3, 3.04, -4.4, x + 0.3, 8.4, -3.8, "lime"); a.block(x - 0.45, 3.04, -4.5, x + 0.45, 3.4, -3.7, "lime"); }
+        a.block(GATE + 5, 8.4, -4.8, GATE + 30, 8.9, -3.4, "lime");
+        a.block(GATE + 12, 3.04, -0.9, GATE + 14.2, 4.3, 0.9, "lime"); a.solid(GATE + 12, GATE + 14.2, 4.3); a.page(GATE + 13.1, 6.1);
+        // down into the inner court and the altar rise, where the priest receives offerings
+        for (let i = 0; i < 3; i++) { const x0 = GATE + 30 + i * 1.1, top = 3.04 - (i + 1) * 0.38; a.block(x0, 0, -2.8, x0 + 1.1, top, 0.9, "lime"); a.solid(x0, x0 + 1.1, top); }
+        a.block(GATE + 33.3, 0, -2.8, 112, 1.52, 0.9, "lime"); a.solid(GATE + 33.3, 112, 1.52);
+        a.block(PRIEST + 1.2, 1.52, -3.6, PRIEST + 5.4, 3.2, -1.6, "lime"); a.block(PRIEST + 1.4, 3.2, -3.4, PRIEST + 5.2, 3.6, -1.8, "", { color: "#8a6a4a" });
+        a.page(PRIEST - 6, 3.3);
+      },
+      people(a) {
+        a.npc("villager1", 2.2, "Joseph", null, { look: LOOK.joseph });
+        a.npc("villager1", SELLER, "Dove seller", null, { look: LOOK6.seller, z: -1.2 });
+        a.npc("villager1", GATE - 2.4, "Levite", null, { look: LOOK6.levite, z: -1.1, y: 3.04 });
+        a.npc("villager1", GATE + 4.4, "Levite singer", null, { look: LOOK6.levite, z: -1.2, y: 3.04 });
+        a.npc("villager3", GATE + 24, "Simeon", null, { look: LOOK6.simeon, z: -0.8 });
+        a.npc("villager2", GATE + 28.5, "Anna", null, { look: LOOK6.anna, z: -1.4, sitting: true });
+        a.npc("villager3", PRIEST + 2.4, "Priest", null, { look: LOOK6.priest, z: -1.0 });
+      },
+      beats: [
+        { npc: "Dove seller", prompt: "Buy two young pigeons", gate: SELLER + 0.8, goal: "Buy an offering from the dove seller", blocked: "First, the offering.",
+          run: (s) => s.say([{ who: "Dove seller", text: "Two young pigeons for the offering? These two are calm ones. Mind the cage, they peck." },
+            { who: "Joseph", text: "I'll carry them." }], () => { held = "joseph"; Sound.sfx("catch"); s.next(); s.flash("Climb the steps to the temple gate."); }) },
+        { auto: GATE - 1.6, gate: GATE - 1.0, goal: "Go up to the temple gate", blocked: "The Levites are singing at the gate.",
+          run: (s) => s.say([{ who: "Levite", text: "Pilgrims! Sing the songs of degrees with us as you go up. Listen, then sing it back." }], () => startSong(s, () => { s.next(); s.flash("Enter the court of the temple."); })) },
+        { auto: SIMEON_AT, gate: SIMEON_AT + 0.6, goal: "Cross the court", blocked: "", run: (s) => simeon(s) },
+        { npc: "Priest", prompt: "Give the offering", gate: PRIEST + 0.6, goal: "Bring the offering to the priest", blocked: "The priest is waiting for the offering.",
+          run: (s) => s.say([{ ref: "Luke 2:23" }, { ref: "Luke 2:24" }], () => { held = "none"; s.sparkle(PRIEST + 2.4, 2.6, "#fff2c8", 18); Sound.sfx("heal"); s.next(); }) },
+      ],
+      onStart(s) {
+        scene = s.scene(); def._story = s;
+        if (!baby) { baby = babyMesh(); baby.scale.setScalar(0.9); cage = cageMesh(); }
+        held = "mary"; game = null; if (el) el.hidden = true;
+        relight(scene, DAY); backdrop("temple");
+        // pilgrims coming and going in the back lane of the court
+        for (const c of crowd) scene.remove(c.c.group);
+        crowd = [];
+        [["pilgrimA", 8, 1], ["pilgrimB", 30, -1], ["pilgrimC", 55, 1], ["pilgrimA", 74, -1], ["pilgrimB", 90, 1], ["pilgrimC", 18, -1]].forEach(([k, x, d], i) => {
+          const c = B.character(LOOK6[k]); scene.add(c.group); crowd.push({ c, x, d, sp: 0.9 + (i % 3) * 0.25, ph: i * 1.3 });
+        });
+        fade("#000", false, 10);
+      },
+      update(dt, s) {
+        const t = s.time(), h = s.hero();
+        // who holds the child (and who carries the cage)
+        const sim = s.npc("Simeon"), jo = s.npc("Joseph");
+        if (held === "simeon" && sim) { if (baby.parent !== sim.c.group) sim.c.group.add(baby); }
+        else if (baby.parent !== h.group) h.group.add(baby);
+        baby.position.set(0.04, 1.06, 0.3); baby.rotation.set(0, Math.PI / 2 - 0.2, 0.15);
+        if (held !== "simeon") h.arms.forEach((a, i) => { a.rotation.x = -1.15; a.rotation.z = (i ? 0.35 : -0.35); });
+        if (jo) { if (held === "joseph" || held === "simeon") { if (cage.parent !== jo.c.group) jo.c.group.add(cage); cage.visible = true; } else cage.visible = held !== "none" && false; }
+        cage.position.set(0.32, 0.72, 0.18); cage.scale.setScalar(0.85);
+        // the crowd drifts along the colonnade, on the level of the ground they stand on
+        for (const p of crowd) {
+          p.x += p.d * p.sp * dt; if (p.x > 110) p.d = -1; if (p.x < 2) p.d = 1;
+          const y = p.x < STEPS ? 0 : p.x < STEPS + 8.8 ? Math.min(3.04, Math.ceil((p.x - STEPS) / 2.2) * 0.76) : p.x < GATE + 30 ? 3.04 : p.x < GATE + 33.3 ? 3.04 - Math.ceil((p.x - GATE - 30) / 1.1) * 0.38 : 1.52;
+          p.c.group.position.set(p.x, y, -2.1); p.c.turn = p.d * 1.2;
+          Blocky.animate(p.c, { speed: 0.35, dt, t: t + p.ph });
+        }
+        updateSong(dt, s);
+      },
+    };
+    function simeon(s) {
+      s.lock(true);
+      s.say([{ ref: "Luke 2:25" }, { ref: "Luke 2:26" }, { ref: "Luke 2:27" }], () => {
+        s.walkTo("Simeon", s.player().x + 1.3, () => {
+          held = "simeon"; s.pose("Simeon", "cradle", 1, 0.5); Sound.sfx("heal"); s.sparkle(s.player().x + 1.3, 2.2, "#fff2c8", 18);
+          s.say([{ ref: "Luke 2:28" }, { who: "Simeon", ref: "Luke 2:29" }, { who: "Simeon", ref: "Luke 2:30" }, { who: "Simeon", ref: "Luke 2:31" }, { who: "Simeon", ref: "Luke 2:32" },
+            { ref: "Luke 2:33" }, { ref: "Luke 2:34" }, { who: "Simeon", ref: "Luke 2:35" }], () => {
+            held = "joseph"; s.pose("Simeon", "cradle", 0, 0.5);
+            const ax = s.player().x + 2.6;
+            s.pose("Anna", "kneel", 0, 0.6);
+            s.walkTo("Anna", ax, () => {
+              s.say([{ ref: "Luke 2:36" }, { ref: "Luke 2:37" }, { ref: "Luke 2:38" }], () => {
+                s.pose("Anna", "joy", 0.6, 0.5); setTimeout(() => s.pose("Anna", "joy", 0, 0.5), 1600);
+                s.lock(false); s.next(); s.flash("Bring the offering to the priest.");
+              });
+            }, 2.2);
+          });
+        }, 2.0);
+      });
+    }
+    const L6 = Story.make(def); L6.dbg = () => ({ scene, baby, held: () => held, game: () => game }); return L6;
+  }
+
+  // =====================================================================
+  // Chapter 7 · "Exceeding Great Joy" (Matthew 2:1-12). Play the youngest of the wise men.
+  // Ask in Jerusalem where the King is born, stand before Herod and his scribes, then follow
+  // the star by night to the house in Bethlehem and present gold, frankincense and myrrh.
+  // Accuracy: Matthew gives no number or names, and calls them wise men, not kings (so no
+  // crowns). Three are shown for the three gifts. The star appears only in this chapter.
+  // =====================================================================
+  function camelMesh() {
+    const g = new THREE.Group(), C = "#c8a070", D = "#8a6a44", bx = (...a) => B.box(g, ...a);
+    bx(-6, 9, -2.6, 6, 15, 2.6, C); bx(-2.6, 15, -2.2, 2.2, 18, 2.2, C);                     // body and hump
+    bx(-6.5, 13, -2.8, 6.5, 15.4, 2.8, "#8a2a3a"); bx(-6.5, 12.6, -2.9, 6.5, 13.2, 2.9, "#d8b04a");   // saddle cloth
+    const neck = new THREE.Group(); neck.position.set(5.5 * V, 13 * V, 0); g.add(neck);
+    B.box(neck, 0, 0, -1.4, 2.6, 9, 1.4, C); B.box(neck, 1, 7.6, -1.6, 6.4, 10.6, 1.6, C); B.box(neck, 5.6, 8.2, -1.2, 6.8, 9.6, 1.2, D);
+    B.box(neck, 3.6, 9.4, 1.6, 4.4, 10.2, 1.7, "#141414"); B.box(neck, 3.6, 9.4, -1.7, 4.4, 10.2, -1.6, "#141414");
+    g.legs = [];
+    for (const [x, z] of [[-4.5, -1.6], [4.2, -1.6], [-4.5, 1.6], [4.2, 1.6]]) { const L = new THREE.Group(); L.position.set(x * V, 9.5 * V, z * V); g.add(L); B.box(L, -0.7, -9.5, -0.7, 0.7, 0, 0.7, D); g.legs.push(L); }
+    g.neck = neck; g.scale.setScalar(1.1);
+    return g;
+  }
+  function giftMesh(kind) {
+    const g = new THREE.Group(), bx = (...a) => B.box(g, ...a);
+    if (kind === "gold") { bx(-2, 0, -1.4, 2, 1.8, 1.4, "#8a5a2a"); bx(-2.1, 1.8, -1.5, 2.1, 2.6, 1.5, "#d8a838"); bx(-0.4, 0.8, 1.4, 0.4, 1.6, 1.5, "#f0d060"); g.lid = bx(-1.6, 2.6, -1.0, 1.6, 3.4, 1.0, "#f0c848"); }
+    else if (kind === "frankincense") { bx(-1.3, 0, -1.3, 1.3, 2.4, 1.3, "#e8e0d0"); bx(-1.5, 2.4, -1.5, 1.5, 2.8, 1.5, "#c8a050"); bx(-0.5, 2.8, -0.5, 0.5, 3.8, 0.5, "#c8a050"); g.lid = bx(-0.2, 3.8, -0.2, 0.2, 4.4, 0.2, "#d8c070"); }
+    else { bx(-1, 0, -1, 1, 3.6, 1, "#5a3a5a"); bx(-0.6, 3.6, -0.6, 0.6, 4.4, 0.6, "#3a2a3a"); bx(-1.1, 1.2, -1.1, 1.1, 1.6, 1.1, "#d8a838"); g.lid = bx(-0.7, 4.4, -0.7, 0.7, 4.8, 0.7, "#d8a838"); }
+    return g;
+  }
+  function starMesh() {
+    const g = new THREE.Group();
+    const core = glowSprite(2.2, "255,250,235"); core.material.opacity = 1; g.add(core);
+    const halo = glowSprite(7, "255,230,170"); halo.material.opacity = 0.6; g.add(halo);
+    for (const [w, h, r] of [[0.12, 3.6, 0], [3.6, 0.12, 0], [0.08, 2.2, Math.PI / 4], [0.08, 2.2, -Math.PI / 4]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: "#fff6dc", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.rotation.z = r; g.add(m);
+    }
+    g.core = core; g.halo = halo;
+    return g;
+  }
+  function chapter7() {
+    const ASK = 12, GUARD = 30, HEROD = 42, NIGHT_AT = 50, TOWN = 104, HOUSE = 132;
+    const DUSK = { sky: "#ffd8c0", ground: "#5a4a50", hemi: 1.1, fill: "#ffd0b0", sun: "#ff9a60", sunI: 1.4, dir: [-9, 10, 8] };
+    const NIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.85, fill: "#ffd8a8", sun: "#9ab0ff", sunI: 0.5, dir: [8, 12, 8] };
+    const LOOK7 = {
+      young: { skin: "#c89870", hair: "#2a1a10", beard: null, robe: "#2f4f8e", trim: "#e0b850", sash: "#e0b850", sashStyle: "stepped", headcloth: "#efe2c0", band: "#d8a838", brow: "#2a1a10" },
+      middle: { skin: "#a87a58", hair: "#1a120c", beard: "#1a120c", robe: "#7a2a3a", trim: "#e0b850", sash: "#d8a838", sashStyle: "belt", headcloth: "#d8c8a0", band: "#7a2a3a" },
+      elder: { skin: "#e0b890", hair: "#e8e4dc", beard: "#f0ece4", robe: "#2a6a4a", trim: "#e0b850", sash: "#d8a838", sashStyle: "stepped", headcloth: "#f4f0e6", band: "#2a6a4a", brow: "#d8d4cc" },
+      herod: { ...B.CAST.villager3, hair: "#3a2a1e", beard: "#3a2a1e", robe: "#6a1a4a", trim: "#d8a838", sash: "#d8a838", sashStyle: "stepped", headcloth: null },
+      scribe: { ...B.CAST.villager3, robe: "#e8e0cc", sash: "#3a5a9a", headcloth: "#f0e8d8", band: "#3a5a9a" },
+      guard: { ...B.CAST.villager4, robe: "#5a4a3a", sash: "#2a2018", headcloth: "#8a7a5a" },
+      merchant: { ...B.CAST.villager1, robe: "#9a6a3a", headcloth: "#e0d0b0" }, woman: { ...B.CAST.villager2, robe: "#5a6a8a", shawl: "#3a4a6a" },
+      mary: { ...LOOK.mary },
+    };
+    let myrrhWait = null, scene = null, star = null, beam = null, camel = null, cam = null, phase = "town", near = 0, total = 0, sx = 0, wait = 0, gifts = [], child = null, house = null, asked = 0;
+    function beamMesh() {
+      const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256; const g = cv.getContext("2d");
+      const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, "rgba(255,240,200,0)"); gr.addColorStop(0.5, "rgba(255,244,214,1)"); gr.addColorStop(1, "rgba(255,240,200,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+      const f = g.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, "rgba(0,0,0,.9)"); f.addColorStop(1, "rgba(0,0,0,.15)");
+      g.globalCompositeOperation = "destination-in"; g.fillStyle = f; g.fillRect(0, 0, 64, 256);
+      return new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    }
+    function hud() {
+      let el = document.getElementById("pr-starhud");
+      if (!el) {
+        style(); el = document.createElement("div"); el.id = "pr-starhud"; el.className = "pr-jar";
+        el.style.cssText = "position:absolute;left:50%;top:96px;transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;color:#f3e6c8;font:600 14px/1.2 Nunito,system-ui,sans-serif;text-shadow:0 2px 4px rgba(0,0,0,.8)";
+        el.innerHTML = `<div>Follow the star</div><div style="width:200px;height:8px;border-radius:4px;background:rgba(20,14,16,.7);margin:6px auto 0;overflow:hidden"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#f0c75e,#fff2c0)"></i></div>`;
+        document.getElementById("story-screen").appendChild(el);
+      }
+      return el;
+    }
+    function buildHouse(a) {
+      // a limestone house with its front open to us: Mary sits inside with the young child
+      const M = PIX.mats(), bx = (...q) => PIX.box(scene, ...q), H = HOUSE;
+      const lime = M.lime;
+      bx(H - 4, 0, -4.2, H + 4, 4.4, -3.8, lime); bx(H - 4.3, 0, -3.8, H - 3.9, 4.4, -0.6, lime); bx(H + 3.9, 0, -3.8, H + 4.3, 4.4, -0.6, lime);
+      bx(H - 4.5, 4.4, -4.4, H + 4.5, 4.9, -0.3, M.woodLt); bx(H - 4.6, 4.9, -4.5, H + 4.6, 5.1, -0.2, lime);
+      bx(H - 3.9, 0.01, -3.8, H + 3.9, 0.07, -0.6, M.floor, { cast: false });
+      bx(H + 1.6, 0, -3.7, H + 3.4, 0.5, -2.4, M.crate); bx(H - 3.6, 0, -3.7, H - 2.6, 0.9, -3.0, M.clay);
+      const lamp = glowSprite(4, "255,190,110"); lamp.material.opacity = 0.8; lamp.position.set(H - 1.5, 2.6, -3.3); scene.add(lamp);
+      a.block(H - 1.7, 2.4, -3.75, H - 1.3, 2.6, -3.6, "", { color: "#a8603a" });
+    }
+    const def = {
+      n: "p7", label: "Prologue", title: "Exceeding Great Joy", place: "JERUSALEM", sub: "Wise men from the east", scene: "jerusalem",
+      light: DUSK,
+      length: 142, endX: HOUSE + 6, startX: 4, guide: false,
+      hero: { name: "Young magus", look: LOOK7.young },
+      startFollowers: ["Elder magus", "Magus"],
+      chapter: { book: "Matthew", ch: 2, pages: [[1, 2], [3, 8], [9, 12]] },
+      pagesHint: "Find the 3 pages of Matthew 2 on the way to the child.",
+      intro: [{ ref: "Matthew 2:1" }, { who: "Elder magus", text: "Jerusalem. Surely the people here will know where the King has been born." }],
+      outro: [{ ref: "Matthew 2:12" }],
+      endGoal: "Depart into your own country another way",
+      nextLabel: "Continue the story",
+      save: (got) => save(7, got),
+      build(a) {
+        scene = a.scene();
+        const v = village(a);
+        v.awning(ASK - 1.6, ASK + 1.6); v.crates(ASK + 3);
+        a.page(ASK + 3.6, 3.4);
+        v.house(18, 22, 2.4, { z0: -3.4, z1: -1.4, decor: true, vine: true }); v.house(23, 27, 3.2, { z0: -3.6, z1: -1.4, decor: true });
+        // Herod's palace front: a stair, columns and a dais
+        a.steps(HEROD - 6, 3, 0.5, 1.0, "lime");
+        a.block(HEROD - 3, 0, -2.2, HEROD + 5, 1.5, 0.9, "lime"); a.solid(HEROD - 3, HEROD + 5, 1.5);
+        for (const x of [HEROD - 2.4, HEROD + 0.2, HEROD + 2.8, HEROD + 4.6]) a.block(x - 0.3, 1.5, -3.6, x + 0.3, 6.4, -3.0, "lime");
+        a.block(HEROD - 3, 6.4, -4, HEROD + 5.2, 7, -2.6, "lime"); a.block(HEROD - 3, 1.5, -4.1, HEROD + 5.2, 6.4, -3.9, "", { color: "#6a1a4a" });
+        a.block(HEROD + 5, 0, -0.9, HEROD + 6, 1.0, 0.9, "lime"); a.solid(HEROD + 5, HEROD + 6, 1.0);
+        // the night road south to Bethlehem: hills, a dry wadi wall and terraces
+        a.rock(58, 59.6, 1.4); a.rock(66, 67.2, 2.2); a.page(66.6, 4.0);
+        a.rock(74, 76, 1.6); v.wall(82, 83.4, 1.0); a.rock(88, 89.4, 2.4); a.rock(89.4, 90.6, 1.4);
+        a.rock(96, 97.4, 1.2);
+        // Bethlehem: a few houses, then the house where the child is
+        v.house(TOWN + 4, TOWN + 8, 2.6, { z0: -3.4, z1: -1.4, decor: true });
+        v.house(TOWN + 10, TOWN + 13.5, 2.2); a.page(TOWN + 11.8, 3.9);
+        v.olive(TOWN + 16, -2.4, 1.1); v.house(TOWN + 19, TOWN + 23, 2.8, { z0: -3.4, z1: -1.4, decor: true });
+        buildHouse(a);
+      },
+      people(a) {
+        a.npc("villager1", 1.4, "Elder magus", null, { look: LOOK7.elder });
+        a.npc("villager1", 0.2, "Magus", null, { look: LOOK7.middle });
+        a.npc("villager1", ASK, "Merchant", null, { look: LOOK7.merchant, z: -1.2 });
+        a.npc("villager2", 20, "Woman", ["The King of the Jews? Hush! Herod is king here, and he doesn't like rivals.", "Strangers asking about a new king... the whole city is talking about you."], { look: LOOK7.woman, z: -1.0 });
+        a.npc("villager4", GUARD, "Guard", null, { look: LOOK7.guard, z: -1.1 });
+        a.npc("villager3", HEROD + 1, "Herod", null, { look: LOOK7.herod, z: -1.6, y: 1.5 });
+        a.npc("villager3", HEROD + 3.2, "Scribe", null, { look: LOOK7.scribe, z: -1.4, y: 1.5 });
+        a.npc("villager2", HOUSE - 0.6, "Mary", null, { look: LOOK7.mary, z: -2.6, sitting: true });
+      },
+      beats: [
+        { npc: "Merchant", prompt: "Ask about the King", gate: ASK + 0.8, goal: "Ask where the King of the Jews is born", blocked: "Ask someone first.",
+          run: (s) => s.say([{ who: "Young magus", ref: "Matthew 2:2" },
+            { who: "Merchant", text: "Born King of the Jews?! Keep your voice down, friend. If the palace hears that, there'll be trouble." }, { ref: "Matthew 2:3" }], () => { s.next(); s.flash("Herod's guards are coming."); }) },
+        { npc: "Guard", prompt: "Speak to the guard", gate: GUARD + 0.8, goal: "Go to Herod's palace", blocked: "A guard bars the way.",
+          run: (s) => s.say([{ who: "Guard", text: "You are the strangers from the east? King Herod will see you. Now." }], () => s.next()) },
+        { npc: "Herod", prompt: "Stand before Herod", gate: HEROD + 1.6, goal: "Stand before King Herod", blocked: "Herod is waiting.",
+          run: (s) => s.say([{ ref: "Matthew 2:4" }, { who: "Scribe", ref: "Matthew 2:5" }, { who: "Scribe", ref: "Matthew 2:6" }, { ref: "Matthew 2:7" }, { who: "Herod", ref: "Matthew 2:8" }], () => { s.next(); nightfall(s); }) },
+        { auto: HOUSE - 4, gate: HOUSE - 3.6, goal: "Follow the star", blocked: "The star has led you here.", run: (s) => worship(s) },
+      ],
+      onStart(s) {
+        scene = s.scene();
+        if (!star) { star = starMesh(); scene.add(star); beam = beamMesh(); scene.add(beam); camel = camelMesh(); scene.add(camel); child = babyMesh(); child.scale.setScalar(1.25); scene.add(child);
+          gifts = ["gold", "frankincense", "myrrh"].map((k) => { const m = giftMesh(k); m.kind = k; scene.add(m); return m; }); }
+        star.visible = false; beam.material.opacity = 0; phase = "town"; myrrhWait = null; near = 0; total = 0; wait = 0; asked = 0;
+        cam = { x: 0.2 - 2.6, ph: 0 };
+        gifts.forEach((g) => (g.visible = false));
+        const mary = s.npc("Mary"); mary.c.rig.add(child); child.position.set(0.04, 1.02, 0.3); child.rotation.set(0, Math.PI / 2 - 0.3, 0.15);
+        s.pose("Mary", "cradle", 1, 0.05); mary.c.turn = 0.4;
+        relight(scene, DUSK); backdrop("jerusalem"); hud().hidden = true;
+        def.beats[3].auto = HOUSE - 4;
+        def.place = "JERUSALEM"; def.sub = "Wise men from the east";
+        fade("#000", false, 10);
+      },
+      update(dt, s) {
+        const p = s.player(), t = s.time();
+        // the pack camel ambles behind the caravan
+        const want = p.x - 4.2; const dv = Math.max(-5, Math.min(5, (want - cam.x) * 2.2));
+        cam.x += dv * dt; cam.ph += Math.abs(dv) * dt * 2.4;
+        camel.position.set(cam.x, Math.abs(Math.sin(cam.ph)) * 0.04, -1.6); camel.rotation.y = dv < -0.3 ? Math.PI - 0.2 : 0.2;
+        camel.legs.forEach((L, i) => (L.rotation.z = Math.sin(cam.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.5 : 0)) * 0.45 * Math.min(1, Math.abs(dv))));
+        camel.neck.rotation.z = Math.sin(cam.ph * 0.5) * 0.08;
+        // the star: goes before them, waits for them, and at last stands over the house
+        if (star.visible) {
+          const tw = 1 + Math.sin(t * 3.1) * 0.08 + Math.sin(t * 7.3) * 0.04;
+          star.core.scale.set(2.2 * tw, 2.2 * tw, 1); star.halo.material.opacity = 0.5 + Math.sin(t * 2) * 0.1;
+          star.children.forEach((m, i) => { if (i > 1) m.material.opacity = 0.7 + Math.sin(t * 4 + i) * 0.15; });
+        }
+        if (phase === "star") {
+          const d = sx - p.x;
+          if (d < 6 && wait <= 0) sx = Math.min(HOUSE, sx + 2.7 * dt);
+          if (d > 9) wait = 0.6;               // it waits for those who fall behind
+          wait -= dt;
+          const close = Math.abs(d) < 6.5; total += dt; if (close) near += dt;
+          const el = hud(); el.querySelector("i").style.width = Math.round((near / Math.max(1, total)) * 100) + "%";
+          star.position.set(sx, 7.2 + Math.sin(t * 0.8) * 0.15, -3);
+          if (p.x > TOWN && !s._swapped) { s._swapped = true; fade("#03050c", true, 350); setTimeout(() => { backdrop("bethlehem"); document.getElementById("st-loc-a").textContent = "BETHLEHEM"; document.getElementById("st-loc-b").textContent = "The star stands still"; fade("#03050c", false, 700); }, 380); }
+          if (sx >= HOUSE) { phase = "over"; Sound.sfx("heal"); s.flash("The star has stopped! It stands over a house."); }
+        }
+        if (phase === "over" || phase === "worship") {
+          star.position.set(HOUSE, 7.2 + Math.sin(t * 0.8) * 0.1, -3);
+          beam.position.set(HOUSE, 3.2, -3.4); beam.material.opacity += (0.55 - beam.material.opacity) * Math.min(1, dt);
+        }
+        // the gifts rest before the child; lids lift as they are opened
+        gifts.forEach((g, i) => { if (g.open) g.lid.position.y += (2 - g.lid.position.y) * Math.min(1, dt * 3); });
+        if (phase === "worship") for (const n of ["Elder magus", "Magus"].map(s.npc)) if (n) kneel(n.c, true);
+        if (phase === "worship") kneel(s.hero(), true);
+        if (myrrhWait && Input.pressed("act")) { const f = myrrhWait; myrrhWait = null; f(); }
+      },
+    };
+    function nightfall(s) {
+      s.lock(true); fade("#05070f", true, 1500);
+      setTimeout(() => {
+        backdrop("roadNight"); relight(scene, NIGHT); s.teleport(NIGHT_AT + 5);
+        cam.x = NIGHT_AT + 0.8;
+        ["Elder magus", "Magus"].forEach((nm, i) => { const n = s.npc(nm); if (n) n.c.group.position.set(NIGHT_AT + 3.6 - i * 1.3, 0, -0.6); });
+        document.getElementById("st-loc-a").textContent = "THE ROAD TO BETHLEHEM"; document.getElementById("st-loc-b").textContent = "By night";
+        sx = NIGHT_AT + 11; star.position.set(sx, 7.2, -3); star.visible = true; s._swapped = false;
+        setTimeout(() => {
+          fade("#05070f", false, 1800);
+          s.say([{ ref: "Matthew 2:9" }, { ref: "Matthew 2:10" }, { who: "Elder magus", text: "There! The star we saw in the east. Follow it, and don't fall behind!" }], () => {
+            phase = "star"; hud().hidden = false; s.lock(false); s.goal("Follow the star");
+          });
+        }, 500);
+      }, 1600);
+    }
+    function worship(s) {
+      s.lock(true); hud().hidden = true; phase = "worship"; sx = HOUSE;
+      const pct = Math.round((near / Math.max(1, total)) * 100), stars = pct >= 85 ? 3 : pct >= 60 ? 2 : 1;
+      const r = document.createElement("div"); r.className = "pr-result";
+      r.innerHTML = `<b>${pct >= 85 ? "Never lost sight of it!" : "Led by the star"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span>${pct}% of the way close behind the star</span>`;
+      document.getElementById("story-screen").appendChild(r); setTimeout(() => r.remove(), 3800);
+      setTimeout(() => {
+        s.teleport(HOUSE - 2.2); s.hero().turn = 0.9;
+        ["Elder magus", "Magus"].forEach((nm, i) => { const n = s.npc(nm); if (n) { n.c.group.position.set(HOUSE - 3.4 - i * 1.15, 0, -1.0 + i * 0.4); } });
+        s.say([{ ref: "Matthew 2:11" }], () => {
+          // one by one the treasures are opened before the child
+          const order = [["gold", "Elder magus"], ["frankincense", "Magus"], ["myrrh", "Young magus"]];
+          let k = 0;
+          const nextGift = () => {
+            if (k >= order.length) { s.sparkle(HOUSE, 1.2, "#fff2c8", 30, 1.2); Sound.sfx("heal"); s.lock(false); s.next(); return; }
+            const [kind, who] = order[k], g = gifts.find((x) => x.kind === kind);
+            g.visible = true; g.open = false; g.lid.position.y = 0; g.position.set(HOUSE - 1.5 + k * 0.8, 0, -1.6 + k * 0.1); g.scale.setScalar(1.2);
+            const label = { gold: "Gold", frankincense: "Frankincense", myrrh: "Myrrh" }[kind];
+            if (who === "Young magus") {
+              s.flash(`Press ${Input.glyph("act") || "E"} to open your gift of myrrh`);
+              myrrhWait = () => { g.open = true; Sound.sfx("chime"); s.sparkle(g.position.x, 0.8, "#e8c0e8", 14); k++; setTimeout(nextGift, 900); };
+            } else { setTimeout(() => { g.open = true; Sound.sfx("chime"); s.sparkle(g.position.x, 0.8, kind === "gold" ? "#ffd860" : "#f4f0e0", 14); s.flash(`${label}`); k++; setTimeout(nextGift, 1400); }, 700); }
+          };
+          nextGift();
+        });
+      }, 1400);
+    }
+    const L7 = Story.make(def); L7.dbg = () => ({ scene, phase: () => phase, star, sx: () => sx }); return L7;
+  }
+
+  const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5(), chapter6(), chapter7()];
   return {
-    chapters, progress, LOOK, wings, kneel,
+    chapters, progress, LOOK, wings, kneel, donkeyMesh,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },
   };
 })();

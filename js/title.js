@@ -39,8 +39,9 @@
     $(".verse-panel").classList.toggle("no-ref", Settings.get("verseRefs") === "off");
     if (!bibleReady) return;
     const cur = Bible.current();
-    $("#title-verse").textContent = Bible.verse(TITLE_VERSE);
-    $("#title-ref").textContent = `${TITLE_VERSE} (${cur.abbr})`;
+    const ref = (TitleScene.verse && TitleScene.verse()) || TITLE_VERSE;
+    $("#title-verse").textContent = Bible.verse(ref) || Bible.verse(TITLE_VERSE);
+    $("#title-ref").textContent = `${Bible.verse(ref) ? ref : TITLE_VERSE} (${cur.abbr})`;
     $("#hint-abbr").textContent = cur.abbr;
     $("#reading-name").textContent = cur.name;
   }

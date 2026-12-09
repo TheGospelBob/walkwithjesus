@@ -9,7 +9,7 @@
 const Prologue = (() => {
   const B = Blocky, V = B.V;
   const LOOK = {
-    mary: { skin: "#f0d0b0", hair: "#3a2618", beard: null, robe: "#3f6fae", trim: "#d8c890", headcloth: "#a9c0e0", shawl: "#2f5a96", sashStyle: "belt", sash: "#e8d9b0", brow: "#3a2618" },
+    mary: { skin: "#f0d0b0", hair: "#3a2618", beard: null, robe: "#3f6fae", trim: "#d8c890", headcloth: "#ece0c4", shawl: "#2f5a96", sashStyle: "belt", sash: "#e8d9b0", brow: "#3a2618" },
     joseph: { skin: "#e4c09a", hair: "#4a3220", beard: "#4a3220", robe: "#8a6a44", trim: "#6a5034", sash: "#5a4026", sashStyle: "belt", headcloth: "#c9b48a", band: "#6a4a2a" },
     gabriel: { skin: "#f6dcc0", hair: "#d8a850", hair2: "#c89640", beard: null, robe: "#fbf8f0", trim: "#e8b84a", sash: "#e8b84a", sashStyle: "stepped", cord: "#c89640", brow: "#c89640" },
     neighbour: { ...B.CAST.villager2, robe: "#9a6a4a", shawl: "#7a4a30" },

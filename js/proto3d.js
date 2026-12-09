@@ -261,8 +261,8 @@ const Proto3D = (() => {
     player.x = Math.max(-10, Math.min(END_X + 10, player.x + player.vx * dt));
     for (const s of solids) {
       if (s.kind !== "block" || player.y >= s.top - 0.05) continue;
-      if (player.x + 0.4 > s.x0 && player.x - 0.4 < s.x1) {
-        player.x = prevX <= s.x0 ? s.x0 - 0.4 : s.x1 + 0.4; player.vx = 0;
+      if (player.x + 0.55 > s.x0 && player.x - 0.55 < s.x1) {
+        player.x = prevX <= s.x0 ? s.x0 - 0.55 : s.x1 + 0.55; player.vx = 0;
       }
     }
     player.y += player.vy * dt;
@@ -345,7 +345,7 @@ const Proto3D = (() => {
   const headOf = (who) => () => {
     const n = who === "Jesus" ? { x: player.x, y: player.y } : npcs.find((m) => m.name === who);
     const x = n.x ?? n.c.group.position.x, y = n.y ?? 0;
-    return { x, y: y + 2.75, z: 0 };
+    return { x, y: y + Blocky.HEAD_TOP + 0.15, z: 0 };
   };
 
   // ---------- talking
@@ -395,7 +395,7 @@ const Proto3D = (() => {
           Sound.sfx("move");
         } else ui.prompt.hidden = true;
       }
-      if (n) { ui.promptKey.textContent = Input.glyph("act"); placeAbove(ui.prompt, { x: n.c.group.position.x, y: 2.95, z: n.c.group.position.z }, 6, true); }
+      if (n) { ui.promptKey.textContent = Input.glyph("act"); placeAbove(ui.prompt, { x: n.c.group.position.x, y: Blocky.HEAD_TOP + 0.3, z: n.c.group.position.z }, 6, true); }
       if (n && Input.pressed("act")) { ui.prompt.hidden = true; promptFor = null; talk(n); }
       if (!dlg) Input.pressed("act");
       // pickups

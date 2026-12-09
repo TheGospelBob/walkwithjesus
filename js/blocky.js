@@ -27,11 +27,22 @@ const Blocky = (() => {
 
   const JESUS = {
     skin: "#f4d0ac", hair: "#6e4a34", hair2: "#5e3e2a", beard: "#6e4a34", robe: "#f4f1ea", sash: "#c8242c", sashStyle: "stepped",
-    cord: "#6b4433", sandal: "#b8895a", eye: "#141414",
+    cord: "#6b4433", sandal: "#b8895a", eye: "#141414", trim: "#e8b84a",
   };
+
+  // Storybook tall style (picked by Bobby, 2026-12-09): a wide, short-faced
+  // square head, a tall robe with gold trim on the hem and sash, layered locks.
+  const S = {
+    headW: 10.5, headD: 9, faceH: 4.4, foreH: 1.8, bodyW: 7.6, bodyH: 11, bodyD: 5, armW: 2.6, armL: 4.4,
+    sashSteps: 5, sashW: 3.0, trim: "#e8b84a", locks: 3, lockDrop: -1.6, beardH: 2.4,
+    eyeGap: 1.1, eyeW: 1.2, eyeH: 1.2, eyeLift: 0.6, backDrop: 3.5,
+  };
+  const HIP = 1.5, TOP = HIP + S.bodyH;
+  const side = (s, a, b) => (s > 0 ? [a, b] : [-b, -a]);
 
   function character(o) {
     o = { ...JESUS, ...o };
+    const W = S.headW / 2, BW = S.bodyW / 2, BD = S.bodyD / 2, HD = S.headD / 2;
     const group = new THREE.Group();       // turns to face the direction of travel
     const rig = new THREE.Group();         // bobs and squashes
     group.add(rig);
@@ -39,90 +50,95 @@ const Blocky = (() => {
     // ---- legs and sandals (pivot at the hip)
     const legs = [];
     mirror((s) => {
-      const leg = new THREE.Group(); leg.position.set(s * 1.6 * V, 1.8 * V, 0); rig.add(leg);
-      box(leg, -1.2, -1.8, -1.6, 1.2, -1.2, 2.2, o.sandal);             // sole
-      box(leg, -0.9, -1.2, -1.1, 0.9, -0.3, 1.9, o.skin);               // foot
-      box(leg, -1.0, -1.0, 0.4, 1.0, -0.6, 1.0, o.sandal);              // strap
-      box(leg, -0.9, -0.3, -0.9, 0.9, 0.6, 0.9, o.skin);                // ankle
+      const leg = new THREE.Group(); leg.position.set(s * 1.9 * V, HIP * V, 0); rig.add(leg);
+      box(leg, -1.5, -1.5, -1.6, 1.5, -0.8, 2.0, o.sandal);
+      box(leg, -1.2, -0.8, -1.1, 1.2, 0.0, 1.6, o.skin);
+      box(leg, -1.25, -0.6, 0.5, 1.25, -0.3, 1.0, o.sandal, false);
       legs.push(leg);
     });
 
-    // ---- body (robe)
+    // ---- body: tall robe with a gold hem
     const body = new THREE.Group(); rig.add(body);
-    box(body, -4.0, 2.6, -2.6, 4.0, 10.4, 2.6, o.robe);
-    box(body, -4.3, 1.4, -2.8, 4.3, 3.0, 2.8, o.robe);                    // hem
+    box(body, -BW, HIP, -BD, BW, TOP, BD, o.robe);
+    box(body, -BW - 0.05, HIP, -BD - 0.05, BW + 0.05, HIP + 0.9, BD + 0.05, o.trim || S.trim);
     if (o.sashStyle === "stepped") {
+      const n = S.sashSteps, sw = S.sashW, stepH = (S.bodyH - 1.4) / n;
       for (const zf of [1, -1]) {
-        const z0 = zf > 0 ? 2.6 : -2.9, z1 = zf > 0 ? 2.9 : -2.6;
-        const steps = [[0.6, 8.4, 4.05, 10.45], [-1.4, 6.6, 2.4, 8.6], [-3.4, 4.6, 0.4, 6.8], [-4.05, 3.2, -1.6, 4.8]];
-        for (const [a, b, c, d] of steps) box(body, zf > 0 ? a : -c, b, z0, zf > 0 ? c : -a, d, z1, o.sash, false);
+        const z0 = zf > 0 ? BD : -BD - 0.3, z1 = zf > 0 ? BD + 0.3 : -BD;
+        for (let i = 0; i < n; i++) {
+          const cx = BW - 1.2 - (i / (n - 1)) * (2 * BW - 2.4), yt = TOP - i * stepH;
+          const xa = Math.max(-BW, cx - sw / 2), xb = Math.min(BW, cx + sw / 2);
+          const [a, b] = zf > 0 ? [xa, xb] : [-xb, -xa];
+          box(body, a, yt - stepH - 0.4, z0, b, yt, z1, o.sash, false);
+          box(body, a, yt - 0.25, z0 + zf * 0.02, b, yt, z1 + zf * 0.02, S.trim, false);
+        }
       }
-      box(body, 2.6, 3.2, 2.6, 3.4, 6.8, 3.0, o.cord, false);
-      box(body, 1.8, 6.4, 2.6, 3.4, 7.0, 3.0, o.cord, false);
+      box(body, BW - 1.6, HIP + 1.6, BD, BW - 0.8, HIP + S.bodyH * 0.55, BD + 0.4, o.cord, false);
     } else if (o.sashStyle === "belt") {
-      box(body, -4.05, 5.6, -2.7, 4.05, 6.6, 2.7, o.sash, false);
+      const y = HIP + S.bodyH * 0.42;
+      box(body, -BW - 0.05, y, -BD - 0.05, BW + 0.05, y + 1, BD + 0.05, o.sash, false);
     }
-    if (o.shawl) box(body, -4.2, 8.6, -2.8, 4.2, 10.6, 2.8, o.shawl);
+    if (o.shawl) box(body, -BW - 0.1, TOP - 2.4, -BD - 0.1, BW + 0.1, TOP, BD + 0.1, o.shawl);
 
     // ---- arms (pivot at the shoulder)
     const arms = [];
     mirror((s) => {
-      const arm = new THREE.Group(); arm.position.set(s * 4.0 * V, 9.8 * V, 0); rig.add(arm);
-      const x0 = s > 0 ? 0 : -2.8, x1 = s > 0 ? 2.8 : 0;
-      box(arm, x0, -3.6, -1.4, x1, 0.2, 1.4, o.robe);
-      const hx0 = s > 0 ? 0.3 : -2.5, hx1 = s > 0 ? 2.5 : -0.3;
-      box(arm, hx0, -5.0, -1.0, hx1, -3.6, 1.1, o.skin);
-      box(arm, s > 0 ? 0.3 : -1.2, -4.2, 1.1, s > 0 ? 1.2 : -0.3, -3.6, 1.6, o.skin);   // thumb
-      arm.rotation.z = s * 0.18;
+      const arm = new THREE.Group(); arm.position.set(s * BW * V, (TOP - 0.4) * V, 0); rig.add(arm);
+      const [a, b] = side(s, 0, S.armW);
+      box(arm, a, -S.armL, -1.4, b, 0.2, 1.4, o.robe);
+      const [c, d] = side(s, 0.2, S.armW - 0.2);
+      box(arm, c, -S.armL - 1.4, -1.0, d, -S.armL, 1.1, o.skin);
+      arm.rotation.z = s * 0.12;
       arms.push(arm);
     });
 
     // ---- head (pivot at the neck)
-    const head = new THREE.Group(); head.position.set(0, 10.2 * V, 0); head.scale.setScalar(1.3); rig.add(head);
-    box(head, -3.6, 0.6, -2.4, 3.6, 8.8, 3.4, o.skin);                      // face
+    const head = new THREE.Group(); head.position.set(0, TOP * V, 0); rig.add(head);
+    const fy = 0.6, top = fy + S.faceH + S.foreH;
+    box(head, -W + 1, fy, -HD + 1, W - 1, top, HD, o.skin);
     if (o.headcloth) {
-      box(head, -4.7, 3.0, -3.8, 4.7, 10.2, 0.8, o.headcloth);
-      box(head, -3.9, 8.6, -2.0, 3.9, 10.2, 3.2, o.headcloth);
-      mirror((s) => box(head, s > 0 ? 3.6 : -5.0, -1.0, -3.0, s > 0 ? 5.0 : -3.6, 8.6, 2.0, o.headcloth));
-      if (o.band) box(head, -3.95, 8.4, 3.0, 3.95, 9.0, 3.3, o.band, false);
+      box(head, -W, fy + 1.5, -HD, W, top + 1.6, HD - 2.2, o.headcloth);
+      box(head, -W + 0.4, top - 0.4, -HD, W - 0.4, top + 1.6, HD + 0.2, o.headcloth);
+      mirror((s) => { const [a, b] = side(s, W - 1.2, W); box(head, a, -1, -HD, b, top, HD - 0.6, o.headcloth); });
+      if (o.band) box(head, -W + 0.35, top - 0.5, HD, W - 0.35, top, HD + 0.3, o.band, false);
     } else {
-      box(head, -4.6, 2.6, -3.8, 4.6, 10.0, 0.6, o.hair);                   // back and top
-      box(head, -3.8, 8.6, 0.4, 3.8, 10.0, 3.0, o.hair);                    // fringe
-      box(head, -4.0, 10.0, -2.8, -0.4, 11.0, 2.2, o.hair);                 // parted tufts
-      box(head, 0.4, 10.0, -2.8, 4.0, 11.0, 2.2, o.hair);
-      box(head, -3.0, 11.0, -2.0, -1.0, 11.6, 1.2, o.hair);
-      box(head, 1.0, 11.0, -2.0, 3.0, 11.6, 1.2, o.hair);
-      // long hair falls behind in a rounded slab, down to the shoulders
-      box(head, -4.8, -0.2, -4.2, 4.8, 8.6, -2.4, o.hair);
-      box(head, -4.2, 8.6, -4.2, 4.2, 9.6, -2.4, o.hair);
-      // layered locks down each side, stepping back like carved strands
       const h2 = o.hair2 || o.hair;
+      box(head, -W, fy + 0.5, -HD, W, top + 1.2, -HD + 3, o.hair);                    // back
+      box(head, -W + 0.6, top - 0.2, -HD + 1, W - 0.6, top + 1.2, HD + 0.2, o.hair);  // top and fringe
+      box(head, -W + 1, top + 1.2, -HD + 2, -0.4, top + 2.2, HD - 1, o.hair);         // parted
+      box(head, 0.4, top + 1.2, -HD + 2, W - 1, top + 2.2, HD - 1, o.hair);
       mirror((s) => {
-        const sx = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
-        [[1.4, 2.4, 1.2, 7.8, o.hair], [-0.2, 1.4, 0.4, 8.4, h2], [-1.8, -0.2, -0.1, 8.8, o.hair], [-3.4, -1.8, 0.2, 9.0, h2]].forEach(([z0, z1, y0, y1, c], i) => {
-          const [a, b] = sx(3.5, 5.0 + (i % 2) * 0.25);
-          box(head, a, y0, z0, b, y1, z1, c);
-        });
-        const [a, b] = sx(3.3, 4.3);
-        box(head, a, 7.4, 1.6, b, 9.4, 2.8, o.hair);                              // over the temple
+        for (let i = 0; i < S.locks; i++) {
+          const z1 = HD - i * (S.headD / S.locks) - 0.4, z0 = z1 - S.headD / S.locks + 0.3;
+          const [a, b] = side(s, W - 1.1, W + (i % 2) * 0.3);
+          box(head, a, fy + S.lockDrop - i * 0.4, z0, b, top + 0.6, z1, i % 2 ? h2 : o.hair);
+        }
       });
+      box(head, -W + 0.4, fy - S.backDrop, -HD - 0.2, W - 0.4, fy + 1, -HD + 1.6, o.hair);   // long at the back
     }
     if (o.beard) {
-      box(head, -3.8, -0.6, -1.0, 3.8, 3.4, 3.7, o.beard);
-      mirror((s) => box(head, s > 0 ? 3.3 : -4.2, 2.4, 0.0, s > 0 ? 4.2 : -3.3, 5.0, 3.5, o.beard));
-      box(head, -1.2, 0.9, 3.7, 1.2, 2.1, 3.85, o.skin, false);             // mouth
-      box(head, -0.7, 1.2, 3.85, 0.7, 1.4, 3.9, "#7a5040", false);          // smile
+      const bh = S.beardH;
+      box(head, -W + 0.8, fy - 0.8, -HD + 2, W - 0.8, fy + bh, HD + 0.3, o.beard);
+      mirror((s) => { const [a, b] = side(s, W - 1.6, W - 0.6); box(head, a, fy + bh - 0.2, HD - 3, b, fy + bh + 1.6, HD + 0.25, o.beard); });
+      box(head, -1.2, fy + bh * 0.35, HD + 0.3, 1.2, fy + bh * 0.35 + 1.1, HD + 0.45, o.skin, false);
+      box(head, -0.7, fy + bh * 0.35 + 0.3, HD + 0.45, 0.7, fy + bh * 0.35 + 0.5, HD + 0.5, "#7a4a3a", false);
     } else {
-      box(head, -1.0, 1.6, 3.4, 1.0, 2.0, 3.55, "#a0605a", false);          // smile
+      box(head, -1, fy + 1.4, HD, 1, fy + 1.75, HD + 0.15, "#a05a50", false);
     }
+    const ey = fy + (o.beard ? S.beardH : 1.2) + S.eyeLift;
     mirror((s) => {
-      box(head, s > 0 ? 1.1 : -2.9, 6.6, 3.4, s > 0 ? 2.9 : -1.1, 7.3, 3.65, o.brow || o.hair, false);  // brow
-      box(head, s > 0 ? 1.2 : -2.6, 4.5, 3.4, s > 0 ? 2.6 : -1.2, 6.0, 3.6, o.eye, false);              // eye
-      box(head, s > 0 ? 1.6 : -2.1, 5.2, 3.6, s > 0 ? 2.1 : -1.6, 5.7, 3.65, "#ffffff", false);         // highlight
+      const [a, b] = side(s, S.eyeGap, S.eyeGap + S.eyeW);
+      box(head, a, ey, HD, b, ey + S.eyeH, HD + 0.2, o.eye, false);
+      const [c, d] = side(s, S.eyeGap + S.eyeW * 0.25, S.eyeGap + S.eyeW * 0.6);
+      box(head, c, ey + S.eyeH * 0.5, HD + 0.2, d, ey + S.eyeH * 0.85, HD + 0.25, "#ffffff", false);
+      const [e, f] = side(s, S.eyeGap - 0.2, S.eyeGap + S.eyeW + 0.3);
+      box(head, e, ey + S.eyeH + 0.5, HD, f, ey + S.eyeH + 1.1, HD + 0.25, o.brow || o.hair, false);
     });
 
     return { group, rig, head, body, arms, legs, phase: 0, face: 0, turn: 0, squash: 0 };
   }
+  // Height of the top of a character's head, in world units (for speech bubbles).
+  const HEAD_TOP = (TOP + 0.6 + S.faceH + S.foreH + 2.2) * V;
 
   // Poses. speed: 0..1 of full run. air: 0 on the ground, >0 rising, <0 falling.
   function animate(c, s) {
@@ -164,5 +180,5 @@ const Blocky = (() => {
     villager3: { hair: "#c8c0b0", beard: "#d8d0c0", robe: "#c9b48a", sash: "#8a7450", sashStyle: "belt", brow: "#a8a090" },
     villager4: { hair: "#2a2018", beard: null, robe: "#4f7a8e", sash: "#2e5262", sashStyle: "belt", skin: "#d8b494" },
   };
-  return { character, animate, box, mat, CAST, JESUS, V };
+  return { character, animate, box, mat, CAST, JESUS, V, HEAD_TOP };
 })();

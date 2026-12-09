@@ -591,19 +591,118 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       else e.ground = false;
     } else { e.y = lerp(e.y, ground, Math.min(1, dt * 18)); e.ground = true; }
   }
-  // Walk an NPC toward a point. Returns true when there.
+  // ---------------------------------------------------------------- navigation: villagers and animals plan a path on the height grid
+  // A cell is open if a person of radius r fits there (nothing within r rises more than a step above its floor).
+  // Moving between cells must stay within a step up AND down (people don't jump off ledges). Paths are smoothed by line of sight.
+  const NAV = { budget: 1, used: 0 };
+  function navOpen(g, e, i, j) {
+    const cx = g.x0 + (i + 0.5) * g.cell, cz = g.z0 + (j + 0.5) * g.cell, h = g.at(cx, cz);
+    if (h > 50) return null;
+    if (e.noTag && g.tagAt(cx, cz) === e.noTag) return null;
+    if (g.maxAt(cx, cz, e.r + 0.04) > h + STEP) return null;
+    return h;
+  }
+  // can e walk in a straight line from (ax,az) to (bx,bz)? samples every 0.2
+  function navClear(e, ax, az, bx, bz) {
+    const g = maps[e.map].grid, d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.2));
+    let y = g.maxAt(ax, az, e.r * 0.55); if (y > 50) return false;
+    for (let k = 1; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, top = g.maxAt(x, z, e.r);
+      if (top > y + STEP || top < y - STEP) return false;
+      if (e.noTag && g.tagAt(x, z) === e.noTag) return false;
+      y = g.maxAt(x, z, e.r * 0.55);
+    }
+    return true;
+  }
+  function findPath(e, tx, tz) {
+    const g = maps[e.map].grid, W = g.W, D = g.D, cs = g.cell;
+    const ci = (x) => Math.floor((x - g.x0) / cs), cj = (z) => Math.floor((z - g.z0) / cs);
+    let si = ci(e.x), sj = cj(e.z), gi = ci(tx), gj = cj(tz);
+    if (si < 0 || sj < 0 || si >= W || sj >= D || gi < 0 || gj < 0 || gi >= W || gj >= D) return null;
+    // goal blocked (a target inside a wall): use the nearest open cell within 1.5 m
+    if (navOpen(g, e, gi, gj) == null) {
+      let best = null, bd = 1e9;
+      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = gi + di, j = gj + dj; if (i < 0 || j < 0 || i >= W || j >= D) continue; if (navOpen(g, e, i, j) != null && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [i, j]; } }
+      if (!best) return null; [gi, gj] = best;
+    }
+    const N = W * D, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hs = new Float32Array(N), closed = new Uint8Array(N), hcache = new Float32Array(N).fill(NaN);
+    const hAt = (i, j) => { const k = j * W + i; if (Number.isNaN(hcache[k])) { const v = navOpen(g, e, i, j); hcache[k] = v == null ? 1e9 : v; } return hcache[k]; };
+    const heap = [], push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    const hEst = (i, j) => { const dx = Math.abs(i - gi), dz = Math.abs(j - gj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    const s = sj * W + si, goal = gj * W + gi;
+    // start may sit in a tight spot (leaning on a wall): treat it as open at the current height
+    hcache[s] = Math.min(hAt(si, sj), e.y);
+    gs[s] = 0; push(s, hEst(si, sj));
+    const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    let n = 0, found = false;
+    while (heap.length && n < 9000) {
+      const [, k] = pop(); if (closed[k]) continue; closed[k] = 1; n++;
+      if (k === goal) { found = true; break; }
+      const i = k % W, j = (k / W) | 0, h0 = hcache[k];
+      for (const [di, dj, c] of DIRS) {
+        const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= W || b >= D) continue;
+        const kk = b * W + a; if (closed[kk]) continue;
+        const h1 = hAt(a, b); if (h1 > 1e8 || Math.abs(h1 - h0) > STEP) continue;
+        if (di && dj && (hAt(i + di, j) > 1e8 || hAt(i, j + dj) > 1e8)) continue;     // no cutting corners
+        const ng = gs[k] + c + Math.abs(h1 - h0) * 2;
+        if (ng < gs[kk]) { gs[kk] = ng; from[kk] = k; push(kk, ng + hEst(a, b)); }
+      }
+    }
+    if (!found) return null;
+    let pts = [], k = goal;
+    while (k !== -1 && k !== s) { pts.push([g.x0 + (k % W + 0.5) * cs, g.z0 + (((k / W) | 0) + 0.5) * cs]); k = from[k]; }
+    pts.reverse();
+    if (pts.length) pts[pts.length - 1] = navClear(e, pts[pts.length - 1][0], pts[pts.length - 1][1], tx, tz) ? [tx, tz] : pts[pts.length - 1];
+    // string-pull: skip waypoints we can see past
+    const out = []; let ax = e.x, az = e.z, idx = 0;
+    while (idx < pts.length) {
+      let far = idx;
+      for (let q = Math.min(pts.length - 1, idx + 24); q > idx; q--) if (navClear(e, ax, az, pts[q][0], pts[q][1])) { far = q; break; }
+      out.push(pts[far]); ax = pts[far][0]; az = pts[far][1]; idx = far + 1;
+    }
+    return out;
+  }
+  // Walk an NPC toward a point, around walls, signs, wells and people. Returns true when there.
   function steer(e, tx, tz, dt, speed = 1.6) {
-    const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
-    if (d < 0.18) { e.speed = 0; return true; }
-    const s = Math.min(d, speed * dt), ux = dx / d, uz = dz / d;
+    const d0 = Math.hypot(tx - e.x, tz - e.z);
+    if (d0 < 0.18) { e.speed = 0; e.nav = null; return true; }
+    let nav = e.nav;
+    if (!nav || Math.hypot(nav.tx - tx, nav.tz - tz) > 0.3 || nav.map !== e.map) nav = e.nav = { tx, tz, map: e.map, pts: null, i: 0, tried: false, retry: 0 };
+    // plan only when the straight line is blocked; a few plans per frame at most
+    if (!nav.pts && !nav.tried) {
+      if (navClear(e, e.x, e.z, tx, tz)) { nav.pts = [[tx, tz]]; nav.tried = true; }
+      else if (NAV.used < NAV.budget) { NAV.used++; nav.tried = true; nav.pts = findPath(e, tx, tz); if (!nav.pts) { nav.fail = true; nav.pts = [[tx, tz]]; } }
+    }
+    let wx = tx, wz = tz;
+    if (nav.pts) {
+      while (nav.i < nav.pts.length - 1 && Math.hypot(nav.pts[nav.i][0] - e.x, nav.pts[nav.i][1] - e.z) < 0.3) nav.i++;
+      [wx, wz] = nav.pts[nav.i];
+      // the plan ended short of a target nobody can stand on (inside a wall): close enough
+      if (nav.i === nav.pts.length - 1 && (wx !== tx || wz !== tz) && Math.hypot(wx - e.x, wz - e.z) < 0.25) { e.speed = 0; e.nav = null; return true; }
+    }
+    const dx = wx - e.x, dz = wz - e.z, d = Math.max(1e-4, Math.hypot(dx, dz));
+    let ux = dx / d, uz = dz / d;
+    // personal space: lean away from people close ahead, keeping to the right when meeting someone
+    let ax = 0, az = 0;
+    for (const o of ents) {
+      if (o === e || o.map !== e.map || o.ghost || !o.mesh || !o.mesh.visible) continue;
+      const ox = o.x - e.x, oz = o.z - e.z, od = Math.hypot(ox, oz), room = e.r + o.r + 0.55;
+      if (od > room || od < 1e-4) continue;
+      const ahead = (ox * ux + oz * uz) / od; if (ahead < -0.2) continue;
+      const w = (1 - od / room) * (0.6 + ahead);
+      ax -= ox / od * w; az -= oz / od * w;
+      ax += uz * w * 0.8; az -= ux * w * 0.8;          // right-hand side
+    }
+    if (ax || az) { ux += ax; uz += az; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    const s = Math.min(d0, speed * dt);
     let ok = moveEnt(e, ux * s, uz * s);
     if (!ok) {
-      // sidestep around whoever or whatever is in the way
       e.stuck = (e.stuck || 0) + dt;
-      const side = e.side || (e.side = rnd() < 0.5 ? 1 : -1);
+      const side = e.side || (e.side = 1);
       ok = moveEnt(e, -uz * side * s, ux * side * s);
-      if (e.stuck > 1.2) { e.side = -side; e.stuck = 0.6; }
-    } else e.stuck = 0;
+      if (e.stuck > 1.2) { e.side = -side; e.stuck = 0.6; nav.retry++; if (nav.retry < 3 && !nav.fail) { nav.pts = null; nav.tried = false; nav.i = 0; } }
+    } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 2);
     e.turn = Math.atan2(ux, uz); e.speed = ok ? speed : 0;
     return false;
   }
@@ -1098,6 +1197,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     camera.layers.set(0); scene.overrideMaterial = null; scene.background = bg; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa; renderer.shadowMap.needsUpdate = nu && false;
   }
   function loop(now) {
+    NAV.used = 0;
     if (!running) return;
     raf = requestAnimationFrame(loop);
     const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
@@ -1368,7 +1468,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // ---------------------------------------------------------------- run / stop
   const api = {
     get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
-    say, flash, goal, areaBanner, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, faceTo, gotoMap,
+    say, flash, goal, areaBanner, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
     autoWalk, walkTo, applyLight, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,

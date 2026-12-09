@@ -24,6 +24,7 @@ const Nazareth = (() => {
   }
   // ---- wooden signposts for the Nazareth notes: a painted board with a picture and the place name
   let signsSolid = false;
+  const SIGN_S = 1.1;           // sign size (was 1.45; Bobby asked for smaller)
   function signIcon(g, kind, cx, cy, s) {
     const ink = "#3a2412"; g.lineWidth = s * 0.09; g.strokeStyle = ink; g.lineCap = g.lineJoin = "round";
     const fill = (c) => { g.fillStyle = c; g.fill(); g.stroke(); };
@@ -279,7 +280,7 @@ const Nazareth = (() => {
     if (!e.target) { const r = e.region; e.target = [r[0] + rnd() * (r[2] - r[0]), r[1] + rnd() * (r[3] - r[1])]; }
     const r = e.region; e.target[0] = VG.clamp(e.target[0], r[0], r[2]); e.target[1] = VG.clamp(e.target[1], r[1], r[3]);
     const was = [e.x, e.z];
-    if (A.steer(e, e.target[0], e.target[1], dt, e.walk) || (e.stuck || 0) > 1) { e.target = null; e.wait = 1 + rnd() * 4; e.stuck = 0; }
+    if (A.steer(e, e.target[0], e.target[1], dt, e.walk) || (e.stuck || 0) > 1 || (e.nav && e.nav.fail)) { e.target = null; e.wait = 1 + rnd() * 4; e.stuck = 0; }
     if (Math.hypot(e.x - was[0], e.z - was[1]) < 1e-4 && e.speed) e.speed = 0;
   }
   function beastAnim(e, dt) {
@@ -735,9 +736,9 @@ const Nazareth = (() => {
     st.noteObjs = [];
     for (const n of NOTES) {
       const gy = Math.max(0, out.grid.maxAt(n.x, n.z - 0.2, 0.05)), y = gy > 50 ? 0 : gy;
-      const sign = signpost(n); sign.scale.setScalar(1.45); sign.position.set(n.x, y, n.z - 0.2); out.group.add(sign); findMeshes.push(sign);
-      if (!signsSolid) { out.grid.solid(n.x - 1.06, n.z - 0.42, n.x - 0.82, n.z - 0.02); out.grid.solid(n.x + 0.82, n.z - 0.42, n.x + 1.06, n.z - 0.02); }
-      const spr = signBadge(); spr.position.set(n.x, y + 3.0, n.z - 0.2); out.group.add(spr); findMeshes.push(spr);
+      const sign = signpost(n); sign.scale.setScalar(SIGN_S); sign.position.set(n.x, y, n.z - 0.2); out.group.add(sign); findMeshes.push(sign);
+      if (!signsSolid) out.grid.solid(n.x - 0.82 * SIGN_S, n.z - 0.36, n.x + 0.82 * SIGN_S, n.z - 0.04);      // the whole sign, so nobody walks between the posts
+      const spr = signBadge(); spr.position.set(n.x, y + 2.35, n.z - 0.2); out.group.add(spr); findMeshes.push(spr);
       const spot = { note: true, x: n.x, z: n.z + 0.4, r: 1.9, label: "Read sign", prio: 0.2, act: () => {
         api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); if (st.notes.size >= NOTES.length) api.badge("notes"); }
         counts(api);
@@ -767,7 +768,7 @@ const Nazareth = (() => {
         saveV("p", (v) => { v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
       }
     }
-    for (const o of st.noteObjs) { const read = st.notes.has(o.n.id); o.spr.visible = !read; if (!read) { o.spr.position.y = o.y + 3.0 + Math.sin(t * 2.6 + o.n.x) * 0.12; o.spr.material.opacity = 0.85 + Math.sin(t * 3 + o.n.z) * 0.15; } }
+    for (const o of st.noteObjs) { const read = st.notes.has(o.n.id); o.spr.visible = !read; if (!read) { o.spr.position.y = o.y + 2.35 + Math.sin(t * 2.6 + o.n.x) * 0.12; o.spr.material.opacity = 0.85 + Math.sin(t * 3 + o.n.z) * 0.15; } }
   }
   function pagesHtml(api, ch) {
     const got = new Set([...(loadV().pages[ch.id] || []), ...api.state.pages]);

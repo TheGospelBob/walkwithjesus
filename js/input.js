@@ -22,6 +22,7 @@ const Input = (() => {
     e: ["act"], E: ["act"], Enter: ["act"], x: ["act"], X: ["act"], j: ["act"], J: ["act"],
     Escape: ["pause"], p: ["pause"], P: ["pause"],
     m: ["map"], M: ["map"], Tab: ["map"],
+    "+": ["zin"], "=": ["zin"], "-": ["zout"], "_": ["zout"],
   };
   function onKey(e) {
     if (e.isTrusted) setDevice("kbd");
@@ -329,6 +330,8 @@ const Input = (() => {
       if (edge.pause) queue.add("pause");
       if (edge.map) queue.add("map");
       if (edge.jump) queue.add("hop");          // the jump button itself (not d-pad up), for the village
+      if (edge.rb) queue.add("zin");            // bumpers zoom the village map
+      if (edge.lb) queue.add("zout");
     } else {
       menuInput(s, edge, now);
     }

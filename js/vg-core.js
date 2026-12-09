@@ -278,11 +278,19 @@ const VG = (() => {
     }
     const solid = (ax, az, bx, bz) => rect(ax, az, bx, bz, SOLID);
     // a ramp (stairs) rising from h0 to h1 along "x" or "z"
+    // Cells store a stepped height, but at() reads the exact slope on ramp cells, so feet glide up stairs
+    const ramps = [];
+    function rampH(r, x, z) { return r.axis === "x" ? lerp(r.h0, r.h1, clamp((x - r.ax) / (r.bx - r.ax), 0, 1)) : lerp(r.h0, r.h1, clamp((z - r.az) / (r.bz - r.az), 0, 1)); }
     function ramp(ax, az, bx, bz, h0, h1, axis) {
-      rect(ax, az, bx, bz, (x, z) => (axis === "x" ? lerp(h0, h1, clamp((x - ax) / (bx - ax), 0, 1)) : lerp(h0, h1, clamp((z - az) / (bz - az), 0, 1))));
+      const r = { ax, az, bx, bz, h0, h1, axis, x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) }; ramps.push(r);
+      rect(ax, az, bx, bz, (x, z) => rampH(r, x, z), 3);
     }
     function circle(cx, cz, r, h) { rect(cx - r, cz - r, cx + r, cz + r, (x, z, old) => (Math.hypot(x - cx, z - cz) <= r ? h : old)); }
-    const at = (x, z) => { const k = idx(x, z); return k < 0 ? SOLID : top[k]; };
+    const at = (x, z) => {
+      const k = idx(x, z); if (k < 0) return SOLID;
+      if (tag[k] === 3) for (const r of ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) { const v = rampH(r, x, z); if (Math.abs(v - top[k]) < 0.6) return v; }
+      return top[k];
+    };
     const tagAt = (x, z) => { const k = idx(x, z); return k < 0 ? 0 : tag[k]; };
     const OFF = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
     function maxAt(x, z, r) { let m = -1e9; for (const [a, b] of OFF) m = Math.max(m, at(x + a * r, z + b * r)); return m; }
@@ -399,6 +407,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-track div{padding:5px 10px 6px;border-radius:9px;background:rgba(22,16,20,.62);border-left:3px solid #f0c75e;color:#fff3d6;font:700 12.5px/1.25 Nunito,sans-serif;text-shadow:0 1px 2px #000;transition:opacity .5s,transform .5s}
 .vg-track div.main{border-left-color:#f6e0a0}.vg-track div b{display:block;font-size:13px}.vg-track div span{font-weight:600;color:#e8d8b8;font-size:11.5px}
 .vg-track div.done{border-left-color:#7ad07a}.vg-track div.done b::before{content:"✓ ";color:#7ad07a}.vg-track div.done b{text-decoration:line-through;text-decoration-color:rgba(122,208,122,.8)}.vg-track div.gone{opacity:0;transform:translateX(20px)}
+#village-screen:has(.vg-map:not([hidden])) .vg-count,#village-screen:has(.vg-map:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-area,#village-screen:has(.vg-map:not([hidden])) .vg-prompt,#village-screen:has(.vg-map:not([hidden])) .vg-toast,#village-screen:has(.vg-map:not([hidden])) .vg-flash,#village-screen:has(.vg-map:not([hidden])) .vg-meter,#village-screen:has(.vg-map:not([hidden])) .vg-bubble,#village-screen:has(.vg-map:not([hidden])) .vg-jar{opacity:0!important}
 #village-screen:has(.vg-narr:not([hidden])) .vg-track,#village-screen:has(#vg-pause:not([hidden])) .vg-track,#village-screen:has(.vg-map:not([hidden])) .vg-track{opacity:0}
 #village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
 .vg-help{display:none;position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
@@ -1305,7 +1314,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function openMap() {
     if (!chapter.drawMap) return;
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
+    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; ui.map.addEventListener("wheel", (e) => { if (mapOpen) { e.preventDefault(); mapZoom(e.deltaY < 0 ? 1 : -1); } }, { passive: false }); }
+    const at = cur.interior && cur.outside ? cur.outside : player; mapView.zoom = 1; mapView.cx = at.x; mapView.cz = at.z;
     mapT = 0; drawMapNow();
+  }
+  // map zoom: 1x shows the whole village; closer views pan with the stick or arrows
+  const ZOOMS = [1, 1.8, 3], mapView = { zoom: 1, cx: 0, cz: 0 };
+  function mapZoom(dir) {
+    const i = ZOOMS.indexOf(mapView.zoom), j = clamp(i + dir, 0, ZOOMS.length - 1);
+    if (j === i) { if (dir > 0) { mapView.zoom = 1; Sound.sfx("back"); } return; }          // zoom in past the closest view: back to the whole map
+    if (i === 0) { const at = cur.interior && cur.outside ? cur.outside : player; mapView.cx = at.x; mapView.cz = at.z; }
+    mapView.zoom = ZOOMS[j]; Sound.sfx("select");
   }
   let mapT = 0, miniT = 0;
   // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
@@ -1318,11 +1337,20 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
-    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: ui.goal.textContent, glyph: Input.glyph, inside: cur.interior ? cur.title : null });
+    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: ui.goal.textContent, glyph: Input.glyph, inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
   }
   function mapUpdate(dt) {
-    mapT += dt; drawMapNow();
-    if (Input.pressed("map") || Input.pressed("act") || Input.pressed("pause") || Input.pressed("hop")) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
+    mapT += dt;
+    if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
+    if (Input.pressed("zout")) mapZoom(-1);
+    if (mapView.zoom > 1) {
+      const a = Input.axis(), sp = 26 / mapView.zoom;
+      mapView.cx += a.x * sp * dt; mapView.cz += a.y * sp * dt;
+      const hw = 48 / mapView.zoom, hd = 36 / mapView.zoom;          // half the visible area (the village is 96 x 72)
+      mapView.cx = clamp(mapView.cx, hw, 96 - hw); mapView.cz = clamp(mapView.cz, hd, 72 - hd);
+    }
+    drawMapNow();
+    if (Input.pressed("map") || Input.pressed("act") || Input.pressed("pause")) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
   }
 
   // ---------------------------------------------------------------- run / stop

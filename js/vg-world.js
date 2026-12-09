@@ -545,12 +545,14 @@ const NazWorld = (() => {
   let toyMap = null; const TPX = 12;
   function toyMapCanvas() {
     if (toyMap) return toyMap;
-    const cv = document.createElement("canvas"); cv.width = W * TPX; cv.height = D * TPX; const g = cv.getContext("2d");
+    const cv = document.createElement("canvas"); cv.width = W * TPX * 2; cv.height = D * TPX * 2; const g = cv.getContext("2d");
+    g.setTransform(2, 0, 0, 2, 0, 0);             // drawn at 2x so the zoomed map stays crisp
+    const LW = W * TPX, LH = D * TPX;
     const P = (v) => v * TPX, INK = "#5a3a22";
     let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    g.drawImage(paintGround(), 0, 0, cv.width, cv.height);
+    g.drawImage(paintGround(), 0, 0, LW, LH);
     // brush dabs so the ground reads as paint
-    for (let i = 0; i < 2600; i++) { const x = r() * cv.width, y = r() * cv.height, l = r() < 0.5; g.fillStyle = l ? "rgba(255,250,215,.10)" : "rgba(70,60,20,.08)"; g.beginPath(); g.ellipse(x, y, 4 + r() * 7, 2 + r() * 3, r() * 0.6 - 0.3, 0, 7); g.fill(); }
+    for (let i = 0; i < 2600; i++) { const x = r() * LW, y = r() * LH, l = r() < 0.5; g.fillStyle = l ? "rgba(255,250,215,.10)" : "rgba(70,60,20,.08)"; g.beginPath(); g.ellipse(x, y, 4 + r() * 7, 2 + r() * 3, r() * 0.6 - 0.3, 0, 7); g.fill(); }
     const rr = (x, y, w, h, rad) => { VG.roundRect(g, x, y, w, h, Math.min(rad, w / 2, h / 2)); };
     // terraces: a stone ledge along the downhill (south) edge, with a lit lip and chunky blocks
     for (const t of L.terraces) {
@@ -642,14 +644,16 @@ const NazWorld = (() => {
     g.fillStyle = pg; VG.roundRect(g, px0, py0, pw, ph, 18); g.fill();
     // corner studs
     for (const [x, y] of [[70, 60], [Wc - 70, 60], [70, Hc - 60], [Wc - 70, Hc - 60]]) { g.fillStyle = "#c89a58"; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.fillStyle = "#3a7a8a"; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); }
-    // the village, scaled to fit
-    const top = 132, bottom = Hc - 118, k = Math.min((pw - 120) / W, (bottom - top) / D), ox = (Wc - W * k) / 2, oy = top + ((bottom - top) - D * k) / 2;
+    // the village in its own window right of the sidebar; zoom > 1 shows a closer view centred on (cx, cz)
+    const VX = 430, VY = 132, VW = Wc - 100 - VX, VH = Hc - 118 - VY;
+    const k0 = Math.min(VW / W, VH / D), vw = W * k0, vh = D * k0, vx = VX + (VW - vw) / 2, vy = VY + (VH - vh) / 2;
+    const zoom = info.zoom || 1, k = k0 * zoom;
+    const cx = zoom > 1 ? info.cx : W / 2, cz = zoom > 1 ? info.cz : D / 2;
+    const ox = vx + vw / 2 - cx * k, oy = vy + vh / 2 - cz * k;
     const X = (x) => ox + x * k, Y = (z) => oy + z * k;
-    g.save(); VG.roundRect(g, X(0), Y(0), W * k, D * k, 22); g.clip();
+    g.save(); VG.roundRect(g, vx, vy, vw, vh, 22); g.clip();
+    g.fillStyle = "#a8b862"; g.fillRect(vx, vy, vw, vh);
     g.drawImage(toyMapCanvas(), X(0), Y(0), W * k, D * k);
-    g.restore();
-    g.strokeStyle = "#5a3a22"; g.lineWidth = 6; VG.roundRect(g, X(0), Y(0), W * k, D * k, 22); g.stroke();
-    g.strokeStyle = "rgba(255,244,214,.55)"; g.lineWidth = 2.5; VG.roundRect(g, X(0) + 6, Y(0) + 6, W * k - 12, D * k - 12, 17); g.stroke();
     // labels: placed one by one, each nudged clear of the pin, the goal star and the labels before it
     const yx = X(info.x), yy = Y(info.z), bob = Math.sin(info.t * 5) * 5;
     const boxes = [{ x0: yx - 30, y0: yy - 106, x1: yx + 30, y1: yy + 12 }];
@@ -686,21 +690,41 @@ const NazWorld = (() => {
     g.font = "800 17px Nunito, sans-serif"; g.textAlign = "center"; const tw = g.measureText("YOU").width + 16;
     g.fillStyle = "#3a2210"; VG.roundRect(g, -tw / 2, -54, tw, 24, 8); g.fill(); g.fillStyle = "#ffe08a"; g.fillText("YOU", 0, -36);
     g.restore();
+    g.restore();      // end of the map window clip
+    g.strokeStyle = "#5a3a22"; g.lineWidth = 6; VG.roundRect(g, vx, vy, vw, vh, 22); g.stroke();
+    g.strokeStyle = "rgba(255,244,214,.55)"; g.lineWidth = 2.5; VG.roundRect(g, vx + 6, vy + 6, vw - 12, vh - 12, 17); g.stroke();
+    if (zoom > 1) { // a small overview in the corner showing which part you're looking at
+      const mw = 190, mh = mw * D / W, mx = vx + vw - mw - 16, my = vy + 16;
+      g.fillStyle = "#5a3a22"; VG.roundRect(g, mx - 4, my - 4, mw + 8, mh + 8, 10); g.fill();
+      g.drawImage(toyMapCanvas(), mx, my, mw, mh);
+      const sx = mw / W, rx = (vx - ox) / k, rz = (vy - oy) / k, rw = vw / k, rh = vh / k;
+      g.strokeStyle = "#ffe08a"; g.lineWidth = 3; g.strokeRect(mx + rx * sx, my + rz * sx, rw * sx, rh * sx);
+      g.fillStyle = extra.heroColor || "#3f6fae"; g.beginPath(); g.arc(mx + info.x * sx, my + info.z * sx, 4, 0, 7); g.fill();
+    }
     // title plaque, objective, compass, controls
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 300, 26, 600, 92, 18); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 4; VG.roundRect(g, Wc / 2 - 290, 34, 580, 76, 14); g.stroke();
     g.font = "700 50px Cinzel, serif"; g.fillStyle = "#f6e6c0"; g.fillText("MAP: NAZARETH", Wc / 2, 90);
-    g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, 110, 150, 300, 200, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText("CURRENT OBJECTIVE:", 130, 184);
-    g.font = "700 23px Cinzel, serif"; g.fillStyle = "#fbf1dc"; wrap(g, (info.goal || "Explore the village").toUpperCase(), 130, 218, 262, 27, 4);
-    if (info.inside) { g.font = "italic 700 19px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, 130, 344); }
-    if (extra.signs) { const left = extra.signs.filter((x) => !x.read).length; signMark(g, 146, 324, 1.4, false); g.textAlign = "left"; g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#f0dcb0"; g.fillText(left ? `${left} sign${left > 1 ? "s" : ""} to read` : "All signs read", 170, 324); }
-    compass(g, Wc - 210, 190, 70);
+    // left sidebar: objective, signs left, compass, zoom help (never over the map window)
+    const SX = 96, SW = 300;
+    g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, SX, 150, SW, 236, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
+    g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText("CURRENT OBJECTIVE:", SX + 20, 184);
+    g.font = "700 22px Cinzel, serif"; g.fillStyle = "#fbf1dc"; wrap(g, (info.goal || "Explore the village").toUpperCase(), SX + 20, 216, SW - 40, 26, 4);
+    if (info.inside) { g.font = "italic 700 18px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, SX + 20, 330); }
+    if (extra.signs) { const left = extra.signs.filter((x) => !x.read).length; signMark(g, SX + 36, 366, 1.4, false); g.textAlign = "left"; g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#f0dcb0"; g.fillText(left ? `${left} sign${left > 1 ? "s" : ""} to read` : "All signs read", SX + 60, 366); }
+    compass(g, SX + SW / 2, 540, 62);
+    g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, SX, 660, SW, 150, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
+    const pad = Input.device() === "pad";
+    g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText(`ZOOM  ${zoom > 1 ? zoom.toFixed(1).replace(".0", "") + "x" : "1x"}`, SX + 20, 694);
+    g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#fbf1dc";
+    g.fillText(pad ? `${Input.padGlyph("jump")} or RB   zoom in` : "+ or Space   zoom in", SX + 20, 728);
+    g.fillText(pad ? "LB   zoom out" : "-   zoom out", SX + 20, 756);
+    g.fillText(pad ? "Left stick   look around" : "Arrows   look around", SX + 20, 784);
+    if (extra.footnote) { g.font = "italic 600 16px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; wrap(g, extra.footnote, SX, 850, SW, 20, 3); }
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
     g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
     void bar;
-    if (extra.footnote) { g.font = "italic 600 18px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; g.fillText(extra.footnote, Wc / 2, Hc - 118); }
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up
   function drawMini(g, Wc, Hc, info, extra = {}) {

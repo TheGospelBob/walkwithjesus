@@ -291,18 +291,18 @@ const Nazareth = (() => {
 
   // ------------------------------------------------------------ pages and notes
   const NOTES = [
-    { id: "brow", icon: "cliff", x: 4.4, z: 41.5, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
-    { id: "threshing", icon: "wheat", x: 13.8, z: 31.6, title: "The threshing floor", text: "After harvest, sheaves were spread on a hard, flat floor and trampled or crushed with a sledge. Then the grain was tossed into the wind: the light chaff blew away and the heavy grain fell back (compare Ruth 3:2 and Matthew 3:12).", tag: "Daily life" },
-    { id: "press", icon: "olive", x: 26, z: 52.4, title: "The olive press", text: "Olives were crushed under a heavy stone and the pulp pressed for oil, used for lamps, cooking and anointing. Rock-cut presses, cisterns and storage pits have been found on the slopes of ancient Nazareth.", tag: "Daily life and archaeology" },
-    { id: "tekton", icon: "saw", x: 39.2, z: 23.6, title: "The carpenter", text: "Joseph is called a carpenter (Greek: tekton) in Matthew 13:55, and Jesus is called one too in Mark 6:3. A tekton was a builder who worked mostly in wood, and sometimes stone: doors, roof beams, ploughs and yokes.", tag: "Scripture: Matthew 13:55, Mark 6:3" },
-    { id: "well", icon: "jar", x: 45.0, z: 39.6, title: "Water for the day", text: "Every household needed water, and women usually carried it home in clay jars, often on the head or shoulder. Nazareth's water came from a spring. Today a fountain called Mary's Well marks the traditional spot.", tag: "Tradition, not Scripture: the Gospels don't name Nazareth's spring. We show it as a well." },
-    { id: "road", icon: "road", x: 49.6, z: 66.5, title: "A village no one expected", text: "Nazareth was a small farming village of perhaps a few hundred people. It is never named in the Old Testament, which is why Nathanael later asked, \"Can there any good thing come out of Nazareth?\" (John 1:46).", tag: "Scripture: John 1:45-46" },
-    { id: "synagogue", icon: "scroll", x: 60.2, z: 24.4, title: "The synagogue", text: "Luke 4:16 says that in Nazareth, \"as his custom was, he went into the synagogue on the sabbath day, and stood up for to read.\" The village met there to hear the Law and the Prophets read and explained.", tag: "Scripture: Luke 4:16. No synagogue building from this time has been found at Nazareth, so ours is a guess." },
-    { id: "market", icon: "coin", x: 54.6, z: 45.8, title: "Small coins", text: "A village market traded grain, oil, figs, pots and cloth. The smallest bronze coin was the lepton, the \"mite\". Jesus later praised a poor widow who gave two of them, \"all that she had\" (Mark 12:41-44).", tag: "Scripture: Mark 12:41-44" },
-    { id: "pasture", icon: "sheep", x: 77.4, z: 39.4, title: "Sheep and shepherds", text: "Flocks grazed on the hills by day and were brought into a fold at night. Jesus said the sheep know their shepherd's voice: \"he calleth his own sheep by name, and leadeth them out\" (John 10:3).", tag: "Scripture: John 10:1-5" },
-    { id: "tower", icon: "tower", x: 69.6, z: 7.3, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: he \"gathered out the stones thereof... and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
-    { id: "potter", icon: "pot", x: 34.0, z: 47.4, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
-    { id: "weaver", icon: "spindle", x: 58.6, z: 34.2, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
+    { id: "brow", icon: "cliff", x: 5, z: 42, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
+    { id: "threshing", icon: "wheat", x: 6.6, z: 33.4, title: "The threshing floor", text: "After harvest, sheaves were spread on a hard, flat floor and trampled or crushed with a sledge. Then the grain was tossed into the wind: the light chaff blew away and the heavy grain fell back (compare Ruth 3:2 and Matthew 3:12).", tag: "Daily life" },
+    { id: "press", icon: "olive", x: 27.7, z: 52.9, title: "The olive press", text: "Olives were crushed under a heavy stone and the pulp pressed for oil, used for lamps, cooking and anointing. Rock-cut presses, cisterns and storage pits have been found on the slopes of ancient Nazareth.", tag: "Daily life and archaeology" },
+    { id: "tekton", icon: "saw", x: 29.2, z: 18.6, title: "The carpenter", text: "Joseph is called a carpenter (Greek: tekton) in Matthew 13:55, and Jesus is called one too in Mark 6:3. A tekton was a builder who worked mostly in wood, and sometimes stone: doors, roof beams, ploughs and yokes.", tag: "Scripture: Matthew 13:55, Mark 6:3" },
+    { id: "well", icon: "jar", x: 45.5, z: 40.5, title: "Water for the day", text: "Every household needed water, and women usually carried it home in clay jars, often on the head or shoulder. Nazareth's water came from a spring. Today a fountain called Mary's Well marks the traditional spot.", tag: "Tradition, not Scripture: the Gospels don't name Nazareth's spring. We show it as a well." },
+    { id: "road", icon: "road", x: 51.1, z: 66.5, title: "A village no one expected", text: "Nazareth was a small farming village of perhaps a few hundred people. It is never named in the Old Testament, which is why Nathanael later asked, \"Can there any good thing come out of Nazareth?\" (John 1:46).", tag: "Scripture: John 1:45-46" },
+    { id: "synagogue", icon: "scroll", x: 57.7, z: 25.5, title: "The synagogue", text: "Luke 4:16 says that in Nazareth, \"as his custom was, he went into the synagogue on the sabbath day, and stood up for to read.\" The village met there to hear the Law and the Prophets read and explained.", tag: "Scripture: Luke 4:16. No synagogue building from this time has been found at Nazareth, so ours is a guess." },
+    { id: "market", icon: "coin", x: 54.6, z: 47, title: "Small coins", text: "A village market traded grain, oil, figs, pots and cloth. The smallest bronze coin was the lepton, the \"mite\". Jesus later praised a poor widow who gave two of them, \"all that she had\" (Mark 12:41-44).", tag: "Scripture: Mark 12:41-44" },
+    { id: "pasture", icon: "sheep", x: 77.1, z: 40.1, title: "Sheep and shepherds", text: "Flocks grazed on the hills by day and were brought into a fold at night. Jesus said the sheep know their shepherd's voice: \"he calleth his own sheep by name, and leadeth them out\" (John 10:3).", tag: "Scripture: John 10:1-5" },
+    { id: "tower", icon: "tower", x: 70.5, z: 9.4, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: he \"gathered out the stones thereof... and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
+    { id: "potter", icon: "pot", x: 36.8, z: 45.3, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
+    { id: "weaver", icon: "spindle", x: 61.6, z: 33.8, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
@@ -388,15 +388,102 @@ const Nazareth = (() => {
     });
     return g;
   }
+  // ---- everyday life: clay bread ovens with smoke, cloth airing over the parapets, sparrows that scatter
+  // (invented placement; daily bread in clay ovens, Luke 11:3; sparrows, Matthew 10:29)
+  const OVENS = [[22.0, 45.6], [36.3, 32.4], [63.0, 31.8], [34.0, 58.6]];
+  const AIRING = [[32.6, 33.7, 22.95, 2.9, "#a8484a"], [53.5, 54.6, 32.95, 2.8, "#4f6f9e"], [57.4, 58.5, 32.95, 2.8, "#efe6d2"], [33.2, 34.4, 34.95, 2.7, "#7a8a5a"],
+    [56.5, 57.6, 59.95, 2.6, "#c9b48a"], [70.2, 71.4, 32.95, 2.8, "#8a5a7a"]];
+  const FLOCKS = [[11.2, 34.4], [44.0, 43.8], [61.5, 45.2], [47.2, 58.0], [24.5, 40.2], [70.5, 38.6]];
+  let lifeGroup = null, lifeSolid = false, puffTex = null;
+  function clothTex(col) {
+    const cv = document.createElement("canvas"); cv.width = 32; cv.height = 64; const g = cv.getContext("2d");
+    g.fillStyle = col; g.fillRect(0, 0, 32, 64); g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(0, 46, 32, 4); g.fillRect(0, 54, 32, 2);
+    g.fillStyle = "rgba(0,0,0,.12)"; for (let x = 0; x < 32; x += 8) g.fillRect(x, 0, 2, 64);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function setupLife(api) {
+    const out = api.maps.out, st = api.state;
+    if (lifeGroup && lifeGroup.parent) lifeGroup.parent.remove(lifeGroup);
+    lifeGroup = new THREE.Group(); out.group.add(lifeGroup);
+    const clay = VG.mat("clay"), clayL = VG.mat("clayL"), dark = new THREE.MeshStandardMaterial({ color: "#2a1a12", roughness: 1 }), ash = new THREE.MeshStandardMaterial({ color: "#8a8478", roughness: 1 });
+    const bx = (grp, w, h, d, x, y, z, m, shadow = true) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = shadow; k.receiveShadow = true; grp.add(k); return k; };
+    if (!puffTex) { const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(0.6, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); puffTex = new THREE.CanvasTexture(cv); }
+    st.smoke = [];
+    for (const [x, z] of OVENS) {
+      const gy = out.grid.at(x, z), y = gy > 50 ? 0 : gy, o = new THREE.Group(); o.position.set(x, y, z); lifeGroup.add(o);
+      bx(o, 0.95, 0.42, 0.95, 0, 0.21, 0, clay); bx(o, 0.78, 0.24, 0.78, 0, 0.54, 0, clayL); bx(o, 0.46, 0.12, 0.46, 0, 0.72, 0, clay);
+      bx(o, 0.3, 0.26, 0.04, 0, 0.2, 0.48, dark, false); bx(o, 0.5, 0.05, 0.36, 0.1, 0.025, 0.72, ash, false);
+      for (let i = 0; i < 3; i++) bx(o, 0.5, 0.08, 0.08, -0.75, 0.04 + i * 0.08, -0.2 + (i % 2) * 0.1, VG.mat("woodD"));
+      if (!lifeSolid) out.grid.solid(x - 0.5, z - 0.5, x + 0.5, z + 0.5);
+      for (let i = 0; i < 7; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xe8e2d8, transparent: true, depthWrite: false, opacity: 0 }));
+        lifeGroup.add(sp); st.smoke.push({ sp, x, y: y + 0.8, z, t: i / 7 * 6, seed: rnd() * 6 });
+      }
+    }
+    lifeSolid = true;
+    for (const [xa, xb, z, top, col] of AIRING) {
+      const m = new THREE.MeshStandardMaterial({ map: clothTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
+      bx(lifeGroup, w, 0.04, 0.5, cx, top + 0.38, z - 0.03, m);
+      const hang = bx(lifeGroup, w, 0.95, 0.04, cx, top - 0.09, z + 0.22, m);
+      hang.userData.sway = rnd() * 6;
+      (st.airing || (st.airing = [])).push(hang);
+    }
+    st.airing = lifeGroup.children.filter((k) => k.userData.sway != null);
+    // sparrows
+    const brown = new THREE.MeshStandardMaterial({ color: "#8a6440", roughness: 1 }), cream = new THREE.MeshStandardMaterial({ color: "#e8d8b8", roughness: 1 }), beak = new THREE.MeshStandardMaterial({ color: "#3a2a1a" });
+    st.birds = [];
+    for (const [fx, fz] of FLOCKS) for (let i = 0; i < 4 + ((fx | 0) % 2); i++) {
+      const b = new THREE.Group(); const body = bx(b, 0.12, 0.1, 0.18, 0, 0.07, 0, brown); bx(b, 0.1, 0.05, 0.14, 0, 0.03, 0.01, cream, false);
+      bx(b, 0.09, 0.09, 0.09, 0, 0.14, 0.1, brown, false); bx(b, 0.03, 0.03, 0.05, 0, 0.13, 0.17, beak, false); bx(b, 0.06, 0.03, 0.1, 0, 0.1, -0.13, brown, false);
+      const wl = bx(b, 0.02, 0.04, 0.13, -0.07, 0.09, 0, brown, false), wr = bx(b, 0.02, 0.04, 0.13, 0.07, 0.09, 0, brown, false);
+      lifeGroup.add(b); void body;
+      const hx = fx + (rnd() - 0.5) * 2.2, hz = fz + (rnd() - 0.5) * 1.6;
+      st.birds.push({ g: b, wl, wr, hx, hz, x: hx, z: hz, y: 0, vy: 0, state: "ground", t: rnd() * 3, face: rnd() * 6, fx: 0, fz: 0, away: 0 });
+    }
+  }
+  function updateLife(dt, api) {
+    const st = api.state, t = api.t, p = api.player, out = api.maps.out;
+    if (!st.smoke) return;
+    if (api.cur.id !== "out") return;
+    for (const s of st.smoke) {
+      s.t += dt; const L = 6, u = (s.t % L) / L;
+      const wob = Math.sin(s.t * 1.3 + s.seed) * 0.12;
+      s.sp.position.set(s.x + u * 0.9 + wob, s.y + u * 3.2, s.z - u * 0.4);
+      const sc = 0.35 + u * 1.3; s.sp.scale.set(sc, sc, 1);
+      s.sp.material.opacity = Math.min(1, u * 6) * (1 - u) * 0.42;
+    }
+    for (const k of st.airing || []) { k.rotation.x = Math.sin(t * 1.7 + k.userData.sway) * 0.07; }
+    const near = (b) => p.map === "out" && Math.hypot(p.x - b.x, p.z - b.z) < (p.speed > 3 ? 3.2 : 2.0);
+    for (const b of st.birds) {
+      b.t -= dt;
+      if (b.state === "ground") {
+        const gy = out.grid.at(b.x, b.z); b.y = gy > 50 ? 0 : gy;
+        if (b.t <= 0) { b.t = 0.4 + rnd() * 1.4; if (rnd() < 0.55) { const a = rnd() * 6.283; const nx = b.x + Math.cos(a) * 0.35, nz = b.z + Math.sin(a) * 0.35; if (Math.hypot(nx - b.hx, nz - b.hz) < 1.6) { b.face = Math.atan2(nx - b.x, nz - b.z); b.x = nx; b.z = nz; b.hop = 0.18; } } else b.peck = 0.3; }
+        b.hop = Math.max(0, (b.hop || 0) - dt); b.peck = Math.max(0, (b.peck || 0) - dt);
+        b.g.position.set(b.x, b.y + Math.sin((b.hop / 0.18) * Math.PI) * 0.1, b.z); b.g.rotation.set(b.peck > 0 ? 0.5 : 0, b.face, 0);
+        b.wl.rotation.z = b.wr.rotation.z = 0;
+        if (near(b)) { b.state = "fly"; const a = Math.atan2(b.x - p.x, b.z - p.z) + (rnd() - 0.5) * 1.2; b.fx = Math.sin(a); b.fz = Math.cos(a); b.face = a; b.vy = 2.6 + rnd(); b.t = 0; if (!st.birdSfx || t - st.birdSfx > 1) { st.birdSfx = t; Sound.sfx && Sound.sfx("hop"); } }
+      } else if (b.state === "fly") {
+        b.t += dt; b.x += b.fx * dt * 4.5; b.z += b.fz * dt * 4.5; b.y += b.vy * dt; b.vy = Math.max(0.6, b.vy - dt * 1.2);
+        const fl = Math.sin(t * 40 + b.hx) * 0.9; b.wl.rotation.z = fl; b.wr.rotation.z = -fl;
+        b.g.position.set(b.x, b.y, b.z); b.g.rotation.set(-0.2, b.face, 0);
+        if (b.t > 3) { b.state = "away"; b.g.visible = false; b.t = 8 + rnd() * 8; }
+      } else if (b.state === "away") {
+        if (b.t <= 0 && Math.hypot(p.x - b.hx, p.z - b.hz) > 6) { b.state = "ground"; b.x = b.hx + (rnd() - 0.5); b.z = b.hz + (rnd() - 0.5); b.g.visible = true; b.t = 0.5; }
+      }
+    }
+  }
   function setupExtras(api) {
     const st = api.state, v = loadV();
     st.talked = new Set(); st.areas = new Set(); st.flowerObjs = [];
     const got = new Set(v.flowers || []);
     FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
+    setupLife(api);
   }
   function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
+    updateLife(dt, api);
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
       if (o.got) continue;

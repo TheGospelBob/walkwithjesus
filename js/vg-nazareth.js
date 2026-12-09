@@ -257,10 +257,10 @@ const Nazareth = (() => {
   const HIT_LINES = ["Ow! Mary!", "Hey! What was that for?", "Oof! Watch where you throw!", "Mary, really!"];
   function setupProps(api) {
     api.clearProps();
-    L().pots.forEach((p, i) => { const col = POT_C[i % 3]; api.addProp({ map: "out", x: p.x, z: p.z, r: 0.28 * p.s, mesh: potMesh(p.s, col), color: col, name: "jar", kind: "pot" }); });
+    L().pots.forEach((p, i) => { const col = POT_C[i % 3]; api.addProp({ map: "out", x: p.x, z: p.z, r: 0.28 * p.s, mesh: potMesh(p.s, col), color: col, name: "clay pot", kind: "pot" }); });
     L().stones.forEach(([x, z]) => api.addProp({ map: "out", x, z, r: 0.2, mesh: stoneMesh(), color: "#9a9284", name: "stone", kind: "stone", breakable: false, respawn: 0 }));
     // a few in the homes too
-    if (api.maps.potter) [[2.0, 2.2], [3.0, 2.0]].forEach(([x, z], i) => api.addProp({ map: "potter", x, z, r: 0.25, mesh: potMesh(0.8, POT_C[i]), color: POT_C[i], name: "jar", kind: "pot" }));
+    if (api.maps.potter) [[2.0, 2.2], [3.0, 2.0]].forEach(([x, z], i) => api.addProp({ map: "potter", x, z, r: 0.25, mesh: potMesh(0.8, POT_C[i]), color: POT_C[i], name: "clay pot", kind: "pot" }));
     const st = api.state; st.broken = 0;
   }
   function propReact(api, pr, hit) {
@@ -319,6 +319,15 @@ const Nazareth = (() => {
   }
   const sharedHooks = {
     badges: BADGES,
+    collections(api) {
+      const st = api.state, v = loadV(), ch = api.chapter || {};
+      return [
+        { label: "Pages of the account", n: (st.pages || []).length, of: (st.pageObjs || []).length },
+        { label: "Nazareth notes", n: st.notes ? st.notes.size : 0, of: NOTES.length },
+        { label: "Red anemones", n: (v.flowers || []).length, of: FLOWERS.length },
+        { label: "Villagers greeted", n: Math.min(10, st.talked ? st.talked.size : 0), of: 10 },
+      ];
+    },
     onTalk(e, api) { if (e.kind !== "npc" || !e.look) return; api.state.talked.add(e.name + "@" + Math.round(e.x) + "," + Math.round(e.z)); if (api.state.talked.size >= 10) api.badge("hello"); },
     onArea(name, api) { const st = api.state; if (!st.areas) return; st.areas.add(name); const all = new Set(NazWorld.L.areas.map((a) => a.name)); if ([...all].every((n) => st.areas.has(n))) api.badge("explorer"); },
   };
@@ -564,12 +573,15 @@ const Nazareth = (() => {
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
           "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
         ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
-        nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.quest("water", { title: "Water for the house", step: "Fetch water from the village well and pour it into the big jar at home." }); api.goal("Pick up your water jar by the door"); } };
+        nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
         if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(13.7, 1, 21.65); api.maps.out.group.add(doorJar); }
-        doorJar.visible = true; nb.c.rig.children.includes(bang);
+        doorJar.visible = true;
+        // a bouncing marker and a glow so it's clear which jar is Mary's
+        if (!st.jarMark) { st.jarMark = textSprite("▼"); st.jarMark.scale.set(0.75, 0.75, 1); api.maps.out.group.add(st.jarMark); st.jarGlow = glowSprite(1.6, "255,220,120", 0.7); api.maps.out.group.add(st.jarGlow); }
+        api.quest("main", { title: "Mary's morning", main: true, silent: true, step: "Say good morning to your neighbour" });
         const outm = api.maps.out;
         outm.spots = outm.spots.filter((s) => !s.chapter);
-        outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up the water jar", when: () => st.stage === "jar", act: () => {
+        outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up your water jar", when: () => st.stage === "jar", act: () => {
           if (api.held) { api.flash("Set down what you're carrying first."); return; }
           doorJar.visible = false; jar.visible = true; st.stage = "fetch"; Sound.sfx("select");
           api.goal("Fetch water at the village well"); api.flash("Down the steps and east along the lane to the well.", 3.5);
@@ -601,6 +613,7 @@ const Nazareth = (() => {
       update(dt, api) {
         updateFinds(dt, api, ch);
         updateExtras(dt, api); if (api.state.kidCheck) api.state.kidCheck();
+        { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(13.7, 2.35 + Math.sin(api.t * 4) * 0.12, 21.65); st.jarGlow.position.set(13.7, 1.45, 21.65); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
         if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * 0.06; gab.c.rig.children.forEach(() => {}); }
@@ -686,9 +699,9 @@ const Nazareth = (() => {
       const pct = slosh.pct(); Sound.sfx("splash"); pouring = 1.4; refilling = true;
       const from = slosh.level;
       await api.tween(1400, (u) => { slosh.level = from * (1 - u); });
-      carrying = false; refilling = false; api.ui.jar.hidden = true; jar.userData.water.visible = false;
+      carrying = false; refilling = false; api.ui.jar.hidden = true; jar.userData.water.visible = false; jar.visible = false;   // she sets her jar down at home
       const stars = pct >= 85 ? 3 : pct >= 55 ? 2 : 1;
-      api.questDone("water"); if (pct >= 90) api.badge("steady");
+      if (pct >= 90) api.badge("steady");
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
       Sound.sfx("chime"); st.stage = "home"; api.goal("");
       await api.wait(2200);
@@ -718,19 +731,20 @@ const Nazareth = (() => {
         Sound.sfx("unlock");
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
-        st.stage = "done";
+        st.stage = "done"; api.questDone("main");
         saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; });
         await api.wait(900);
         endCard(api);
       }, { speakers: { Gabriel: gab, Mary: p } });
     }
     function endCard(api) {
+      const side = api.quests().filter((q) => !q.main), left = side.filter((q) => !q.done).length;
       api.end({
-        title: "Highly Favoured", sub: `Pages found: ${api.state.pages.length} of ${ch.pages.length} · Nazareth notes: ${api.state.notes.size} of ${NOTES.length}`,
+        title: "Main story complete: Highly Favoured", sub: `Nazareth is still yours to explore. Side tasks open: ${left} · Pages: ${api.state.pages.length} of ${ch.pages.length} · Notes: ${api.state.notes.size} of ${NOTES.length}`,
         html: pagesHtml(api, ch),
         buttons: [
-          { label: "Play Joseph's evening", fn: () => { api.stop("next-joseph"); } },
-          { label: "Keep exploring", fn: () => { api.lock(false); Sound.track(MORNING); api.goal("Explore Nazareth: find the missing pages and notes"); } },
+          { label: "Keep exploring Nazareth", fn: () => { api.lock(false); Sound.track(MORNING); api.goal("Free roam: finish side tasks, find pages, notes and flowers"); } },
+          { label: "Next chapter: Joseph's evening", fn: () => { api.stop("next-joseph"); } },
           { label: "Back to title", fn: () => api.stop("quit") },
         ],
       });
@@ -755,7 +769,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "home"; st.night = true; light = "dusk";
         houseLamps(api); api.applyLight("dusk");
         duskFolk(api);
-        setupFinds(api, ch); setupProps(api); setupExtras(api); api.maps.mary.spots = api.maps.mary.spots.filter((s) => !s.task);
+        setupFinds(api, ch); setupProps(api); setupExtras(api); api.maps.mary.spots = api.maps.mary.spots.filter((s) => !s.task); api.quest("main", { title: "Joseph's evening", main: true, silent: true });
         api.player.carryPose = null;
         // the bed in Joseph's house
         const room = api.maps.joseph; room.spots = room.spots.filter((s) => !s.chapter); room.lampOff = false;
@@ -867,13 +881,14 @@ const Nazareth = (() => {
         Sound.sfx("unlock");
         saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "joseph"])]; });
         await api.wait(600); api.camZoom(1);
+        api.questDone("main");
         api.end({
           title: "Fear Not, Joseph", sub: `Pages found: ${api.state.pages.length} of ${ch.pages.length} · Nazareth notes: ${api.state.notes.size} of ${NOTES.length}`,
           html: pagesHtml(api, ch),
           buttons: [
-            { label: "Back to title", fn: () => api.stop("quit") },
-            { label: "Keep exploring", fn: () => { api.lock(false); api.goal("Explore Nazareth: find the missing pages and notes"); } },
+            { label: "Keep exploring Nazareth", fn: () => { api.lock(false); api.goal("Free roam: find pages, notes and flowers"); } },
             { label: "Play Mary's morning", fn: () => api.stop("next-mary") },
+            { label: "Back to title", fn: () => api.stop("quit") },
           ],
         });
       }, { narrate: true });

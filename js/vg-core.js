@@ -254,12 +254,17 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-toast.on{opacity:1;transform:translate(-50%,0)}.vg-toast .ic{font-size:28px;line-height:1}.vg-toast small{display:block;font:600 12px Nunito,sans-serif;color:#f0c75e;text-transform:uppercase;letter-spacing:1px}
 .vg-meter{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:340px;padding:10px 16px 12px;border-radius:14px;background:rgba(22,16,20,.9);border:2px solid rgba(240,199,94,.6);color:#fff3d6;text-align:center;font:700 15px Nunito,sans-serif;pointer-events:none}
 .vg-meter[hidden],.vg-qlog[hidden]{display:none}.vg-meter .bar{margin-top:7px;height:14px;border-radius:7px;background:#2a1e18;border:2px solid #8d7a52;overflow:hidden}.vg-meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d8b060,#f6e0a0)}
-.vg-qlog{position:absolute;left:calc(50% + 165px);top:50%;transform:translate(-50%,-50%);width:330px;max-height:440px;overflow:hidden;padding:14px 16px;font:600 14px/1.35 Nunito,sans-serif;color:#fff3d6}
-.vg-qlog h3{margin:0 0 6px;font:700 19px Cinzel,serif;color:#f0c75e}.vg-qlog h3+div{margin-bottom:12px}
-.vg-qlog .q{padding:5px 0;border-bottom:1px solid rgba(240,199,94,.18)}.vg-qlog .q b{display:block;color:#fff8e6}.vg-qlog .q.done{opacity:.55}.vg-qlog .q.done b::after{content:"  ✓";color:#7ad07a}
-.vg-qlog .bd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.vg-qlog .bd span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:9px;background:rgba(0,0,0,.25);font:700 10px/1.15 Nunito,sans-serif;text-align:center}
-.vg-qlog .bd span i{font-style:normal;font-size:22px}.vg-qlog .bd span.no{opacity:.4}.vg-qlog .bd span.no i{filter:grayscale(1)}
-.vg-qlog .sel{margin-top:8px;min-height:34px;font:600 13px Nunito,sans-serif;color:#e8d8b8}
+.vg-qlog{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:360px;max-height:510px;overflow:hidden;padding:10px 14px;font:600 12.5px/1.3 Nunito,sans-serif;color:#fff3d6;text-align:left}
+.vg-qlog h3{margin:0 0 2px;font:700 18px Cinzel,serif;color:#f0c75e;text-align:left}.vg-qlog h4{margin:7px 0 3px;font:700 11.5px Nunito,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#f0c75e}
+.vg-qlog .q{padding:2px 0 3px;border-bottom:1px solid rgba(240,199,94,.16)}.vg-qlog .q b{display:block;color:#fff8e6}.vg-qlog .q span{color:#e8d8b8}.vg-qlog .q.done{opacity:.55}.vg-qlog .q.done b::after{content:"  ✓";color:#7ad07a}
+.vg-qlog .q.main b::before{content:"★ ";color:#f0c75e}
+.vg-qlog .col{display:grid;grid-template-columns:1fr 46px 90px;gap:4px 8px;align-items:center;font:700 12px Nunito,sans-serif}.vg-qlog .col i{display:block;height:7px;border-radius:4px;background:#2a1e18;overflow:hidden}.vg-qlog .col i em{display:block;height:100%;background:linear-gradient(90deg,#c8a050,#f6e0a0)}
+.vg-qlog .col .n{text-align:right;color:#f0c75e}
+.vg-qlog .bd{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.vg-qlog .bd button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:8px;background:rgba(0,0,0,.25);font:700 10px/1.15 Nunito,sans-serif;text-align:center;cursor:default;border:2px solid transparent}
+.vg-qlog .bd button i{font-style:normal;font-size:20px}.vg-qlog .bd button em{display:none}.vg-qlog .bd button.no{opacity:.5}.vg-qlog .bd button.no i{filter:grayscale(1)}
+.vg-qlog .bd button:focus,.vg-qlog .bd button:hover{border-color:#f0c75e;opacity:1;outline:none}
+.vg-qlog .sel{margin-top:6px;min-height:34px;font:600 12.5px/1.35 Nunito,sans-serif;color:#fff3d6;background:rgba(0,0,0,.22);border-radius:8px;padding:6px 8px}.vg-qlog .sel b{color:#f0c75e}
 .vg-pause{position:absolute;left:calc(50% - 165px);top:50%;transform:translate(-50%,-50%);width:290px;padding:16px;display:flex;flex-direction:column;gap:4px}
 .vg-pause h2{margin:0 0 8px;font:700 26px/1.1 Cinzel,serif;color:var(--gold,#f0c75e);text-align:center}
 .vg-confirm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:18px 20px;text-align:center}
@@ -303,12 +308,12 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 <div class="panel vg-end" id="vg-end" hidden><h2 id="vg-end-h"></h2><p class="sub" id="vg-end-sub"></p><div class="pages" id="vg-end-pages" data-scroll tabindex="-1"></div><div class="row-btns" id="vg-end-btns"></div></div>
 <div class="vg-toast" id="vg-toast"><span class="ic"></span><span><small></small><b></b></span></div>
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
-<div class="panel vg-qlog" id="vg-qlog" hidden><h3>Tasks</h3><div id="vg-q-list"></div><h3>Badges</h3><div class="bd" id="vg-q-bd"></div><div class="sel" id="vg-q-sel"></div></div>
 <div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2>
   <button type="button" class="menu-item" id="vg-p-resume">Resume</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
-  <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button></div>
+  <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
+  <div class="panel vg-qlog" id="vg-qlog" hidden><h3>Journal</h3><div id="vg-q-list"></div><div id="vg-q-col"></div><h4>Badges</h4><div class="bd" id="vg-q-bd"></div><div class="sel" id="vg-q-sel"></div></div></div>
 <div class="panel vg-confirm" id="vg-confirm" data-linear hidden><h2 id="vg-c-h"></h2><p id="vg-c-p"></p><div class="row-btns">
   <button type="button" class="btn-back" id="vg-c-no">Stay</button><button type="button" class="pill" id="vg-c-yes">Leave</button></div></div>
 <div class="panel vg-chooser" id="vg-chooser" hidden><h2>Nazareth</h2><p>A test of the new explorable village. Pick a chapter.</p><div id="vg-ch-list" style="display:flex;flex-direction:column;gap:4px"></div></div>`;
@@ -546,7 +551,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 
   let flashT = 0;
   function flash(msg, secs = 3) { ui.flash.textContent = msg; ui.flash.classList.add("on"); flashT = secs; }
-  function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; }
+  function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
   let areaT = 0, areaName = "";
   function areaBanner(name, sub) {
     if (name === areaName && areaT > -6) return;
@@ -856,6 +861,26 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
       if (e.carryPose) e.carryPose(e);
     } else if (e.anim) e.anim(e, dt);
   }
+  // ---------------------------------------------------------------- frame rate: an optional readout, and quality that steps down if the machine can't keep up
+  const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, show: false, el: null, frame: 0 };
+  document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !perf.show; } });
+  function perfUpdate(dt) {
+    perf.frame++;
+    // shadows of moving people refresh every other frame once quality has stepped down
+    if (perf.level >= 1) renderer.shadowMap.needsUpdate = perf.frame % 2 === 0;
+    perf.acc += perf.rawDt || dt; perf.n++;
+    if (perf.acc < 1) return;
+    perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
+    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:4px;font:700 12px monospace;color:#9f9;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !perf.show; }
+    perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3`;
+    if (perf.fps < 50 && !lock) { if (++perf.low >= 3 && perf.level < 3) { perf.low = 0; setQuality(perf.level + 1); } } else perf.low = 0;
+  }
+  function setQuality(lv) {
+    perf.level = lv;
+    if (lv >= 1) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
+    if (lv >= 2) { sun.shadow.mapSize.set(2048, 2048); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    if (lv >= 3) { renderer.setSize(1024, 576, false); }
+  }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
@@ -867,15 +892,15 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     const tagged = player.mesh.userData.ghost1;
     if (!tagged) { player.mesh.traverse((n) => n.layers.enable(1)); player.mesh.userData.ghost1 = true; }
     if (held && !held.mesh.userData.ghost1) { held.mesh.traverse((n) => n.layers.enable(1)); held.mesh.userData.ghost1 = true; }
-    const bg = scene.background, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
+    const bg = scene.background, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate;
     scene.background = null; scene.overrideMaterial = ghostMat; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; camera.layers.set(1);
     renderer.render(scene, camera);
-    camera.layers.set(0); scene.overrideMaterial = null; scene.background = bg; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa;
+    camera.layers.set(0); scene.overrideMaterial = null; scene.background = bg; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa; renderer.shadowMap.needsUpdate = nu && false;
   }
   function loop(now) {
     if (!running) return;
     raf = requestAnimationFrame(loop);
-    const dt = Math.min(1 / 20, (now - (last || now)) / 1000); last = now;
+    const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { renderer.render(scene, camera); return; }
     t += dt;
@@ -893,7 +918,15 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
       if (e.update) e.update(e, dt);
       if (!e.fly) gravity(e, dt);
     }
-    for (const e of ents) if (e.map === cur.id) animateEnt(e, dt);
+    // people far off-screen aren't drawn (or shadowed); they keep walking their routines
+    for (const e of ents) {
+      if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
+      const far = Math.abs(e.x - player.x) > 30 || e.z - player.z > 22 || player.z - e.z > 30;
+      if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; }
+      else if (!far && e._culled) { e.mesh.visible = true; e._culled = false; }
+    }
+    for (const e of ents) if (e.map === cur.id && !e._culled) animateEnt(e, dt);
+    perfUpdate(dt);
     if (chapter.update) chapter.update(dt, api);
     if (cur.update) cur.update(dt, api);
     propsUpdate(dt);
@@ -943,7 +976,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     else Object.assign(q, o);
     return q;
   }
-  function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; toast("✅", "Task complete", q.title); Sound.sfx("unlock"); }
+  function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
   function questMarks() { return quests.filter((q) => !q.done && q.at && (!q.at.map || q.at.map === "out")).map((q) => ({ x: q.at.x, z: q.at.z, color: "#f0c040" })); }
   const toastQ = []; let toastT = 0;
   function toast(icon, small, text) { toastQ.push([icon, small, text]); }
@@ -969,15 +1002,35 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   }
   function renderLog() {
     ui.qlog.hidden = false;
-    const ql = ui.qlog.querySelector("#vg-q-list");
-    ql.innerHTML = quests.length ? "" : "<div class=q>No tasks yet. Look for villagers with a ! over their head.</div>";
-    for (const q of [...quests].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : ""); d.innerHTML = `<b></b><span></span>`; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
+    const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
+    const main = quests.filter((q) => q.main), side = quests.filter((q) => !q.main);
+    const sec = (title, list, empty) => {
+      const h = document.createElement("h4"); h.textContent = title; ql.appendChild(h);
+      if (!list.length) { const d = document.createElement("div"); d.className = "q"; d.innerHTML = "<span></span>"; d.firstChild.textContent = empty; ql.appendChild(d); }
+      for (const q of [...list].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : "") + (q.main ? " main" : ""); d.innerHTML = "<b></b><span></span>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
+    };
+    sec("Main story", main, "—");
+    sec("Side tasks", side, "Look for villagers with a ! over their head.");
+    // collections with progress bars
+    const col = ui.qlog.querySelector("#vg-q-col"); col.innerHTML = "";
+    const items = chapter.collections ? chapter.collections(api) : [];
+    if (items.length) {
+      const h = document.createElement("h4"); h.textContent = "Collections"; col.appendChild(h);
+      const g = document.createElement("div"); g.className = "col"; col.appendChild(g);
+      for (const it of items) { const a = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), em = document.createElement("em"); a.textContent = it.label; b.className = "n"; b.textContent = `${it.n} / ${it.of}`; em.style.width = Math.round(100 * Math.min(1, it.n / Math.max(1, it.of))) + "%"; i.appendChild(em); g.append(a, b, i); }
+    }
     const bd = ui.qlog.querySelector("#vg-q-bd"), sel = ui.qlog.querySelector("#vg-q-sel"); bd.innerHTML = "";
-    const got = vload().badges || [];
-    for (const b of chapter.badges || []) { const sp = document.createElement("span"), has = got.includes(b.id); sp.className = has ? "" : "no"; sp.innerHTML = "<i></i><em></em>"; sp.querySelector("i").textContent = b.icon; sp.querySelector("em").textContent = has ? b.title : "???"; sp.title = b.desc; bd.appendChild(sp); }
-    const n = (chapter.badges || []).filter((b) => got.includes(b.id)).length;
-    sel.textContent = (chapter.badges || []).length ? `${n} of ${(chapter.badges || []).length} badges. ` + ((chapter.badges || []).find((b) => !got.includes(b.id)) ? "Next: " + (chapter.badges || []).find((b) => !got.includes(b.id)).desc : "You found them all!") : "";
+    const got = vload().badges || [], all = chapter.badges || [];
+    const show = (b) => { const has = got.includes(b.id); sel.innerHTML = "<b></b> <span></span>"; sel.querySelector("b").textContent = b.icon + " " + b.title + (has ? " (earned)" : ""); sel.querySelector("span").textContent = (has ? "" : "How to earn it: ") + b.desc; };
+    for (const b of all) {
+      const bt = document.createElement("button"), has = got.includes(b.id); bt.type = "button"; bt.className = has ? "" : "no"; bt.innerHTML = "<i></i><em></em>";
+      bt.querySelector("i").textContent = b.icon; bt.querySelector("em").textContent = b.title; bt.setAttribute("aria-label", b.title + ". " + b.desc);
+      bt.onmouseenter = bt.onfocus = () => show(b); bt.onclick = () => show(b); bd.appendChild(bt);
+    }
+    const n = all.filter((b) => got.includes(b.id)).length, next = all.find((b) => !got.includes(b.id));
+    sel.textContent = all.length ? `${n} of ${all.length} badges earned. ` + (next ? "Point at a badge to see how to earn it." : "You found them all!") : "";
   }
+
   function confirm(h, p, yes) {
     ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
     ui.confirm.hidden = false; ui.qlog.hidden = true; $("#vg-c-no").focus();
@@ -994,7 +1047,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
   function drawMiniMap(dt) {
     if (!chapter.drawMini) { ui.mini.hidden = true; return; }
-    ui.mini.hidden = false; miniT += dt; if (miniT < 0.08) return; miniT = 0;
+    ui.mini.hidden = false;
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
     chapter.drawMini(ui.mini.getContext("2d"), ui.mini.width, ui.mini.height, { x: at.x, z: at.z, face: at.face, t, inside: cur.interior ? cur.title : null });
   }
@@ -1059,6 +1112,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     ui.confirm.onkeydown = ui.pause.onkeydown;
     ui.help.textContent = helpText();
     document.addEventListener("inputdevice", onDev);
+    document.addEventListener("keydown", pauseKey);
     Input.setMapButton(true);
     // music: the chapter's recorded song replaces the title's music; no sea sounds inland
     if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); Sound.track(ch.music || null); }
@@ -1069,6 +1123,13 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     const pad = Input.device() === "pad";
     return pad ? `${Input.padGlyph("act")} talk / enter · ${Input.padGlyph("jump")} hop · View: map · Start: pause` : "E talk / enter · Space hop · M map · Esc pause";
   }
+  // Start or B on a controller (and Esc) close the pause menu again; the controller sends Escape to the document
+  function pauseKey(e) {
+    if (!running || !paused || e.key !== "Escape") return;
+    if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); return; }
+    if (document.querySelector("#options-screen:not([hidden])")) return;
+    closePause();
+  }
   function onDev() { if (ui) ui.help.textContent = helpText(); }
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
@@ -1076,6 +1137,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     for (const p of pops) p.el.remove(); pops.length = 0;
     try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
     document.removeEventListener("inputdevice", onDev);
+    document.removeEventListener("keydown", pauseKey);
     Input.setMapButton(false);
     ui.screen.hidden = true; ui.pause.hidden = true; ui.end.hidden = true;
     if (chapter && chapter.teardown) chapter.teardown(api);

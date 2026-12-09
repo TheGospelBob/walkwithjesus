@@ -19,3 +19,5 @@ Thanks to the Poly Haven artists. No attribution is required, but it is given gl
 ## Hand-painted textures (data/tex/toy)
 
 `toy/stone.jpg`, `toy/rock.jpg`, `toy/plaza.jpg`, `toy/grass.jpg` and `toy/ground.jpg` are original. They were painted by a script for this game (`tools/paint_textures.py`), with no outside assets. These are now used for all stone and the ground instead of the photo versions.
+
+`toy/plaster.jpg`, `toy/roof.jpg`, `toy/wood.jpg`, `toy/floor.jpg`, `toy/leaf.jpg`, `toy/bark.jpg`, `toy/cloth.jpg` and `toy/clay.jpg` are original too, painted by `tools/paint_textures2.py`. The Painted look (the default) uses them for every wall, roof, beam, floor, tree, fabric and pot. The Poly Haven files in `data/tex/ph` are no longer loaded.

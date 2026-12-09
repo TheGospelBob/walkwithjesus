@@ -9,8 +9,27 @@
 const Blocky = (() => {
   const V = 0.1;
   const mats = {};
+  // Painted look (village): soft darker edges and a lit top edge on every merged box, so the figures read as
+  // rounded, hand-painted toys. Faces carry their size in the "bev" attribute added by mergeParts.
+  const TOY = { uToy: { value: 0 } };
   function mat(color) {
-    if (!mats[color]) mats[color] = new THREE.MeshLambertMaterial({ color });
+    if (!mats[color]) {
+      const m = mats[color] = new THREE.MeshLambertMaterial({ color });
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uToy = TOY.uToy;
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBev = bev; vBevNy = normal.y;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uToy;\nvarying vec4 vBev;\nvarying float vBevNy;").replace("#include <color_fragment>", `#include <color_fragment>
+          if (uToy > 0.5 && vBev.z > 0.0 && vBev.w > 0.0) {
+            float bw = min(0.035, 0.3 * min(vBev.z, vBev.w));
+            float dEdge = min(min(vBev.x, vBev.z - vBev.x), min(vBev.y, vBev.w - vBev.y));
+            float eIn = smoothstep(0.0, bw, dEdge);
+            diffuseColor.rgb *= mix(0.80, 1.0, eIn);
+            float topLit = (1.0 - abs(vBevNy)) * smoothstep(bw * 2.5, bw * 0.6, vBev.w - vBev.y) * eIn;
+            diffuseColor.rgb += (vec3(1.0) - diffuseColor.rgb) * topLit * 0.18;
+          }`);
+      };
+      m.customProgramCacheKey = () => "blockytoy1";
+    }
     return mats[color];
   }
   const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -33,14 +52,19 @@ const Blocky = (() => {
       for (const m of node.children) if (m.isMesh && m.geometry === geo && !m.children.length) { const k = m.material.uuid + (m.castShadow ? "c" : ""); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(m); }
       for (const list of sets.values()) {
         if (list.length < 2) continue;
-        const pos = [], nrm = [], idx = [], P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        const pos = [], nrm = [], bev = [], idx = [], P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index, v = new THREE.Vector3(), nm = new THREE.Matrix3();
         for (const m of list) {
-          m.updateMatrix(); nm.getNormalMatrix(m.matrix); const base = pos.length / 3;
-          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nrm.push(v.x, v.y, v.z); }
+          m.updateMatrix(); nm.getNormalMatrix(m.matrix); const base = pos.length / 3, sc = m.scale;
+          for (let i = 0; i < P.count; i++) {
+            v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nrm.push(v.x, v.y, v.z);
+            // BoxGeometry faces: +x, -x, +y, -y, +z, -z (4 vertices each); u, v run along these axes of the box
+            const f = (i / 4) | 0, w = f < 2 ? sc.z : sc.x, h = f < 2 ? sc.y : f < 4 ? sc.z : sc.y;
+            bev.push(U.getX(i) * w, U.getY(i) * h, w, h);
+          }
           for (let i = 0; i < I.count; i++) idx.push(I.getX(i) + base);
           node.remove(m);
         }
-        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); g.computeBoundingSphere();
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute("bev", new THREE.Float32BufferAttribute(bev, 4)); g.setIndex(idx); g.computeBoundingSphere();
         const mm = new THREE.Mesh(g, list[0].material); mm.castShadow = list[0].castShadow; mm.receiveShadow = true; node.add(mm);
       }
     }
@@ -204,5 +228,5 @@ const Blocky = (() => {
     villager3: { hair: "#c8c0b0", beard: "#d8d0c0", robe: "#c9b48a", sash: "#8a7450", sashStyle: "belt", brow: "#a8a090" },
     villager4: { hair: "#2a2018", beard: null, robe: "#4f7a8e", sash: "#2e5262", sashStyle: "belt", skin: "#d8b494" },
   };
-  return { character, animate, box, mat, CAST, JESUS, V, HEAD_TOP };
+  return { character, animate, box, mat, CAST, JESUS, V, HEAD_TOP, setToy: (on) => { TOY.uToy.value = on ? 1 : 0; } };
 })();

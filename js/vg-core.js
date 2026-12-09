@@ -91,10 +91,24 @@ const VG = (() => {
   // See-through circle: anything between the camera and Mary (a tree crown, a roof, a wall top) opens a soft hole around her.
   // A second hole can follow someone else (the lost kid). Only fragments above the person's waist and nearer the camera are cut.
   const HOLE = { uVgHole: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uVgY: { value: new THREE.Vector4(-99, -99, -99, -99) } };
+  // Painted look: every box face darkens softly toward its edges and catches light along its top edge, so blocks read
+  // as rounded, hand-made toys. Faces carry their own size in the "bev" attribute (Builder, Blocky.mergeParts).
+  const TOY_VERT_DECL = "attribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;";
+  const TOY_VERT = "vBev = bev; vBevNy = normal.y;";
+  const TOY_FRAG_DECL = "uniform float uToy;\nvarying vec4 vBev;\nvarying float vBevNy;";
+  const TOY_FRAG = `if (uToy > 0.5 && vBev.z > 0.0 && vBev.w > 0.0) {
+    float bw = min(0.09, 0.3 * min(vBev.z, vBev.w));
+    float dEdge = min(min(vBev.x, vBev.z - vBev.x), min(vBev.y, vBev.w - vBev.y));
+    float eIn = smoothstep(0.0, bw, dEdge);
+    diffuseColor.rgb *= mix(0.78, 1.0, eIn);
+    float topLit = (1.0 - abs(vBevNy)) * smoothstep(bw * 2.4, bw * 0.7, vBev.w - vBev.y) * eIn;
+    diffuseColor.rgb += (vec3(1.0) - diffuseColor.rgb) * topLit * 0.22;
+  }`;
   function seeThrough(m) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\n" + TOY_VERT_DECL).replace("#include <begin_vertex>", "#include <begin_vertex>\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n" + TOY_VERT);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TOY_FRAG_DECL).replace("#include <color_fragment>", "#include <color_fragment>\n" + TOY_FRAG);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       for (int i = 0; i < 2; i++) {
         vec4 h = uVgHole[i]; vec2 yz = i == 0 ? uVgY.xy : uVgY.zw;
@@ -104,7 +118,7 @@ const VG = (() => {
         }
       }`);
     };
-    m.customProgramCacheKey = () => "vgsee2";
+    m.customProgramCacheKey = () => "vgsee3";
   }
   const _hv = new THREE.Vector3(), _bs = new THREE.Vector2();
   function setHole(i, x, y, z) {
@@ -116,28 +130,34 @@ const VG = (() => {
     // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
     if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
   }
-  // Optional "detailed" look: CC0 photo textures from Poly Haven, tinted to the clay palette (data/tex/ph, credits in data/tex/CREDITS.md)
-  const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
-  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
-  // Hand-painted, toy-like textures made for this game (data/tex/toy, painted by a script, no outside assets)
-  const TOY = { stone: true, rock: true, plaza: true, ground: true, grass: true };
-  const PH_ALWAYS = { stone: true, rock: true };          // Bobby approved the clay-styled Stone Wall: used in both looks
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 } };   // Bobby approved the ground grain: on in both looks
+  // The painted look (default since 2026-12-09): hand-painted, toy-like textures made for this game by a script
+  // (tools/paint_textures.py, data/tex/toy, no outside assets), soft rounded edges on every box and a warmer grade.
+  // "Classic" (the pause toggle) goes back to the first canvas textures.
+  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
+  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
+  const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", cloth: "cloth", clothR: "cloth", clothB: "cloth", clothW: "cloth", wool: "cloth", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
+  const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 } };
+  const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
   let PHT = null;
   function phTex() {
     if (PHT) return PHT;
-    const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
-    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground", "grass", "plaza"]) {
-      const toy = TOY[n], t = ld.load(`data/tex/${toy ? "toy" : "ph"}/${n}.jpg`); t.colorSpace = n === "ground" || n === "grass" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
+    const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
+    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay"]) {
+      const t = ld.load(`data/tex/toy/${n}.jpg`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza;
     return PHT;
   }
-  function applyLook() {
-    const P = LOOKS.ph ? phTex() : null;
-    for (const k in MATS) { const m = MATS[k], src = PH_KEYS[m.userData.key]; if (!src || !m.userData.base) continue; m.map = P || PH_ALWAYS[src] ? phTex()[src] : m.userData.base; m.needsUpdate = true; }
+  function paintMat(m) {
+    const k = m.userData.key, P = LOOKS.classic ? null : phTex();
+    if (PH_KEYS[k] && m.userData.base) m.map = P ? P[PH_KEYS[k]] : m.userData.base;
+    if (MULT_KEYS[k]) { m.map = P ? P[MULT_KEYS[k]] : null; m.color.copy(m.userData.baseColor); if (P) m.color.multiplyScalar(1.12); }
+    m.needsUpdate = true;
   }
-  function setLookMode(ph) { LOOKS.ph = !!ph; try { localStorage.setItem("wwj.look", ph ? "ph" : "painted"); } catch (e) {} applyLook(); }
+  function applyLook() { for (const k in MATS) paintMat(MATS[k]); TOYU.uToy.value = LOOKS.classic ? 0 : 1; if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic); if (ui && ui.gl) ui.gl.classList.toggle("painted", !LOOKS.classic); }
+  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
   // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
   function groundDetail(m, o = {}) {
@@ -173,7 +193,9 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
-    if (MATS[key].map) { MATS[key].userData.base = MATS[key].map; if (PH_KEYS[key] && (LOOKS.ph || PH_ALWAYS[PH_KEYS[key]])) MATS[key].map = phTex()[PH_KEYS[key]]; }
+    if (MATS[key].map) MATS[key].userData.base = MATS[key].map;
+    if (MATS[key].color) MATS[key].userData.baseColor = MATS[key].color.clone();
+    if (PH_KEYS[key] || MULT_KEYS[key]) paintMat(MATS[key]);
     if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }
@@ -182,11 +204,14 @@ const VG = (() => {
   // Each box adds 6 faces. Horizontal faces map texture by x,z; walls by their run and y. 1 texture tile = S units.
   function Builder() {
     const sets = new Map();          // material key -> {pos, nrm, uv, idx}
-    function set(k) { if (!sets.has(k)) sets.set(k, { pos: [], nrm: [], uv: [], idx: [], ground: null }); return sets.get(k); }
+    function set(k) { if (!sets.has(k)) sets.set(k, { pos: [], nrm: [], uv: [], bev: [], idx: [], ground: null }); return sets.get(k); }
     const S = 2.0;
-    function quad(st, p, n, uv) {
-      const b = st.pos.length / 3;
-      for (let i = 0; i < 4; i++) { st.pos.push(...p[i]); st.nrm.push(...n); st.uv.push(...uv[i]); }
+    // bev: each vertex's place on its face in world units (u, v) and the face size (w, h), for the painted look's soft rounded edges
+    const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    function quad(st, p, n, uv, flat) {
+      const b = st.pos.length / 3, W = flat ? 0 : dist3(p[0], p[1]), H = flat ? 0 : dist3(p[1], p[2]);
+      const C = [[0, 0], [W, 0], [W, H], [0, H]];
+      for (let i = 0; i < 4; i++) { st.pos.push(...p[i]); st.nrm.push(...n); st.uv.push(...uv[i]); st.bev.push(C[i][0], C[i][1], W, H); }
       st.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
     // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
@@ -197,7 +222,7 @@ const VG = (() => {
       const N = (x, y, z) => (ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]);
       const skip = o.skip || "";
       const tu = (x, z) => (gt ? [(x - gt[0]) / gt[2], 1 - (z - gt[1]) / gt[3]] : [x / s, -z / s]);
-      if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)]);
+      if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)], !!gt || o.flat);
       if (!skip.includes("b")) quad(st, [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], N(0, -1, 0), [[x0 / s, z0 / s], [x1 / s, z0 / s], [x1 / s, z1 / s], [x0 / s, z1 / s]]);
       if (!skip.includes("s")) quad(st, [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], N(0, 0, 1), [[x0 / s, y0 / s], [x1 / s, y0 / s], [x1 / s, y1 / s], [x0 / s, y1 / s]]);
       if (!skip.includes("n")) quad(st, [P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0)], N(0, 0, -1), [[-x1 / s, y0 / s], [-x0 / s, y0 / s], [-x0 / s, y1 / s], [-x1 / s, y1 / s]]);
@@ -214,6 +239,7 @@ const VG = (() => {
         g.setAttribute("position", new THREE.Float32BufferAttribute(st.pos, 3));
         g.setAttribute("normal", new THREE.Float32BufferAttribute(st.nrm, 3));
         g.setAttribute("uv", new THREE.Float32BufferAttribute(st.uv, 2));
+        g.setAttribute("bev", new THREE.Float32BufferAttribute(st.bev, 4));
         g.setIndex(st.idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, typeof k === "string" ? (o.own ? mat(k).clone() : mat(k)) : k);
         m.castShadow = o.cast !== false; m.receiveShadow = true;
@@ -263,6 +289,7 @@ const VG = (() => {
     st.textContent = `
 #village-screen{background:#06050a;overflow:hidden}
 #village-screen canvas.vg-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#village-screen canvas.vg-gl.painted{filter:saturate(1.22) contrast(1.03) brightness(1.03)}
 .vg-tilt{position:absolute;left:0;right:0;pointer-events:none;-webkit-backdrop-filter:blur(1.8px);backdrop-filter:blur(1.8px)}
 .vg-tilt.t{top:0;height:24%;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .vg-tilt.b{bottom:0;height:18%;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
@@ -398,7 +425,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
   <button type="button" class="menu-item" id="vg-p-items">Items</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
-  <button type="button" class="menu-item" id="vg-p-look">Textures: Painted</button>
+  <button type="button" class="menu-item" id="vg-p-look">Look: Painted</button>
   <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
@@ -436,6 +463,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (renderer) return;
     buildUI();
     renderer = new THREE.WebGLRenderer({ canvas: ui.gl, antialias: true });
+    ui.gl.classList.toggle("painted", !LOOKS.classic); if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic);
     renderer.setPixelRatio(1); renderer.setSize(1280, 720, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
@@ -1338,8 +1366,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
     $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
-    const lookLbl = () => ($("#vg-p-look").textContent = "Textures: " + (LOOKS.ph ? "Detailed (test)" : "Painted"));
-    lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(!LOOKS.ph); lookLbl(); };
+    const lookLbl = () => ($("#vg-p-look").textContent = "Look: " + (LOOKS.classic ? "Classic" : "Painted"));
+    lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(LOOKS.classic); lookLbl(); };
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };

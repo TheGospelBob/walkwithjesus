@@ -119,15 +119,15 @@ const VG = (() => {
   // Optional "detailed" look: CC0 photo textures from Poly Haven, tinted to the clay palette (data/tex/ph, credits in data/tex/CREDITS.md)
   const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
-  const DETAIL = { uDetail: { value: null }, uDetailOn: { value: 0 } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uDetailOn: { value: 0 } };
   let PHT = null;
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
-    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground"]) {
-      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (n === "stone" || n === "rock") t.repeat.set(0.5, 0.5); PHT[n] = t;   // bigger stones: one photo tile spans 4 units
+    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground", "grass"]) {
+      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" || n === "grass" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (n === "stone" || n === "rock") t.repeat.set(0.5, 0.5); PHT[n] = t;   // bigger stones: one photo tile spans 4 units
     }
-    DETAIL.uDetail.value = PHT.ground;
+    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass;
     return PHT;
   }
   function applyLook() {
@@ -140,12 +140,12 @@ const VG = (() => {
   function groundDetail(m) {
     if (LOOKS.ph) phTex();
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetailOn = DETAIL.uDetailOn;
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uDetailOn = DETAIL.uDetailOn;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform float uDetailOn;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dt = texture2D(uDetail, vGdW.xz / 3.0).rgb * 2.0; diffuseColor.rgb *= mix(vec3(1.0), dt, 0.6); }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform float uDetailOn;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); diffuseColor.rgb *= mix(1.0, mix(dd, gg, green), 0.65); }");
     };
-    m.customProgramCacheKey = () => "vgground1";
+    m.customProgramCacheKey = () => "vgground2";
     DETAIL.uDetailOn.value = LOOKS.ph ? 1 : 0;
     return m;
   }

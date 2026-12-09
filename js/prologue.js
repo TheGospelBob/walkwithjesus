@@ -29,6 +29,8 @@ const Prologue = (() => {
         .pr-result{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:7;text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:prRise .6s ease-out}
         .pr-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.pr-result span{font-size:17px}
         .pr-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
+        .pr-baa{position:absolute;z-index:6;transform:translate(-50%,-100%);font:700 14px/1 Nunito,system-ui,sans-serif;color:#2a2018;background:#f6f0e2;border-radius:10px;padding:4px 8px;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+        .pr-baa[hidden]{display:none}.pr-baa.pop{animation:prBaa .35s ease-out}@keyframes prBaa{from{transform:translate(-50%,-60%) scale(.6)}to{transform:translate(-50%,-100%) scale(1)}}
         @keyframes prRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}`;
         document.head.appendChild(st);
       }
@@ -880,6 +882,42 @@ const Prologue = (() => {
   // away from roadside thistles, and press on through a rain shower. Night falls at
   // Bethlehem: knock on doors until someone points to the stable, then make it ready.
   // =====================================================================
+  // A limestone cave stable with a timber lean-to, a manger, the child, an ox and a clay lamp.
+  function buildStable(a, scene, STABLE) {
+    let manger, baby, babyGlow, lamp;
+    // a limestone cave with a timber lean-to, a manger and an ox
+    a.block(STABLE - 7, 0, -4.6, STABLE + 6, 5.6, -3.2, "rock");
+    a.block(STABLE - 7, 3.4, -3.4, STABLE - 4.2, 5.6, 0.6, "rock"); a.solid(STABLE - 7, STABLE - 4.2, 3.4);
+    a.block(STABLE + 3.4, 2.4, -3.4, STABLE + 6, 5.6, 0.6, "rock"); a.solid(STABLE + 3.4, STABLE + 6, 2.4);
+    a.block(STABLE - 4.2, 4.4, -3.4, STABLE + 3.4, 5.6, -1.2, "rock");
+    a.block(STABLE - 5.6, 5.6, -4.4, STABLE + 4.8, 6.3, -1.8, "rock"); a.block(STABLE - 3.4, 6.3, -4.2, STABLE + 2.6, 6.8, -2.4, "rock");   // the hill rounds over the cave
+    a.block(STABLE - 2.2, 6.8, -4, STABLE + 0.6, 7.1, -2.8, "", { color: "#5a6a3a" });
+    a.block(STABLE - 4.4, 3.0, -1.2, STABLE + 3.6, 3.2, -0.9, "", { color: "#3a2a1e" });
+    for (const x of [STABLE - 4.2, STABLE + 3.2]) a.block(x, 0, -1.1, x + 0.22, 3.0, -0.9, "", { color: "#3a2a1e" });
+    a.block(STABLE - 4.2, 0.02, -3.2, STABLE + 3.4, 0.08, -0.4, "", { color: "#8a7040", cast: false });
+    a.rock(STABLE - 9.5, STABLE - 8, 1.6); a.rock(STABLE - 8, STABLE - 7, 2.5);
+    manger = new THREE.Group(); const mb = (...q) => B.box(manger, ...q);
+    mb(-6, 0, -3, -5, 4, 3, "#6a4a30"); mb(5, 0, -3, 6, 4, 3, "#6a4a30"); mb(-6.5, 3, -3.4, 6.5, 6, 3.4, "#7a5636");
+    manger.hay = new THREE.Group(); manger.add(manger.hay);
+    B.box(manger.hay, -6, 5.6, -2.8, 6, 6.6, 2.8, "#d8b860"); for (let i = -5; i < 6; i += 2) B.box(manger.hay, i, 6.4, -2.6, i + 1.6, 7.2, 2.6, "#e8c870");
+    manger.position.set(STABLE - 0.4, 0, -1.9); scene.add(manger);
+    baby = new THREE.Group(); const bb = (...q) => B.box(baby, ...q);
+    bb(-3.2, 0, -1.6, 2.4, 2.6, 1.6, "#f6efe0"); bb(-3.0, 0.6, -1.7, 2.2, 1.2, 1.7, "#e6dcc6");
+    bb(2.2, 0.1, -1.7, 5.4, 3.2, 1.7, "#f4d4b2"); bb(2.4, 2.4, -1.8, 5.5, 3.4, 1.8, "#6e4a34"); bb(4.0, 1.6, 1.7, 4.6, 2.1, 1.8, "#141414");
+    baby.position.set(STABLE - 0.6, 0.74, -1.9); baby.rotation.y = 0.25; scene.add(baby);
+    babyGlow = glowSprite(4, "255,220,150"); babyGlow.position.set(STABLE - 0.4, 1.0, -1.5); scene.add(babyGlow);
+    const ox = new THREE.Group(); const ob = (...q) => B.box(ox, ...q);
+    ob(-6, 6, -3, 6, 13, 3, "#6a4a3a"); for (const [x, z] of [[-4.5, -2], [4, -2], [-4.5, 2], [4, 2]]) ob(x - 1, 0, z - 1, x + 1, 6.4, z + 1, "#4a3428");
+    ob(5.5, 8, -2.4, 10, 13, 2.4, "#6a4a3a"); ob(9, 8.4, -2, 11, 11, 2, "#c8b0a0"); ob(6, 13, -3.6, 7, 14, -2.2, "#e8e0c8"); ob(6, 13, 2.2, 7, 14, 3.6, "#e8e0c8");
+    ox.position.set(STABLE + 2.4, 0, -2.6); ox.rotation.y = Math.PI - 0.5; ox.scale.setScalar(0.95); scene.add(ox);
+    lamp = new THREE.Group(); B.box(lamp, -1.4, 0, -0.9, 1.4, 1, 0.9, "#a8603a"); B.box(lamp, 1, 0.6, -0.4, 2, 1.2, 0.4, "#a8603a");
+    lamp.flame = B.box(lamp, 1.6, 1.2, -0.2, 2, 2.2, 0.2, "#ffd27a", false);
+    lamp.glow = glowSprite(5, "255,180,90"); lamp.glow.position.set(0.18, 0.3, 0.1); lamp.add(lamp.glow);
+    lamp.position.set(STABLE + 1.2, 1.0, -2.1); scene.add(lamp);
+    a.block(STABLE + 0.9, 0, -2.4, STABLE + 1.6, 1.0, -1.8, "rock");
+    return { manger, baby, babyGlow, lamp };
+  }
+
   function chapter4() {
     const RAIN_X = 46, RAIN_END = 74, TOWN = 92, STABLE = 140, ROPE = 4.2;
     const NIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.8, fill: "#ffd8a8", sun: "#9ab0ff", sunI: 0.5, dir: [8, 12, 8] };
@@ -928,38 +966,6 @@ const Prologue = (() => {
       for (let k = 0; k < 6; k++) B.box(g, -2.6 + k, 2.2, -0.2, -2.3 + k, 2.8, 0.2, "#e8c870");
       g.position.set(x, y, 0); straws.push({ x, y, g, got: false });
     }
-    function stable(a) {
-      // a limestone cave with a timber lean-to, a manger and an ox
-      a.block(STABLE - 7, 0, -4.6, STABLE + 6, 5.6, -3.2, "rock");
-      a.block(STABLE - 7, 3.4, -3.4, STABLE - 4.2, 5.6, 0.6, "rock"); a.solid(STABLE - 7, STABLE - 4.2, 3.4);
-      a.block(STABLE + 3.4, 2.4, -3.4, STABLE + 6, 5.6, 0.6, "rock"); a.solid(STABLE + 3.4, STABLE + 6, 2.4);
-      a.block(STABLE - 4.2, 4.4, -3.4, STABLE + 3.4, 5.6, -1.2, "rock");
-      a.block(STABLE - 5.6, 5.6, -4.4, STABLE + 4.8, 6.3, -1.8, "rock"); a.block(STABLE - 3.4, 6.3, -4.2, STABLE + 2.6, 6.8, -2.4, "rock");   // the hill rounds over the cave
-      a.block(STABLE - 2.2, 6.8, -4, STABLE + 0.6, 7.1, -2.8, "", { color: "#5a6a3a" });
-      a.block(STABLE - 4.4, 3.0, -1.2, STABLE + 3.6, 3.2, -0.9, "", { color: "#3a2a1e" });
-      for (const x of [STABLE - 4.2, STABLE + 3.2]) a.block(x, 0, -1.1, x + 0.22, 3.0, -0.9, "", { color: "#3a2a1e" });
-      a.block(STABLE - 4.2, 0.02, -3.2, STABLE + 3.4, 0.08, -0.4, "", { color: "#8a7040", cast: false });
-      a.rock(STABLE - 9.5, STABLE - 8, 1.6); a.rock(STABLE - 8, STABLE - 7, 2.5);
-      manger = new THREE.Group(); const mb = (...q) => B.box(manger, ...q);
-      mb(-6, 0, -3, -5, 4, 3, "#6a4a30"); mb(5, 0, -3, 6, 4, 3, "#6a4a30"); mb(-6.5, 3, -3.4, 6.5, 6, 3.4, "#7a5636");
-      manger.hay = new THREE.Group(); manger.add(manger.hay);
-      B.box(manger.hay, -6, 5.6, -2.8, 6, 6.6, 2.8, "#d8b860"); for (let i = -5; i < 6; i += 2) B.box(manger.hay, i, 6.4, -2.6, i + 1.6, 7.2, 2.6, "#e8c870");
-      manger.position.set(STABLE - 0.4, 0, -1.9); scene.add(manger);
-      baby = new THREE.Group(); const bb = (...q) => B.box(baby, ...q);
-      bb(-3.2, 0, -1.6, 2.4, 2.6, 1.6, "#f6efe0"); bb(-3.0, 0.6, -1.7, 2.2, 1.2, 1.7, "#e6dcc6");
-      bb(2.2, 0.1, -1.7, 5.4, 3.2, 1.7, "#f4d4b2"); bb(2.4, 2.4, -1.8, 5.5, 3.4, 1.8, "#6e4a34"); bb(4.0, 1.6, 1.7, 4.6, 2.1, 1.8, "#141414");
-      baby.position.set(STABLE - 0.6, 0.74, -1.9); baby.rotation.y = 0.25; scene.add(baby);
-      babyGlow = glowSprite(4, "255,220,150"); babyGlow.position.set(STABLE - 0.4, 1.0, -1.5); scene.add(babyGlow);
-      const ox = new THREE.Group(); const ob = (...q) => B.box(ox, ...q);
-      ob(-6, 6, -3, 6, 13, 3, "#6a4a3a"); for (const [x, z] of [[-4.5, -2], [4, -2], [-4.5, 2], [4, 2]]) ob(x - 1, 0, z - 1, x + 1, 6.4, z + 1, "#4a3428");
-      ob(5.5, 8, -2.4, 10, 13, 2.4, "#6a4a3a"); ob(9, 8.4, -2, 11, 11, 2, "#c8b0a0"); ob(6, 13, -3.6, 7, 14, -2.2, "#e8e0c8"); ob(6, 13, 2.2, 7, 14, 3.6, "#e8e0c8");
-      ox.position.set(STABLE + 2.4, 0, -2.6); ox.rotation.y = Math.PI - 0.5; ox.scale.setScalar(0.95); scene.add(ox);
-      lamp = new THREE.Group(); B.box(lamp, -1.4, 0, -0.9, 1.4, 1, 0.9, "#a8603a"); B.box(lamp, 1, 0.6, -0.4, 2, 1.2, 0.4, "#a8603a");
-      lamp.flame = B.box(lamp, 1.6, 1.2, -0.2, 2, 2.2, 0.2, "#ffd27a", false);
-      lamp.glow = glowSprite(5, "255,180,90"); lamp.glow.position.set(0.18, 0.3, 0.1); lamp.add(lamp.glow);
-      lamp.position.set(STABLE + 1.2, 1.0, -2.1); scene.add(lamp);
-      a.block(STABLE + 0.9, 0, -2.4, STABLE + 1.6, 1.0, -1.8, "rock");
-    }
     const def = {
       n: "p4", label: "Prologue", title: "No Room", place: "THE ROAD SOUTH", sub: "From Galilee into Judaea", scene: "road",
       light: DUSK,
@@ -981,7 +987,7 @@ const Prologue = (() => {
         const v = village(a);
         doorAt(a, TOWN + 6, 0); doorAt(a, TOWN + 13, 1); doorAt(a, TOWN + 20, 2); doorAt(a, TOWN + 27, 3);
         v.olive(TOWN + 31, -2.4, 1.1); v.house(TOWN + 34, TOWN + 38, 2.0);
-        stable(a);
+        ({ manger, baby, babyGlow, lamp } = buildStable(a, scene, STABLE));
       },
       people(a) {
         a.npc("villager4", 36.5, "Traveller", ["Going to Bethlehem too? Half of Galilee is on this road for the taxing.", "Clouds over the hills. We'll be wet before evening."], { look: LOOK4.traveller });
@@ -1142,7 +1148,277 @@ const Prologue = (() => {
     const L4 = Story.make(def); L4.dbg = () => ({ stones, dk, doors, straws, thistles }); return L4;
   }
 
-  const chapters = [chapter1(), chapter2(), chapter3(), chapter4()];
+  // =====================================================================
+  // Chapter 5 · "Good Tidings" (Luke 2:8-20). Play a young shepherd in the fields by night:
+  // round up the lambs that have wandered off (carry them home on your shoulders), then
+  // the angel of the Lord, the heavenly host, and the run to Bethlehem to find the child.
+  // =====================================================================
+  function lambMesh(big) {
+    const g = new THREE.Group(), W = big ? "#e8e2d2" : "#f6f2e8", D = "#2a2420", bx = (...a) => B.box(g, ...a);
+    bx(-3, 2.2, -2, 3, 6, 2, W); bx(-2.4, 5.6, -1.6, 2.2, 6.8, 1.6, W); bx(-3.4, 3, -1.4, -2.8, 5, 1.4, W);
+    const head = new THREE.Group(); head.position.set(3 * V, 5 * V, 0); g.add(head);
+    B.box(head, 0, -1, -1.2, 2.6, 1.8, 1.2, D); B.box(head, 0.2, 1.2, -1.3, 1.6, 2.2, 1.3, W);
+    B.box(head, 0.4, 0.4, -2.2, 1.2, 1, -1.2, D); B.box(head, 0.4, 0.4, 1.2, 1.2, 1, 2.2, D);
+    B.box(head, 1.6, 0.4, 1.2, 2.1, 0.9, 1.3, "#f8f8f8"); B.box(head, 1.6, 0.4, -1.3, 2.1, 0.9, -1.2, "#f8f8f8");
+    g.legs = [];
+    for (const [x, z] of [[-2, -1.2], [2, -1.2], [-2, 1.2], [2, 1.2]]) {
+      const L = new THREE.Group(); L.position.set(x * V, 2.4 * V, z * V); g.add(L);
+      B.box(L, -0.5, -2.4, -0.5, 0.5, 0, 0.5, D); g.legs.push(L);
+    }
+    g.head = head; g.scale.setScalar(big ? 1.25 : 0.95);
+    return g;
+  }
+  function chapter5() {
+    const FOLD0 = 2.2, FOLD1 = 7.4, FIRE = 11, ROAD = 66, TOWN = 100, STABLE = 136;
+    const NIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.75, fill: "#ffc890", sun: "#9ab0ff", sunI: 0.45, dir: [8, 12, 8] };
+    const GLORY = { sky: "#fff4d8", ground: "#6a5a40", hemi: 1.5, fill: "#fff0c8", sun: "#ffe8b0", sunI: 1.4, dir: [0, 14, 6] };
+    const LOOK5 = {
+      shep: { ...B.CAST.villager4, beard: null, robe: "#a8824e", sash: "#5a4026", headcloth: "#e8dcc0", band: "#7a5a30", skin: "#e0b890" },
+      old: { ...B.CAST.villager3, robe: "#6a5a44", sash: "#4a3a2a", headcloth: "#cfc2a4", band: "#5a4632" },
+      mid: { ...B.CAST.villager1, robe: "#7a6a50", sash: "#4a3a28", headcloth: "#b8a888", band: "#5a4a32" },
+    };
+    const LAMBS = [[19, 0, 2.2], [25.2, 1.6, 0.55], [35, 0, 3], [45.2, 2.4, 1.1], [55, 0, 3]];
+    let scene = null, lambs = [], ewes = [], carried = null, folded = 0, phase = "lambs", t0 = 0, ask = prompter();
+    let fire = null, angelN = null, ang = null, host = [], hostOn = 0, glory = null, gloryK = 0, kneelAll = false, swapped = 0, babyOn = false;
+    let st = null, maryN = null, josephN = null, donkey = null, baas = [];
+    const ROAD_LIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.8, fill: "#ffd8a8", sun: "#9ab0ff", sunI: 0.5, dir: [8, 12, 8] };
+    function gloryLayer() {
+      let el = document.getElementById("pr-glory");
+      if (!el) {
+        el = document.createElement("div"); el.id = "pr-glory";
+        el.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 18%,rgba(255,240,190,.95),rgba(255,214,140,.45) 38%,rgba(255,200,120,0) 75%)";
+        const fg = document.getElementById("st-fg"); fg.parentNode.insertBefore(el, fg.nextSibling);
+      }
+      return el;
+    }
+    function baa(i) {
+      let el = baas[i];
+      if (!el) { el = document.createElement("div"); el.className = "pr-baa"; el.textContent = "Baa!"; document.getElementById("story-screen").appendChild(el); baas[i] = el; }
+      return el;
+    }
+    function result(title, sub, stars) {
+      style(); const el = document.createElement("div"); el.className = "pr-result";
+      el.innerHTML = `<b></b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+      el.querySelector("b").textContent = title; el.querySelector("span").textContent = sub;
+      document.getElementById("story-screen").appendChild(el); setTimeout(() => el.remove(), 4200);
+    }
+    function fold(a) {
+      // a ring of piled stones with a gap for a gate, and a few ewes already safe inside
+      for (const [x0, x1, z0, z1] of [[FOLD0 - 0.4, FOLD1 + 0.4, -1.6, -1.1], [FOLD0 - 0.4, FOLD0, -1.1, 1.0], [FOLD1, FOLD1 + 0.4, -1.1, 1.0], [FOLD0 - 0.4, FOLD0 + 1.6, 1.0, 1.4], [FOLD1 - 1.6, FOLD1 + 0.4, 1.0, 1.4]]) {
+        a.block(x0, 0, z0, x1, 0.75, z1, "rock", { cast: true });
+      }
+      for (const x of [FOLD0 + 1.7, FOLD1 - 1.7]) a.block(x - 0.08, 0, 1.1, x + 0.08, 1.1, 1.3, "", { color: "#4a3426" });
+    }
+    function campfire() {
+      const g = new THREE.Group(); scene.add(g);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; B.box(g, Math.cos(a) * 4 - 1, 0, Math.sin(a) * 4 - 1, Math.cos(a) * 4 + 1, 1.4, Math.sin(a) * 4 + 1, "#5a5450"); }
+      B.box(g, -3, 0, -0.6, 3, 1, 0.6, "#4a3020"); B.box(g, -0.6, 0, -3, 0.6, 1, 3, "#4a3020");
+      g.flames = [B.box(g, -1.6, 1, -1, 1.6, 4, 1, "#ff9a3a", false), B.box(g, -0.9, 2, -0.6, 0.9, 6, 0.6, "#ffd06a", false)];
+      g.glow = glowSprite(6, "255,170,80"); g.glow.position.set(0, 0.5, 0.2); g.add(g.glow);
+      g.position.set(FIRE, 0, -0.6);
+      return g;
+    }
+    const def = {
+      n: "p5", label: "Prologue", title: "Good Tidings", place: "THE FIELDS OF BETHLEHEM", sub: "Shepherds keeping watch by night", scene: "night",
+      light: NIGHT,
+      length: 146, endX: STABLE - 4.6, startX: 9, camMin: 6, guide: false,
+      hero: { name: "Young shepherd", look: LOOK5.shep, fx: { run: 1.05 } },
+      chapter: { book: "Luke", ch: 2, pages: [[8, 12], [13, 14], [15, 20]] },
+      pagesHint: "Find the 3 pages of Luke 2 between the fields and Bethlehem.",
+      intro: [{ ref: "Luke 2:8" }, { who: "Old shepherd", text: "The lambs have wandered off again. Bring them back to the fold before the night gets colder, lad." }],
+      outro: [{ ref: "Luke 2:17" }, { ref: "Luke 2:18" }, { ref: "Luke 2:20" }],
+      endGoal: "",
+      nextLabel: "Continue the story",
+      save: (got) => save(5, got),
+      build(a) {
+        scene = a.scene();
+        fold(a);
+        a.rock(16, 17.5, 1.3);
+        a.rock(24.2, 26.4, 1.6);
+        a.rock(29, 30.4, 2.6); a.page(29.7, 4.3);
+        a.steps(39.6, 3, 0.8, 0.85, "rock");
+        a.block(42.15, 0, -0.9, 47, 2.4, 0.9, "rock"); a.solid(42.15, 47, 2.4);
+        a.rock(50, 51.4, 1.2);
+        a.rock(60, 61.6, 1.8);
+        // the road to Bethlehem
+        a.rock(72, 73.4, 1.4);
+        const v = village(a);
+        v.wall(78, 79.4, 0.9);
+        a.rock(83, 84.6, 2.4); a.page(83.8, 4.1);
+        a.rock(90, 91.4, 1.6);
+        // the town, asleep
+        v.house(TOWN + 4, TOWN + 8, 2.4, { z0: -3.4, z1: -1.4, decor: true });
+        a.steps(TOWN + 9.2, 3, 0.75, 0.9, "rock");
+        v.house(TOWN + 12, TOWN + 16, 2.25); a.page(TOWN + 14, 3.8);
+        v.olive(TOWN + 18, -2.4, 1.1);
+        v.house(TOWN + 20, TOWN + 24, 2.8, { z0: -3.4, z1: -1.4, decor: true, vine: true });
+        v.house(TOWN + 25, TOWN + 28, 2.0, { z0: -3.4, z1: -1.4, decor: true });
+        st = buildStable(a, scene, STABLE);
+      },
+      people(a) {
+        a.npc("villager3", FIRE - 1.5, "Old shepherd", ["Mind the little ones near the rocks. They climb like goats.", "Keep the fire in sight and you won't get lost."], { look: LOOK5.old, z: -1.2 });
+        a.npc("villager1", FIRE + 1.6, "Shepherd", ["My brother says there are so many travellers in Bethlehem tonight, people are sleeping in the streets.", "Quiet night. Too quiet, if you ask me."], { look: LOOK5.mid, z: -1.0 });
+        angelN = a.npc("villager1", FIRE + 0.4, "Angel", null, { look: LOOK.gabriel, z: -1.6 });
+        maryN = a.npc("villager2", STABLE - 1.7, "Mary", null, { look: LOOK.mary, z: -1.3 });
+        josephN = a.npc("villager1", STABLE + 1.7, "Joseph", null, { look: LOOK.joseph, z: -1.2 });
+      },
+      beats: [
+        { gate: 62, goal: "Bring the lambs back to the fold (0 of 5)", blocked: "The lambs are still out in the fields.", run: () => {} },
+        { auto: STABLE - 4.3, gate: STABLE - 4, goal: "Hurry to Bethlehem and find the child", blocked: "The child is here.", run: (s) => manger(s) },
+      ],
+      onStart(s) {
+        scene = s.scene();
+        if (!fire) fire = campfire();
+        if (!lambs.length) {
+          LAMBS.forEach(([x, y, r], i) => { const m = lambMesh(); scene.add(m); lambs.push({ m, home: x, y, r, i }); });
+          for (const [x, z] of [[FOLD0 + 1, -0.6], [FOLD0 + 3.1, -0.2], [FOLD1 - 0.9, -0.7]]) { const m = lambMesh(true); m.position.set(x, 0, z); m.rotation.y = Math.random() * 2 - 1; scene.add(m); ewes.push(m); }
+          donkey = donkeyMesh(false); donkey.position.set(STABLE + 4.4, 0, -1.4); donkey.rotation.y = Math.PI + 0.4; scene.add(donkey);
+        }
+        for (const L of lambs) Object.assign(L, { x: L.home, tx: L.home, state: "wild", hop: 0, vy: 0, yy: L.y, wait: Math.random() * 2, skit: 0, baaT: 2 + Math.random() * 4, phase: 0 });
+        for (const L of lambs) { L.m.rotation.set(0, 0, 0); L.m.position.set(L.x, L.y, 0.2); }
+        carried = null; folded = 0; phase = "lambs"; t0 = 0; swapped = 0; kneelAll = false; hostOn = 0; gloryK = 0; babyOn = false;
+        if (ang) scene.remove(ang.shaft);
+        ang = angel(angelN.c, scene, "255,236,190");
+        if (!host.length) for (let i = 0; i < 18; i++) {
+          const c = B.character(LOOK.gabriel); wings(c); const gl = glowSprite(4.5, "255,240,200"); gl.position.set(0, 1.2, -0.2); gl.material.opacity = 0.7; c.group.add(gl);
+          c.group.rotation.y = (Math.random() - 0.5) * 0.6; scene.add(c.group);
+          host.push({ c, ox: -15 + (i / 17) * 30 + (Math.random() - 0.5) * 1.5, y: 4.2 + (i % 3) * 1.6 + Math.random() * 0.8, z: -3.5 - (i % 4) * 1.4, ph: Math.random() * 6 });
+        }
+        host.forEach((h) => { h.c.group.visible = false; h.c.group.scale.setScalar(0.001); });
+        // the stable is already quiet and lamplit when the shepherds arrive
+        st.baby.visible = true; st.lamp.flame.visible = true; st.manger.hay.scale.y = 1.1;
+        kneel(maryN.c, true); maryN.c.turn = 0.8;
+        for (const n of [maryN, josephN]) n.c.group.visible = true;
+        gloryLayer().style.opacity = "0"; relight(scene, NIGHT); backdrop("night");
+        def.beats[1].auto = STABLE - 4.3;
+        fade("#000", false, 10);
+        for (const el of baas) if (el) el.hidden = true;
+        style();
+      },
+      update(dt, s) {
+        const p = s.player(), t = s.time(), h = s.hero();
+        if (phase === "lambs" && !t0 && !s.busy()) t0 = t;
+        // the fire flickers
+        fire.flames[0].scale.y = 1 + Math.sin(t * 13) * 0.15; fire.flames[1].scale.y = 1 + Math.sin(t * 17 + 1) * 0.25;
+        fire.glow.material.opacity = 0.7 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05;
+        // lambs: wander their patch, skitter away when you rush them, bleat
+        lambs.forEach((L, i) => {
+          if (L.state === "carried") {
+            // held in both arms against the chest
+            const f = Math.sin(h.group.rotation.y);
+            L.m.position.set(p.x + f * 0.28, p.y + 1.02, 0.34 * Math.cos(h.group.rotation.y)); L.m.rotation.set(0, h.group.rotation.y, 0);
+            L.m.legs.forEach((g) => (g.rotation.z = 0.9)); L.m.head.rotation.z = Math.sin(t * 3) * 0.2;
+            h.arms.forEach((a) => (a.rotation.x = -1.1));
+            baa(i).hidden = true;
+            return;
+          }
+          const inFold = L.state === "fold", lo = inFold ? FOLD0 + 0.4 : L.home - L.r, hi = inFold ? FOLD1 - 0.4 : L.home + L.r;
+          L.wait -= dt;
+          if (L.wait <= 0) { L.tx = lo + Math.random() * (hi - lo); L.wait = 1.5 + Math.random() * 3; }
+          if (!inFold && phase === "lambs") {
+            const d = L.x - p.x;
+            if (Math.abs(d) < 1.8 && Math.abs(p.vx) > 3.2 && L.skit <= 0) { L.tx = Math.max(lo, Math.min(hi, L.x + Math.sign(d || 1) * 1.6)); L.skit = 2.2; L.vy = 4; Sound.sfx("step"); }
+          }
+          L.skit -= dt;
+          const dx = L.tx - L.x, sp = L.skit > 1.4 ? 3.6 : 1.2;
+          const vx = Math.abs(dx) < 0.05 ? 0 : Math.sign(dx) * Math.min(sp, Math.abs(dx) * 3);
+          L.x += vx * dt; L.phase += Math.abs(vx) * dt * 7;
+          L.vy -= 22 * dt; L.yy = Math.max(L.state === "fold" ? 0 : L.y, L.yy + L.vy * dt); if (L.yy <= (inFold ? 0 : L.y)) L.vy = Math.abs(vx) > 0.5 && Math.random() < dt * 2 ? 3 : 0;
+          L.m.position.set(L.x, L.yy, inFold ? -0.3 + (i % 3) * 0.3 : 0.25);
+          L.m.rotation.y += ((vx < -0.05 ? Math.PI : vx > 0.05 ? 0 : L.m.rotation.y) - L.m.rotation.y) * Math.min(1, dt * 8);
+          L.m.legs.forEach((g, k) => (g.rotation.z = Math.sin(L.phase + (k % 2 ? Math.PI : 0)) * 0.6 * Math.min(1, Math.abs(vx))));
+          L.m.head.rotation.z = vx === 0 ? -0.35 + Math.sin(t * 2 + i) * 0.15 : 0;
+          // a little "Baa!" now and then, so you can find them
+          L.baaT -= dt; const el = baa(i);
+          if (L.baaT <= 0 && !s.busy() && !inFold) { L.baaT = 3 + Math.random() * 4; el.hidden = false; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); el.dataset.t = t; }
+          if (!el.hidden) {
+            if (t - (+el.dataset.t || 0) > 1.4 || s.busy()) el.hidden = true;
+            const q = s.toScreen({ x: L.x + 0.2, y: L.yy + 1.0, z: 0.2 }); el.style.left = q.x + "px"; el.style.top = q.y + "px";
+          }
+        });
+        // carrying: walk into the fold to set the lamb down
+        if (carried && p.x > FOLD0 && p.x < FOLD1 && p.ground) {
+          const L = carried; carried = null; L.state = "fold"; L.x = p.x; L.yy = 0.4; L.vy = 3; L.tx = p.x; folded++;
+          Sound.sfx("chime"); s.sparkle(p.x, 1, "#fff2c8", 12);
+          if (folded < lambs.length) { s.goal(`Bring the lambs back to the fold (${folded} of 5)`); s.flash(["One safe. Four still out there.", "Two home. Listen for the bleating.", "Three! The little ones love the high rocks.", "One more. Where's the last one?"][folded - 1]); }
+          else lambsDone(s);
+        }
+        // the angel and the host
+        if (ang) ang.update(dt, t);
+        hostOn += ((phase === "host" ? 1 : 0) - hostOn) * Math.min(1, dt * (phase === "host" ? 1.2 : 0.7));
+        host.forEach((hh, i) => {
+          const sc = 0.62 * Math.min(1, Math.max(0, hostOn * 1.6 - (i % 6) * 0.1));
+          hh.c.group.visible = sc > 0.01; hh.c.group.scale.setScalar(Math.max(0.001, sc));
+          hh.c.group.position.set(FIRE + 2 + hh.ox, hh.y + Math.sin(t * 1.3 + hh.ph) * 0.15 + (phase === "gone" ? (1 - hostOn) * 6 : 0), hh.z);
+        });
+        gloryK += ((phase === "angel" ? 0.55 : phase === "host" ? 1 : 0) - gloryK) * Math.min(1, dt * 1.5);
+        gloryLayer().style.opacity = gloryK.toFixed(3);
+        // shepherds sore afraid: on their knees until they decide to go
+        if (kneelAll) { kneel(h, true); for (const n of ["Old shepherd", "Shepherd"].map(s.npc)) if (n) kneel(n.c, true); }
+        // the run: swap the painted world behind quick fades
+        if (phase === "run" && swapped === 0 && p.x > ROAD) { swapped = 1; swap(s, "roadNight", "THE ROAD TO BETHLEHEM", "Running through the night"); }
+        if (phase === "run" && swapped === 1 && p.x > TOWN) { swapped = 2; swap(s, "bethlehem", "BETHLEHEM", "The city of David"); }
+        if (babyOn) st.babyGlow.material.opacity += (0.85 - st.babyGlow.material.opacity) * Math.min(1, dt);
+        st.lamp.glow.material.opacity = 0.75 + Math.sin(t * 11) * 0.08;
+        ask.update(s, phase === "lambs" ? lambs.filter((L) => L.state === "wild" && !carried).map((L) => ({ x: L.x, y: L.yy, h: 1.0, label: "Pick up the lamb", act: () => pickUp(s, L) })) : []);
+      },
+    };
+    function pickUp(s, L) {
+      L.state = "carried"; carried = L; Sound.sfx("catch"); s.sparkle(L.x, L.yy + 0.5, "#ffffff", 8);
+      s.flash(folded === 0 ? "Got it! Carry it back to the fold by the fire." : "Back to the fold, little one.");
+    }
+    function swap(s, scene_, a, b) {
+      fade("#03050c", true, 350);
+      setTimeout(() => { backdrop(scene_); relight(scene, ROAD_LIGHT); document.getElementById("st-loc-a").textContent = a; document.getElementById("st-loc-b").textContent = b; fade("#03050c", false, 700); }, 380);
+    }
+    function lambsDone(s) {
+      phase = "angel"; s.lock(true); ask.hide && ask.hide();
+      const secs = Math.round(s.time() - t0), stars = secs <= 75 ? 3 : secs <= 130 ? 2 : 1;
+      s.goal("");
+      result(stars === 3 ? "Quick as a sheepdog!" : "All safe in the fold", `5 lambs home in ${secs} seconds`, stars);
+      setTimeout(() => {
+        s.teleport(FIRE - 3.2); s.hero().turn = 0.6;
+        s.say([{ who: "Old shepherd", text: "Well done, lad. Every one of them. Come, warm your hands." }], () => {
+          // the angel of the Lord: a light first, then the angel himself
+          ang.x = FIRE + 0.4; angelN.c.group.position.x = FIRE + 0.4; ang.target = 3.2; ang.glory = 1;
+          relight(scene, GLORY); Sound.sfx("rumble");
+          setTimeout(() => {
+            kneelAll = true;
+            s.say([{ ref: "Luke 2:9" }, { who: "Angel", ref: "Luke 2:10" }, { who: "Angel", ref: "Luke 2:11" }, { who: "Angel", ref: "Luke 2:12" }], () => {
+              phase = "host"; Sound.sfx("heal");
+              setTimeout(() => s.say([{ ref: "Luke 2:13" }, { ref: "Luke 2:14" }], () => {
+                phase = "gone"; ang.target = 12; ang.glory = 0;
+                setTimeout(() => {
+                  relight(scene, NIGHT); kneelAll = false;
+                  for (const n of ["Old shepherd", "Shepherd"].map(s.npc)) if (n) kneel(n.c, false);
+                  kneel(s.hero(), false);
+                  s.say([{ ref: "Luke 2:15" }, { who: "Old shepherd", text: "The flock will keep. Run, lad, run! We're right behind you." }], () => {
+                    phase = "run"; s.join("Old shepherd"); s.join("Shepherd"); s.lock(false); s.next();
+                    s.flash("Run to Bethlehem!");
+                  });
+                }, 2200);
+              }), 1800);
+            });
+          }, 1600);
+        });
+      }, 1600);
+    }
+    function manger(s) {
+      s.lock(true); phase = "manger"; babyOn = true; Sound.sfx("heal");
+      s.teleport(STABLE - 3.3); s.hero().turn = 0.7;
+      ["Old shepherd", "Shepherd"].forEach((nm, i) => { const n = s.npc(nm); if (n) { n.c.group.position.set(STABLE - 4.6 - i * 1.1, 0, -0.6); n.vx = 0; n.vy = 0; } });
+      kneelAll = true;
+      s.say([{ ref: "Luke 2:16" },
+        { who: "Young shepherd", text: "An angel told us! A Saviour, Christ the Lord, wrapped in swaddling clothes, lying in a manger. And here he is." },
+        { who: "Joseph", text: "Come close. You are welcome here." },
+        { ref: "Luke 2:19" }], () => {
+        s.sparkle(STABLE - 0.5, 1.2, "#fff2c8", 26, 1.2); s.lock(false); kneelAll = false; s.next();
+      });
+    }
+    const L5 = Story.make(def); L5.dbg = () => ({ lambs, host, ang, scene, phase: () => phase }); return L5;
+  }
+
+  const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5()];
   return {
     chapters, progress, LOOK, wings, kneel,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },

@@ -11,6 +11,12 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Click or press a key to start the sound (browsers block it until then). Arrow keys or the mouse move through the menu, Enter picks, Esc leaves Options.
 
+## Your character
+
+Start Game opens a character creator. You play as your own young follower from Galilee (name, home town, trade, skin, hair, beard, robe and belt), who writes an "orderly account" of what they witness (Luke 1:1-4). Each trade gives one small ability: a fisher jumps higher, a shepherd runs faster, a potter floats longer, and a carpenter picks up pages from farther away. The character is saved with the game in `wwj.save.player`.
+
+In the levels Jesus walks ahead to each story event and speaks only Scripture. Called disciples follow him. Code: `js/player.js` (data and abilities), `js/creator.js` (the screen), and the guide in `js/story.js`.
+
 ## Level 1: Fishers of Men
 
 Start Game opens Level 1, based on Luke 5:1-11, Matthew 4:18-22 and Mark 1:16-20. Walk the shore through the crowd to Simon's boat, teach from it, let down the nets in the deep water, haul in the great catch and signal James and John, then call them from Zebedee's boat. It ends with a verse challenge: catch the words of Matthew 4:19 in order. Scripture lines come from the translation picked in Options.

@@ -46,7 +46,7 @@ const StoryLevels = (() => {
     },
     beats: [
       {
-        npc: "Jesus", at: 28.6, prompt: "Listen to Jesus", gate: 29,
+        npc: "Jesus", at: 30.1, prompt: "Listen to Jesus", gate: 29,
         goal: "Follow Jesus along the shore",
         blocked: "Jesus is speaking to the crowd. Stop and listen.",
         run: (s) => s.say([
@@ -56,7 +56,7 @@ const StoryLevels = (() => {
         ], s.next),
       },
       {
-        npc: "Jesus", at: 67.6, prompt: "Watch Jesus call Simon and Andrew", gate: 74,
+        npc: "Jesus", at: 75.1, prompt: "Watch Jesus call Simon and Andrew", gate: 74,
         goal: "Follow Jesus to Simon and Andrew's boat",
         blocked: "Jesus has stopped beside Simon and Andrew. Go and see.",
         run: (s) => s.say([
@@ -67,7 +67,7 @@ const StoryLevels = (() => {
         ], () => { s.flash("Simon and Andrew now follow Jesus."); s.next(); }),
       },
       {
-        npc: "Jesus", at: 112.6, prompt: "Watch Jesus call James and John", gate: 121,
+        npc: "Jesus", at: 122.1, prompt: "Watch Jesus call James and John", gate: 121,
         goal: "Follow Jesus to Zebedee's boat",
         blocked: "Jesus is calling James and John. Go and see.",
         run: (s) => s.say([
@@ -121,7 +121,7 @@ const StoryLevels = (() => {
     },
     beats: [
       {
-        npc: "Jesus", at: 53, prompt: "Listen to Jesus teach", gate: 60,
+        npc: "Jesus", at: 54.4, prompt: "Listen to Jesus teach", gate: 53.4,
         goal: "Follow Jesus up the street to the synagogue",
         blocked: "Jesus is teaching in the synagogue. Go in and listen.",
         run: (s) => s.say([
@@ -136,7 +136,7 @@ const StoryLevels = (() => {
         ], s.next),
       },
       {
-        npc: "Jesus", at: 102.6, prompt: "Go in with Jesus", gate: 109,
+        npc: "Jesus", at: 106.7, prompt: "Go in with Jesus", gate: 105.6,
         goal: "Follow Jesus to Simon's house",
         blocked: "Jesus has gone to Simon's house. Go in with him.",
         run: (s) => s.say([
@@ -162,19 +162,19 @@ const StoryLevels = (() => {
     ],
   };
   function healOne(s, n) {
-          s.heal(n.name);
-          const left = s.sickLeft();
-          s.goal(`Bring Jesus to the sick waiting in the street (${5 - left} of 5)`);
-          const thanks = {
-            "Lame man": "I can walk! Look, I can walk!",
-            "Sick fisherman": "The pain is gone. I can go back out on the lake!",
-            "Old man": "I feel young again! Praise God!",
-            "Woman with a fever": "My fever is gone. Bless you, Rabbi!",
-            "Blind beggar": "I can see! I can see the sunset!",
-          };
-          s.say([{ who: n.name, text: thanks[n.name] || "Thank you!" }], () => {
-            if (left === 0) s.say([{ ref: "Mark 1:34" }], s.next);
-          });
+    s.heal(n.name);
+    const left = s.sickLeft();
+    s.goal(`Bring Jesus to the sick waiting in the street (${5 - left} of 5)`);
+    const thanks = {
+      "Lame man": "I can walk! Look, I can walk!",
+      "Sick fisherman": "The pain is gone. I can go back out on the lake!",
+      "Old man": "I feel young again! Praise God!",
+      "Woman with a fever": "My fever is gone. Bless you, Rabbi!",
+      "Blind beggar": "I can see! I can see the sunset!",
+    };
+    s.say([{ who: n.name, text: thanks[n.name] || "Thank you!" }], () => {
+      if (left === 0) s.say([{ ref: "Mark 1:34" }], s.next);
+    });
   }
 
   return [null, Story.make(L1), Story.make(L2)];

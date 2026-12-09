@@ -443,6 +443,8 @@ const Story = (() => {
       for (const n of npcs) {
         if (n.follow) continue;
         const p = n.c.group.position, d = Math.abs(p.x - player.x);
+        // Jesus starts a beat only once he has reached the spot where it happens
+        if (n.guide && !(b && b.npc === n.name && b.at != null && Math.abs(p.x - b.at) < 0.6 && !n.goTo)) continue;
         const isBeatN = b && (b.npc === n.name || (b.talk && b.talk(n, story)));
         if ((d < bd || (isBeatN && d < 2.3 && !(best && best.beat))) && Math.abs(p.y - player.y) < 1.6) {
           const isBeat = b && (b.npc === n.name || (b.talk && b.talk(n, story)));
@@ -471,7 +473,7 @@ const Story = (() => {
     function collect(p) {
       gotPages.add(p.i); p.g.visible = false; Sound.sfx("chime"); sparkle(p.x, p.y - 0.4, "#fff0c0", 14);
       const [a, b] = def.chapter.pages[p.i];
-      flash(`Page found: ${def.chapter.book} ${def.chapter.ch}:${a}-${b}`);
+      flash(`Page of your account found: ${def.chapter.book} ${def.chapter.ch}:${a}-${b}`);
       updateCount();
     }
     function updateCount() { ui.count.textContent = `${gotPages.size} / ${pages.length}`; }
@@ -480,8 +482,8 @@ const Story = (() => {
       const C = def.chapter;
       ui.readerTitle.textContent = `${C.book} ${C.ch}`;
       ui.readerSub.textContent = gotPages.size === pages.length
-        ? `You found every page. Here is the whole chapter (${abbr()}).`
-        : `You found ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
+        ? `${Player.current().name}'s account is complete. Here it is beside the whole chapter (${abbr()}).`
+        : `${Player.current().name}'s account has ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
       const body = ui.readerBody; body.replaceChildren();
       C.pages.forEach(([a, b], i) => {
         const sec = document.createElement("section");
@@ -676,7 +678,7 @@ const Story = (() => {
       camX = Math.max(def.camMin ?? 6, player.x); t = 0; Input.clear();
       ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
       ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
-      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read the chapter at the end.`)); }, 3300);
+      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);
     }
     function stop(reason) {
       running = false; Input.clear(); Narration.stop();

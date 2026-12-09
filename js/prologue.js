@@ -1498,7 +1498,217 @@ const Prologue = (() => {
     const L5 = Story.make(def); L5.dbg = () => ({ lambs, host, ang, scene, phase: () => phase }); return L5;
   }
 
-  const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5()];
+  // =====================================================================
+  // Chapter 6 · "A Light to Lighten the Gentiles" (Luke 2:22-38). Mary brings the child to the
+  // temple with Joseph and an offering of two young pigeons. A song game with the Levites at
+  // the gate, then Simeon takes the child in his arms, and Anna gives thanks.
+  // (Luke 2:39 is left out here: in Matthew the wise men still come to Bethlehem first.)
+  // =====================================================================
+  function babyMesh() {
+    const g = new THREE.Group(), bb = (...q) => B.box(g, ...q);
+    bb(-3.2, 0, -1.6, 2.4, 2.6, 1.6, "#f6efe0"); bb(-3.0, 0.6, -1.7, 2.2, 1.2, 1.7, "#e6dcc6");
+    bb(2.2, 0.1, -1.7, 5.4, 3.2, 1.7, "#f4d4b2"); bb(2.4, 2.4, -1.8, 5.5, 3.4, 1.8, "#6e4a34"); bb(4.0, 1.6, 1.7, 4.6, 2.1, 1.8, "#141414");
+    return g;
+  }
+  function cageMesh() {
+    const g = new THREE.Group(), bx = (...q) => B.box(g, ...q);
+    bx(-2.4, 0, -1.6, 2.4, 0.5, 1.6, "#8a6238"); bx(-2.4, 3.4, -1.6, 2.4, 3.8, 1.6, "#8a6238");
+    for (const x of [-2.3, -1.15, 0, 1.15, 2.1]) { bx(x, 0.5, 1.4, x + 0.2, 3.4, 1.6, "#a87a48"); bx(x, 0.5, -1.6, x + 0.2, 3.4, -1.4, "#a87a48"); }
+    for (const x of [-1.2, 1.0]) { bx(x - 0.8, 0.5, -0.6, x + 0.8, 1.8, 0.6, "#c8c4bc"); bx(x + 0.5, 1.4, -0.4, x + 1.2, 2.2, 0.4, "#b8b4ae"); bx(x + 1.2, 1.7, -0.15, x + 1.5, 1.9, 0.15, "#d89a50"); }
+    bx(-0.4, 3.8, -0.2, 0.4, 4.6, 0.2, "#6a4a2e");
+    return g;
+  }
+  function chapter6() {
+    const SELLER = 12, STEPS = 20, GATE = 42, SIMEON_AT = 62, PRIEST = 102;
+    const DAY = { sky: "#fff4e0", ground: "#8a7a6a", hemi: 1.25, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.7, dir: [-9, 12, 8] };
+    const LOOK6 = {
+      simeon: { ...B.CAST.villager3, hair: "#e8e4dc", beard: "#f0ece4", robe: "#d8ccb0", sash: "#6a7aa0", sashStyle: "belt", brow: "#d8d4cc" },
+      anna: { ...B.CAST.villager2, hair: "#c8c4bc", robe: "#5a4a6a", shawl: "#3a3048", headcloth: "#d8d0c4", skin: "#e0c0a0" },
+      levite: { ...B.CAST.villager1, robe: "#f4f0e6", trim: "#d8c8a0", sash: "#3a5a9a", sashStyle: "stepped", headcloth: "#f4f0e6", band: "#3a5a9a" },
+      priest: { ...B.CAST.villager3, hair: "#3a2a1e", beard: "#3a2a1e", robe: "#f8f6f0", sash: "#8a2a4a", sashStyle: "stepped", headcloth: "#f8f6f0", band: "#d8b84a" },
+      seller: { ...B.CAST.villager1, robe: "#8a5a3a", sash: "#c89a40", headcloth: "#b89a70" },
+      pilgrimA: { ...B.CAST.villager4, robe: "#6a7a5a", headcloth: "#d8c8a8" }, pilgrimB: { ...B.CAST.villager2, robe: "#9a5a4a", shawl: "#7a3a2a" },
+      pilgrimC: { ...B.CAST.villager1, robe: "#4a5a7a", headcloth: "#c8b898" },
+    };
+    // Psalm 122:1-2 (KJV) and Psalm 121:1-2, sung on the way up (the Psalms of degrees)
+    const SONG = [
+      "I was glad when they said unto me,", "Let us go into the house of the LORD.",
+      "Our feet shall stand within thy gates, O Jerusalem.", "I will lift up mine eyes unto the hills, from whence cometh my help.",
+    ];
+    let scene = null, baby = null, cage = null, crowd = [], game = null, el = null, held = "mary";
+    function ui() {
+      if (el) return el;
+      style();
+      const st = document.createElement("style");
+      st.textContent = `.pr-song{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:7;width:520px;padding:10px 16px 10px;text-align:center;display:block;color:#f3e6c8;pointer-events:none}
+        .pr-song[hidden]{display:none}.pr-song .lbl{font:700 15px/1 Cinzel,serif;color:#f0c75e;letter-spacing:2px}.pr-song .row{display:flex;justify-content:center;gap:10px;margin:12px 0 8px}
+        .pr-song .k{width:46px;height:46px;border-radius:10px;background:rgba(20,14,16,.65);border:2px solid rgba(240,199,94,.35);font:700 24px/42px system-ui;color:#e9d8b4;transition:transform .12s,background .12s}
+        .pr-song .k.lit{background:#f0c75e;color:#2a1a0a;transform:scale(1.12);border-color:#fff2c0}.pr-song .k.ok{background:#6a9a4a;color:#fff}.pr-song .k.bad{background:#b04a3a;color:#fff}
+        .pr-song .line{font:italic 17px/1.35 Georgia,serif;text-align:center}.pr-song .line:empty{display:none}.pr-song .hint{font-size:14px;color:#e9d8b4;margin-top:4px;text-align:center}`;
+      document.head.appendChild(st);
+      el = document.createElement("div"); el.className = "panel pr-song"; el.hidden = true;
+      el.innerHTML = `<div class="lbl">A SONG OF DEGREES</div><div class="row"></div><div class="line"></div><div class="hint"></div>`;
+      document.getElementById("story-screen").appendChild(el);
+      return el;
+    }
+    const ARROW = { up: "↑", down: "↓", left: "←", right: "→" }, DIRS = ["up", "down", "left", "right"];
+    function startSong(s, done) {
+      s.lock(true); const u = ui(); u.hidden = false;
+      game = { round: 0, lens: [3, 4, 5, 6], seq: [], i: 0, mode: "show", t: 0, miss: 0, done };
+      newRound(); u.querySelector(".line").textContent = "";
+    }
+    function newRound() {
+      const g = game, n = g.lens[g.round];
+      while (g.seq.length < n) g.seq.push(DIRS[Math.floor(Math.random() * 4)]);
+      g.i = 0; g.mode = "show"; g.t = -0.6;
+      const row = el.querySelector(".row"); row.innerHTML = g.seq.map(() => `<div class="k">·</div>`).join("");
+      el.querySelector(".hint").textContent = "Listen to the Levites...";
+    }
+    function updateSong(dt, s) {
+      const g = game; if (!g) return;
+      const keys = [...el.querySelectorAll(".k")];
+      g.t += dt;
+      if (g.mode === "show") {
+        const step = Math.floor(g.t / 0.62), within = g.t - step * 0.62;
+        keys.forEach((k, i) => { k.classList.toggle("lit", i === step && within < 0.45); k.textContent = i <= step && g.t > 0 ? ARROW[g.seq[i]] : "·"; });
+        if (g.t > 0 && within < dt && step < g.seq.length) { Sound.sfx("chime"); singers(0.6); }
+        if (step >= g.seq.length) { g.mode = "play"; g.i = 0; keys.forEach((k) => { k.textContent = "·"; k.classList.remove("lit"); }); el.querySelector(".hint").textContent = "Now you: sing it back with the d-pad or arrow keys"; }
+        return;
+      }
+      if (g.mode === "wait") { if (g.t > 0.9) { if (g.round >= g.lens.length) finishSong(s); else newRound(); } return; }
+      for (const d of DIRS) if (Input.pressed(d)) {
+        const k = keys[g.i];
+        if (d === g.seq[g.i]) { k.textContent = ARROW[d]; k.classList.add("ok"); Sound.sfx("select"); g.i++; s.hero().arms[1].rotation.x = -2.4; }
+        else { k.textContent = ARROW[d]; k.classList.add("bad"); Sound.sfx("denied"); g.miss++; g.mode = "wait"; g.t = 0; el.querySelector(".hint").textContent = "Not quite. Listen again..."; setTimeout(() => keys.forEach((x) => x.classList.remove("ok", "bad")), 600); return; }
+        if (g.i >= g.seq.length) {
+          el.querySelector(".line").textContent = SONG[g.round]; Sound.sfx("heal"); singers(1);
+          g.round++; g.mode = "wait"; g.t = 0; el.querySelector(".hint").textContent = g.round < g.lens.length ? "Beautiful. Next verse..." : "";
+        }
+        break;
+      }
+      Input.pressed("jump"); Input.pressed("act");
+    }
+    function finishSong(s) {
+      const g = game; game = null; el.hidden = true;
+      const stars = g.miss === 0 ? 3 : g.miss <= 2 ? 2 : 1;
+      const r = document.createElement("div"); r.className = "pr-result";
+      r.innerHTML = `<b>${g.miss === 0 ? "Sung without a slip!" : "A joyful noise"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+      r.querySelector("span").textContent = "Psalms 122 and 121"; document.getElementById("story-screen").appendChild(r); setTimeout(() => r.remove(), 3800);
+      setTimeout(() => { s.lock(false); g.done(); }, 1200);
+    }
+    function singers(k) { for (const n of ["Levite", "Levite singer"]) { const L = def._story && def._story.npc(n); if (L) L.hop = 0.6 * k; } }
+    const def = {
+      n: "p6", label: "Prologue", title: "A Light to the Gentiles", place: "THE TEMPLE", sub: "Jerusalem, forty days later", scene: "temple",
+      light: DAY,
+      length: 112, endX: PRIEST + 3.5, startX: 4, guide: false,
+      hero: { name: "Mary", look: LOOK.mary },
+      startFollowers: ["Joseph"],
+      chapter: { book: "Luke", ch: 2, pages: [[22, 24], [25, 32], [33, 38]] },
+      pagesHint: "Find the 3 pages of Luke 2 in the temple courts.",
+      intro: [{ ref: "Luke 2:22" }, { who: "Joseph", text: "Here we are, Mary. We'll need an offering first. Two young pigeons, as the law says." }],
+      outro: [{ who: "Mary", text: "Simeon... and Anna... I will keep every word of this in my heart." }],
+      endGoal: "",
+      nextLabel: "Continue the story",
+      save: (got) => save(6, got),
+      build(a) {
+        scene = a.scene();
+        const v = village(a);
+        v.awning(SELLER - 1.6, SELLER + 1.6);
+        a.crate(SELLER + 2.2, 0, 1.0);
+        a.page(SELLER + 2.7, 2.4);
+        // the great southern stairway up to the gates, in white limestone
+        for (let i = 0; i < 4; i++) { const x0 = STEPS + i * 2.2, top = (i + 1) * 0.76; a.block(x0, 0, -2.8, x0 + 2.2, top, 0.9, "lime"); a.solid(x0, x0 + 2.2, top); }
+        a.block(STEPS + 8.8, 0, -2.8, GATE + 30, 3.04, 0.9, "lime"); a.solid(STEPS + 8.8, GATE + 30, 3.04);
+        // the gate: two towers and a lintel the path passes beneath
+        a.block(GATE - 1.2, 3.04, -4.6, GATE - 0.4, 8.2, -2.8, "lime"); a.block(GATE + 2.4, 3.04, -4.6, GATE + 3.2, 8.2, -2.8, "lime");
+        a.block(GATE - 1.4, 7.2, -4.8, GATE + 3.4, 8.4, -2.6, "lime");
+        a.block(GATE - 0.4, 3.04, -4.6, GATE + 2.4, 7.2, -4.5, "", { color: "#2a2018", cast: false }); a.block(GATE - 3, 0, -4.8, GATE + 30, 3.04, -2.8, "lime");
+        // the court: a colonnade along the back, a raised walk and a page high on a column base
+        for (let x = GATE + 6; x < GATE + 30; x += 2.6) { a.block(x - 0.3, 3.04, -4.4, x + 0.3, 8.4, -3.8, "lime"); a.block(x - 0.45, 3.04, -4.5, x + 0.45, 3.4, -3.7, "lime"); }
+        a.block(GATE + 5, 8.4, -4.8, GATE + 30, 8.9, -3.4, "lime");
+        a.block(GATE + 12, 3.04, -0.9, GATE + 14.2, 4.3, 0.9, "lime"); a.solid(GATE + 12, GATE + 14.2, 4.3); a.page(GATE + 13.1, 6.1);
+        // down into the inner court and the altar rise, where the priest receives offerings
+        for (let i = 0; i < 3; i++) { const x0 = GATE + 30 + i * 1.1, top = 3.04 - (i + 1) * 0.38; a.block(x0, 0, -2.8, x0 + 1.1, top, 0.9, "lime"); a.solid(x0, x0 + 1.1, top); }
+        a.block(GATE + 33.3, 0, -2.8, 112, 1.52, 0.9, "lime"); a.solid(GATE + 33.3, 112, 1.52);
+        a.block(PRIEST + 1.2, 1.52, -3.6, PRIEST + 5.4, 3.2, -1.6, "lime"); a.block(PRIEST + 1.4, 3.2, -3.4, PRIEST + 5.2, 3.6, -1.8, "", { color: "#8a6a4a" });
+        a.page(PRIEST - 6, 3.3);
+      },
+      people(a) {
+        a.npc("villager1", 2.2, "Joseph", null, { look: LOOK.joseph });
+        a.npc("villager1", SELLER, "Dove seller", null, { look: LOOK6.seller, z: -1.2 });
+        a.npc("villager1", GATE - 2.4, "Levite", null, { look: LOOK6.levite, z: -1.1, y: 3.04 });
+        a.npc("villager1", GATE + 4.4, "Levite singer", null, { look: LOOK6.levite, z: -1.2, y: 3.04 });
+        a.npc("villager3", GATE + 24, "Simeon", null, { look: LOOK6.simeon, z: -0.8 });
+        a.npc("villager2", GATE + 28.5, "Anna", null, { look: LOOK6.anna, z: -1.4, sitting: true });
+        a.npc("villager3", PRIEST + 2.4, "Priest", null, { look: LOOK6.priest, z: -1.0 });
+      },
+      beats: [
+        { npc: "Dove seller", prompt: "Buy two young pigeons", gate: SELLER + 0.8, goal: "Buy an offering from the dove seller", blocked: "First, the offering.",
+          run: (s) => s.say([{ who: "Dove seller", text: "Two young pigeons for the offering? These two are calm ones. Mind the cage, they peck." },
+            { who: "Joseph", text: "I'll carry them." }], () => { held = "joseph"; Sound.sfx("catch"); s.next(); s.flash("Climb the steps to the temple gate."); }) },
+        { auto: GATE - 1.6, gate: GATE - 1.0, goal: "Go up to the temple gate", blocked: "The Levites are singing at the gate.",
+          run: (s) => s.say([{ who: "Levite", text: "Pilgrims! Sing the songs of degrees with us as you go up. Listen, then sing it back." }], () => startSong(s, () => { s.next(); s.flash("Enter the court of the temple."); })) },
+        { auto: SIMEON_AT, gate: SIMEON_AT + 0.6, goal: "Cross the court", blocked: "", run: (s) => simeon(s) },
+        { npc: "Priest", prompt: "Give the offering", gate: PRIEST + 0.6, goal: "Bring the offering to the priest", blocked: "The priest is waiting for the offering.",
+          run: (s) => s.say([{ ref: "Luke 2:23" }, { ref: "Luke 2:24" }], () => { held = "none"; s.sparkle(PRIEST + 2.4, 2.6, "#fff2c8", 18); Sound.sfx("heal"); s.next(); }) },
+      ],
+      onStart(s) {
+        scene = s.scene(); def._story = s;
+        if (!baby) { baby = babyMesh(); baby.scale.setScalar(0.9); cage = cageMesh(); }
+        held = "mary"; game = null; if (el) el.hidden = true;
+        relight(scene, DAY); backdrop("temple");
+        // pilgrims coming and going in the back lane of the court
+        for (const c of crowd) scene.remove(c.c.group);
+        crowd = [];
+        [["pilgrimA", 8, 1], ["pilgrimB", 30, -1], ["pilgrimC", 55, 1], ["pilgrimA", 74, -1], ["pilgrimB", 90, 1], ["pilgrimC", 18, -1]].forEach(([k, x, d], i) => {
+          const c = B.character(LOOK6[k]); scene.add(c.group); crowd.push({ c, x, d, sp: 0.9 + (i % 3) * 0.25, ph: i * 1.3 });
+        });
+        fade("#000", false, 10);
+      },
+      update(dt, s) {
+        const t = s.time(), h = s.hero();
+        // who holds the child (and who carries the cage)
+        const sim = s.npc("Simeon"), jo = s.npc("Joseph");
+        if (held === "simeon" && sim) { if (baby.parent !== sim.c.group) sim.c.group.add(baby); }
+        else if (baby.parent !== h.group) h.group.add(baby);
+        baby.position.set(0.04, 1.06, 0.3); baby.rotation.set(0, Math.PI / 2 - 0.2, 0.15);
+        if (held !== "simeon") h.arms.forEach((a, i) => { a.rotation.x = -1.15; a.rotation.z = (i ? 0.35 : -0.35); });
+        if (jo) { if (held === "joseph" || held === "simeon") { if (cage.parent !== jo.c.group) jo.c.group.add(cage); cage.visible = true; } else cage.visible = held !== "none" && false; }
+        cage.position.set(0.32, 0.72, 0.18); cage.scale.setScalar(0.85);
+        // the crowd drifts along the colonnade, on the level of the ground they stand on
+        for (const p of crowd) {
+          p.x += p.d * p.sp * dt; if (p.x > 110) p.d = -1; if (p.x < 2) p.d = 1;
+          const y = p.x < STEPS ? 0 : p.x < STEPS + 8.8 ? Math.min(3.04, Math.ceil((p.x - STEPS) / 2.2) * 0.76) : p.x < GATE + 30 ? 3.04 : p.x < GATE + 33.3 ? 3.04 - Math.ceil((p.x - GATE - 30) / 1.1) * 0.38 : 1.52;
+          p.c.group.position.set(p.x, y, -2.1); p.c.turn = p.d * 1.2;
+          Blocky.animate(p.c, { speed: 0.35, dt, t: t + p.ph });
+        }
+        updateSong(dt, s);
+      },
+    };
+    function simeon(s) {
+      s.lock(true);
+      s.say([{ ref: "Luke 2:25" }, { ref: "Luke 2:26" }, { ref: "Luke 2:27" }], () => {
+        s.walkTo("Simeon", s.player().x + 1.3, () => {
+          held = "simeon"; s.pose("Simeon", "cradle", 1, 0.5); Sound.sfx("heal"); s.sparkle(s.player().x + 1.3, 2.2, "#fff2c8", 18);
+          s.say([{ ref: "Luke 2:28" }, { who: "Simeon", ref: "Luke 2:29" }, { who: "Simeon", ref: "Luke 2:30" }, { who: "Simeon", ref: "Luke 2:31" }, { who: "Simeon", ref: "Luke 2:32" },
+            { ref: "Luke 2:33" }, { ref: "Luke 2:34" }, { who: "Simeon", ref: "Luke 2:35" }], () => {
+            held = "joseph"; s.pose("Simeon", "cradle", 0, 0.5);
+            const ax = s.player().x + 2.6;
+            s.pose("Anna", "kneel", 0, 0.6);
+            s.walkTo("Anna", ax, () => {
+              s.say([{ ref: "Luke 2:36" }, { ref: "Luke 2:37" }, { ref: "Luke 2:38" }], () => {
+                s.pose("Anna", "joy", 0.6, 0.5); setTimeout(() => s.pose("Anna", "joy", 0, 0.5), 1600);
+                s.lock(false); s.next(); s.flash("Bring the offering to the priest.");
+              });
+            }, 2.2);
+          });
+        }, 2.0);
+      });
+    }
+    const L6 = Story.make(def); L6.dbg = () => ({ scene, baby, held: () => held, game: () => game }); return L6;
+  }
+
+  const chapters = [chapter1(), chapter2(), chapter3(), chapter4(), chapter5(), chapter6()];
   return {
     chapters, progress, LOOK, wings, kneel, donkeyMesh,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },

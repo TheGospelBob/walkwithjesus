@@ -72,7 +72,9 @@
     else if (a === "proto") startProto();
     else if (a === "continue") {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
-      if (!LEVELS[next]) toast(`You've finished every level so far. Level ${next} is coming soon.`);
+      if (!done.length && Prologue.nextIndex() >= 0) startPrologue(Prologue.nextIndex());
+      else if (!done.length && !Player.get()) withCreator(() => startLevel(1));
+      else if (!LEVELS[next]) toast(`You've finished every level so far. Level ${next} is coming soon.`);
       else if (!Player.get()) withCreator(() => startLevel(next));   // saves from before the creator existed
       else startLevel(next);
     }
@@ -87,7 +89,7 @@
   // ---- Level 1
   const levelScreen = $("#level-screen");
   const LEVELS = StoryLevels;
-  const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Proto3D.isRunning();
+  const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Prologue.chapters.some((L) => L.isRunning()) || Proto3D.isRunning();
   Input.setGameMode(anyRunning);
   const protoScreen = $("#proto-screen");
   function startProto() {
@@ -111,7 +113,21 @@
       title.hidden = false; refreshContinue(); select(0, true); items[0].focus();
     });
   }
-  function newGame() { withCreator(() => startLevel(1)); }
+  // A new game begins with the prologue (playing as Mary and the others who were there),
+  // then the character creator opens as the ministry begins.
+  function newGame() { startPrologue(0); }
+  function startPrologue(i = 0) {
+    const P = Prologue.chapters, L = P[i];
+    if (!L) { withCreator(() => startLevel(1)); return; }
+    Sound.unlock();
+    const screen = $(L.screen);
+    title.hidden = true; screen.hidden = false; $("#scene").hidden = true;
+    L.start((reason) => {
+      if (reason === "next") { screen.hidden = true; if (P[i + 1]) startPrologue(i + 1); else withCreator(() => startLevel(1)); return; }
+      screen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+      refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+    });
+  }
   function savedProgress() {
     try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").completed || []; } catch (e) { return []; }
   }

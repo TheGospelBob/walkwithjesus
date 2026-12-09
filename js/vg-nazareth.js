@@ -272,6 +272,144 @@ const Nazareth = (() => {
   }
   const L = () => NazWorld.L;
 
+  // ------------------------------------------------------------ badges, wildflowers, and the side tasks (all invented, true to village life)
+  const BADGES = [
+    { id: "hello", icon: "👋", title: "Good morning, Nazareth", desc: "Talk to 10 different villagers." },
+    { id: "steady", icon: "💧", title: "Steady hands", desc: "Bring the water home with 90% or more still in the jar." },
+    { id: "helper", icon: "🌾", title: "A helping hand", desc: "Grind barley for the widow." },
+    { id: "found", icon: "🐐", title: "Lost and found", desc: "Carry the lost kid back to the flock." },
+    { id: "flowers", icon: "🌺", title: "Flowers of the field", desc: "Find all 10 red anemones around the village." },
+    { id: "notes", icon: "✦", title: "Note keeper", desc: "Find every Nazareth note." },
+    { id: "explorer", icon: "🧭", title: "Village explorer", desc: "Visit every part of Nazareth." },
+    { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay jars. The potter thanks you." },
+  ];
+  const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12]];
+  let flowerGeo = null, flowerMats = null;
+  function flowerMesh() {
+    if (!flowerGeo) { flowerGeo = new THREE.BoxGeometry(1, 1, 1); flowerMats = [new THREE.MeshStandardMaterial({ color: "#d8283a", emissive: "#601018", emissiveIntensity: 0.35 }), new THREE.MeshStandardMaterial({ color: "#3a6a2a" }), new THREE.MeshStandardMaterial({ color: "#1a1418" })]; }
+    const g = new THREE.Group();
+    [[0, 0, 0], [0.16, 0.05, 0.1], [-0.12, -0.04, 0.12]].forEach(([x, dy, z]) => {
+      const st = new THREE.Mesh(flowerGeo, flowerMats[1]); st.scale.set(0.03, 0.32 + dy, 0.03); st.position.set(x, (0.32 + dy) / 2, z); g.add(st);
+      const pe = new THREE.Mesh(flowerGeo, flowerMats[0]); pe.scale.set(0.16, 0.06, 0.16); pe.position.set(x, 0.33 + dy, z); pe.rotation.y = 0.6; g.add(pe);
+      const c = new THREE.Mesh(flowerGeo, flowerMats[2]); c.scale.set(0.06, 0.03, 0.06); c.position.set(x, 0.37 + dy, z); g.add(c);
+    });
+    return g;
+  }
+  function setupExtras(api) {
+    const st = api.state, v = loadV();
+    st.talked = new Set(); st.areas = new Set(); st.flowerObjs = [];
+    const got = new Set(v.flowers || []);
+    FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
+  }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); }
+  function updateExtras(dt, api) {
+    const st = api.state, p = api.player;
+    if (!st.flowerObjs) return;
+    for (const o of st.flowerObjs) {
+      if (o.got) continue;
+      o.m.rotation.y = Math.sin(api.t * 1.3 + o.i) * 0.2;
+      if (p.map === "out" && Math.hypot(p.x - o.x, p.z - o.z) < 0.8) {
+        o.got = true; o.m.parent && o.m.parent.remove(o.m); Sound.sfx("catch");
+        let n = 0; saveV("f", (v) => { v.flowers = [...new Set([...(v.flowers || []), o.i])]; n = v.flowers.length; });
+        api.flash(`A red anemone! (${n} of ${FLOWERS.length})`, 2.6);
+        if (n >= FLOWERS.length) api.badge("flowers");
+      }
+    }
+  }
+  const sharedHooks = {
+    badges: BADGES,
+    onTalk(e, api) { if (e.kind !== "npc" || !e.look) return; api.state.talked.add(e.name + "@" + Math.round(e.x) + "," + Math.round(e.z)); if (api.state.talked.size >= 10) api.badge("hello"); },
+    onArea(name, api) { const st = api.state; if (!st.areas) return; st.areas.add(name); const all = new Set(NazWorld.L.areas.map((a) => a.name)); if ([...all].every((n) => st.areas.has(n))) api.badge("explorer"); },
+  };
+
+  // the widow's barley: a hand mill (quern) at home; rotate the stick to turn the upper stone
+  function widowTask(api, opt) {
+    const st = api.state;
+    const w = person({ name: "Widow", look: { ...C.villager2, robe: "#4a3e52", hair: "#cfc6ba", veil: "#6a5a70" }, x: 41.6, z: 53.15, face: 0.2, act: "sit", greet: ["Good day, child."] });
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); w.c.rig.add(bang);
+    st.barley = "offer";
+    w.talk = () => st.barley === "offer" ? [
+      "Ah, Mary. My hands shake too much to turn the millstone these days.",
+      "Would you grind this barley for me on your mill at home? Then I can bake a little bread tonight.",
+    ] : st.barley === "grind" ? ["The hand mill is in your house, child. Take your time."] : st.barley === "flour" ? [
+      "Oh! Fine flour, and so much of it. Bless you, Mary.",
+      "The LORD sees kindness done in a small village, child. Now go on, your mother will wonder where you are.",
+    ] : ["Bread tonight, thanks to you."];
+    w.onTalked = () => {
+      if (st.barley === "offer") { st.barley = "grind"; bang.visible = false; api.quest("barley", { title: "Barley for the widow", step: "Grind her barley at the hand mill in your house.", at: { map: "out", x: 15.5, z: 21.6 } }); }
+      else if (st.barley === "flour") { st.barley = "done"; api.questDone("barley"); api.badge("helper"); }
+    };
+    // the mill in Mary's room
+    const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.task);
+    home.spots.push({ task: true, x: 7.6, z: 5.8, r: 1.5, prio: 0.5, label: () => (st.barley === "grind" ? "Grind the barley" : "The hand mill"), act: () => {
+      if (st.barley !== "grind") { api.flash(st.barley === "offer" || !st.barley ? "The family's hand mill. Two round stones that grind grain into flour." : "The mill is swept clean."); return; }
+      grind(api, () => { st.barley = "flour"; api.quest("barley", { step: "Bring the flour to the widow by the south lane.", at: { map: "out", x: 41.6, z: 53.2 } }); });
+    } });
+    return w;
+  }
+  async function grind(api, done) {
+    const p = api.player; api.lock(true);
+    let prog = 0, lastA = null;
+    p.pose = 1; const arm = p.c.arms[0], arm2 = p.c.arms[1];
+    const label = "Turn the millstone: rotate the stick (or press the arrows in a circle)";
+    api.meter(label, 0);
+    while (prog < 1) {
+      const dt = (await api.frame()) || 1 / 30;
+      if (!VG.isRunning()) return;
+      const a = Input.axis(); let ang = null;
+      if (Math.hypot(a.x, a.y) > 0.5) ang = Math.atan2(a.y, a.x);
+      if (ang != null) { if (lastA != null) { let d = ang - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2.2) prog += Math.abs(d) / (Math.PI * 2 * 5); } lastA = ang; }
+      if (Input.pressed("act")) prog += 0.03;           // tapping X works too, just slower
+      const ph = prog * Math.PI * 2 * 5;
+      arm.rotation.x = -1.2 + Math.sin(ph) * 0.35; arm2.rotation.x = -1.2 + Math.cos(ph) * 0.35;
+      api.meter(label, prog);
+      if (prog > 0 && Math.random() < dt * 3) Sound.sfx("step");
+    }
+    api.meter(null); p.pose = 0; api.lock(false); Sound.sfx("chime"); api.flash("Fine barley flour, ready for the widow.", 3); done();
+  }
+  // the lost kid: it bolts when you come near, until it tires out
+  function kidTask(api) {
+    const st = api.state, pa = NazWorld.L.pasture;
+    const boy = api.ents.find((e) => e.name === "Shepherd boy");
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); boy.c.rig.add(bang);
+    st.kid = "offer";
+    const oldTalk = boy.talk;
+    boy.talk = () => st.kid === "offer" ? [
+      "Mary! One of the kids is missing. I counted twice!",
+      "I think she slipped out toward the olive grove. Could you bring her back? She's quick, but she tires fast.",
+    ] : st.kid === "seek" ? ["Did you find her? The olive grove, past the farmhouse!"] : st.kid === "done" ? ["All here now! Thank you, Mary!"] : oldTalk;
+    boy.onTalked = () => { if (st.kid === "offer") { st.kid = "seek"; bang.visible = false; api.quest("kid", { title: "The lost kid", step: "Find the young goat in the olive grove and carry her back to the pasture.", at: { map: "out", x: 16, z: 63 } }); } };
+    const kid = beast("goat", 14, 64, [8, 58, 24, 69], { name: "Lost kid" });
+    kid.mesh.scale.setScalar(0.62); kid.shy = 0; kid.shyCd = 0;
+    const baseUpd = kid.update;
+    kid.update = (e, dt) => {
+      const p = api.player; e.shyCd -= dt;
+      if (!e.tired && p.map === e.map && Math.hypot(p.x - e.x, p.z - e.z) < 1.3 && e.shyCd <= 0) { e.shy++; e.shyCd = 1.2; api.pop(e, e.shy >= 3 ? "Meh-eh... (she's tired)" : "Meh-eh-eh!", 1.4); if (e.shy >= 3) { e.tired = true; e.region = null; e.speed = 0; } }
+      if (e.tired) { e.speed = 0; return; }
+      baseUpd(e, dt); if (e.speed > 0) e.speed *= 2.2;
+    };
+    kid.talkLabel = "Pick up the kid";
+    kid.talk = () => {
+      if (!kid.tired) return ["Meh!"];
+      if (api.held) { api.flash("Set down what you're carrying first."); return null; }
+      const why = api.canPickUp({ kind: "kid" }); if (why !== true) { api.flash(why); return null; }
+      api.removeEnt(kid);
+      const pr = api.addProp({ map: "out", x: kid.x, z: kid.z, r: 0.3, mesh: kid.mesh, name: "kid", kind: "kid", breakable: false, respawn: 0, noDrop: true });
+      pr.mesh.rotation.set(0, 0, 0); api.pickUp(pr); api.flash("Carry her back to the pasture gate.", 3);
+      if (st.kid !== "done") api.quest("kid", { title: "The lost kid", step: "Carry the kid back into the pasture.", at: { map: "out", x: 80, z: 37 } });
+      return null;
+    };
+    st.kidCheck = () => {
+      const h = api.held, p = api.player;
+      if (!h || h.kind !== "kid" || p.map !== "out") return;
+      if (p.x > pa.x0 + 0.6 && p.x < pa.x1 && p.z > pa.z0 && p.z < pa.z1) {
+        api.dropHeld(); h.state = "gone"; h.respawn = 0; if (h.mesh.parent) h.mesh.parent.remove(h.mesh);
+        const g = beast("goat", p.x + 1, p.z, [pa.x0 + 1, pa.z0 + 1, pa.x1 - 1, pa.z1 - 1], { noTag: 4, name: "Kid" }); g.mesh.scale.setScalar(0.62);
+        st.kid = "done"; api.questDone("kid"); api.badge("found"); api.pop(boy, "You found her!", 2.5); Sound.sfx("chime");
+      }
+    };
+  }
+
   function setupFinds(api, ch) {
     for (const m of findMeshes) if (m.parent) m.parent.remove(m);
     findMeshes = [];
@@ -288,7 +426,7 @@ const Nazareth = (() => {
     for (const n of NOTES) {
       const spr = glowSprite(0.9, "255,240,190", 0.9); spr.position.set(n.x, 1.1, n.z); out.group.add(spr); findMeshes.push(spr);
       const spot = { note: true, x: n.x, z: n.z, r: 1.5, label: "Look closer", prio: 0.2, act: () => {
-        api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); }
+        api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); if (st.notes.size >= NOTES.length) api.badge("notes"); }
         counts(api);
       } };
       out.spots.push(spot); st.noteObjs.push({ n, spr });
@@ -411,7 +549,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh;
         houseLamps(api);
         morningFolk(api);
-        setupFinds(api, ch); setupProps(api);
+        setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api);
         // the jar on Mary's head (empty to start)
         jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
         api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
@@ -425,7 +563,7 @@ const Nazareth = (() => {
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
           "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
         ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
-        nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; Sound.sfx("chime"); api.goal("Pick up your water jar by the door"); } };
+        nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.quest("water", { title: "Water for the house", step: "Fetch water from the village well and pour it into the big jar at home." }); api.goal("Pick up your water jar by the door"); } };
         if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(13.7, 1, 21.65); api.maps.out.group.add(doorJar); }
         doorJar.visible = true; nb.c.rig.children.includes(bang);
         const outm = api.maps.out;
@@ -461,19 +599,21 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
+        updateExtras(dt, api); if (api.state.kidCheck) api.state.kidCheck();
         updateCarry(dt, api);
         updateDrops(dt, api);
         if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * 0.06; gab.c.rig.children.forEach(() => {}); }
       },
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
+      ...sharedHooks,
       canPickUp() { return jar && jar.visible ? "Your hands are busy holding the water jar on your head." : true; },
-      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); },
+      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); if (api.state.broken >= 5) api.badge("oops"); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { return { goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; },
+      teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
@@ -547,6 +687,7 @@ const Nazareth = (() => {
       await api.tween(1400, (u) => { slosh.level = from * (1 - u); });
       carrying = false; refilling = false; api.ui.jar.hidden = true; jar.userData.water.visible = false;
       const stars = pct >= 85 ? 3 : pct >= 55 ? 2 : 1;
+      api.questDone("water"); if (pct >= 90) api.badge("steady");
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
       Sound.sfx("chime"); st.stage = "home"; api.goal("");
       await api.wait(2200);
@@ -612,7 +753,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "home"; st.night = true; light = "dusk";
         houseLamps(api); api.applyLight("dusk");
         duskFolk(api);
-        setupFinds(api, ch); setupProps(api);
+        setupFinds(api, ch); setupProps(api); setupExtras(api); api.maps.mary.spots = api.maps.mary.spots.filter((s) => !s.task);
         api.player.carryPose = null;
         // the bed in Joseph's house
         const room = api.maps.joseph; room.spots = room.spots.filter((s) => !s.chapter); room.lampOff = false;
@@ -633,15 +774,16 @@ const Nazareth = (() => {
         ], () => { api.areaBanner("Nazareth", "Evening"); api.goal("Walk home to your house, north of the well"); }, { speakers: { Farmer: api.ents.find((e) => e.name === "Farmer") } });
       },
       update(dt, api) {
-        updateFinds(dt, api, ch);
+        updateFinds(dt, api, ch); updateExtras(dt, api);
         if (angel && angel.mesh.visible) angel.y = angel.hy + Math.sin(api.t * 1.6) * 0.06;
       },
-      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); },
+      ...sharedHooks,
+      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); if (api.state.broken >= 5) api.badge("oops"); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const s = A.state.stage; return { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      teardown() { },
+      teardown() { teardownExtras(A); },
     };
     function duskFolk(api) {
       dusk = [];

@@ -353,6 +353,7 @@ const NazWorld = (() => {
     out.wellParts = well(api, out);
     for (const s of L.stalls) stall(b, g, s);
     for (const t of L.trees) tree(b, g, t);
+    out.occluders = L.trees.map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)
     const pa = L.pasture;
     fence(b, g, pa.x0, pa.z0, pa.x1, pa.z0); fence(b, g, pa.x0, pa.z1, pa.x1, pa.z1);
@@ -595,6 +596,8 @@ const NazWorld = (() => {
     label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
     label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
     label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);
+    // task markers
+    for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.strokeStyle = "#5a3a10"; g.lineWidth = 3; g.beginPath(); g.arc(mx, my - 18, 13, 0, 7); g.fill(); g.stroke(); g.font = "900 18px Nunito, sans-serif"; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("!", mx, my - 12); }
     // goal star
     if (gs) { const pulse = 1 + Math.sin(info.t * 4) * 0.12; star(g, gs.x, gs.y, 15 * pulse, "#3ac060", "#1a6a30"); }
     // you are here: the pin, with its own small tag on top so it never sits on a place name

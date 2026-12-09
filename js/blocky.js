@@ -26,8 +26,8 @@ const Blocky = (() => {
   const mirror = (f) => { f(1); f(-1); };
 
   const JESUS = {
-    skin: "#f1e6d6", hair: "#6e4f3e", beard: "#6e4f3e", robe: "#f4f1ea", sash: "#d8262e", sashStyle: "stepped",
-    cord: "#6b4433", sandal: "#6b4433", eye: "#141414",
+    skin: "#f4d0ac", hair: "#6e4a34", hair2: "#5e3e2a", beard: "#6e4a34", robe: "#f4f1ea", sash: "#c8242c", sashStyle: "stepped",
+    cord: "#6b4433", sandal: "#b8895a", eye: "#141414",
   };
 
   function character(o) {
@@ -92,9 +92,19 @@ const Blocky = (() => {
       box(head, 0.4, 10.0, -2.8, 4.0, 11.0, 2.2, o.hair);
       box(head, -3.0, 11.0, -2.0, -1.0, 11.6, 1.2, o.hair);
       box(head, 1.0, 11.0, -2.0, 3.0, 11.6, 1.2, o.hair);
+      // long hair falls behind in a rounded slab, down to the shoulders
+      box(head, -4.8, -0.2, -4.2, 4.8, 8.6, -2.4, o.hair);
+      box(head, -4.2, 8.6, -4.2, 4.2, 9.6, -2.4, o.hair);
+      // layered locks down each side, stepping back like carved strands
+      const h2 = o.hair2 || o.hair;
       mirror((s) => {
-        box(head, s > 0 ? 3.6 : -5.0, -0.6, -2.8, s > 0 ? 5.0 : -3.6, 7.6, 2.0, o.hair);   // side locks
-        box(head, s > 0 ? 3.4 : -4.2, 7.6, -2.0, s > 0 ? 4.2 : -3.4, 9.2, 2.6, o.hair);
+        const sx = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
+        [[1.4, 2.4, 1.2, 7.8, o.hair], [-0.2, 1.4, 0.4, 8.4, h2], [-1.8, -0.2, -0.1, 8.8, o.hair], [-3.4, -1.8, 0.2, 9.0, h2]].forEach(([z0, z1, y0, y1, c], i) => {
+          const [a, b] = sx(3.5, 5.0 + (i % 2) * 0.25);
+          box(head, a, y0, z0, b, y1, z1, c);
+        });
+        const [a, b] = sx(3.3, 4.3);
+        box(head, a, 7.4, 1.6, b, 9.4, 2.8, o.hair);                              // over the temple
       });
     }
     if (o.beard) {

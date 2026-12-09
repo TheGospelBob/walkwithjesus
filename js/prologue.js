@@ -85,6 +85,54 @@ const Prologue = (() => {
     g.userData.water = water;
     return g;
   }
+
+  // An angel with wings, a soft glow, a halo light and a shaft of light from above.
+  // a.update(dt, t) eases it toward a.target (height) and a.glory (0..1).
+  function angel(c, scene, color = "255,236,180") {
+    const a = { c, y: 9, target: 9, glory: 0, x: c.group.position.x };
+    a.wings = wings(c);
+    a.glow = glowSprite(7, color); a.glow.position.set(0, 1.3, -0.3); c.group.add(a.glow);
+    a.halo = glowSprite(2.6, "255,250,225"); a.halo.position.set(0, 2.3, 0.2); c.group.add(a.halo);
+    const cv = document.createElement("canvas"); cv.width = 64; cv.height = 256; const g = cv.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, "rgba(255,240,200,0)"); gr.addColorStop(0.5, `rgba(${color},1)`); gr.addColorStop(1, "rgba(255,240,200,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+    const fade = g.createLinearGradient(0, 0, 0, 256); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.3, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,.4)");
+    g.globalCompositeOperation = "destination-in"; g.fillStyle = fade; g.fillRect(0, 0, 64, 256);
+    a.shaft = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(a.shaft);
+    a.reset = () => { a.y = a.target = 9; a.glory = 0; a.glow.material.opacity = 0; c.group.visible = false; };
+    a.update = (dt, t) => {
+      a.y += (a.target - a.y) * Math.min(1, dt * 1.4);
+      const p = c.group.position; p.y = a.y + Math.sin(t * 1.6) * 0.08;
+      c.group.visible = a.y < 8.7;
+      a.glow.material.opacity += ((c.group.visible ? 0.75 : 0) * a.glory - a.glow.material.opacity) * Math.min(1, dt * 2);
+      a.halo.material.opacity = a.glow.material.opacity * 0.8;
+      a.shaft.position.set(p.x, 7.4, p.z - 1.4); a.shaft.material.opacity = a.glow.material.opacity * 0.55; a.shaft.rotation.z = -0.12 + Math.sin(t * 0.7) * 0.02;
+      a.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.05 + Math.sin(t * 2.2) * 0.08)));
+    };
+    a.reset();
+    return a;
+  }
+  // Retint the level's lights (for dusk, night and morning within one chapter).
+  function relight(scene, L) {
+    const hemi = scene.children.find((o) => o.isHemisphereLight);
+    if (hemi) { hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi; }
+    for (const d of scene.children.filter((o) => o.isDirectionalLight)) {
+      if (d.castShadow) { d.color.set(L.sun); d.intensity = L.sunI; } else d.color.set(L.fill);
+    }
+  }
+  // Swap the painted backdrop mid-chapter, hidden behind a fade.
+  function fade(color, on, ms = 900) {
+    let el = document.getElementById("pr-fade");
+    if (!el) {
+      el = document.createElement("div"); el.id = "pr-fade";
+      el.style.cssText = "position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .9s ease";
+      document.getElementById("story-screen").appendChild(el);
+    }
+    el.style.transition = `opacity ${ms}ms ease`; el.style.background = color; el.style.opacity = on ? "1" : "0";
+  }
+  function backdrop(id) { const bg = document.getElementById("st-bg"); Backdrop.setScene(id, bg.width, bg.height); }
+
   // limestone village pieces for Nazareth
   function village(a) {
     return {
@@ -526,7 +574,228 @@ const Prologue = (() => {
     return Story.make(def);
   }
 
-  const chapters = [chapter1(), chapter2()];
+  // =====================================================================
+  // Chapter 3 · Joseph: a rhythm game at the carpenter's bench (a new door for the
+  // potter), then the dream (Matthew 1:18-25). Dusk turns to night for the dream, and
+  // he wakes to morning and walks to Mary's house.
+  // =====================================================================
+  function chapter3() {
+    const WORK = 40, MARY = 96;
+    const NIGHT = { sky: "#8a9ae0", ground: "#1a2238", hemi: 0.75, fill: "#c8d0ff", sun: "#9ab0ff", sunI: 0.55, dir: [8, 12, 8] };
+    const MORN = { sky: "#fff4e0", ground: "#8a7a6a", hemi: 1.35, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.6, dir: [8, 12, 8] };
+    let scene = null, door = null, bench = null, ang = null, angelN = null, game = null, el = null, swing = 0, asleep = false;
+    const BPM = 92, BEAT = 60 / BPM;
+    const ROUNDS = [
+      { name: "Saw the planks", verb: "Saw", beats: [0, 1, 2, 3, 4, 5, 6, 7] },
+      { name: "Plane them smooth", verb: "Plane", beats: [0, 1, 2, 2.5, 3, 4, 5, 6, 6.5, 7] },
+      { name: "Nail the crossbars", verb: "Hammer", beats: [0, 0.5, 1, 2, 2.5, 3, 4, 4.5, 5, 6, 6.5, 7] },
+    ];
+    function buildDoor() {
+      door = new THREE.Group(); door.position.set(WORK + 0.4, 1.05, -0.95);
+      door.planks = []; door.bars = []; door.nails = [];
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 1.7), new THREE.MeshLambertMaterial({ color: "#7a5636" }));
+        m.position.set(-0.78 + i * 0.31, 0.05, 0); m.visible = false; door.add(m); door.planks.push(m);
+      }
+      for (const z of [-0.55, 0.55]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 0.22), B.mat("#6a4a2e")); b.position.set(0, 0.12, z); b.visible = false; door.add(b); door.bars.push(b); }
+      for (let i = 0; i < 12; i++) { const n = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.06), B.mat("#3a3a40")); n.position.set(-0.78 + (i % 6) * 0.31, 0.17, i < 6 ? -0.55 : 0.55); n.visible = false; door.add(n); door.nails.push(n); }
+      scene.add(door);
+    }
+    function resetDoor() {
+      door.planks.forEach((m) => { m.visible = false; m.material.color.set("#7a5636"); });
+      door.bars.forEach((m) => (m.visible = false)); door.nails.forEach((m) => (m.visible = false));
+      door.position.set(WORK + 0.4, 1.05, -0.95); door.rotation.set(0, 0, 0);
+    }
+    function gameUi() {
+      style();
+      if (!document.getElementById("pr-rh-style")) {
+        const st = document.createElement("style"); st.id = "pr-rh-style";
+        st.textContent = `.pr-rhythm{position:absolute;left:50%;top:92px;transform:translateX(-50%);z-index:7;width:560px;text-align:center;color:#f3e6c8;text-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none}
+        .pr-rhythm[hidden]{display:none}.pr-rhythm .lbl{font:700 22px Cinzel,serif;color:#f0c75e;text-shadow:0 2px 0 #5a3d12}
+        .pr-rhythm .lane{position:relative;height:54px;margin-top:8px;border-radius:27px;background:linear-gradient(rgba(20,14,16,.55),rgba(20,14,16,.75));border:2px solid rgba(201,162,74,.8);overflow:hidden}
+        .pr-rhythm .target{position:absolute;left:44px;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #f0c75e;box-shadow:0 0 12px rgba(240,199,94,.6)}
+        .pr-rhythm .target.pulse{animation:prPulse .18s ease-out}@keyframes prPulse{from{transform:scale(1.25)}to{transform:scale(1)}}
+        .pr-rhythm .note{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:7px;background:linear-gradient(#e8c890,#a8783e);border:2px solid #5a3d1a;box-shadow:0 2px 4px rgba(0,0,0,.4);display:grid;place-items:center;font:700 13px Nunito,sans-serif;color:#3a2410;text-shadow:none}
+        .pr-rhythm .note.hit{opacity:0;transform:scale(1.8);transition:all .2s}.pr-rhythm .note.miss{background:#6a5a50;opacity:.5}
+        .pr-rhythm .judge{height:26px;font:700 20px Nunito,sans-serif;margin-top:6px}.pr-rhythm .judge.p{color:#ffe08a}.pr-rhythm .judge.g{color:#c8e8a0}.pr-rhythm .judge.m{color:#ff9a7a}
+        .pr-rhythm .hint{font-size:14px;color:#e9d8b4}.pr-rhythm>div{text-align:center;width:100%}`;
+        document.head.appendChild(st);
+      }
+      if (!el) {
+        el = document.createElement("div"); el.className = "pr-rhythm"; el.hidden = true;
+        el.innerHTML = `<div class="lbl"></div><div class="lane"><div class="target"></div></div><div class="judge"></div><div class="hint"></div>`;
+        document.getElementById("story-screen").appendChild(el);
+      }
+      return el;
+    }
+    function startGame(s) {
+      s.lock(true); gameUi().hidden = false;
+      game = { round: -1, score: 0, max: 0, s, done: false };
+      nextRound();
+    }
+    function nextRound() {
+      game.round++;
+      const R = ROUNDS[game.round];
+      if (!R) { finishGame(); return; }
+      const t0 = game.s.time() + BEAT * 3;
+      game.notes = R.beats.map((b) => ({ t: t0 + b * BEAT, state: 0, el: null }));
+      game.max += R.beats.length * 2; game.hits = 0;
+      el.querySelector(".lbl").textContent = R.name;
+      el.querySelector(".hint").textContent = `Press ${Input.glyph("jump") || "A"} as each piece reaches the ring`;
+      el.querySelector(".judge").textContent = ""; el.querySelector(".judge").className = "judge";
+      el.querySelectorAll(".note").forEach((n) => n.remove());
+      const lane = el.querySelector(".lane");
+      for (const n of game.notes) { n.el = document.createElement("div"); n.el.className = "note"; n.el.textContent = "✦"; lane.appendChild(n.el); }
+      game.lastBeat = Math.floor((game.s.time() - t0) / BEAT);
+    }
+    function judge(txt, cls) { const j = el.querySelector(".judge"); j.textContent = txt; j.className = "judge " + cls; }
+    function hitFx(s, quality) {
+      const R = ROUNDS[game.round], i = game.hits++;
+      swing = 1;
+      s.puff(WORK + 0.4 + (Math.random() - 0.5) * 1.4, 1.2, quality === 2 ? 5 : 3, R.verb === "Hammer" ? "#9a9a9a" : "#e8cfa0");
+      Sound.sfx(R.verb === "Hammer" ? "door" : quality === 2 ? "haul" : "step");
+      // the door takes shape as the work goes on
+      if (R.verb === "Saw") { const k = Math.min(5, Math.floor(i * 6 / R.beats.length)); door.planks.slice(0, k + 1).forEach((m) => (m.visible = true)); }
+      if (R.verb === "Plane") { const k = Math.min(5, Math.floor(i * 6 / R.beats.length)); door.planks[k].material.color.set("#b88a58"); }
+      if (R.verb === "Hammer") { door.bars.forEach((m) => (m.visible = true)); const n = door.nails[Math.min(11, i)]; if (n) n.visible = true; }
+    }
+    function updateGame(dt, s) {
+      if (!game || game.done) return;
+      const now = s.time(), lane = el.querySelector(".lane"), W = lane.clientWidth, SPEED = 210;
+      const R = ROUNDS[game.round], t0 = game.notes[0].t - R.beats[0] * BEAT;
+      const beat = Math.floor((now - t0) / BEAT);
+      if (beat !== game.lastBeat) { game.lastBeat = beat; const tg = el.querySelector(".target"); tg.classList.remove("pulse"); void tg.offsetWidth; tg.classList.add("pulse"); }
+      for (const n of game.notes) {
+        if (n.state === 0) {
+          const x = 44 + (n.t - now) * SPEED;
+          n.el.style.left = x + "px"; n.el.style.display = x > W + 30 ? "none" : "";
+          if (now - n.t > 0.2) { n.state = 3; n.el.classList.add("miss"); judge("Miss", "m"); }
+        }
+      }
+      if (Input.pressed("jump")) {
+        let best = null;
+        for (const n of game.notes) if (n.state === 0 && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
+        const d = best ? Math.abs(best.t - now) : 9;
+        if (d < 0.075) { best.state = 1; game.score += 2; best.el.classList.add("hit"); judge("Perfect!", "p"); hitFx(s, 2); }
+        else if (d < 0.16) { best.state = 2; game.score += 1; best.el.classList.add("hit"); judge("Good", "g"); hitFx(s, 1); }
+        else { judge("Too early", "m"); Sound.sfx("denied"); }
+      }
+      if (game.notes.every((n) => n.state)) {
+        game.done = true;
+        setTimeout(() => { game.done = false; nextRound(); }, 900);
+      }
+    }
+    function finishGame() {
+      const s = game.s, pct = game.score / game.max;
+      game = null; el.hidden = true;
+      // make sure the door is whole, then stand it up
+      door.planks.forEach((m) => { m.visible = true; m.material.color.set("#b88a58"); }); door.bars.forEach((m) => (m.visible = true)); door.nails.forEach((m) => (m.visible = true));
+      door.rotation.x = -Math.PI / 2 + 0.12; door.position.set(WORK + 1.9, 1.0, -1.3);
+      const stars = pct >= 0.85 ? 3 : pct >= 0.55 ? 2 : 1;
+      Sound.sfx("unlock"); s.sparkle(WORK + 1.9, 0.6, "#ffe8a8", 20);
+      const r = document.createElement("div"); r.className = "pr-result";
+      r.innerHTML = `<b>${pct >= 0.55 ? "A fine new door" : "A new door"}</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+      r.querySelector("span").textContent = `${Math.round(pct * 100)}% of the strokes on the beat. ${pct >= 0.85 ? "The potter will be delighted." : pct >= 0.55 ? "Good, honest work." : "It will hold... mostly."}`;
+      document.getElementById("story-screen").appendChild(r); setTimeout(() => r.remove(), 4000);
+      setTimeout(() => evening(s), 3600);
+    }
+    function evening(s) {
+      // Joseph sits at the bench as night falls, and thinks
+      asleep = true; kneel(s.hero(), true); s.teleport(WORK - 0.6);
+      s.say([{ ref: "Matthew 1:18" }, { ref: "Matthew 1:19" }], () => {
+        fade("#05070f", true, 1400);
+        setTimeout(() => {
+          backdrop("nazNight"); relight(scene, NIGHT);
+          s.hero().head.rotation.x = 0.5;
+          setTimeout(() => { fade("#05070f", false, 1600); dream(s); }, 300);
+        }, 1500);
+      });
+    }
+    function dream(s) {
+      setTimeout(() => {
+        ang.target = 1.1; ang.glory = 1; Sound.sfx("call");
+        s.sparkle(WORK + 2.6, 2.6, "#d8e4ff", 30, -1.2);
+        setTimeout(() => s.say([
+          { ref: "Matthew 1:20" },
+          { who: "The angel of the Lord", ref: "Matthew 1:21" },
+          { ref: "Matthew 1:22" },
+          { ref: "Matthew 1:23" },
+        ], wake), 2200);
+      }, 1600);
+      function wake() {
+        ang.target = 9; ang.glory = 0;
+        fade("#fff6e0", true, 1200);
+        setTimeout(() => {
+          backdrop("nazareth"); relight(scene, MORN);
+          const h = s.hero(); h.head.rotation.x = 0; kneel(h, false); asleep = false;
+          setTimeout(() => {
+            fade("#fff6e0", false, 1400);
+            s.say([{ ref: "Matthew 1:24" }], () => { s.lock(false); s.next(); s.flash("Go to Mary's house."); });
+          }, 400);
+        }, 1300);
+      }
+    }
+    const def = {
+      n: "p3", label: "Prologue", title: "Fear Not, Joseph", place: "NAZARETH", sub: "Joseph's workshop", scene: "nazEve",
+      light: { sky: "#ffe0c8", ground: "#5a4a50", hemi: 1.15, fill: "#ffd8c0", sun: "#ffb070", sunI: 1.5, dir: [-9, 10, 8] },
+      length: 104, endX: 99.5, startX: 1.5, guide: false,
+      hero: { name: "Joseph", look: LOOK.joseph },
+      chapter: { book: "Matthew", ch: 1, pages: [[18, 19], [20, 21], [22, 23], [24, 25]] },
+      pagesHint: "Find the 4 pages of Matthew 1, before and after the night.",
+      intro: [{ who: "Potter", text: "Joseph! Is my new door ready? The old one fell off its hinges again." }, { who: "Joseph", text: "By tonight, friend. I'm on my way to the bench now." }],
+      outro: [{ ref: "Matthew 1:25" }],
+      endGoal: "Walk on with Mary",
+      nextLabel: "Continue the story",
+      save: (got) => save(3, got),
+      build(a) {
+        const v = village(a);
+        v.olive(6, -2.2); v.wall(10, 11.6, 0.9); v.house(15, 19, 2.2); v.house(19.6, 23, 3.2, { vine: true }); a.page(21.3, 5.0);
+        v.crates(27); v.house(31, 34, 1.8); a.page(32.5, 3.6);
+        // the workshop: an open shelter with a bench, sawhorses and stacked timber
+        a.block(WORK - 2.6, 0, -2.6, WORK + 4, 3.2, -2.4, "lime");
+        a.block(WORK - 2.8, 3.2, -2.8, WORK + 4.2, 3.4, -0.4, "plank");
+        for (const x of [WORK - 2.6, WORK + 3.8]) a.block(x, 0, -0.6, x + 0.2, 3.2, -0.4, "", { color: "#5e432a" });
+        a.block(WORK - 0.6, 0.8, -1.6, WORK + 1.4, 1.0, -0.3, "plank"); for (const x of [WORK - 0.5, WORK + 1.1]) a.block(x, 0, -1.5, x + 0.2, 0.8, -0.4, "", { color: "#5e432a" });
+        for (let k = 0; k < 5; k++) a.block(WORK + 2.4, k * 0.2, -2.3, WORK + 3.7, k * 0.2 + 0.18, -1.7, "", { color: k % 2 ? "#a8783e" : "#8a6034" });
+        a.block(WORK + 2.6, 1.6, -2.38, WORK + 2.7, 2.6, -2.36, "", { color: "#6a6a70" }); a.block(WORK + 3.0, 1.5, -2.38, WORK + 3.4, 2.4, -2.36, "", { color: "#8a6034" });
+        // the lane on to Mary's house (walked in the morning)
+        v.olive(52, -2.4, 1.2); a.steps(56, 3, 0.6, 0.9, "lime"); v.house(58.7, 62, 1.8); a.page(60.3, 3.6);
+        v.wall(66, 67.6, 0.9); v.awning(70, 73.5); v.house(77, 81, 2.4); v.house(81.6, 85, 3.4); a.page(83.3, 5.3);
+        v.house(MARY - 1.5, MARY + 4, 3.0, { z0: -3.8, z1: -1.7, decor: true, vine: true });
+        a.block(MARY - 0.4, 0, -1.6, MARY + 0.6, 0.9, -0.8, "jar");
+      },
+      people(a) {
+        a.npc("villager3", 3.6, "Potter", ["The old door, the new door... a man can't make pots in a draught, Joseph!", "Your father's hands, your father's patience. Good work, as always."], { look: LOOK.potter });
+        a.npc("villager4", 25, "Boy", "Can I watch you work, Joseph? I'll be quiet. Mostly.", { look: LOOK.boy });
+        angelN = a.npc("villager1", WORK + 2.6, "The angel of the Lord", null, { look: LOOK.gabriel, z: 0.3 });
+        a.npc("villager2", MARY + 1.6, "Mary", null, { look: LOOK.mary, z: -0.9 });
+      },
+      beats: [
+        { auto: WORK - 1, gate: WORK - 0.4, goal: "Go to your workshop", blocked: "The bench is here.", run: (s) => { s.flash("Time to make the potter's door!"); setTimeout(() => startGame(s), 900); } },
+        { npc: "Mary", prompt: "Go to Mary", gate: MARY + 0.6, goal: "Go to Mary's house", blocked: "Mary is here.", run: (s) => s.say([{ ref: "Matthew 1:24" }], () => { s.sparkle(MARY + 1, 1, "#ffe8a8", 22); Sound.sfx("heal"); s.next(); }) },
+      ],
+      onStart(s) {
+        scene = s.scene();
+        if (!door) buildDoor(); resetDoor();
+        if (ang) scene.remove(ang.shaft);
+        ang = angel(angelN.c, scene, "200,215,255");
+        game = null; asleep = false; swing = 0; if (el) el.hidden = true;
+        def.beats[0].auto = WORK - 1;
+        fade("#000", false, 10);
+      },
+      update(dt, s) {
+        updateGame(dt, s);
+        if (ang) ang.update(dt, s.time());
+        const h = s.hero();
+        if (swing > 0) { swing = Math.max(0, swing - dt * 5); h.arms[0].rotation.x = -0.6 - Math.sin(swing * Math.PI) * 1.4; }
+        if (game) { h.turn = 0.5; h.group.rotation.y = 0.5; }
+        if (asleep) { kneel(h, true); h.head.rotation.x = 0.5; h.arms[0].rotation.x = -0.9; h.arms[1].rotation.x = -0.9; }
+      },
+    };
+    return Story.make(def);
+  }
+
+  const chapters = [chapter1(), chapter2(), chapter3()];
   return {
     chapters, progress, LOOK, wings, kneel,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },

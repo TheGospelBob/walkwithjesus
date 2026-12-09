@@ -29,4 +29,4 @@ Finishing Level 1 leads into Level 2, based on Mark 1:21-34 (and Luke 4:31-41). 
 
 ## 2.5D test level
 
-"Try the 3D test" on the title screen opens a short side-scrolling test in the new 2.5D style: blocky 3D characters modeled on the Walk with Jesus figure, built with [three.js](https://threejs.org) (r160, MIT license, vendored in `js/vendor/`). Run, jump (hold for higher), collect scrolls, and talk to people on the way to Simon's boat. Works with a keyboard or a gamepad.
+The original 2.5D test (js/proto3d.js, no longer on the title menu) is a short side-scrolling test in the new 2.5D style: blocky 3D characters modeled on the Walk with Jesus figure, built with [three.js](https://threejs.org) (r160, MIT license, vendored in `js/vendor/`). Run, jump (hold for higher), collect scrolls, and talk to people on the way to Simon's boat. Works with a keyboard or a gamepad.

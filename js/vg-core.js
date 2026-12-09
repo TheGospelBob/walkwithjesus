@@ -1067,7 +1067,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   }
   function helpText() {
     const pad = Input.device() === "pad";
-    return pad ? `${Input.glyph("act")} talk / enter · ${Input.glyph("jump")} hop · View: map · Start: pause` : "E talk / enter · Space hop · M map · Esc pause";
+    return pad ? `${Input.padGlyph("act")} talk / enter · ${Input.padGlyph("jump")} hop · View: map · Start: pause` : "E talk / enter · Space hop · M map · Esc pause";
   }
   function onDev() { if (ui) ui.help.textContent = helpText(); }
   function stop(reason) {

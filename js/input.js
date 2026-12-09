@@ -273,7 +273,7 @@ const Input = (() => {
   // Show a strong focus ring while a controller or the keyboard is in use.
   let lastDev = "";
   function setDevice(dv) {
-    device = dv === "mouse" ? (device === "pad" ? "kbd" : device) : dv;
+    if (dv !== "mouse") device = dv;          // nudging the mouse doesn't switch the button prompts away from the pad
     document.body.classList.toggle("nav-pad", dv !== "mouse");
     const tag = device + padType;
     if (tag !== lastDev) { lastDev = tag; refreshHints(); }
@@ -308,6 +308,9 @@ const Input = (() => {
     pressed: (n) => { const had = queue.has(n); queue.delete(n); return had; },
     clear: () => { queue.clear(); Object.keys(held).forEach((k) => (held[k] = false)); },
     device: () => device,
+    // a pad has been used this session (prompts can show pad buttons even if the mouse was nudged)
+    padConnected: () => !!activePad && [...(navigator.getGamepads ? navigator.getGamepads() : [])].some((g) => g && g.connected),
+    padGlyph: (n) => (LABELS[padType] || LABELS.xbox)[n] || "",
     glyph: (n) => labels()[n] || "",          // "A", "X", "Space", "E"... for the last device used
     padType: () => padType,                     // "xbox", "ps" or "switch"
     rumble,

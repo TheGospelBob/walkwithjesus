@@ -623,7 +623,7 @@ const NazWorld = (() => {
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${info.glyph("back")}   CLOSE MAP` : "M  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
+    g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
     void bar;
     if (extra.footnote) { g.font = "italic 600 18px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; g.fillText(extra.footnote, Wc / 2, Hc - 118); }
   }

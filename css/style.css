@@ -15,7 +15,8 @@ html, body { margin: 0; height: 100%; background: #141118; overflow: hidden; ove
 body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-serif; color: var(--cream); }
 
 #stage {
-  position: relative; width: 960px; height: 540px; flex: none;
+  position: fixed; left: 50%; top: 50%; width: 960px; height: 540px; flex: none;
+  margin: -270px 0 0 -480px; /* centred in the window whatever else the page holds */
   transform-origin: center center; overflow: hidden;
   overflow: clip; /* hidden still lets focus() scroll the stage, which shifted the game up */
 }

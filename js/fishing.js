@@ -4,6 +4,7 @@
 //   2. Jesus: "Launch out into the deep" (5:4). Simon answers (5:5). The boat rows out.
 //   3. In the deep: the net fills and begins to break (5:6).
 //   4. Signal James and John. Their boat comes and both are filled until they begin to sink (5:7).
+//   Everyone is astonished (5:9); no cheering, as the text describes awe.
 // Controls: left and right aim, act (E / Enter / pad B) or jump casts, then tap to haul.
 const Fishing = (() => {
   const W = 960, H = 540, SURF = 300;
@@ -272,16 +273,16 @@ const Fishing = (() => {
       const pull = state === "haul" ? Math.abs(Math.sin(t * 8)) * 3 : 0;
       if (main) {
         person(x - 70, y - 6, PEOPLE.jesus, { face: 1 });
-        person(x - 22, y - 6 + pull, PEOPLE.andrew, { face: 1, arms: cel, hop: cel ? Math.abs(Math.sin(t * 7 + 1)) * 8 : 0 });
-        person(x + 22, y - 6 + pull, mine, { face: 1, arms: cel || state === "signal", hop: cel ? Math.abs(Math.sin(t * 6.5 + 2)) * 8 : 0 });
-        // Simon jumps for joy
-        person(x + 62, y - 6, PEOPLE.simon, { face: 1, arms: cel || state === "signal", hop: cel ? Math.abs(Math.sin(t * 6)) * 26 : 0 });
+        person(x - 22, y - 6 + pull, PEOPLE.andrew, { face: 1, arms: cel, hop: 0 });
+        person(x + 22, y - 6 + pull, mine, { face: 1, arms: cel || state === "signal", hop: 0 });
+        // Simon stares at the haul (Luke 5:8-9: astonished)
+        person(x + 62, y - 6, PEOPLE.simon, { face: 1, arms: cel || state === "signal", hop: 0 });
         // mast with a furled sail
         g.fillStyle = "#5a3a22"; g.fillRect(x - 46, y - 120, 5, 116);
         g.fillStyle = "#e8dcc0"; g.fillRect(x - 54, y - 116, 21, 8);
       } else {
-        person(x - 40, y - 6, PEOPLE.james, { face: -1, arms: cel, hop: cel ? Math.abs(Math.sin(t * 6.8)) * 10 : 0 });
-        person(x + 10, y - 6, PEOPLE.john, { face: -1, arms: cel, hop: cel ? Math.abs(Math.sin(t * 7.3 + 1)) * 10 : 0 });
+        person(x - 40, y - 6, PEOPLE.james, { face: -1, arms: cel, hop: 0 });
+        person(x + 10, y - 6, PEOPLE.john, { face: -1, arms: cel, hop: 0 });
       }
       // the catch heaped in the boat
       if (sinkK > 0) { for (let i = 0; i < 26 * sinkK; i++) drawFish({ x: x - 80 + (i * 37) % 160, y: y - 6 - (i % 3) * 5, vx: i % 2 ? 1 : -1, ph: t * 4 + i, s: 0.55, c: PAL.fish[i % 4] }); }

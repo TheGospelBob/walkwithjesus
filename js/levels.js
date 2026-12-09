@@ -154,9 +154,7 @@ const StoryLevels = (() => {
         goal: "Follow Jesus to Simon and Andrew's boat",
         blocked: "Jesus has gone to Simon's boat. Go and see.",
         run: (s) => s.minigame(Fishing.make(), () => {
-          s.celebrate(["Simon", "Andrew"], 3);
           s.say([
-            { who: "Simon", text: "Andrew! Look at it! I've never seen so many fish!" },
             { ref: "Luke 5:8", do: () => s.kneel("Simon") },
             { ref: "Luke 5:9" },
             { ref: "Luke 5:10" },

@@ -4,8 +4,100 @@
 // The player is their own young follower. Jesus walks ahead (beat.at is where he waits)
 // and speaks only Scripture. Beats with npc "Jesus" start when the player reaches him.
 const StoryLevels = (() => {
+  // ---------- The Jordan: John the Baptist, and the baptism of Jesus (Mark 1:1-11, Matthew 3)
+  // The player's own story begins here, after the nativity prologue: they've come down to the
+  // Jordan with the crowds from Judaea and Jerusalem. Jesus arrives later, from Nazareth.
+  const JOHN = { hair: "#2a1a10", hair2: "#20140c", beard: "#2a1a10", robe: "#9a7646", trim: "#6a4e2a", sash: "#3e2614", sashStyle: "belt", skin: "#d8b08a", brow: "#2a1a10" };
+  const J = {
+    journey: [0.55, 1.2], title: "The Voice in the Wilderness", place: "THE JORDAN RIVER", sub: "Where John was baptizing", scene: "jordan",
+    light: { sky: "#fff4e0", ground: "#7a6a5a", hemi: 1.3, fill: "#fff0dc", sun: "#ffe2b0", sunI: 1.55, dir: [8, 12, 8] },
+    length: 152, endX: 146, startX: 1, guideHidden: true,
+    account: { title: "The Voice in the Wilderness", pages: ["Mark 1:1-3", "Mark 1:4-6", "Mark 1:7-8", "Matthew 3:13-15", "Mark 1:9-11"] },
+    intro: [{ ref: "Mark 1:1" }, { ref: "Mark 1:3" }],
+    outro: [{ ref: "Mark 1:12" }, { who: "You", text: "Into the wilderness, alone? I'll follow as far as I can." }],
+    endGoal: "Follow Jesus toward the wilderness",
+    nextLabel: "Into the wilderness",
+    pagesHint: "Write your account of what you see here. Find the 5 pages along the way.",
+    build(a) {
+      // the road down to the river, with rocks to learn jumping
+      a.rock(7, 9, 1.0); a.rock(10.5, 12.5, 1.9); a.page(11.5, 3.9);
+      a.rock(19, 20.5, 0.9);
+      // the Jordan: waist-deep, with a current that pushes you back. Stones and drifting logs.
+      a.water(34, 70, 0.8, -2.3);
+      a.rock(37.5, 39, 1.35); a.log(41, 3, 1.05, 3, 0.7); a.rock(46, 47.6, 1.8); a.page(46.8, 3.5);
+      a.log(56, 3.2, 1.05, 3.4, 0.55); a.rock(61, 62.6, 2.1); a.page(61.8, 3.8); a.rock(65.4, 66.6, 1.25);
+      // the far bank climbs toward the Judean hills
+      a.rock(76, 78, 0.9); a.rock(80, 82, 1.8); a.rock(84, 85.6, 2.8); a.page(84.8, 4.6);
+      a.steps(98, 4, 0.6, 0.9, "rock"); a.rock(103, 106, 2.6);
+      a.rock(114, 115.5, 1.2); a.rock(117.5, 119, 2.3); a.rock(121, 123, 3.3); a.page(122, 5.2);
+      a.rock(132, 134, 1.1);
+    },
+    people(a) {
+      a.npc("villager3", 4, "Traveller from Jerusalem", ["They say a prophet is baptizing down at the Jordan.", "Jump up on those rocks. Hold jump to go higher."]);
+      a.npc("villager2", 15, "Woman from Judaea", "He wears a coat of camel's hair. Some say he's Elijah come back!");
+      a.npc("villager4", 23.5, "Young man", "I want to be baptized, but that current is strong.", { seeker: true });
+      a.npc("villager2", 26.5, "Widow", "My legs aren't what they were. Will you help me down to the water?", { seeker: true });
+      a.npc("villager1", 29.5, "Tax collector", "Would a prophet even want someone like me?", { seeker: true });
+      a.npc("villager3", 31.8, "Pharisee", "We've come to see what this John is about.");
+      a.npc("john", 52, "John the Baptist", null, { look: JOHN, z: -0.4 });
+      a.npc("villager4", 90, "Shepherd boy", "The wilderness starts past those hills. Nobody goes out there alone.");
+      a.npc("villager1", 110, "Baptized man", "I came up out of that water a new man.");
+    },
+    beats: [
+      {
+        npc: "John the Baptist", prompt: "Listen to John", gate: 50.6,
+        goal: "Cross the river to John the Baptist",
+        blocked: "John is preaching. Stop and listen.",
+        run: (s) => { J.done = 0; J.busy = false; s.say([
+          { ref: "Mark 1:4" },
+          { ref: "Mark 1:5" },
+          { who: "John the Baptist", ref: "Matthew 3:2" },
+          { ref: "Mark 1:6" },
+          { who: "John the Baptist", ref: "Mark 1:7" },
+          { who: "John the Baptist", ref: "Mark 1:8" },
+          { who: "John the Baptist", text: "You there, out of the water! There are people on the bank who want to come down. Help them across." },
+        ], s.next); },
+      },
+      {
+        gate: 69, goal: "Help the people on the bank down to John (0 of 3)",
+        blocked: "People on the bank still want to be baptized.",
+        talk: (n) => n.seeker && !n.waiting,
+        prompt: (n) => `Help the ${n.name.toLowerCase()} into the river`,
+        run: (s, n) => {
+          if (J.busy) { s.flash("John is baptizing someone. Wait a moment."); return; }
+          n.waiting = true; J.busy = true;
+          s.flash(`The ${n.name.toLowerCase()} wades in after you.`);
+          s.walkTo(n.name, 50.8, () => s.baptize(n.name, () => {
+            J.done = (J.done || 0) + 1; J.busy = false;
+            s.goal(`Help the people on the bank down to John (${J.done} of 3)`);
+            const thanks = { "Young man": "The current couldn't stop me with you beside me!", "Widow": "Washed clean, at my age. Bless you, child.", "Tax collector": "He didn't turn me away. He didn't turn me away!" };
+            s.say([{ who: n.name, text: thanks[n.name] }], () => {
+              s.walkTo(n.name, 72 + J.done * 1.6);
+              if (J.done === 3) s.say([{ ref: "Matthew 3:6" }], s.next);
+            });
+          }, "John the Baptist"));
+        },
+      },
+      {
+        npc: "Jesus", at: 50.2, prompt: "Watch Jesus come to John", gate: 50.6,
+        goal: "Someone has come down from Nazareth",
+        blocked: "Someone is coming to John. Stay and watch.",
+        onStart: (s) => { s.showGuide(-2); s.flash("Someone is coming down the road from Nazareth..."); },
+        run: (s) => s.say([
+          { ref: "Matthew 3:13" },
+          { who: "John the Baptist", ref: "Matthew 3:14" },
+          { who: "Jesus", ref: "Matthew 3:15" },
+        ], () => s.baptize("Jesus", () => s.say([{ ref: "Mark 1:9" }], () => s.heavens(() => s.say([
+          { ref: "Mark 1:10" },
+          { ref: "Mark 1:11", center: true },
+          { who: "John the Baptist", text: "Did you see it? The Spirit, like a dove! He is the one I told you of." },
+        ], () => { s.flash("Jesus is walking out toward the wilderness."); s.next(); }))), "John the Baptist")),
+      },
+    ],
+  };
+
   const L1 = {
-    n: 1, journey: [3.15, 4], title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
+    journey: [3.15, 4], title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
     light: { sky: "#fff0dc", ground: "#8a6a7a", hemi: 1.3, fill: "#ffe8d0", sun: "#ffd6a0", sunI: 1.6, dir: [8, 12, 8] },
     length: 152, endX: 146, startX: 1,
     // the pages of the player's account: what happens in this level, in order
@@ -88,7 +180,7 @@ const StoryLevels = (() => {
   };
 
   const L2 = {
-    n: 2, journey: [4, 4.35], title: "Authority in Capernaum", place: "CAPERNAUM", sub: "A Sabbath by the lake", scene: "capernaum",
+    journey: [4, 4.35], title: "Authority in Capernaum", place: "CAPERNAUM", sub: "A Sabbath by the lake", scene: "capernaum",
     light: { sky: "#ffd6b8", ground: "#5a3a4a", hemi: 1.2, fill: "#ffd8c0", sun: "#ffa868", sunI: 1.7, dir: [-9, 10, 8] },
     length: 156, endX: 150, startX: 1,
     account: { title: "A Sabbath in Capernaum", pages: ["Mark 1:21-22", "Mark 1:23-26", "Mark 1:27-28", "Mark 1:29-31", "Mark 1:32-34", "Mark 1:35-39"] },
@@ -187,5 +279,8 @@ const StoryLevels = (() => {
     });
   }
 
-  return [null, Story.make(L1), Story.make(L2)];
+  // number the levels in story order
+  const ORDER = [J, L1, L2];
+  ORDER.forEach((d, i) => (d.n = i + 1));
+  return [null, ...ORDER.map((d) => Story.make(d))];
 })();

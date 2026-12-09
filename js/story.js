@@ -80,7 +80,7 @@ const Story = (() => {
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
     const cam = { lead: 0, goal: 0, v: 0 };
-    let acts = [], mini = null;
+    let acts = [], mini = null, waters = [], movers = [], doves = [], wading = false;
     let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability(), locked = false;
 
     // ---------- world building
@@ -177,13 +177,34 @@ const Story = (() => {
         block(x0 + w / 2 - 0.8, 0.6, -3.21, x0 + w / 2 + 0.8, 3.2, -3.18, "", { color: "#2a2018", cast: false });
       },
       page(x, y) { pages.push({ x, y, i: pages.length }); },
+      // a river or shallows: waist-deep water you wade through, slower, with a current (units/s, + pushes right)
+      water(x0, x1, depth = 0.9, current = -2.4, o = {}) {
+        const mat = new THREE.MeshLambertMaterial({ color: o.color || "#5f97b0", transparent: true, opacity: 0.48, depthWrite: false });
+        const m = block(x0, -0.5, -3.2, x1, depth, 2.2, "", { cast: false }); m.material = mat; m.receiveShadow = false;
+        const sheen = new THREE.MeshBasicMaterial({ color: "#f4faff", transparent: true, opacity: 0.28, depthWrite: false });
+        const top = block(x0, depth - 0.02, -3.2, x1, depth, 2.2, "", { cast: false }); top.material = sheen;
+        const bank = (x) => block(x - 0.35, -0.3, -3.2, x + 0.35, 0.18, 2.2, "", { color: "#8a7458", cast: false });
+        bank(x0); bank(x1);
+        waters.push({ x0, x1, depth, current, mat, sheen, ripples: [] });
+      },
+      // a log drifting back and forth on the water: a moving platform that carries you
+      log(x0, len, top, range = 4, speed = 0.6) {
+        const g = new THREE.Group();
+        block(0, -0.32, -0.5, len, 0, 0.5, "", { color: "#6a4a2e", parent: g });
+        block(0.1, -0.3, -0.52, len - 0.1, -0.05, -0.48, "", { color: "#8a6a44", parent: g, cast: false });
+        for (const e of [0, len - 0.12]) block(e, -0.3, -0.45, e + 0.12, -0.02, 0.45, "", { color: "#c8a878", parent: g, cast: false });
+        g.position.set(x0, top, 0); scene.add(g);
+        const so = { x0, x1: x0 + len, top, kind: "block", mover: true };
+        solids.push(so);
+        movers.push({ g, so, base: x0, len, range, speed, ph: Math.random() * 6, top });
+      },
       npc(kind, x, name, line, o = {}) {
         const c = Blocky.character(o.look || Blocky.CAST[kind] || Blocky.CAST.villager1);
         // never stand inside a crate, jetty or wall: step up onto whatever is there
         let y = o.y || 0;
         for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
         c.group.position.set(x, y, o.z ?? -0.6); scene.add(c.group);
-        const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, home: x };
+        const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, seeker: !!o.seeker, home: x };
         n.pose = { lean: n.sick ? 0.32 : 0, lie: o.lying ? 1 : 0, kneel: o.sitting ? 1 : 0, reach: 0, joy: 0, shake: 0 };
         if (o.lying) block(x - 1.4, y, (o.z ?? -0.6) - 0.5, x + 0.4, y + 0.08, (o.z ?? -0.6) + 0.5, "", { color: "#c8a878", cast: false });
         npcs.push(n); return n;
@@ -344,7 +365,7 @@ const Story = (() => {
       return Math.max(Math.min(x, player.x + GUIDE_LEAD), Math.min(guide.c.group.position.x, x));
     }
     function updateGuide(dt) {
-      if (!guide) return;
+      if (!guide || guide.hidden) return;
       const gp = guide.c.group.position;
       const walking = !dlg || guide.goTo;
       const dx = walking ? guideTarget() - gp.x : 0;
@@ -400,6 +421,66 @@ const Story = (() => {
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       m.position.set(x, y + 7, z); scene.add(m);
       acts.push({ t: 0, dur: 2.2, fn: (k) => { m.material.opacity = Math.sin(k * Math.PI) * 0.35; m.scale.x = m.scale.z = 0.6 + k * 0.5; }, done: () => scene.remove(m) });
+    }
+    // water (wading and current), drifting logs, doves
+    function updateWorld(dt) {
+      for (const m of movers) {
+        const nx = m.base + Math.sin(t * m.speed + m.ph) * m.range * 0.5, dx = nx - m.so.x0;
+        const riding = player.ground && Math.abs(player.y - m.so.top) < 0.03 && player.x + HALF > m.so.x0 && player.x - HALF < m.so.x1;
+        m.so.x0 = nx; m.so.x1 = nx + m.len;
+        m.g.position.x = nx; m.g.position.y = m.top + Math.sin(t * 2.1 + m.ph) * 0.04; m.g.rotation.z = Math.sin(t * 1.7 + m.ph) * 0.02;
+        if (riding) player.x += dx;
+      }
+      const w = waters.find((q) => player.x > q.x0 && player.x < q.x1);
+      const inWater = !!w && player.y < w.depth - 0.25;
+      if (inWater) {
+        player.x += w.current * dt;                                  // the current pushes you
+        const cap = MAX_RUN * ab.run * 0.5;
+        player.vx = Math.max(-cap, Math.min(cap, player.vx));
+        if (Math.abs(player.vx) > 1 && Math.floor(t * 3) !== Math.floor((t - dt) * 3)) splash(player.x, w.depth, 3);
+      }
+      if (inWater !== wading) { wading = inWater; if (w || waters.length) { splash(player.x, (w || waters[0]).depth, 10); Sound.sfx("splash"); } }
+      for (const q of waters) { q.sheen.opacity = 0.22 + Math.sin(t * 1.6) * 0.06; }
+      doves = doves.filter((d) => d.update(dt));
+    }
+    // a story animation is playing (a miracle, a baptism, the dove, someone walking to their part): no new talks
+    const storyBusy = () => acts.length > 0 || doves.some((d) => !d.landed) || npcs.some((n) => n.walkTo && n.walkTo.cb);
+    function splash(x, y, n) {
+      for (let i = 0; i < n; i++) {
+        const m = block(0, 0, 0, 0.1, 0.1, 0.1, "", { color: i % 2 ? "#ffffff" : "#cfe6f0", cast: false });
+        m.position.set(x + (Math.random() - 0.5) * 0.8, y, 0.3 + (Math.random() - 0.5) * 0.6);
+        puffs.push({ m, vx: (Math.random() - 0.5) * 2.4, vy: 2 + Math.random() * 2.5, life: 0.6, g: 9 });
+      }
+    }
+    // a white dove that glides down onto a point (Mark 1:10)
+    function dove(tx, ty, tz, done) {
+      const g = new THREE.Group(), white = "#fbf8f0";
+      block(-0.22, -0.12, -0.12, 0.26, 0.12, 0.12, "", { color: white, parent: g, cast: false });
+      block(0.2, 0.0, -0.09, 0.42, 0.2, 0.09, "", { color: white, parent: g, cast: false });
+      block(0.4, 0.06, -0.03, 0.5, 0.12, 0.03, "", { color: "#e8a050", parent: g, cast: false });
+      block(-0.42, -0.06, -0.1, -0.2, 0.04, 0.1, "", { color: "#efe8da", parent: g, cast: false });
+      const wings = [-1, 1].map((sd) => { const w = new THREE.Group(); block(-0.18, -0.02, 0, 0.18, 0.03, 0.55 * sd, "", { color: white, parent: w, cast: false }); w.position.set(0, 0.08, 0.1 * sd); g.add(w); return { w, sd }; });
+      const glow = new THREE.PointLight("#fff4c8", 2.2, 6); g.add(glow);
+      const from = { x: tx - 6, y: ty + 9, z: tz - 1 }; let k = 0;
+      g.position.set(from.x, from.y, from.z); scene.add(g);
+      doves.push({ update(dt) {
+        k = Math.min(1, k + dt / 4.2);
+        const e = 1 - Math.pow(1 - k, 2.2);
+        g.position.set(from.x + (tx - from.x) * e + Math.sin(k * 7) * (1 - k) * 1.2, from.y + (ty - from.y) * e, from.z + (tz - from.z) * e);
+        const flap = k < 0.92 ? Math.sin(t * 16) * 0.9 : Math.sin(t * 5) * 0.25;
+        for (const { w, sd } of wings) w.rotation.x = flap * sd;
+        g.rotation.z = Math.sin(t * 2) * 0.08 - (1 - k) * 0.25;
+        if (k >= 1 && !this.landed) { this.landed = true; sparkle(tx, ty - 0.4, "#fff6d0", 22, 1.6); if (done) done(); }
+        if (this.landed) { this.hold = (this.hold || 0) + dt; if (this.hold > 6) { scene.remove(g); return false; } }
+        return true;
+      } });
+    }
+    // a soft full-screen glow (the heavens opening)
+    function glow(a, dur = 1.2, color = "255,244,210") {
+      let el = $("#st-glow");
+      if (!el) { el = document.createElement("div"); el.id = "st-glow"; el.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity 1s ease"; $("#st-mini").after(el); }
+      el.style.background = `radial-gradient(ellipse at 50% 0%, rgba(${color},.95), rgba(${color},.35) 45%, rgba(${color},0) 75%)`;
+      el.style.transition = `opacity ${dur}s ease`; requestAnimationFrame(() => (el.style.opacity = a));
     }
     function updateFollowers(dt) {
       followers.forEach((n, i) => {
@@ -562,6 +643,40 @@ const Story = (() => {
           wait(1.5, () => { n.c.squash = -0.6; n.hop = 0.6; if (guide) tween(guide, "reach", 0, 0.6); if (done) done(); });
         });
       },
+      // walk someone to a spot with the same physics as everyone else
+      walkTo(name, x, cb, speed = 3.2) { const n = npcBy(name); if (!n) { if (cb) cb(); return; } n.walkTo = { x, cb, speed }; },
+      // baptism: lowered back under the water and raised up again (Mark 1:5, 1:9)
+      baptize(name, done, by) {
+        const n = name === "Jesus" ? guide : npcBy(name); if (!n) { if (done) done(); return; }
+        const p = n.c.group.position, b = by && npcBy(by);
+        if (b) tween(b, "reach", 1, 0.4);
+        tween(n, "lie", 0.85, 0.7, () => {
+          splash(p.x, 0.9, 16); Sound.sfx("splash");
+          wait(0.35, () => tween(n, "lie", 0, 0.6, () => {
+            splash(p.x, 0.9, 10); sparkle(p.x, p.y + 0.6, "#e8f6ff", 12, 1.8);
+            if (b) tween(b, "reach", 0, 0.5);
+            if (name !== "Jesus") { tween(n, "joy", 1, 0.25); wait(1.2, () => tween(n, "joy", 0, 0.3)); }
+            wait(0.5, () => { if (done) done(); });
+          }));
+        });
+      },
+      // the heavens open and the Spirit descends like a dove upon Jesus (Mark 1:10)
+      heavens(done) {
+        if (!guide) { if (done) done(); return; }
+        const p = guide.c.group.position;
+        glow(0.85, 1.6); Sound.sfx("unlock"); if (typeof Input !== "undefined" && Input.rumble) Input.rumble("big");
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.0, 22, 24, 1, true),
+          new THREE.MeshBasicMaterial({ color: "#fff3c4", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        m.position.set(p.x, 11, p.z); scene.add(m);
+        acts.push({ t: 0, dur: 1.6, fn: (k) => (m.material.opacity = 0.42 * k) });
+        dove(p.x, p.y + Blocky.HEAD_TOP + 0.55, p.z, () => {
+          wait(2.5, () => { glow(0, 2.5); acts.push({ t: 0, dur: 2.5, fn: (k) => (m.material.opacity = 0.42 * (1 - k)), done: () => scene.remove(m) }); });
+          if (done) done();
+        });
+      },
+      glow,
+      showGuide(x, y = 0) { if (!guide) return; guide.hidden = false; guide.c.group.visible = true; guide.c.group.position.set(x, y, GUIDE_Z); guide.x = x; trail = []; },
+      hideGuide() { if (!guide) return; guide.hidden = true; guide.c.group.visible = false; },
       celebrate(names, sec = 2.4) {
         for (const name of names) { const n = npcBy(name); if (!n) continue; tween(n, "joy", 1, 0.25); wait(sec, () => tween(n, "joy", 0, 0.4)); }
         Sound.sfx("chime");
@@ -761,9 +876,10 @@ const Story = (() => {
         updatePlayer(dt);
         updateGuide(dt);
         updateFollowers(dt);
+        updateWorld(dt);
         if (def.update) def.update(dt, story);
         // talk prompt
-        const tg = !dlg && !ended && !reading && !mini && !acts.some((x) => x.lock) ? talkTarget() : null;
+        const tg = !dlg && !ended && !reading && !mini && !storyBusy() ? talkTarget() : null;
         if ((tg && tg.n) !== (promptFor && promptFor.n) || (tg && promptFor && tg.beat !== promptFor.beat)) {
           promptFor = tg;
           if (tg) {
@@ -794,6 +910,15 @@ const Story = (() => {
           const dx = player.x - n.c.group.position.x;
           if (!dlg && !n.sick && Math.abs(dx) < 3.2) n.c.turn = Math.sign(dx) * 0.5;
           else if (!dlg) n.c.turn = 0;
+          if (n.walkTo) {        // story walking (s.walkTo): same physics as everyone else
+            const gp = n.c.group.position, d = n.walkTo.x - gp.x;
+            if (n.vx === undefined) Object.assign(n, { vx: 0, vy: 0, ground: true });
+            walk(n, gp, Math.abs(d) > 0.15 ? Math.sign(d) * Math.min(n.walkTo.speed, Math.abs(d) * 3 + 0.8) : 0, dt, 8);
+            n.c.turn = Math.abs(n.vx) > 0.3 ? Math.sign(n.vx) * 1.2 : n.c.turn; n.x = gp.x; n.y = gp.y;
+            Blocky.animate(n.c, { speed: Math.min(1, Math.abs(n.vx) / MAX_RUN), dt, t });
+            if (Math.abs(d) <= 0.15 && n.ground) { const cb = n.walkTo.cb; n.walkTo = null; n.home = gp.x; if (cb) cb(); }
+            continue;
+          }
           if (n.hop > 0) { n.hop -= dt; n.c.group.position.y = n.y + Math.max(0, Math.sin((0.6 - n.hop) / 0.6 * Math.PI)) * 0.7; }
           Blocky.animate(n.c, { speed: 0, dt, t: t + n.x });
         }
@@ -886,8 +1011,9 @@ const Story = (() => {
       const gx = (def.startX || 1) + 3;
       guide = null;
       if (def.guide !== false) {
-        guide = api.npc("jesus", gx, "Jesus", null, { z: GUIDE_Z });
-        Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null });
+        guide = api.npc("jesus", def.guideHidden ? -30 : gx, "Jesus", null, { z: GUIDE_Z });
+        Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null, hidden: !!def.guideHidden });
+        if (guide.hidden) guide.c.group.visible = false;
       }
       for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(gx - 1.2 * (followers.length), 0, -0.6); } }
       dlg = null; ended = false; reading = false; recapOpen = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();

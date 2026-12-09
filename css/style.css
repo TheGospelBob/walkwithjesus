@@ -11,16 +11,17 @@
   --panel: rgba(30, 23, 32, 0.9);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #141118; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #141118; overflow: hidden; overflow: clip; }
 body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-serif; color: var(--cream); }
 
 #stage {
   position: relative; width: 960px; height: 540px; flex: none;
   transform-origin: center center; overflow: hidden;
+  overflow: clip; /* hidden still lets focus() scroll the stage, which shifted the game up */
 }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; background: linear-gradient(#f7c9a0, #b88a9a 60%, #6a4e5e); }
 #scene[hidden] { display: none; }
-.screen { position: absolute; inset: 0; }
+.screen { position: absolute; inset: 0; overflow: clip; }
 .screen[hidden] { display: none; }
 
 .panel {

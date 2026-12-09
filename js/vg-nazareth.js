@@ -99,7 +99,7 @@ const Nazareth = (() => {
     S.slope = () => (h[N - 2] + h[N - 1] - h[0] - h[1]) / 2;
     S.step = (dt, ax, ay) => {
       if (S.level <= 0) return 0;
-      let spilled = 0; const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n;
+      let spilled = 0; const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n, sp = { a: 0, x: 0.5, v: 0, t: 0 };
       const ge = Math.max(0.15, (58.8 + ay) / 58.8), c2 = K.c * K.c * ge * Math.min(1, 0.4 + S.level);
       for (let s = 0; s < n; s++) {
         for (let i = 0; i < N; i++) { const l = h[i > 0 ? i - 1 : 0], r = h[i < N - 1 ? i + 1 : N - 1]; v[i] += (c2 * (l + r - 2 * h[i]) / (dx * dx) * 0.0016 - K.damp * v[i] - ax * K.kx * (xs[i] - 0.5)) * d; }
@@ -107,10 +107,12 @@ const Nazareth = (() => {
         for (let i = 0; i < N; i++) {
           const y = S.level + h[i];
           if (!neck[i] && y > SHOULDER) { const e = y - SHOULDER, j = xs[i] < 0.5 ? Math.ceil(NECK0 * N) : Math.floor(NECK1 * N) - 1; h[i] -= e; h[j] += e; v[j] += Math.max(0, v[i]) * 0.5; v[i] = Math.min(0, v[i]) * -0.3; }
-          else if (neck[i] && y > MOUTH) { const e = y - MOUTH; h[i] -= e; S.level -= e * dx; spilled += e * dx; if (S.onSpill) S.onSpill(e * dx, xs[i], v[i]); v[i] *= 0.5; }
+          else if (neck[i] && y > MOUTH) { const e = y - MOUTH; h[i] -= e; S.level -= e * dx; spilled += e * dx; if (e * dx > sp.a) { sp.a = e * dx; sp.x = xs[i]; sp.v = v[i]; } sp.t += e * dx; v[i] *= 0.5; }
         }
       }
       zm(h); if (S.level < 0) S.level = 0;
+      // one spill report per frame (not one per sub-step and column), so the drops and sounds stay bounded
+      if (sp.t > 0 && S.onSpill) S.onSpill(sp.t, sp.x, sp.v);
       return spilled;
     };
     return S;
@@ -350,6 +352,14 @@ const Nazareth = (() => {
   }
 
   // ------------------------------------------------------------ Mary's morning
+  let doorJar = null;
+  function textSprite(txt) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
+    g.fillStyle = "#f0c040"; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill(); g.strokeStyle = "#7a4a10"; g.lineWidth = 5; g.stroke();
+    g.fillStyle = "#3a2210"; g.font = "900 44px Nunito, sans-serif"; g.textAlign = "center"; g.fillText(txt, 32, 48);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true })); s.scale.set(0.6, 0.6, 1); s.renderOrder = 5;
+    return s;
+  }
   function maryChapter() {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
@@ -364,24 +374,41 @@ const Nazareth = (() => {
       ],
       world: (api) => { NazWorld.build(api); },
       setup(api) {
-        A = api; const st = api.state; st.stage = "fetch"; st.night = false; st.slosh = slosh;
+        A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh;
         houseLamps(api);
         morningFolk(api);
         setupFinds(api, ch);
         // the jar on Mary's head (empty to start)
-        jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false;
-        api.player.carryPose = (e) => { e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
+        jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
+        api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
         hudCv = api.ui.jar.querySelector("canvas"); api.ui.jar.hidden = true; slosh.reset(0); carrying = false; hudDrops = [];
         makeDrops(api);
+        // the errand: a neighbour asks Mary to fetch water (invented), and her jar waits by the door
+        const nb = api.ents.find((e) => e.name === "Neighbour" && Math.abs(e.x - 21.5) < 1);
+        const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); nb.c.rig.add(bang);
+        nb.talk = () => (st.stage === "start" ? [
+          "Good morning, Mary! You're up early.",
+          "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
+          "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
+        ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
+        nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; Sound.sfx("chime"); api.goal("Pick up your water jar by the door"); } };
+        if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(13.7, 1, 21.65); api.maps.out.group.add(doorJar); }
+        doorJar.visible = true; nb.c.rig.children.includes(bang);
+        const outm = api.maps.out;
+        outm.spots = outm.spots.filter((s) => !s.chapter);
+        outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up the water jar", when: () => st.stage === "jar", act: () => {
+          doorJar.visible = false; jar.visible = true; st.stage = "fetch"; Sound.sfx("select");
+          api.goal("Fetch water at the village well"); api.flash("Down the steps and east along the lane to the well.", 3.5);
+        } });
         slosh.onSpill = (amt, xi, vi) => {
-          const p = api.player, k = Math.min(5, 1 + Math.round(amt * 900));
+          const p = api.player, k = Math.min(4, 1 + Math.round(amt * 400), 110 - dropData.length); if (k <= 0) return;
           for (let i = 0; i < k; i++) dropData.push({ x: p.x + (rnd() - 0.5) * 0.1, y: p.y + 1.55, z: p.z, vx: jv.x * 0.8 + (xi - 0.5) * 3 + (rnd() - 0.5) * 1.4, vy: 2 + Math.max(0, vi) * 4 + rnd() * 1.5, vz: jv.z * 0.8 + (rnd() - 0.5) * 1.4 });
-          for (let i = 0; i < Math.min(3, k); i++) hudDrops.push({ x: JX0 + xi * (JX1 - JX0), y: JYM, vx: (xi - 0.5) * 160 + (rnd() - 0.5) * 60, vy: -80 - rnd() * 90, t: 0.9 });
+          for (let i = 0; i < Math.min(3, k) && hudDrops.length < 40; i++) hudDrops.push({ x: JX0 + xi * (JX1 - JX0), y: JYM, vx: (xi - 0.5) * 160 + (rnd() - 0.5) * 60, vy: -80 - rnd() * 90, t: 0.9 });
         };
         // the well: draw water, refill
-        const out = api.maps.out; out.spots = out.spots.filter((s) => !s.chapter);
+        const out = api.maps.out;
         for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
-        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, prio: 1.2, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : "Draw water"), act: () => drawWater(api) });
+        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, get prio() { return st.stage === "fetch" || (carrying && slosh.pct() < 97) ? 3 : 1.2; }, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : st.stage === "fetch" ? "Draw water" : "Look into the well"), act: () => { if (st.stage === "start" || st.stage === "jar") { api.flash("Deep and cool. You'd need a jar to carry any home."); return; } drawWater(api); } });
         // Mary's big jar at home
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
         home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" ? "Pour the water" : "The household jar"), act: () => pour(api) });
@@ -393,7 +420,7 @@ const Nazareth = (() => {
         api.goal("");
         api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
           api.areaBanner("Nazareth", "A city of Galilee");
-          api.goal("Fetch water at the village well");
+          api.goal("Say good morning to your neighbour");
           setTimeout(() => api.flash("Nazareth: a quiet farming village of a few hundred people.", 4), 1800);
         }, { narrate: true });
       },
@@ -405,20 +432,20 @@ const Nazareth = (() => {
       },
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
-      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, { goalAt: A.state.stage === "fetch" ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }); },
+      drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, { goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
       drops.count = 0; dropData = []; api.scene().add(drops);
     }
-    const M4 = new THREE.Matrix4();
+    const M4 = new THREE.Matrix4(), V06 = new THREE.Vector3(0.6, 0.6, 0.6); let lastSplash = -9;
     function updateDrops(dt, api) {
       let n = 0; const g = api.maps[api.cur.id].grid;
       for (const d of dropData) {
         d.vy -= 22 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
-        const gr = g.at(d.x, d.z); if (d.y < (gr > 50 ? 0 : gr)) { d.dead = true; if (!d.small) { Sound.sfx("splash"); for (let k = 0; k < 2; k++) dropData.push({ x: d.x, y: (gr > 50 ? 0 : gr) + 0.02, z: d.z, vx: (rnd() - 0.5) * 1.5, vy: 1 + rnd() * 1.2, vz: (rnd() - 0.5) * 1.5, small: true }); } continue; }
-        M4.makeTranslation(d.x, d.y, d.z); if (d.small) M4.scale(new THREE.Vector3(0.6, 0.6, 0.6)); drops.setMatrixAt(n++, M4);
+        const gr = g.at(d.x, d.z); if (d.y < (gr > 50 ? 0 : gr)) { d.dead = true; if (!d.small) { if (api.t - lastSplash > 0.28) { lastSplash = api.t; Sound.sfx("drip"); } if (dropData.length < 130) for (let k = 0; k < 2; k++) dropData.push({ x: d.x, y: (gr > 50 ? 0 : gr) + 0.02, z: d.z, vx: (rnd() - 0.5) * 1.5, vy: 1 + rnd() * 1.2, vz: (rnd() - 0.5) * 1.5, small: true }); } continue; }
+        if (n >= 140) continue; M4.makeTranslation(d.x, d.y, d.z); if (d.small) M4.scale(V06); drops.setMatrixAt(n++, M4);
       }
       for (let i = dropData.length - 1; i >= 0; i--) if (dropData[i].dead) dropData.splice(i, 1);
       drops.count = n; drops.instanceMatrix.needsUpdate = true;
@@ -550,7 +577,7 @@ const Nazareth = (() => {
         // the bed in Joseph's house
         const room = api.maps.joseph; room.spots = room.spots.filter((s) => !s.chapter); room.lampOff = false;
         room.spots.push({ chapter: true, x: 2.45, z: 1.6, y: 0.5, r: 1.5, label: () => (st.stage === "bed" ? "Lie down to sleep" : "Joseph's bed"), act: () => sleep(api) });
-        const out = api.maps.out; out.spots = out.spots.filter((s) => !s.chapter);
+        const out = api.maps.out;
         for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
         // Mary's door in the morning: knock instead of going in
         const md = out.doors.find((d) => d.house && d.house.id === "mary"); md.onTry = () => { if (st.stage === "mary") { knock(api, md); return false; } return true; };

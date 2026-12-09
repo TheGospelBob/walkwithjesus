@@ -16,6 +16,11 @@
   }
   window.addEventListener("resize", fit);
   fit();
+  // Safety net for older browsers without overflow:clip: never let the stage or page sit scrolled
+  const unscroll = () => {
+    for (const el of [stage, document.scrollingElement, document.body, ...stage.querySelectorAll(".screen")]) if (el && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; }
+  };
+  document.addEventListener("scroll", unscroll, true); document.addEventListener("focusin", () => requestAnimationFrame(unscroll)); setInterval(unscroll, 1000);
   TitleScene.start();
 
   // ---- Controller rumble on key moments, keyed off the game's sound effects

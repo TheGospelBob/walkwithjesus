@@ -62,8 +62,10 @@ const Input = (() => {
   }
   function readPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const gp of pads) {
-      if (!gp || !gp.connected) continue;
+    // Several "gamepads" can be listed (a second driver entry, a wheel, a headset). Use the one the
+    // player is actually touching: standard-mapped pads first, then the most recently changed.
+    const list = [...pads].filter((p) => p && p.connected).sort((p, q) => (q.mapping === "standard") - (p.mapping === "standard") || q.timestamp - p.timestamp);
+    for (const gp of list) {
       const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
       // Remember where each axis rests when the pad first appears. An axis that rests far off
       // centre (a trigger reported as an axis, or a hat) is ignored so it can't hold a direction.
@@ -282,7 +284,7 @@ const Input = (() => {
     if (!s) return;
     const edge = {};
     for (const k of Object.keys(s)) { edge[k] = s[k] && !prev[k]; prev[k] = s[k]; }
-    if (Object.values(edge).some(Boolean)) setDevice("pad");
+    if (Object.values(edge).some(Boolean) || (device !== "pad" && Math.hypot(analog.x, analog.y) > 0.75)) setDevice("pad");
     if (gameMode() && !overlayOpen()) {
       for (const k of ["left", "right", "up", "down", "jump", "act"]) {
         if (edge[k]) queue.add(k);
@@ -313,7 +315,9 @@ const Input = (() => {
     setGameMode: (fn) => (gameMode = fn),
     // Free movement for the village: the analog stick when a pad is in use, else the arrow keys.
     axis: () => {
-      if (device === "pad" && pad && Math.hypot(analog.x, analog.y) > 0.01) return { x: analog.x, y: analog.y };
+      // a second deadzone on top of the stick's own, so a worn or drifting stick never walks on its own
+      const am = Math.hypot(analog.x, analog.y), DZ = 0.2;
+      if (device === "pad" && pad && am > DZ) { const k = Math.min(1, (am - DZ) / (1 - DZ)) / am; return { x: analog.x * k, y: analog.y * k }; }
       let x = (held.right ? 1 : 0) - (held.left ? 1 : 0), y = (held.down ? 1 : 0) - (held.up ? 1 : 0);
       const m = Math.hypot(x, y); return m > 1 ? { x: x / m, y: y / m } : { x, y };
     },

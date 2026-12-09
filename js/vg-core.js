@@ -261,6 +261,8 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-result{position:absolute;left:50%;top:130px;transform:translateX(-50%);text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:vgRise .6s ease-out}
 .vg-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.vg-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
 @keyframes vgRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+#village-screen:has(.vg-narr:not([hidden])) .vg-help,#village-screen:has(.vg-narr:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-help,#village-screen:has(.vg-bubble:not([hidden])) .vg-jar{opacity:0}
+.vg-help,.vg-goal,.vg-jar{transition:opacity .2s}
 .vg-help{position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
 `;
     document.head.appendChild(st);
@@ -268,7 +270,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     s.id = "village-screen"; s.className = "screen"; s.hidden = true; s.setAttribute("aria-label", "Village");
     s.innerHTML = `
 <canvas class="vg-gl" id="vg-gl" width="1280" height="720"></canvas>
-<div class="vg-tilt t"></div><div class="vg-tilt b"></div><div class="vg-vig" id="vg-vig"></div>
+<div class="vg-vig" id="vg-vig"></div>
 <div class="vg-dream" id="vg-dream"></div>
 <div class="vg-area" id="vg-area"></div>
 <div class="vg-goal" id="vg-goal"></div>
@@ -330,9 +332,10 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     hemi = new THREE.HemisphereLight("#fff4e0", "#8a7458", 1.15); scene.add(hemi);
     amb = new THREE.AmbientLight("#ffffff", 0.0); scene.add(amb);
     sun = new THREE.DirectionalLight("#ffe2b8", 2.4);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 90;
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+    sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072);
+    // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
+    const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
     scene.add(sun); scene.add(sun.target);
   }
 
@@ -657,6 +660,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
     return { tx, ty: cur.interior ? 0.4 : player.y * 0.6, tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
+  const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   function snapCam() { const g = camGoal(); camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   function camUpdate(dt) {
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
@@ -664,8 +668,13 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, k); camT.z = lerp(camT.z, g.tz, k);
     camera.position.set(camT.x, camT.y + g.oy, camT.z + g.oz); camera.lookAt(camT);
     // the sun follows the view so shadows stay sharp where you are
+    // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
     const d = sun.userData.dir || [-14, 22, 10];
-    sun.position.set(camT.x + d[0], d[1], camT.z + d[2]); sun.target.position.set(camT.x, 0, camT.z);
+    const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
+    const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+    const a = Math.round((camT.x * right.x + camT.z * right.z) / tex) * tex, bb = Math.round((camT.x * up.x + camT.z * up.z) / tex) * tex, c = camT.x * fwd.x + camT.z * fwd.z;
+    SV.p.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, bb).addScaledVector(fwd, c);
+    sun.target.position.copy(SV.p); sun.position.set(SV.p.x + d[0], SV.p.y + d[1], SV.p.z + d[2]);
   }
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {

@@ -574,26 +574,35 @@ const NazWorld = (() => {
     // sheep
     for (const [x, z] of [[83, 31], [86, 33], [88, 30], [84, 37], [89, 36], [86, 44]]) { g.fillStyle = "#fbf8f0"; g.beginPath(); g.ellipse(X(x), Y(z), 9, 7, 0, 0, 7); g.fill(); g.fillStyle = "#2a2a2a"; g.fillRect(X(x) + 6, Y(z) - 3, 5, 5); }
     g.restore();
-    // labels
+    // labels: placed one by one, each nudged clear of the pin, the goal star and the labels before it
+    const yx = X(info.x), yy = Y(info.z), bob = Math.sin(info.t * 5) * 5;
+    const boxes = [{ x0: yx - 30, y0: yy - 106, x1: yx + 30, y1: yy + 12 }];
+    const gs = extra.goalAt ? { x: X(extra.goalAt.x) + 34, y: Y(extra.goalAt.z) - 26 } : null;
+    if (gs) boxes.push({ x0: gs.x - 20, y0: gs.y - 20, x1: gs.x + 20, y1: gs.y + 20 });
+    const hit = (r) => boxes.some((o) => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
     const label = (text, x, z, dy = 0) => {
       g.font = "700 21px Cinzel, serif"; g.textAlign = "center"; const w = g.measureText(text).width + 18;
-      g.fillStyle = "rgba(250,240,214,.86)"; VG.roundRect(g, X(x) - w / 2, Y(z) + dy - 17, w, 25, 9); g.fill();
-      g.fillStyle = "#4a2e1a"; g.fillText(text, X(x), Y(z) + dy + 4);
+      let cx = X(x), cy = Y(z) + dy;
+      const tries = [[0, 0], [0, 28], [0, -28], [w * 0.45, 0], [-w * 0.45, 0], [w * 0.45, -20], [-w * 0.45, 20], [0, 56], [0, -56]];
+      for (const [ddx, ddy] of tries) { const r = { x0: cx + ddx - w / 2 - 3, y0: cy + ddy - 20, x1: cx + ddx + w / 2 + 3, y1: cy + ddy + 11 }; if (!hit(r)) { cx += ddx; cy += ddy; break; } }
+      boxes.push({ x0: cx - w / 2 - 3, y0: cy - 20, x1: cx + w / 2 + 3, y1: cy + 11 });
+      g.fillStyle = "rgba(250,240,214,.9)"; VG.roundRect(g, cx - w / 2, cy - 17, w, 25, 9); g.fill();
+      g.fillStyle = "#4a2e1a"; g.fillText(text, cx, cy + 4);
     };
     label("MARY'S HOUSE", 15.5, 22.5, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
     label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
-    label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 37.5, 16); label("SOUTH ROAD", 48, 69, 0);
+    label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
     label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);
     // goal star
-    if (extra.goalAt) { const gx = X(extra.goalAt.x), gy = Y(extra.goalAt.z), pulse = 1 + Math.sin(info.t * 4) * 0.12; star(g, gx + 34, gy - 26, 15 * pulse, "#3ac060", "#1a6a30"); }
-    // you are here
-    const yx = X(info.x), yy = Y(info.z), bob = Math.sin(info.t * 5) * 5;
+    if (gs) { const pulse = 1 + Math.sin(info.t * 4) * 0.12; star(g, gs.x, gs.y, 15 * pulse, "#3ac060", "#1a6a30"); }
+    // you are here: the pin, with its own small tag on top so it never sits on a place name
     g.fillStyle = "rgba(240,190,60,.35)"; g.beginPath(); g.ellipse(yx, yy, 22 + Math.sin(info.t * 5) * 4, 12, 0, 0, 7); g.fill();
     g.save(); g.translate(yx, yy - 46 + bob);
     g.fillStyle = "#f0c040"; g.strokeStyle = "#7a4a10"; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 24, Math.PI * 0.85, Math.PI * 2.15); g.lineTo(0, 40); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = extra.heroColor || "#3f6fae"; g.beginPath(); g.arc(0, -1, 15, 0, 7); g.fill(); g.fillStyle = "#f0d0b0"; g.fillRect(-7, -6, 14, 12); g.fillStyle = "#141414"; g.fillRect(-5, -2, 3, 3); g.fillRect(2, -2, 3, 3);
+    g.font = "800 17px Nunito, sans-serif"; g.textAlign = "center"; const tw = g.measureText("YOU").width + 16;
+    g.fillStyle = "#3a2210"; VG.roundRect(g, -tw / 2, -54, tw, 24, 8); g.fill(); g.fillStyle = "#ffe08a"; g.fillText("YOU", 0, -36);
     g.restore();
-    g.font = "700 22px Nunito, sans-serif"; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("YOU ARE HERE", yx, yy + 30);
     // title plaque, objective, compass, controls
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 300, 26, 600, 92, 18); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 4; VG.roundRect(g, Wc / 2 - 290, 34, 580, 76, 14); g.stroke();
     g.font = "700 50px Cinzel, serif"; g.fillStyle = "#f6e6c0"; g.fillText("MAP: NAZARETH", Wc / 2, 90);

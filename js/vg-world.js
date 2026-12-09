@@ -96,13 +96,13 @@ const NazWorld = (() => {
     if (groundCanvas) return groundCanvas;
     const PX = 24, cv = document.createElement("canvas"); cv.width = W * PX; cv.height = D * PX;
     const g = cv.getContext("2d"), P = (v) => v * PX;
-    g.fillStyle = "#b6ae6a"; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = "#a8b862"; g.fillRect(0, 0, cv.width, cv.height);
     const blob = (x, z, r, col) => { const gr = g.createRadialGradient(P(x), P(z), 0, P(x), P(z), P(r)); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(P(x - r), P(z - r), P(2 * r), P(2 * r)); };
-    for (let i = 0; i < 420; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, rnd() < 0.55 ? "rgba(140,160,80,.45)" : "rgba(214,184,128,.45)");
+    for (let i = 0; i < 420; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, rnd() < 0.62 ? "rgba(132,172,82,.45)" : "rgba(214,188,132,.42)");
     // terraces a little greener; the pasture lush
-    for (const t of L.terraces) { g.fillStyle = "rgba(130,150,70,.28)"; g.fillRect(P(t.x0), P(t.z0), P(t.x1 - t.x0), P(t.z1 - t.z0)); }
-    const pa = L.pasture; g.fillStyle = "rgba(110,150,60,.45)"; g.fillRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0));
-    for (let i = 0; i < 90; i++) blob(pa.x0 + rnd() * (pa.x1 - pa.x0), pa.z0 + rnd() * (pa.z1 - pa.z0), 1 + rnd() * 2, "rgba(120,170,70,.5)");
+    for (const t of L.terraces) { g.fillStyle = "rgba(118,164,72,.3)"; g.fillRect(P(t.x0), P(t.z0), P(t.x1 - t.x0), P(t.z1 - t.z0)); }
+    const pa = L.pasture; g.fillStyle = "rgba(100,160,64,.48)"; g.fillRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0));
+    for (let i = 0; i < 90; i++) blob(pa.x0 + rnd() * (pa.x1 - pa.x0), pa.z0 + rnd() * (pa.z1 - pa.z0), 1 + rnd() * 2, "rgba(124,184,78,.5)");
     // fields
     for (const f of L.fields) {
       if (f.kind === "plough") { g.fillStyle = "#9a7650"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); g.fillStyle = "rgba(60,40,20,.35)"; for (let z = f.z0 + 0.4; z < f.z1; z += 0.9) g.fillRect(P(f.x0), P(z), P(f.x1 - f.x0), P(0.25)); }
@@ -127,7 +127,7 @@ const NazWorld = (() => {
     const th = L.threshing; g.fillStyle = "#cdbb98"; g.beginPath(); g.arc(P(th.x), P(th.z), P(th.r), 0, 7); g.fill(); g.strokeStyle = "#9a8668"; g.lineWidth = P(0.3); g.stroke();
     for (let i = 0; i < 160; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * th.r; g.fillStyle = "rgba(230,200,120,.6)"; g.fillRect(P(th.x + Math.cos(a) * r), P(th.z + Math.sin(a) * r), 6, 2); }
     // grass tufts and little flowers
-    for (let i = 0; i < 3000; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["rgba(90,120,50,.45)", "rgba(120,150,70,.45)", "rgba(80,100,40,.4)"][i % 3]; g.fillRect(P(x), P(z), 3, 5); }
+    for (let i = 0; i < 3000; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["rgba(84,132,52,.45)", "rgba(132,176,80,.45)", "rgba(176,206,110,.35)"][i % 3]; g.fillRect(P(x), P(z), 3, 5); }
     for (let i = 0; i < 260; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["#f4eee0", "#f0c840", "#e88a9a", "#b8a0e0"][i % 4]; g.beginPath(); g.arc(P(x), P(z), 2.4, 0, 7); g.fill(); }
     groundCanvas = cv;
     return cv;
@@ -539,6 +539,97 @@ const NazWorld = (() => {
     return { out: OUT, rooms: ROOMS };
   }
 
+  // ------------------------------------------------------------ painted toy map art (map screen and minimap)
+  // One cached picture of the whole village in a chunky, hand-painted storybook style: thick soft outlines,
+  // rounded blocks with lit rims, blob trees, stone terrace ledges. Our own style, drawn from the layout.
+  let toyMap = null; const TPX = 12;
+  function toyMapCanvas() {
+    if (toyMap) return toyMap;
+    const cv = document.createElement("canvas"); cv.width = W * TPX; cv.height = D * TPX; const g = cv.getContext("2d");
+    const P = (v) => v * TPX, INK = "#5a3a22";
+    let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    g.drawImage(paintGround(), 0, 0, cv.width, cv.height);
+    // brush dabs so the ground reads as paint
+    for (let i = 0; i < 2600; i++) { const x = r() * cv.width, y = r() * cv.height, l = r() < 0.5; g.fillStyle = l ? "rgba(255,250,215,.10)" : "rgba(70,60,20,.08)"; g.beginPath(); g.ellipse(x, y, 4 + r() * 7, 2 + r() * 3, r() * 0.6 - 0.3, 0, 7); g.fill(); }
+    const rr = (x, y, w, h, rad) => { VG.roundRect(g, x, y, w, h, Math.min(rad, w / 2, h / 2)); };
+    // terraces: a stone ledge along the downhill (south) edge, with a lit lip and chunky blocks
+    for (const t of L.terraces) {
+      const y = P(t.z1), x0 = P(t.x0), x1 = P(t.x1), hh = P(0.9 + t.h * 0.35);
+      g.fillStyle = "rgba(60,40,20,.25)"; g.fillRect(x0, y + hh, x1 - x0, P(0.5));
+      g.fillStyle = "#b89a6e"; g.fillRect(x0, y, x1 - x0, hh);
+      for (let row = 0; row < 2; row++) for (let x = x0 + (row ? -P(0.5) : 0); x < x1; x += P(1.1)) {
+        const a = Math.max(x, x0) + 1.5, b = Math.min(x + P(1.1), x1) - 1.5; if (b - a < 4) continue;
+        g.fillStyle = (Math.floor(x / 7) + row) % 3 ? "#dcc49a" : "#cfb488"; rr(a, y + 2 + row * hh / 2, b - a, hh / 2 - 3, 4); g.fill();
+      }
+      g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(x0, y, x1 - x0, hh);
+      g.strokeStyle = "rgba(255,248,220,.75)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x0 + 2, y + 1.5); g.lineTo(x1 - 2, y + 1.5); g.stroke();
+      g.fillStyle = "rgba(255,240,190,.10)"; g.fillRect(x0, P(t.z0), x1 - x0, y - P(t.z0));
+    }
+    // pasture fence: posts and two rails
+    const pa = L.pasture;
+    const fence = (ax, az, bx, bz) => {
+      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.6));
+      g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.moveTo(P(ax), P(az)); g.lineTo(P(bx), P(bz)); g.stroke();
+      g.strokeStyle = "#b08452"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(P(ax), P(az)); g.lineTo(P(bx), P(bz)); g.stroke();
+      for (let i = 0; i <= n; i++) { const x = P(ax + (bx - ax) * i / n), y = P(az + (bz - az) * i / n); g.fillStyle = INK; rr(x - 4, y - 7, 8, 11, 2); g.fill(); g.fillStyle = "#c8975e"; rr(x - 2.5, y - 5.5, 5, 8, 1.5); g.fill(); }
+    };
+    fence(pa.x0, pa.z0, pa.x1, pa.z0); fence(pa.x1, pa.z0, pa.x1, pa.z1); fence(pa.x0, pa.z1, pa.x1, pa.z1); fence(pa.x0, pa.z0, pa.x0, pa.z1);
+    // a chunky three-quarter block: shadow, front wall, roof with a lit rim, thick ink outline
+    const block = (x0, z0, x1, z1, h, roof, wall, door) => {
+      const lift = P(h * 0.38), X0 = P(x0), X1 = P(x1), Z0 = P(z0) - lift, Z1 = P(z1) - lift;
+      g.fillStyle = "rgba(50,34,16,.32)"; rr(X0 + 7, P(z0) + 6, X1 - X0, P(z1 - z0), 10); g.fill();
+      g.fillStyle = INK; rr(X0 - 2.5, Z0 - 2.5, X1 - X0 + 5, (Z1 - Z0) + lift + 5, 11); g.fill();
+      g.fillStyle = wall; rr(X0, Z1 - 4, X1 - X0, lift + 4, 8); g.fill();
+      g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(X0 + 4, Z1 + 2, X1 - X0 - 8, 3);
+      if (door != null) { const dx = P(door); g.fillStyle = INK; rr(dx - 8, Z1 + lift * 0.28, 16, lift * 0.72 + 1, 6); g.fill(); g.fillStyle = "#8a5a34"; rr(dx - 5.5, Z1 + lift * 0.28 + 3, 11, lift * 0.72 - 3, 4); g.fill(); }
+      const win = (X1 - X0) > P(5) ? [X0 + (X1 - X0) * 0.2, X1 - (X1 - X0) * 0.2] : [];
+      for (const wx of win) if (door == null || Math.abs(wx - P(door)) > 22) { g.fillStyle = INK; rr(wx - 5, Z1 + lift * 0.3, 10, 10, 3); g.fill(); }
+      g.fillStyle = roof; rr(X0, Z0, X1 - X0, Z1 - Z0, 9); g.fill();
+      g.strokeStyle = "rgba(255,250,228,.8)"; g.lineWidth = 3; rr(X0 + 4, Z0 + 4, X1 - X0 - 8, Z1 - Z0 - 8, 6); g.stroke();
+      g.fillStyle = "rgba(120,90,50,.16)"; rr(X0 + 9, Z0 + 9, X1 - X0 - 18, Z1 - Z0 - 18, 5); g.fill();
+    };
+    for (const h of L.houses) block(h.x0, h.z0, h.x1, h.z1, h.h, h.color === "plasterR" ? "#efc8a6" : h.color === "plasterW" ? "#f8f0dc" : "#f2e2bc", h.color === "plasterR" ? "#d49c78" : "#d8bc8c", h.door);
+    const sh = L.shop; block(sh.x0, sh.z0, sh.x1, sh.z1, sh.h, "#d6a866", "#a87c48", null);
+    // market stalls: striped awnings
+    const awn = { cloth: ["#f4ecd8", "#d8b878"], clothR: ["#f4ecd8", "#c8584a"], clothB: ["#f4ecd8", "#5a7ab0"] };
+    for (const st of L.stalls) {
+      const x = P(st.x - 1.5), y = P(st.z - 1), w = P(3), h = P(2.1), c = awn[st.c] || awn.cloth;
+      g.fillStyle = "rgba(50,34,16,.3)"; rr(x + 6, y + 6, w, h, 8); g.fill();
+      g.fillStyle = INK; rr(x - 2.5, y - 2.5, w + 5, h + 5, 9); g.fill();
+      g.save(); rr(x, y, w, h, 7); g.clip(); for (let i = 0; i < 6; i++) { g.fillStyle = c[i % 2]; g.fillRect(x + i * w / 6, y, w / 6 + 1, h); } g.restore();
+      g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 2; rr(x + 3, y + 3, w - 6, h - 6, 5); g.stroke();
+    }
+    // the well: a chunky stone ring
+    const wl = L.well, wx = P(wl.x), wz = P(wl.z), R = P(1.35);
+    g.fillStyle = "rgba(50,34,16,.32)"; g.beginPath(); g.arc(wx + 6, wz + 6, R, 0, 7); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(wx, wz, R + 3, 0, 7); g.fill();
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? "#cdb48a" : "#e2cfa6"; g.beginPath(); g.moveTo(wx, wz); g.arc(wx, wz, R, i * 0.628 + 0.03, (i + 1) * 0.628 - 0.03); g.closePath(); g.fill(); }
+    g.fillStyle = INK; g.beginPath(); g.arc(wx, wz, R * 0.6 + 2.5, 0, 7); g.fill();
+    const wg = g.createRadialGradient(wx - 4, wz - 4, 2, wx, wz, R * 0.6); wg.addColorStop(0, "#7ac0e0"); wg.addColorStop(1, "#2a6a98"); g.fillStyle = wg; g.beginPath(); g.arc(wx, wz, R * 0.6, 0, 7); g.fill();
+    g.fillStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.ellipse(wx - 5, wz - 5, 5, 2.5, -0.5, 0, 7); g.fill();
+    // trees: blob canopies with an ink rim, a lit side and a soft shadow (drawn north to south so they overlap well)
+    for (const t of [...L.trees].sort((a, b) => a.z - b.z)) {
+      const x = P(t.x), y = P(t.z), s = P(1.3 * t.s), fig = t.k === "fig";
+      const lobes = []; const n = 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t.x; lobes.push([x + Math.cos(a) * s * 0.45, y - s * 0.3 + Math.sin(a) * s * 0.38, s * (0.5 + r() * 0.12)]); }
+      lobes.push([x, y - s * 0.35, s * 0.55]);
+      g.fillStyle = "rgba(40,50,20,.34)"; g.beginPath(); g.ellipse(x + s * 0.25, y + s * 0.45, s * 1.0, s * 0.55, 0, 0, 7); g.fill();
+      g.fillStyle = INK; rr(x - 4, y - 2, 8, s * 0.55 + 4, 3); g.fill(); g.fillStyle = "#8a5a34"; rr(x - 2, y, 4, s * 0.55, 2); g.fill();
+      g.fillStyle = INK; for (const [lx, ly, lr] of lobes) { g.beginPath(); g.arc(lx, ly, lr + 3, 0, 7); g.fill(); }
+      g.fillStyle = fig ? "#5a9a44" : "#86a85a"; for (const [lx, ly, lr] of lobes) { g.beginPath(); g.arc(lx, ly, lr, 0, 7); g.fill(); }
+      g.fillStyle = fig ? "#78b85a" : "#a6c47a"; for (const [lx, ly, lr] of lobes) { g.beginPath(); g.arc(lx - lr * 0.22, ly - lr * 0.25, lr * 0.55, 0, 7); g.fill(); }
+      g.fillStyle = "rgba(255,255,230,.5)"; g.beginPath(); g.arc(x - s * 0.35, y - s * 0.7, s * 0.14, 0, 7); g.fill();
+      if (!fig) { g.fillStyle = "#4a5a2a"; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x + (r() - 0.5) * s, y - s * 0.3 + (r() - 0.5) * s * 0.7, 1.8, 0, 7); g.fill(); } }
+    }
+    // sheep: fluffy blobs
+    for (const [x, z] of [[83, 31], [86, 33], [88, 30], [84, 37], [89, 36], [86, 44]]) {
+      const sx = P(x), sy = P(z);
+      g.fillStyle = "rgba(40,50,20,.3)"; g.beginPath(); g.ellipse(sx + 3, sy + 7, 12, 5, 0, 0, 7); g.fill();
+      g.fillStyle = INK; for (const [dx, dy] of [[-5, 0], [0, -3], [5, 0], [0, 3]]) { g.beginPath(); g.arc(sx + dx, sy + dy, 7.5, 0, 7); g.fill(); }
+      g.fillStyle = "#fbf6ea"; for (const [dx, dy] of [[-5, 0], [0, -3], [5, 0], [0, 3]]) { g.beginPath(); g.arc(sx + dx, sy + dy, 5.5, 0, 7); g.fill(); }
+      g.fillStyle = "#3a2a20"; rr(sx + 8, sy - 4, 7, 7, 3); g.fill();
+    }
+    return (toyMap = cv);
+  }
   // ------------------------------------------------------------ the village map screen (View / M)
   function drawMap(g, Wc, Hc, info, extra = {}) {
     g.clearRect(0, 0, Wc, Hc);
@@ -555,32 +646,10 @@ const NazWorld = (() => {
     const top = 132, bottom = Hc - 118, k = Math.min((pw - 120) / W, (bottom - top) / D), ox = (Wc - W * k) / 2, oy = top + ((bottom - top) - D * k) / 2;
     const X = (x) => ox + x * k, Y = (z) => oy + z * k;
     g.save(); VG.roundRect(g, X(0), Y(0), W * k, D * k, 22); g.clip();
-    g.globalAlpha = 0.92; g.drawImage(paintGround(), X(0), Y(0), W * k, D * k); g.globalAlpha = 1;
-    g.fillStyle = "rgba(230,200,140,.18)"; g.fillRect(X(0), Y(0), W * k, D * k);
-    // terraces: stepped edges
-    for (const t of L.terraces) { g.strokeStyle = "#8a6a44"; g.lineWidth = 5; g.strokeRect(X(t.x0), Y(t.z0), (t.x1 - t.x0) * k, (t.z1 - t.z0) * k); g.fillStyle = "rgba(120,90,50,.35)"; g.fillRect(X(t.x0), Y(t.z1) - 2, (t.x1 - t.x0) * k, 8); }
-    g.fillStyle = "#8a6a4a"; g.fillRect(X(0), Y(0), 2.5 * k, D * k); g.fillRect(X(0), Y(0), W * k, 1.5 * k);
-    // trees
-    for (const t of L.trees) { g.fillStyle = "rgba(40,50,20,.35)"; g.beginPath(); g.ellipse(X(t.x) + 3, Y(t.z) + 5, 0.95 * k * t.s, 0.75 * k * t.s, 0, 0, 7); g.fill(); g.fillStyle = t.k === "fig" ? "#5f8a3e" : "#7d9a58"; g.beginPath(); g.arc(X(t.x), Y(t.z), 0.95 * k * t.s, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,220,.25)"; g.beginPath(); g.arc(X(t.x) - 4, Y(t.z) - 4, 0.45 * k * t.s, 0, 7); g.fill(); }
-    // fence and stalls
-    const pa = L.pasture; g.strokeStyle = "#7a5a3a"; g.lineWidth = 4; g.setLineDash([10, 6]); g.strokeRect(X(pa.x0), Y(pa.z0), (pa.x1 - pa.x0) * k, (pa.z1 - pa.z0) * k); g.setLineDash([]);
-    for (const s of L.stalls) { g.fillStyle = "#f2ecdc"; g.fillRect(X(s.x - 1.4), Y(s.z - 0.8), 2.8 * k, 2 * k); g.strokeStyle = "#a8845a"; g.lineWidth = 2; g.strokeRect(X(s.x - 1.4), Y(s.z - 0.8), 2.8 * k, 2 * k); }
-    // houses as little three-quarter blocks
-    const blockAt = (x0, z0, x1, z1, hh, roof = "#e8d6b0", face = "#cdb48a") => {
-      const lift = hh * k * 0.38;
-      g.fillStyle = "rgba(60,40,20,.3)"; g.fillRect(X(x0) + 6, Y(z0) + 6, (x1 - x0) * k, (z1 - z0) * k);
-      g.fillStyle = face; g.fillRect(X(x0), Y(z1) - lift, (x1 - x0) * k, lift);
-      g.fillStyle = roof; g.fillRect(X(x0), Y(z0) - lift, (x1 - x0) * k, (z1 - z0) * k);
-      g.strokeStyle = "#7a5a3a"; g.lineWidth = 2.5; g.strokeRect(X(x0), Y(z0) - lift, (x1 - x0) * k, (z1 - z0) * k + 0.5);
-    };
-    for (const h of L.houses) { blockAt(h.x0, h.z0, h.x1, h.z1, h.h, h.color === "plasterR" ? "#e8c0a0" : "#ecdcb8"); const lift = h.h * k * 0.38; g.fillStyle = "#6a4428"; g.fillRect(X(h.door) - 6, Y(h.z1) - lift * 0.7, 12, lift * 0.7); }
-    const s = L.shop; blockAt(s.x0, s.z0, s.x1, s.z1, s.h, "#c8a060", "#9a7a4a");
-    // the well
-    const wl = L.well; g.fillStyle = "#a8987a"; g.beginPath(); g.arc(X(wl.x), Y(wl.z), 1.3 * k, 0, 7); g.fill(); g.fillStyle = "#3a6a8a"; g.beginPath(); g.arc(X(wl.x), Y(wl.z), 0.75 * k, 0, 7); g.fill();
-    g.strokeStyle = "#6a4a2a"; g.lineWidth = 5; g.beginPath(); g.moveTo(X(wl.x - 1.3), Y(wl.z) - 22); g.lineTo(X(wl.x + 1.3), Y(wl.z) - 22); g.stroke();
-    // sheep
-    for (const [x, z] of [[83, 31], [86, 33], [88, 30], [84, 37], [89, 36], [86, 44]]) { g.fillStyle = "#fbf8f0"; g.beginPath(); g.ellipse(X(x), Y(z), 9, 7, 0, 0, 7); g.fill(); g.fillStyle = "#2a2a2a"; g.fillRect(X(x) + 6, Y(z) - 3, 5, 5); }
+    g.drawImage(toyMapCanvas(), X(0), Y(0), W * k, D * k);
     g.restore();
+    g.strokeStyle = "#5a3a22"; g.lineWidth = 6; VG.roundRect(g, X(0), Y(0), W * k, D * k, 22); g.stroke();
+    g.strokeStyle = "rgba(255,244,214,.55)"; g.lineWidth = 2.5; VG.roundRect(g, X(0) + 6, Y(0) + 6, W * k - 12, D * k - 12, 17); g.stroke();
     // labels: placed one by one, each nudged clear of the pin, the goal star and the labels before it
     const yx = X(info.x), yy = Y(info.z), bob = Math.sin(info.t * 5) * 5;
     const boxes = [{ x0: yx - 30, y0: yy - 106, x1: yx + 30, y1: yy + 12 }];
@@ -593,7 +662,10 @@ const NazWorld = (() => {
       const tries = [[0, 0], [0, 28], [0, -28], [w * 0.45, 0], [-w * 0.45, 0], [w * 0.45, -20], [-w * 0.45, 20], [0, 56], [0, -56]];
       for (const [ddx, ddy] of tries) { const r = { x0: cx + ddx - w / 2 - 3, y0: cy + ddy - 20, x1: cx + ddx + w / 2 + 3, y1: cy + ddy + 11 }; if (!hit(r)) { cx += ddx; cy += ddy; break; } }
       boxes.push({ x0: cx - w / 2 - 3, y0: cy - 20, x1: cx + w / 2 + 3, y1: cy + 11 });
-      g.fillStyle = "rgba(250,240,214,.9)"; VG.roundRect(g, cx - w / 2, cy - 17, w, 25, 9); g.fill();
+      g.fillStyle = "rgba(50,30,14,.35)"; VG.roundRect(g, cx - w / 2 + 3, cy - 14, w, 25, 10); g.fill();
+      g.fillStyle = "#5a3a22"; VG.roundRect(g, cx - w / 2 - 2.5, cy - 19.5, w + 5, 30, 12); g.fill();
+      g.fillStyle = "#fbf0d4"; VG.roundRect(g, cx - w / 2, cy - 17, w, 25, 10); g.fill();
+      g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(cx - w / 2 + 8, cy - 14, w - 16, 2.5);
       g.fillStyle = "#4a2e1a"; g.fillText(text, cx, cy + 4);
     };
     label("MARY'S HOUSE", 15.5, 22.5, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
@@ -628,21 +700,6 @@ const NazWorld = (() => {
     if (extra.footnote) { g.font = "italic 600 18px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; g.fillText(extra.footnote, Wc / 2, Hc - 118); }
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up
-  let miniBase = null; const MPX = 5;
-  function miniBaseCanvas() {
-    if (miniBase) return miniBase;
-    const cv = document.createElement("canvas"); cv.width = W * MPX; cv.height = D * MPX; const g = cv.getContext("2d");
-    g.drawImage(paintGround(), 0, 0, cv.width, cv.height);
-    const P = (v) => v * MPX;
-    for (const t of L.trees) { g.fillStyle = t.k === "fig" ? "#5f8a3e" : "#7d9a58"; g.beginPath(); g.arc(P(t.x), P(t.z), 0.9 * MPX * t.s, 0, 7); g.fill(); }
-    const box = (x0, z0, x1, z1, col) => { g.fillStyle = "rgba(50,30,15,.35)"; g.fillRect(P(x0) + 2, P(z0) + 2, P(x1 - x0), P(z1 - z0)); g.fillStyle = col; g.fillRect(P(x0), P(z0), P(x1 - x0), P(z1 - z0)); g.strokeStyle = "#7a5a3a"; g.lineWidth = 1.5; g.strokeRect(P(x0), P(z0), P(x1 - x0), P(z1 - z0)); };
-    for (const h of L.houses) { box(h.x0, h.z0, h.x1, h.z1, h.color === "plasterR" ? "#e8c0a0" : "#f0e2c2"); g.fillStyle = "#6a4428"; g.fillRect(P(h.door) - 3, P(h.z1) - 3, 6, 4); }
-    const sh = L.shop; box(sh.x0, sh.z0, sh.x1, sh.z1, "#c8a060");
-    for (const st of L.stalls) box(st.x - 1.4, st.z - 0.8, st.x + 1.4, st.z + 1.2, "#f2ecdc");
-    const wl = L.well; g.fillStyle = "#a8987a"; g.beginPath(); g.arc(P(wl.x), P(wl.z), 1.3 * MPX, 0, 7); g.fill(); g.fillStyle = "#3a7ab0"; g.beginPath(); g.arc(P(wl.x), P(wl.z), 0.75 * MPX, 0, 7); g.fill();
-    const pa = L.pasture; g.strokeStyle = "#7a5a3a"; g.lineWidth = 2; g.setLineDash([5, 3]); g.strokeRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0)); g.setLineDash([]);
-    return (miniBase = cv);
-  }
   function drawMini(g, Wc, Hc, info, extra = {}) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, Wc, Hc);
     const ks = Wc / 200; g.setTransform(ks, 0, 0, ks, 0, 0); Hc = Hc / ks; Wc = 200;          // drawn at 2x for a crisp small map
@@ -651,7 +708,7 @@ const NazWorld = (() => {
     g.save(); VG.roundRect(g, 0, 0, Wc, Hc, 14); g.clip();
     g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
     const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
-    g.drawImage(miniBaseCanvas(), X(0), Y(0), W * ppu, D * ppu);
+    g.drawImage(toyMapCanvas(), X(0), Y(0), W * ppu, D * ppu);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }
     // the goal: a star, or an arrow on the rim pointing to it

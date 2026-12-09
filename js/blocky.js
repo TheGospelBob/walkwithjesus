@@ -12,9 +12,11 @@ const Blocky = (() => {
   // Painted look (village): soft darker edges and a lit top edge on every merged box, so the figures read as
   // rounded, hand-painted toys. Faces carry their size in the "bev" attribute added by mergeParts.
   const TOY = { uToy: { value: 0 } };
-  function mat(color) {
-    if (!mats[color]) {
-      const m = mats[color] = new THREE.MeshLambertMaterial({ color });
+  // cloth = true adds a soft woven grain and gentle drape folds (robes, shawls, head cloths, sashes).
+  function mat(color, cloth = false) {
+    const key = color + (cloth ? "~c" : "");
+    if (!mats[key]) {
+      const m = mats[key] = new THREE.MeshLambertMaterial({ color });
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uToy = TOY.uToy;
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBev = bev; vBevNy = normal.y;");
@@ -26,16 +28,23 @@ const Blocky = (() => {
             diffuseColor.rgb *= mix(0.80, 1.0, eIn);
             float topLit = (1.0 - abs(vBevNy)) * smoothstep(bw * 2.5, bw * 0.6, vBev.w - vBev.y) * eIn;
             diffuseColor.rgb += (vec3(1.0) - diffuseColor.rgb) * topLit * 0.18;
+            ${cloth ? `
+            vec2 q = vBev.xy;
+            float warp = 0.5 + 0.5 * sin(q.x * 118.0), weft = 0.5 + 0.5 * sin(q.y * 118.0);
+            float weave = mix(warp, weft, step(0.5, fract(q.x * 18.8 + step(0.5, fract(q.y * 18.8)) * 0.5)));
+            float fold = 0.5 + 0.5 * sin(q.x * 31.0 + sin(q.y * 9.0) * 1.3);
+            float slub = fract(sin(dot(floor(q * vec2(40.0, 14.0)), vec2(12.9898, 78.233))) * 43758.5453);
+            diffuseColor.rgb *= (0.95 + 0.05 * weave) * (0.93 + 0.07 * fold) * (0.975 + 0.05 * slub);` : ""}
           }`);
       };
-      m.customProgramCacheKey = () => "blockytoy1";
+      m.customProgramCacheKey = () => cloth ? "blockytoy2c" : "blockytoy2";
     }
-    return mats[color];
+    return mats[key];
   }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   // Add a box to a group, given its min and max corners in voxels.
-  function box(group, x0, y0, z0, x1, y1, z1, color, shadow = true) {
-    const m = new THREE.Mesh(geo, mat(color));
+  function box(group, x0, y0, z0, x1, y1, z1, color, shadow = true, cloth = false) {
+    const m = new THREE.Mesh(geo, mat(color, cloth));
     m.scale.set((x1 - x0) * V, (y1 - y0) * V, (z1 - z0) * V);
     m.position.set(((x0 + x1) / 2) * V, ((y0 + y1) / 2) * V, ((z0 + z1) / 2) * V);
     m.castShadow = shadow; m.receiveShadow = true;
@@ -104,8 +113,8 @@ const Blocky = (() => {
 
     // ---- body: tall robe with a gold hem
     const body = new THREE.Group(); rig.add(body);
-    box(body, -BW, HIP, -BD, BW, TOP, BD, o.robe);
-    box(body, -BW - 0.05, HIP, -BD - 0.05, BW + 0.05, HIP + 0.9, BD + 0.05, o.trim || S.trim);
+    box(body, -BW, HIP, -BD, BW, TOP, BD, o.robe, true, true);
+    box(body, -BW - 0.05, HIP, -BD - 0.05, BW + 0.05, HIP + 0.9, BD + 0.05, o.trim || S.trim, true, true);
     if (o.sashStyle === "stepped") {
       const n = S.sashSteps, sw = S.sashW, stepH = (S.bodyH - 1.4) / n;
       for (const zf of [1, -1]) {
@@ -114,23 +123,23 @@ const Blocky = (() => {
           const cx = BW - 1.2 - (i / (n - 1)) * (2 * BW - 2.4), yt = TOP - i * stepH;
           const xa = Math.max(-BW, cx - sw / 2), xb = Math.min(BW, cx + sw / 2);
           const [a, b] = zf > 0 ? [xa, xb] : [-xb, -xa];
-          box(body, a, yt - stepH - 0.4, z0, b, yt, z1, o.sash, false);
+          box(body, a, yt - stepH - 0.4, z0, b, yt, z1, o.sash, false, true);
           box(body, a, yt - 0.25, z0 + zf * 0.02, b, yt, z1 + zf * 0.02, S.trim, false);
         }
       }
       box(body, BW - 1.6, HIP + 1.6, BD, BW - 0.8, HIP + S.bodyH * 0.55, BD + 0.4, o.cord, false);
     } else if (o.sashStyle === "belt") {
       const y = HIP + S.bodyH * 0.42;
-      box(body, -BW - 0.05, y, -BD - 0.05, BW + 0.05, y + 1, BD + 0.05, o.sash, false);
+      box(body, -BW - 0.05, y, -BD - 0.05, BW + 0.05, y + 1, BD + 0.05, o.sash, false, true);
     }
-    if (o.shawl) box(body, -BW - 0.1, TOP - 2.4, -BD - 0.1, BW + 0.1, TOP, BD + 0.1, o.shawl);
+    if (o.shawl) box(body, -BW - 0.1, TOP - 2.4, -BD - 0.1, BW + 0.1, TOP, BD + 0.1, o.shawl, true, true);
 
     // ---- arms (pivot at the shoulder)
     const arms = [];
     mirror((s) => {
       const arm = new THREE.Group(); arm.position.set(s * BW * V, (TOP - 0.4) * V, 0); rig.add(arm);
       const [a, b] = side(s, 0, S.armW);
-      box(arm, a, -S.armL, -1.4, b, 0.2, 1.4, o.robe);
+      box(arm, a, -S.armL, -1.4, b, 0.2, 1.4, o.robe, true, true);
       const [c, d] = side(s, 0.2, S.armW - 0.2);
       box(arm, c, -S.armL - 1.4, -1.0, d, -S.armL, 1.1, o.skin);
       arm.rotation.z = s * 0.12;
@@ -142,9 +151,9 @@ const Blocky = (() => {
     const fy = 0.6, top = fy + S.faceH + S.foreH;
     box(head, -W + 1, fy, -HD + 1, W - 1, top, HD, o.skin);
     if (o.headcloth) {
-      box(head, -W, fy + 1.5, -HD, W, top + 1.6, HD - 2.2, o.headcloth);
-      box(head, -W + 0.4, top - 0.4, -HD, W - 0.4, top + 1.6, HD + 0.2, o.headcloth);
-      mirror((s) => { const [a, b] = side(s, W - 1.2, W); box(head, a, -1, -HD, b, top, HD - 0.6, o.headcloth); });
+      box(head, -W, fy + 1.5, -HD, W, top + 1.6, HD - 2.2, o.headcloth, true, true);
+      box(head, -W + 0.4, top - 0.4, -HD, W - 0.4, top + 1.6, HD + 0.2, o.headcloth, true, true);
+      mirror((s) => { const [a, b] = side(s, W - 1.2, W); box(head, a, -1, -HD, b, top, HD - 0.6, o.headcloth, true, true); });
       if (o.band) box(head, -W + 0.35, top - 0.5, HD, W - 0.35, top, HD + 0.3, o.band, false);
     } else {
       const h2 = o.hair2 || o.hair;

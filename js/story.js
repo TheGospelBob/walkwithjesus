@@ -80,6 +80,7 @@ const Story = (() => {
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
     const cam = { lead: 0, goal: 0, v: 0 };
+    let autoFired = new Set();
     let acts = [], mini = null, waters = [], movers = [], doves = [], wading = false;
     let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability(), locked = false;
 
@@ -894,7 +895,7 @@ const Story = (() => {
         if (!dlg && !mini) Input.pressed("act");
         // automatic beats (reaching a spot) and the end of the level
         const b = def.beats[beatI];
-        if (!dlg && b && b.auto && player.x >= b.auto) { b.auto = null; b.run(story); }
+        if (!dlg && !mini && b && b.auto != null && !autoFired.has(beatI) && player.x >= b.auto) { autoFired.add(beatI); b.run(story); }
         if (!dlg && !ended && allBeatsDone() && player.x >= def.endX) {
           ended = true; ui.prompt.hidden = true;
           say(def.outro, openReader);
@@ -1016,7 +1017,7 @@ const Story = (() => {
         if (guide.hidden) guide.c.group.visible = false;
       }
       for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(gx - 1.2 * (followers.length), 0, -0.6); } }
-      dlg = null; ended = false; reading = false; recapOpen = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
+      dlg = null; ended = false; reading = false; recapOpen = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set(); autoFired = new Set(); mini = null; acts = []; doves = [];
       pages.forEach((p) => (p.g.visible = true));
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, $("#st-confirm"), $("#st-confirm-dim")].forEach((el) => (el.hidden = true));
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;

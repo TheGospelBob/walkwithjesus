@@ -96,6 +96,82 @@ const StoryLevels = (() => {
     ],
   };
 
+  // ---------- The wilderness: the temptation (Mark 1:12-13, Matthew 4:1-11)
+  // Jesus goes on alone. The player crosses the wilderness and, at three places, records the
+  // account of the three temptations in an "It is written" challenge. Hot gusts push you back
+  // on the ridges; wild beasts roam the rocks (Mark 1:13). At the end, angels minister to him.
+  const ANGEL = { skin: "#f6dcc0", hair: "#d8a850", hair2: "#c89640", beard: null, robe: "#fbf8f0", trim: "#e8b84a", sash: "#e8b84a", sashStyle: "stepped", cord: "#c89640", brow: "#c89640" };
+  const WD = {
+    journey: [1.25, 2.1], title: "Forty Days in the Wilderness", place: "THE JUDEAN WILDERNESS", sub: "Forty days and forty nights", scene: "wilderness",
+    light: { sky: "#ffe0c0", ground: "#7a5a4a", hemi: 1.25, fill: "#ffe0c8", sun: "#ffc890", sunI: 1.7, dir: [-9, 11, 8] },
+    length: 152, endX: 146, startX: 1, guideHidden: true,
+    account: { title: "Forty Days in the Wilderness", pages: ["Mark 1:12-13", "Matthew 4:1-4", "Matthew 4:5-7", "Matthew 4:8-11"] },
+    intro: [{ ref: "Mark 1:12" }],
+    pagesHint: "Jesus has gone on alone, for forty days. Cross the wilderness and record the account of what happened to him.",
+    outro: [{ ref: "Mark 1:14" }],
+    endGoal: "Walk on toward Galilee",
+    nextLabel: "On to Galilee",
+    build(a) {
+      a.rock(8, 10, 1.1); a.rock(12, 13.6, 2.0); a.page(12.8, 4.0);
+      a.rock(22, 26, 1.4); a.rock(28, 30, 2.6); a.rock(31.5, 34, 1.5);
+      // a high ridge where the wind is strongest
+      a.steps(46, 5, 0.6, 1.0, "rock"); a.rock(51, 58, 3.0); a.page(56.5, 5.0); a.rock(59.5, 61.5, 1.8);
+      a.rock(66, 67.6, 1.2); a.rock(69.4, 71, 2.4); a.rock(72.8, 75, 3.4);
+      a.rock(86, 88, 1.0); a.rock(90, 92, 2.0); a.rock(94, 96, 3.0); a.rock(98, 104, 3.8); a.page(101, 5.8); a.rock(105.5, 107.5, 2.2);
+      a.rock(124, 126, 1.3); a.rock(128, 130, 2.5); a.page(129, 4.4);
+      // wild beasts on the rocks behind the path (harmless, just there, as in Mark 1:13)
+      const scene = a.scene(), beasts = [];
+      const beast = (x, y, z, col, horns) => {
+        const g = new THREE.Group();
+        a.block(-0.5, 0.35, -0.18, 0.4, 0.75, 0.18, "", { color: col, parent: g });
+        a.block(0.35, 0.6, -0.14, 0.7, 0.95, 0.14, "", { color: col, parent: g });
+        a.block(0.65, 0.68, -0.06, 0.82, 0.82, 0.06, "", { color: "#3a2a20", parent: g });
+        if (horns) for (const sd of [-0.08, 0.06]) a.block(0.4, 0.95, sd, 0.46, 1.25, sd + 0.04, "", { color: "#d8c8a0", parent: g });
+        else for (const sd of [-0.1, 0.06]) a.block(0.42, 0.95, sd, 0.5, 1.1, sd + 0.05, "", { color: col, parent: g });
+        a.block(-0.6, 0.6, -0.04, -0.45, 0.68, 0.04, "", { color: col, parent: g });
+        const legs = [[-0.4, -0.1], [-0.4, 0.06], [0.25, -0.1], [0.25, 0.06]].map(([lx, lz]) => { const l = new THREE.Group(); l.position.set(lx, 0.4, lz); a.block(0, -0.4, 0, 0.08, 0, 0.06, "", { color: col, parent: l }); g.add(l); return l; });
+        g.position.set(x, y, z); scene.add(g); beasts.push({ g, legs, x, y, range: 1.6 + Math.random() * 2, ph: Math.random() * 6 });
+      };
+      beast(36, 0, -2.6, "#a8875a", false); beast(64, 0, -3.0, "#8a6a4a", true); beast(80, 0, -2.4, "#b09068", false); beast(112, 0, -2.8, "#7a5a40", true); beast(134, 0, -2.6, "#a8875a", false);
+      WD.beasts = beasts;
+    },
+    people(a) {
+      a.npc("villager4", 4, "Shepherd boy", ["I'd never go out there. Jackals, wild goats, and nothing to eat for miles.", "The wind on the high ridges can knock you off your feet. Keep moving when it drops."]);
+      WD.angels = [a.npc("villager1", 139.6, "Angel", null, { look: ANGEL, z: -0.8 }), a.npc("villager1", 143.4, "Angel ", null, { look: ANGEL, z: -0.8 })];
+      for (const n of WD.angels) n.c.group.visible = false;
+    },
+    update(dt, s) {
+      // wild beasts pace and graze
+      const t = s.time();
+      for (const b of WD.beasts || []) { const k = Math.sin(t * 0.4 + b.ph); b.g.position.x = b.x + k * b.range; b.g.rotation.y = Math.cos(t * 0.4 + b.ph) > 0 ? 0 : Math.PI; b.legs.forEach((l, i) => (l.rotation.z = Math.sin(t * 6 + i * 1.6) * 0.4 * Math.abs(Math.cos(t * 0.4 + b.ph)))); }
+      // hot gusts from the east push you back, hardest on the high ridges (synced to the drifting dust)
+      const p = s.player(); if (!p || s.busy() || s.isLocked()) return;
+      const g = 0.6 + 0.4 * Math.sin(t * 0.35) + 0.3 * Math.sin(t * 1.7);
+      if (g > 1) {
+        const push = (g - 1) * (p.y > 1.8 ? 5.5 : 2.2);
+        p.x -= push * dt;
+        if (!WD.warned && p.y > 1.8) { WD.warned = true; s.flash("A hot wind gusts across the ridge. Push through when it drops!"); }
+      }
+      // angels shimmer once they have come
+      for (const n of WD.angels || []) if (n.c.group.visible) n.c.group.position.y = n.y + 0.3 + Math.sin(t * 1.5 + n.x) * 0.08;
+    },
+    beats: [
+      { auto: 38, gate: 39, goal: "Cross the wilderness", run: (s) => s.minigame(Written.make(0), () => { s.flash("Recorded: stones into bread."); s.next(); }) },
+      { auto: 78, gate: 79, goal: "Climb on through the wilderness", run: (s) => s.minigame(Written.make(1), () => { s.flash("Recorded: the pinnacle of the temple."); s.next(); }) },
+      { auto: 116, gate: 117, goal: "Keep going. The wilderness ends ahead.", run: (s) => s.minigame(Written.make(2), () => { s.flash("Recorded: all the kingdoms of the world."); s.next(); }) },
+      {
+        npc: "Jesus", at: 141.5, prompt: "Go to Jesus", gate: 140.6,
+        goal: "There is light ahead",
+        blocked: "Go to Jesus.",
+        onStart: (s) => { s.showGuide(141.5); for (const n of WD.angels) n.c.group.visible = true; s.glow(0.35, 1.5); },
+        run: (s) => s.say([
+          { ref: "Mark 1:13" },
+          { who: "You", text: "Forty days out here... and the angels came to him. I'll write down everything." },
+        ], () => { s.glow(0, 2); for (const n of WD.angels) n.c.group.visible = false; s.flash("Jesus turns back toward Galilee."); s.next(); }),
+      },
+    ],
+  };
+
   const L1 = {
     journey: [3.15, 4], title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
     light: { sky: "#fff0dc", ground: "#8a6a7a", hemi: 1.3, fill: "#ffe8d0", sun: "#ffd6a0", sunI: 1.6, dir: [8, 12, 8] },
@@ -278,7 +354,7 @@ const StoryLevels = (() => {
   }
 
   // number the levels in story order
-  const ORDER = [J, L1, L2];
+  const ORDER = [J, WD, L1, L2];
   ORDER.forEach((d, i) => (d.n = i + 1));
   return [null, ...ORDER.map((d) => Story.make(d))];
 })();

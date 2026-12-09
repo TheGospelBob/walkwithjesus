@@ -5,7 +5,7 @@
 // and speaks only Scripture. Beats with npc "Jesus" start when the player reaches him.
 const StoryLevels = (() => {
   const L1 = {
-    n: 1, title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
+    n: 1, journey: [3.15, 4], title: "Fishers of Men", place: "SEA OF GALILEE", sub: "The shore near Capernaum", scene: "galilee",
     light: { sky: "#fff0dc", ground: "#8a6a7a", hemi: 1.3, fill: "#ffe8d0", sun: "#ffd6a0", sunI: 1.6, dir: [8, 12, 8] },
     length: 152, endX: 146, startX: 1,
     chapter: { book: "Matthew", ch: 4, pages: [[1, 6], [7, 11], [12, 17], [18, 22], [23, 25]] },
@@ -81,7 +81,7 @@ const StoryLevels = (() => {
   };
 
   const L2 = {
-    n: 2, title: "Authority in Capernaum", place: "CAPERNAUM", sub: "A Sabbath by the lake", scene: "capernaum",
+    n: 2, journey: [4, 4.35], title: "Authority in Capernaum", place: "CAPERNAUM", sub: "A Sabbath by the lake", scene: "capernaum",
     light: { sky: "#ffd6b8", ground: "#5a3a4a", hemi: 1.2, fill: "#ffd8c0", sun: "#ffa868", sunI: 1.7, dir: [-9, 10, 8] },
     length: 156, endX: 150, startX: 1,
     chapter: { book: "Mark", ch: 1, pages: [[1, 8], [9, 15], [16, 20], [21, 28], [29, 34], [35, 45]] },
@@ -93,15 +93,15 @@ const StoryLevels = (() => {
     build(a) {
       // rooftops of black basalt
       a.house(18, 22, 1.6); a.house(23, 27, 2.6); a.house(28.5, 32, 3.4); a.page(30.3, 5.5); a.house(33.5, 37, 2.2);
-      a.jar(39); a.jar(39.8); a.awning(41, 44, 2.2); a.page(42.5, 4.2);
+      a.jar(39); a.jar(39.8); a.awning(41, 44, 2.5); a.page(42.5, 4.5);
       a.synagogue(47, 58);
       // the market street
-      a.awning(63, 66, 2.0, "cloth2"); a.house(68, 72, 2.8); a.house(73.5, 77, 3.8); a.page(75.2, 5.8);
-      a.jar(80); a.jar(80.8); a.awning(83, 86, 2.2); a.house(88, 91, 1.8); a.house(92, 95, 2.9); a.page(93.5, 5.0);
+      a.awning(63, 66, 2.5, "cloth2"); a.house(68, 72, 2.8); a.house(73.5, 77, 3.8); a.page(75.2, 5.8);
+      a.jar(80); a.jar(80.8); a.awning(83, 86, 2.5); a.house(88, 91, 1.8); a.house(92, 95, 2.9); a.page(93.5, 5.0);
       // Simon's house, behind the street
       a.house(100, 108, 3.2, { z0: -3.6, z1: -1.6, decor: true });
       // the street where the sick wait at sunset
-      a.awning(116, 119, 2.1); a.page(117.5, 4.1);
+      a.awning(116, 119, 2.5); a.page(117.5, 4.5);
       a.house(126, 130, 1.8);
       a.steps(131, 3, 0.7, 0.9); a.house(134, 137, 3.1); a.page(135.5, 5.3);
     },

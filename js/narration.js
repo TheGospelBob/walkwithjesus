@@ -47,6 +47,7 @@ const Narration = (() => {
     clearInterval(timer); timer = null;
     if (audio) { audio.pause(); audio.src = ""; }
     audio = null; cur = null;
+    if (typeof Sound !== "undefined" && Sound.duck) Sound.duck(false);
   }
   function play(id, chapter, o = {}) {
     stop();
@@ -73,6 +74,7 @@ const Narration = (() => {
       }
       if (v !== cur.last) { cur.last = v; if (o.onVerse) o.onVerse(v); }
     }, 100);
+    if (typeof Sound !== "undefined" && Sound.duck) Sound.duck(true);     // music and effects step back while the narrator reads
     audio.play().catch(done);
     return true;
   }

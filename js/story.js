@@ -14,7 +14,7 @@
 const Story = (() => {
   // Tuned for snappy control (2026-12-09): quick to top speed, quick to stop, short hang time.
   const GRAV = -58, JUMP_V = 15.6, HOLD_GRAV = 0.62, MAX_RUN = 7.2, ACC = 95, DEC = 120, AIR_ACC = 65, FALL = 1.45, CUT = 0.5;
-  const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.4;
+  const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.45;
   const CAM_Z = 22, FOV = 32, GROUND_PX = 468;
   const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * Math.PI / 180);
   const PPU = 540 / VIEW_H;                          // stage pixels per world unit at z = 0
@@ -118,10 +118,11 @@ const Story = (() => {
         block(x0, 0, -1, x1, 0.8, 1, "hull"); block(x0 + 0.4, 0.8, -0.8, x1 - 0.4, 1.3, 0.8, "wood");
         solid(x0, x1, 1.3);
       },
-      jetty(x0, x1, top) {
+      jetty(x0, x1, top) {        // a low pier: too low to walk under, so it's a solid you climb onto
         block(x0, top - 0.25, -1.2, x1, top, 1.0, "plank");
-        for (let x = x0 + 0.3; x < x1; x += 2.6) block(x, -1, -1, x + 0.3, top - 0.25, -0.7, "", { color: "#4e3220" });
-        solid(x0, x1, top, "oneway");
+        block(x0 + 0.05, -0.4, -1.1, x1 - 0.05, top - 0.25, 0.9, "", { color: "#3e2818" });
+        for (let x = x0 + 0.3; x < x1; x += 2.6) block(x, -1, 0.9, x + 0.3, top - 0.25, 1.05, "", { color: "#5e3c22" });
+        solid(x0, x1, top, top < 2.45 ? "block" : "oneway");
       },
       netRack(x) {
         block(x, 0, -2.3, x + 0.15, 2.8, -2.15, "", { color: "#5e432a" }); block(x + 4, 0, -2.3, x + 4.15, 2.8, -2.15, "", { color: "#5e432a" });
@@ -157,11 +158,12 @@ const Story = (() => {
           block(Math.min(a, b), 0, -0.9, Math.max(a, b), top, 0.9, kind); solid(Math.min(a, b), Math.max(a, b), top);
         }
       },
-      awning(x0, x1, top, kind = "cloth") {      // market stall: posts and a cloth roof you can land on from below
+      awning(x0, x1, top, kind = "cloth") {      // market stall: a cloth roof high enough to walk under, landable from below
+        top = Math.max(top, 2.5);                 // heads (about 2.3 tall) clear the cloth
         block(x0, top - 0.12, -1.1, x1, top, 0.9, kind);
-        for (const x of [x0 + 0.1, x1 - 0.25]) block(x, 0, 0.6, x + 0.15, top - 0.12, 0.75, "", { color: "#5e432a" });
-        block(x0 + 0.2, 0, -0.9, x1 - 0.2, 0.9, 0.5, "plank");
-        solid(x0, x1, top, "oneway"); solid(x0 + 0.2, x1 - 0.2, 0.9);
+        for (const x of [x0 + 0.1, x1 - 0.25]) block(x, 0, 0.75, x + 0.15, top - 0.12, 0.9, "", { color: "#5e432a" });
+        block(x0 + 0.2, 0, -1.6, x1 - 0.2, 0.9, -1.0, "plank");     // the counter sits behind the path
+        solid(x0, x1, top, "oneway");
       },
       jar(x0) { block(x0, 0, -0.35, x0 + 0.7, 0.9, 0.35, "jar"); solid(x0, x0 + 0.7, 0.9); },
       synagogue(x0, x1) {        // white limestone front with columns and steps
@@ -293,7 +295,7 @@ const Story = (() => {
     // Shared walking physics for Jesus and the disciples: the same gravity and solid
     // obstacles as the player, a body half-width, hopping up onto anything in the way,
     // and landing on one-way platforms (jetties, awnings) when coming down onto them.
-    const NPC_G = 58, NPC_HALF = 0.32;
+    const NPC_G = 58, NPC_HALF = 0.45;
     function floorAt(x, prevY) {
       let h = 0;
       for (const s of solids) {
@@ -516,7 +518,10 @@ const Story = (() => {
       flash(`Page of your account found: ${def.chapter.book} ${def.chapter.ch}:${a}-${b}`);
       updateCount();
     }
-    function updateCount() { ui.count.textContent = `${gotPages.size} / ${pages.length}`; }
+    function updateCount() {
+      ui.count.textContent = `${gotPages.size} / ${pages.length}`;
+      const el = ui.count.parentElement; el.classList.remove("got"); void el.offsetWidth; if (gotPages.size) el.classList.add("got");
+    }
     // mode "end": the chapter page at the end of the level. mode "recap": opened from the
     // pause menu to read the pages found so far, then back to the pause menu.
     let recapOpen = false;
@@ -690,6 +695,7 @@ const Story = (() => {
       camera.position.set(camX, CAM_Y, CAM_Z); camera.lookAt(camX, CAM_Y, 0);
       dirLight.position.set(camX + def.light.dir[0], def.light.dir[1], def.light.dir[2]); dirLight.target.position.set(camX, 0, 0);
       shadowPlane.position.x = camX;
+      if (def.journey) Journey.set(def.journey[0] + (def.journey[1] - def.journey[0]) * Math.max(0, Math.min(1, player.x / def.endX)));
       Backdrop.drawBack(bgCtx, camX * PPU, t);
       renderer.render(scene, camera);
       Backdrop.drawFront(fgCtx, camX * PPU, t);
@@ -725,6 +731,7 @@ const Story = (() => {
     function start(exitCb) {
       onExit = exitCb;
       bindUi();
+      Journey.mount($("#st-journey"));
       const bg = $("#st-bg"), fg = $("#st-fg"), dpr = Math.min(2, window.devicePixelRatio || 1);
       for (const c of [bg, fg]) { c.width = 960 * dpr; c.height = 540 * dpr; }
       bgCtx = bg.getContext("2d"); fgCtx = fg.getContext("2d");

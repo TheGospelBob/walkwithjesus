@@ -165,12 +165,13 @@ const Sound = (() => {
     scheduleMusic(); setInterval(scheduleMusic, 250);
     startWaves(); setTimeout(gull, 4000);
   }
-  function apply() {
+  let duckK = 1;                 // lowered while a chapter is read aloud
+  function apply(ramp = 0.05) {
     if (!ac) return;
     const t = ac.currentTime;
-    musicBus.gain.setTargetAtTime(vol(musicLevel), t, 0.05);
-    sfxBus.gain.setTargetAtTime(vol(sfxLevel), t, 0.05);
-    ambBus.gain.setTargetAtTime(vol(sfxLevel), t, 0.05);
+    musicBus.gain.setTargetAtTime(vol(musicLevel) * duckK, t, ramp);
+    sfxBus.gain.setTargetAtTime(vol(sfxLevel) * Math.max(duckK, 0.35), t, ramp);
+    ambBus.gain.setTargetAtTime(vol(sfxLevel) * duckK, t, ramp);
   }
   // Pause everything while the tab is hidden.
   document.addEventListener("visibilitychange", () => {
@@ -183,6 +184,7 @@ const Sound = (() => {
     sfx: (name) => { if (ac && SFX[name]) SFX[name](); },
     setMusic: (l) => { musicLevel = l; apply(); },
     setSfx: (l) => { sfxLevel = l; apply(); },
+    duck: (on) => { const k = on ? 0.18 : 1; if (k !== duckK) { duckK = k; apply(on ? 0.25 : 0.6); } },
     started: () => !!ac,
   };
 })();

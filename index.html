@@ -211,11 +211,10 @@
       <canvas id="st-bg" class="st-layer"></canvas>
       <canvas id="st-gl" class="st-layer" width="960" height="540"></canvas>
       <canvas id="st-fg" class="st-layer"></canvas>
-      <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div id="st-loc-a" class="a"></div><div id="st-loc-b" class="b"></div></div></div>
-      <div class="panel st-hud">
-        <div class="st-pages"><span class="leaf" aria-hidden="true"></span><span class="k">Pages</span> <span id="st-count">0 / 5</span></div>
-        <div class="st-goal" id="st-goal"><span id="st-goal-text"></span></div>
-      </div>
+      <!-- clean HUD: floating text and icons, no boxes -->
+      <div class="st-loc"><div id="st-loc-a" class="a"></div><div id="st-loc-b" class="b"></div><div class="st-goal" id="st-goal"><span id="st-goal-text"></span></div></div>
+      <div class="st-journey" id="st-journey"></div>
+      <div class="st-pages" title="Pages of your account"><span class="leaf" aria-hidden="true"><i></i><i></i><i></i></span><span id="st-count">0 / 5</span></div>
       <div class="panel p3-prompt" id="st-prompt" hidden><span id="st-prompt-name"></span><span class="key" id="st-prompt-key">E</span></div>
       <div class="panel p3-bubble" id="st-bubble" aria-live="polite" hidden>
         <div class="head"><span id="st-name" class="name"></span><span id="st-ref" class="ref"></span></div>
@@ -271,6 +270,7 @@
   <script src="js/titlescene.js"></script>
   <script src="js/proto3d.js"></script>
   <script src="js/backdrop.js"></script>
+  <script src="js/journey.js"></script>
   <script src="js/story.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/title.js"></script>

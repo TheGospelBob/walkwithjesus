@@ -61,6 +61,7 @@ const NazWorld = (() => {
     press: { x: 26, z: 50.5 },
     tower: { x: 73, z: 3, w: 2.6 },
     fields: [{ x0: 52, z0: 63, x1: 72, z1: 70, kind: "plough" }, { x0: 74, z0: 52, x1: 93, z1: 68, kind: "wheat" }, { x0: 30, z0: 6, x1: 50, z1: 13.5, kind: "vines" }],
+    pots: [], stones: [[9, 40.5], [20.5, 55], [30, 57.5], [60.5, 64], [75, 49], [26, 31.5], [57, 46.5], [5.5, 47]],
     areas: [
       { name: "Village Well", x0: 41, z0: 31, x1: 55, z1: 45 },
       { name: "Marketplace", x0: 54, z0: 40, x1: 73, z1: 52 },
@@ -380,7 +381,8 @@ const NazWorld = (() => {
     lowWall(b, g, 51.5, 62, 72.5, 62.5); lowWall(b, g, 73.5, 51, 93, 51.5); lowWall(b, g, 4, 53, 12, 53.5); lowWall(b, g, 24, 53, 31, 53.5);
     lowWall(b, g, 27, 28.3, 27.5, 21.5, 0.6);
     // clutter: jars, baskets, carts, firewood, laundry
-    [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) basket(b, x, 0, z, i % 2 ? "fruitY" : "fruitG"); else jar(b, x, 0, z, 0.9 + (i % 2) * 0.2); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, 0.65); });
+    // (jars here are props you can pick up and break: see L.pots, placed by the chapter)
+    [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { basket(b, x, 0, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, 0.65); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
     // a cart by the south road
     b.box("wood", 53, 0.6, 58, 55.6, 0.8, 59.4); b.box("wood", 53, 0.8, 58, 55.6, 1.1, 58.1); b.box("wood", 53, 0.8, 59.3, 55.6, 1.1, 59.4);
     for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8);

@@ -118,6 +118,8 @@ const Sound = (() => {
     talk: () => blip(520 + Math.random() * 80, 0.03, "square", 0.012),
     step: () => noiseHit(0.05, 900, 0.05),
     splash: () => { noiseHit(0.5, 1400, 0.22); setTimeout(() => noiseHit(0.3, 2400, 0.08), 120); },
+    smash: () => { noiseHit(0.22, 3400, 0.2); setTimeout(() => noiseHit(0.12, 5200, 0.12), 40); setTimeout(() => noiseHit(0.1, 2600, 0.08), 110); blip(900, 0.06, "square", 0.03, 400); },
+    thud: () => noiseHit(0.12, 320, 0.16),
     drip: () => noiseHit(0.12, 2000 + Math.random() * 900, 0.05),
     haul: () => { blip(140 + Math.random() * 30, 0.12, "sawtooth", 0.03, 90); noiseHit(0.08, 600, 0.06); },
     rip: () => { for (let i = 0; i < 6; i++) setTimeout(() => noiseHit(0.05, 3000, 0.12), i * 45); },

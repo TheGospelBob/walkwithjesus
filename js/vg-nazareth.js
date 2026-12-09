@@ -238,6 +238,40 @@ const Nazareth = (() => {
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
   let findMeshes = [];
+  // ------------------------------------------------------------ things to pick up, throw and break (invented fun, not from Scripture)
+  const POT_C = ["#b8704a", "#c88a5a", "#a8603a"];
+  function potMesh(sz, col) {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }), m2 = new THREE.MeshStandardMaterial({ color: "#8a4a2a", roughness: 0.9 });
+    const bx = (w, h, d, y, mat) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w * sz, h * sz, d * sz), mat); k.position.y = y * sz; g.add(k); return k; };
+    bx(0.42, 0.5, 0.42, 0.25, m); bx(0.44, 0.06, 0.44, 0.22, m2); bx(0.24, 0.14, 0.24, 0.57, m); bx(0.3, 0.05, 0.3, 0.66, m);
+    return g;
+  }
+  function stoneMesh() {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: "#9a9284", roughness: 1 });
+    const k = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.26), m); k.position.y = 0.1; k.rotation.y = rnd() * 3; g.add(k);
+    const k2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.18), m); k2.position.set(0.04, 0.24, 0.02); g.add(k2);
+    return g;
+  }
+  const OWNER_LINES = ["Mary! That was a good pot!", "Oh! Mind the jars, child.", "Another one? The potter will be pleased.", "Careful! Those aren't cheap.", "Ah, well. The potter will make another."];
+  const HIT_LINES = ["Ow! Mary!", "Hey! What was that for?", "Oof! Watch where you throw!", "Mary, really!"];
+  function setupProps(api) {
+    api.clearProps();
+    L().pots.forEach((p, i) => { const col = POT_C[i % 3]; api.addProp({ map: "out", x: p.x, z: p.z, r: 0.28 * p.s, mesh: potMesh(p.s, col), color: col, name: "jar", kind: "pot" }); });
+    L().stones.forEach(([x, z]) => api.addProp({ map: "out", x, z, r: 0.2, mesh: stoneMesh(), color: "#9a9284", name: "stone", kind: "stone", breakable: false, respawn: 0 }));
+    // a few in the homes too
+    if (api.maps.potter) [[2.0, 2.2], [3.0, 2.0]].forEach(([x, z], i) => api.addProp({ map: "potter", x, z, r: 0.25, mesh: potMesh(0.8, POT_C[i]), color: POT_C[i], name: "jar", kind: "pot" }));
+    const st = api.state; st.broken = 0;
+  }
+  function propReact(api, pr, hit) {
+    if (hit && hit.look && hit.kind === "npc") { api.pop(hit, HIT_LINES[(rnd() * HIT_LINES.length) | 0], 2.4); return; }
+    if (hit) return;
+    // whoever is nearest (and grown) says something about the broken jar
+    let best = null, bd = 8;
+    for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === pr.map && e.mesh && e.mesh.visible && (e.scale || 0.8) > 0.7) { const d = Math.hypot(e.x - pr.x, e.z - pr.z); if (d < bd) { bd = d; best = e; } }
+    if (best) { api.faceTo(best, pr.x, pr.z); api.pop(best, OWNER_LINES[(rnd() * OWNER_LINES.length) | 0], 2.6); }
+  }
+  const L = () => NazWorld.L;
+
   function setupFinds(api, ch) {
     for (const m of findMeshes) if (m.parent) m.parent.remove(m);
     findMeshes = [];
@@ -377,7 +411,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh;
         houseLamps(api);
         morningFolk(api);
-        setupFinds(api, ch);
+        setupFinds(api, ch); setupProps(api);
         // the jar on Mary's head (empty to start)
         jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
         api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
@@ -397,6 +431,7 @@ const Nazareth = (() => {
         const outm = api.maps.out;
         outm.spots = outm.spots.filter((s) => !s.chapter);
         outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up the water jar", when: () => st.stage === "jar", act: () => {
+          if (api.held) { api.flash("Set down what you're carrying first."); return; }
           doorJar.visible = false; jar.visible = true; st.stage = "fetch"; Sound.sfx("select");
           api.goal("Fetch water at the village well"); api.flash("Down the steps and east along the lane to the well.", 3.5);
         } });
@@ -432,6 +467,9 @@ const Nazareth = (() => {
       },
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
+      canPickUp() { return jar && jar.visible ? "Your hands are busy holding the water jar on your head." : true; },
+      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); },
+      onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { return { goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
@@ -574,7 +612,7 @@ const Nazareth = (() => {
         A = api; const st = api.state; st.stage = "home"; st.night = true; light = "dusk";
         houseLamps(api); api.applyLight("dusk");
         duskFolk(api);
-        setupFinds(api, ch);
+        setupFinds(api, ch); setupProps(api);
         api.player.carryPose = null;
         // the bed in Joseph's house
         const room = api.maps.joseph; room.spots = room.spots.filter((s) => !s.chapter); room.lampOff = false;
@@ -598,6 +636,8 @@ const Nazareth = (() => {
         updateFinds(dt, api, ch);
         if (angel && angel.mesh.visible) angel.y = angel.hy + Math.sin(api.t * 1.6) * 0.06;
       },
+      onPropBreak(pr, api) { api.state.broken = (api.state.broken || 0) + 1; propReact(api, pr, null); },
+      onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const s = A.state.stage; return { goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },

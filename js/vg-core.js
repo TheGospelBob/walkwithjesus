@@ -264,7 +264,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
 .vg-result{position:absolute;left:50%;top:130px;transform:translateX(-50%);text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:vgRise .6s ease-out}
 .vg-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.vg-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
 @keyframes vgRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
-#village-screen:has(.vg-narr:not([hidden])) .vg-help,#village-screen:has(.vg-narr:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-help,#village-screen:has(.vg-bubble:not([hidden])) .vg-jar{opacity:0}
+#village-screen:has(.vg-narr:not([hidden])) .vg-help,#village-screen:has(.vg-narr:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-help,#village-screen:has(#vg-bubble:not([hidden])) .vg-jar{opacity:0}
 .vg-help,.vg-goal,.vg-jar{transition:opacity .2s}
 .vg-help{position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
 `;
@@ -405,6 +405,11 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     return moved;
   }
   function blockedByOthers(e, x, z) {
+    for (const o of props) {
+      if (o.map !== e.map || o.state !== "rest" || e.ghost) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+    }
     for (const o of ents) {
       if (o === e || o.map !== e.map || o.ghost || e.ghost || !o.mesh || !o.mesh.visible) continue;
       const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
@@ -544,6 +549,104 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   function fade(on, ms = 450) { ui.fade.style.transitionDuration = ms + "ms"; ui.fade.classList.toggle("on", on); return new Promise((r) => setTimeout(r, ms + 30)); }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // ---------------------------------------------------------------- props: things you can pick up, carry, throw and break
+  // addProp({ map, x, z, mesh, r, kind, breakable, respawn, name, owner }) -> prop
+  const props = []; let held = null; const shardList = [];
+  let shardGeo = null; const shardMats = {};
+  function addProp(o) {
+    const pr = { r: 0.3, y: 0, vx: 0, vy: 0, vz: 0, state: "rest", kind: "pot", breakable: true, respawn: 45, ...o };
+    pr.home = { map: pr.map, x: pr.x, z: pr.z };
+    const m = maps[pr.map]; pr.y = Math.max(0, m.grid.maxAt(pr.x, pr.z, 0.05)); if (pr.y > 50) pr.y = 0;
+    pr.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    m.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z);
+    props.push(pr); return pr;
+  }
+  function clearProps() { for (const pr of props) if (pr.mesh.parent) pr.mesh.parent.remove(pr.mesh); props.length = 0; held = null; for (const sh of shardList) sh.mesh.parent && sh.mesh.parent.remove(sh.mesh); shardList.length = 0; }
+  function pickUp(pr) {
+    const why = chapter.canPickUp ? chapter.canPickUp(pr) : true;
+    if (why !== true) { flash(why || "Your hands are full."); Sound.sfx("denied"); return; }
+    held = pr; pr.state = "held"; Sound.sfx("haul"); if (player.c) player.c.squash = 0.3;
+    if (chapter.onPickUp) chapter.onPickUp(pr, api);
+  }
+  function throwHeld(soft) {
+    const pr = held; if (!pr) return;
+    const fx = Math.sin(player.face), fz = Math.cos(player.face), sp = 7.5;
+    if (soft) {          // set it down just in front, if there's floor there
+      const g = maps[pr.map].grid, x = player.x + fx * (player.r + pr.r + 0.15), z = player.z + fz * (player.r + pr.r + 0.15), top = g.maxAt(x, z, pr.r);
+      if (top > 50 || Math.abs(top - player.y) > 0.4 || ents.some((e) => e !== player && e.map === pr.map && Math.hypot(e.x - x, e.z - z) < e.r + pr.r)) { flash("No room to set it down here."); return; }
+      held = null; pr.x = x; pr.z = z; pr.y = top; pr.state = "rest"; pr.mesh.position.set(x, top, z); Sound.sfx("thud"); return;
+    }
+    held = null;
+    pr.state = "fly"; pr.vx = fx * sp + player.vx * 0.5; pr.vz = fz * sp + player.vz * 0.5; pr.vy = 4.2; pr.spin = 7;
+    pr.thrower = player; Sound.sfx("jump");
+    if (player.c) player.c.squash = -0.25;
+  }
+  function breakProp(pr) {
+    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash"); Input.rumble && Input.rumble("page");
+    if (!shardGeo) shardGeo = new THREE.BoxGeometry(1, 1, 1);
+    const col = pr.color || "#b8704a";
+    const mat = shardMats[col] || (shardMats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }));
+    const g = maps[pr.map].group;
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Mesh(shardGeo, mat), s = 0.06 + rnd() * 0.09; m.scale.set(s, s * 0.5, s * (0.8 + rnd()));
+      m.position.set(pr.x, pr.y + 0.3, pr.z); m.castShadow = true; g.add(m);
+      const a = rnd() * 6.28, v = 1.5 + rnd() * 2.5;
+      shardList.push({ mesh: m, map: pr.map, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2 + rnd() * 3, t: 2.5 + rnd(), spin: (rnd() - 0.5) * 14 });
+    }
+    if (chapter.onPropBreak) chapter.onPropBreak(pr, api);
+    if (pr.respawn) pr.back = pr.respawn;
+  }
+  function propsUpdate(dt) {
+    // the carried one rides over the player's head
+    if (held) {
+      if (held.map !== cur.id) { held.map = cur.id; cur.group.add(held.mesh); }
+      held.x = player.x; held.z = player.z; held.y = headY(player) + 0.05;
+      held.mesh.position.set(held.x, held.y, held.z); held.mesh.rotation.y = player.mesh.rotation.y;
+      if (player.c && !player.pose) { player.c.arms[0].rotation.x = player.c.arms[1].rotation.x = -2.9; player.c.arms[0].rotation.z = 0.25; player.c.arms[1].rotation.z = -0.25; }
+    }
+    for (const pr of props) {
+      if (pr.state === "gone") {
+        if (pr.back != null && (pr.back -= dt) <= 0) {          // a fresh one turns up where it stood
+          const h = pr.home, hm = maps[h.map]; pr.back = null; pr.map = h.map; pr.x = h.x; pr.z = h.z; pr.y = Math.max(0, hm.grid.maxAt(h.x, h.z, 0.05)); if (pr.y > 50) pr.y = 0;
+          hm.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z); pr.mesh.rotation.set(0, 0, 0); pr.mesh.visible = true; pr.state = "rest";
+        }
+        continue;
+      }
+      if (pr.state !== "fly" || pr.map !== cur.id) continue;
+      const g = maps[pr.map].grid;
+      pr.vy -= 22 * dt; const nx = pr.x + pr.vx * dt, nz = pr.z + pr.vz * dt, ny = pr.y + pr.vy * dt;
+      let hit = null;
+      const top = g.maxAt(nx, nz, 0.12);
+      if (top > ny + 0.05) hit = top > 50 || top > pr.y + 0.2 ? "wall" : "ground";
+      // people and animals
+      if (!hit) for (const e of ents) {
+        if (e === pr.thrower || e.map !== pr.map || !e.mesh || !e.mesh.visible || e.ghost) continue;
+        if (Math.hypot(e.x - nx, e.z - nz) < e.r + pr.r && ny < headY(e) + 0.3 && ny > e.y - 0.1) { hit = e; break; }
+      }
+      if (!hit) { pr.x = nx; pr.z = nz; pr.y = ny; pr.mesh.position.set(nx, ny, nz); pr.mesh.rotation.x += (pr.spin || 0) * dt; continue; }
+      if (hit !== "ground" && hit !== "wall") { hit.vy = Math.max(hit.vy || 0, 2.5); hit.ground = false; if (chapter.onPropHit) chapter.onPropHit(pr, hit, api); }
+      const hard = Math.hypot(pr.vx, pr.vy, pr.vz);
+      if (pr.breakable && hard > 5.2) { breakProp(pr); continue; }
+      // a stone (or a gentle drop) bounces once and settles
+      if (hit === "ground" && Math.abs(pr.vy) > 3) { pr.vy = -pr.vy * 0.3; pr.vx *= 0.5; pr.vz *= 0.5; Sound.sfx("thud"); continue; }
+      if (hit === "wall") { pr.vx = -pr.vx * 0.3; pr.vz = -pr.vz * 0.3; Sound.sfx("thud"); continue; }
+      const gy = g.maxAt(pr.x, pr.z, 0.12); pr.y = gy > 50 ? pr.y : gy; pr.state = "rest"; pr.vx = pr.vz = pr.vy = 0; pr.mesh.rotation.set(0, pr.mesh.rotation.y, 0); pr.mesh.position.set(pr.x, pr.y, pr.z);
+      // never come to rest inside a person
+      for (const e of ents) if (e.map === pr.map && Math.hypot(e.x - pr.x, e.z - pr.z) < e.r + pr.r) { const a = Math.atan2(pr.x - e.x, pr.z - e.z) || 0; pr.x = e.x + Math.sin(a) * (e.r + pr.r + 0.05); pr.z = e.z + Math.cos(a) * (e.r + pr.r + 0.05); pr.mesh.position.set(pr.x, pr.y, pr.z); }
+    }
+    for (let i = shardList.length - 1; i >= 0; i--) {
+      const sh = shardList[i]; sh.t -= dt;
+      if (sh.t <= 0) { sh.mesh.parent && sh.mesh.parent.remove(sh.mesh); shardList.splice(i, 1); continue; }
+      const m = sh.mesh, g = maps[sh.map].grid;
+      if (sh.vy !== 0 || m.position.y > 0) {
+        sh.vy -= 22 * dt; m.position.x += sh.vx * dt; m.position.z += sh.vz * dt; m.position.y += sh.vy * dt; m.rotation.x += sh.spin * dt; m.rotation.z += sh.spin * 0.7 * dt;
+        const gy = g.maxAt(m.position.x, m.position.z, 0.02), floor = gy > 50 ? 0 : gy;
+        if (m.position.y < floor + 0.02) { m.position.y = floor + 0.02; if (Math.abs(sh.vy) > 1.5) { sh.vy = -sh.vy * 0.25; sh.vx *= 0.4; sh.vz *= 0.4; } else { sh.vy = 0; sh.vx = sh.vz = 0; sh.spin = 0; } }
+      }
+      if (sh.t < 0.6) m.scale.multiplyScalar(Math.max(0.0, 1 - dt * 3));
+    }
+  }
+
   // ---------------------------------------------------------------- interaction: doors, spots, people
   let focus = null;              // what X would do right now
   function findFocus() {
@@ -564,6 +667,12 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
       consider(e, e.x, e.z, 1.9, e.talkLabel || "Talk", () => talkTo(e));
     }
     for (const d of cur.doors) if (!d.hidden && (!d.when || d.when())) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
+    if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }
+    else {
+      // while carrying: X throws (talking still works if someone is right there)
+      // standing still sets it down gently; on the move it's thrown
+      if (!best) { const still = player.speed < 0.6; best = { o: { y: player.y, py: 2.6 }, x: player.x, z: player.z, label: still ? "Set down" : "Throw", fn: () => throwHeld(still) }; }
+    }
     for (const s of cur.spots) if (!s.gone && (!s.when || s.when()) && Math.abs((s.y || 0) - player.y) < 1.2) consider(s, s.x, s.z, s.r || 1.4, typeof s.label === "function" ? s.label() : s.label, () => s.act(s), s.prio || 0);
     return best;
   }
@@ -753,6 +862,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     for (const e of ents) if (e.map === cur.id) animateEnt(e, dt);
     if (chapter.update) chapter.update(dt, api);
     if (cur.update) cur.update(dt, api);
+    propsUpdate(dt);
     drawMiniMap(dt);
     // exits from rooms
     if (cur.exits && !lock) for (const ex of cur.exits) if (player.x > ex.x0 && player.x < ex.x1 && player.z > ex.z0 && player.z < ex.z1 && (!ex.when || ex.when())) { exitRoom(ex.to); break; }
@@ -764,7 +874,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     focus = talkQ || noteOpen ? null : findFocus();
     if (focus && !lock) {
       ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act");
-      const y = focus.o && focus.o.mesh ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || 1.8);
+      const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
       if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }
     } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock) Input.pressed("act"); }
@@ -827,6 +937,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     autoWalk, walkTo, applyLight, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
+    addProp, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     end: (o) => showEnd(o),
     stop: (reason) => stop(reason),
@@ -854,6 +965,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
+    clearProps();
     if (ch.world) ch.world(api);                                        // builds the maps once
     player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3 });
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };

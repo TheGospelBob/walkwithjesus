@@ -18,7 +18,8 @@ body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-
   position: relative; width: 960px; height: 540px; flex: none;
   transform-origin: center center; overflow: hidden;
 }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; background: linear-gradient(#f7c9a0, #b88a9a 60%, #6a4e5e); }
+#scene[hidden] { display: none; }
 .screen { position: absolute; inset: 0; }
 .screen[hidden] { display: none; }
 
@@ -35,7 +36,7 @@ body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-
 }
 .title-panel p { margin: 8px 0 0; font-size: 17px; color: var(--cream-soft); }
 
-.menu { left: 330px; top: 196px; width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.menu { left: 36px; top: 178px; width: 290px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
 .menu-item {
   display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 18px;
   border: 0; border-radius: 6px; background: transparent; color: var(--cream);
@@ -52,7 +53,7 @@ body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-
 .menu-item:focus-visible, .pill:focus-visible, .tr:focus-visible, .btn-back:focus-visible,
 input[type=range]:focus-visible { outline: 2px solid #fff3cc; outline-offset: 2px; }
 
-.verse-panel { left: 24px; bottom: 20px; width: 440px; padding: 12px 18px; }
+.verse-panel { left: 36px; bottom: 20px; width: 345px; padding: 12px 18px; }
 .verse-panel .ref { font-size: 14px; font-weight: 700; color: var(--gold); }
 .verse-panel .text { font-size: 16px; line-height: 1.4; margin-top: 2px; }
 .verse-panel.no-ref .ref { display: none; }
@@ -222,7 +223,9 @@ input[type=range] { accent-color: var(--gold); width: 190px; height: 28px; }
 .cr-ctrl .pill { height: 32px; font-size: 14px; }
 .cyc { width: 32px; height: 30px; padding: 0; border: 2px solid #8d7a52; border-radius: 6px; background: #2a2028; color: var(--gold);
   font: 700 14px Nunito, sans-serif; cursor: pointer; }
-.cyc-val { width: 150px; text-align: center; font-size: 16px; font-weight: 700; color: var(--cream); white-space: nowrap; }
+.cyc-val { width: 160px; height: 30px; border: 2px solid transparent; border-radius: 6px; background: transparent; cursor: pointer;
+  text-align: center; font: 700 16px Nunito, sans-serif; color: var(--cream); white-space: nowrap; }
+.cyc-val:focus { border-color: var(--gold); background: rgba(240, 199, 94, .14); color: var(--gold); outline: none; }
 .sw { width: 30px; height: 26px; padding: 0; border: 2px solid rgba(0, 0, 0, .5); border-radius: 5px; cursor: pointer; }
 .sw[aria-checked="true"] { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cyc:focus-visible, .sw:focus-visible, .btn-go:focus-visible, .cr-ctrl .pill:focus-visible { outline: 2px solid #fff3cc; outline-offset: 2px; }
@@ -245,3 +248,23 @@ input[type=range] { accent-color: var(--gold); width: 190px; height: 28px; }
 #opt-narrator { height: 34px; max-width: 240px; padding: 0 8px; border: 2px solid var(--gold-line); border-radius: 6px; background: #241b22; color: var(--cream); font: 700 14px Nunito, sans-serif; }
 #opt-narrator:focus-visible { outline: 2px solid #fff3cc; outline-offset: 2px; }
 #opt-preview { width: 36px; padding: 0; }
+
+/* Controller and keyboard focus: a clear ring on whatever control has focus */
+body.nav-pad #stage button:focus, body.nav-pad #stage input:focus, body.nav-pad #stage select:focus,
+body.nav-pad #stage [tabindex]:focus {
+  outline: 3px solid #fff3cc; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(240, 199, 94, .35);
+}
+body.nav-pad #stage .menu-item:focus { outline-offset: -3px; box-shadow: none; }
+body.nav-pad #stage .cyc-val:focus { outline: 3px solid #fff3cc; }
+
+/* Title: painted Galilee dawn with Jesus leading and your follower behind */
+.ti-title { position: absolute; left: 0; right: 0; top: 26px; text-align: center; pointer-events: none; }
+.ti-title h1 { margin: 2px 0 0; font: 700 54px/1.05 Cinzel, serif; letter-spacing: 4px; color: #fff4d6;
+  text-shadow: 0 3px 0 #7a4a2a, 0 0 24px rgba(255, 200, 120, .55), 0 6px 18px rgba(60, 30, 40, .45); }
+.ti-kicker { font: 700 15px Nunito, sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #5a3448;
+  text-shadow: 0 1px 0 rgba(255, 240, 220, .7); }
+.ti-rule { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+.ti-rule span { width: 120px; height: 2px; background: linear-gradient(90deg, transparent, #c9a24a); }
+.ti-rule span:last-child { background: linear-gradient(90deg, #c9a24a, transparent); }
+.ti-rule i { width: 10px; height: 10px; background: #c9a24a; transform: rotate(45deg); }
+#title-screen .hint { right: 20px; top: 18px; bottom: auto; width: 150px; padding: 8px 12px; font-size: 12px; background: rgba(30, 23, 32, .72); }

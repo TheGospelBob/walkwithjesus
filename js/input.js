@@ -22,7 +22,7 @@ const Input = (() => {
     Escape: ["pause"], p: ["pause"], P: ["pause"],
   };
   function onKey(e) {
-    if (e.isTrusted) device = "kbd";
+    if (e.isTrusted) setDevice("kbd");
     if (!gameMode()) return;
     const names = KEYS[e.key];
     if (!names) return;
@@ -59,49 +59,127 @@ const Input = (() => {
     return vis("lv-pause") || vis("lv-end") || vis("st-pause");
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
+  // The menu that has the controller right now (the topmost visible one).
+  const SCOPES = "#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), " +
+    "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
   function focusables() {
-    const scope = [...document.querySelectorAll("#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu")].pop();
+    const scope = [...document.querySelectorAll(SCOPES)].pop();
     if (!scope) return [];
-    return [...scope.querySelectorAll("button:not([disabled]), input, select:not([disabled]), a[href]")].filter((el) => el.offsetParent !== null && !el.hidden);
+    return [...scope.querySelectorAll("button:not([disabled]), input, select, a[href]")]
+      .filter((el) => el.offsetParent !== null && !el.hidden && el.tabIndex >= 0);
   }
-  function moveFocus(step) {
+  // Spatial navigation: move to the nearest control in the pressed direction.
+  function moveFocus(d) {
     const list = focusables();
     if (!list.length) return;
-    const i = list.indexOf(document.activeElement);
-    list[(i + step + list.length) % list.length].focus();
+    const cur = document.activeElement;
+    if (!list.includes(cur)) { list[0].focus(); return; }
+    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    // Up and down go to the nearest row, then the closest control in it.
+    // Left and right stay in the same row when they can.
+    const gap = (p0, p1, q0, q1) => Math.max(0, q0 - p1, p0 - q1);
+    const cands = [];
+    for (const el of list) {
+      if (el === cur) continue;
+      const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+      const dx = bx - ax, dy = by - ay;
+      const main = d === "left" ? -dx : d === "right" ? dx : d === "up" ? -dy : dy;
+      if (main <= 4) continue;
+      const vert = d === "up" || d === "down";
+      const side = vert ? gap(a.left, a.right, b.left, b.right) : gap(a.top, a.bottom, b.top, b.bottom);
+      cands.push({ el, main, side, off: vert ? Math.abs(dx) : Math.abs(dy) });
+    }
+    let best = null;
+    if (cands.length) {
+      if (d === "up" || d === "down") {
+        const rows = cur.closest && cur.closest("[data-nav=rows]");   // forms laid out in rows skip the column rule
+        const col = rows ? [] : cands.filter((c) => c.side === 0);    // same column first
+        const pool = col.length ? col : cands;
+        const near = Math.min(...pool.map((c) => c.main));
+        const row = pool.filter((c) => c.main <= near + 14);
+        row.sort((p, q) => p.side - q.side || p.off - q.off);
+        best = row[0].el;
+      } else {
+        const same = cands.filter((c) => c.side === 0);
+        const pool = same.length ? same : cands;
+        pool.sort((p, q) => (p.main + p.side * 3) - (q.main + q.side * 3));
+        best = pool[0].el;
+      }
+    }
+    if (!best && (d === "up" || d === "down")) {       // wrap around at the top and bottom
+      const i = list.indexOf(cur);
+      best = list[(i + (d === "down" ? 1 : -1) + list.length) % list.length];
+    }
+    if (best) { best.focus(); if (best.scrollIntoView) best.scrollIntoView({ block: "nearest" }); }
+  }
+  // Left and right change the value of sliders, dropdowns and option cyclers.
+  function adjust(el, step) {
+    if (!el) return false;
+    if (el.type === "range") {
+      el.value = Number(el.value) + step * (Number(el.step) || 1);
+      el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+    if (el.tagName === "SELECT") {
+      const n = el.options.length; if (!n) return true;
+      el.selectedIndex = (el.selectedIndex + step + n) % n;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+    if (el.dataset && el.dataset.adjust) { el.dispatchEvent(new CustomEvent("adjust", { detail: step })); return true; }
+    return false;
+  }
+  function navigate(d) {
+    const el = document.activeElement;
+    if ((d === "left" || d === "right") && adjust(el, d === "right" ? 1 : -1)) return;
+    moveFocus(d);
   }
   function menuInput(s, edge, now) {
     const titleMenu = !document.getElementById("title-screen").hidden;
     const dirs = ["up", "down", "left", "right"].filter((d) => s[d]);
     const fire = dirs.length && (edge.up || edge.down || edge.left || edge.right || now > repeatAt);
     if (fire) {
-      repeatAt = now + (edge.up || edge.down || edge.left || edge.right ? 380 : 150);
-      const d = dirs[0], el = document.activeElement;
+      repeatAt = now + (edge.up || edge.down || edge.left || edge.right ? 380 : 140);
+      const d = dirs[0];
       if (titleMenu && (d === "up" || d === "down")) key(d === "up" ? "ArrowUp" : "ArrowDown");
-      else if ((d === "left" || d === "right") && el && el.tagName === "SELECT") {
-        el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + (d === "right" ? 1 : -1)));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      } else if ((d === "left" || d === "right") && el && el.type === "range") {
-        el.value = Number(el.value) + (d === "right" ? 1 : -1);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      } else moveFocus(d === "up" || d === "left" ? -1 : 1);
+      else navigate(d);
     }
     if (edge.jump) {
       const el = document.activeElement;
       if (el && (el.tagName === "BUTTON" || el.tagName === "A")) el.click();
+      else if (el && el.tagName === "SELECT") adjust(el, 1);
+      else if (el && el.tagName === "INPUT" && el.type === "text") el.dispatchEvent(new CustomEvent("padconfirm", { bubbles: true }));
       else if (titleMenu) key("Enter");
+      else moveFocus("down");
     }
     if (edge.act || edge.pause) {
       if (titleMenu && edge.pause) key("Enter");
       else key("Escape");
     }
   }
+  // Keyboard arrows get the same navigation in menus (not in the title list or text boxes).
+  document.addEventListener("keydown", (e) => {
+    if (!e.isTrusted || gameMode() && !overlayOpen()) return;
+    const d = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key];
+    if (!d || !document.getElementById("title-screen").hidden) return;
+    const el = document.activeElement;
+    if (el && el.tagName === "INPUT" && el.type === "text") return;
+    if (!focusables().length) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    navigate(d);
+  }, true);
+  // Show a strong focus ring while a controller or the keyboard is in use.
+  function setDevice(dv) {
+    device = dv;
+    document.body && document.body.classList.toggle("nav-pad", dv !== "mouse");
+  }
+  window.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) setDevice("mouse"); });
   function poll(now) {
     const s = readPad();
     if (!s) return;
     const edge = {};
     for (const k of Object.keys(s)) { edge[k] = s[k] && !prev[k]; prev[k] = s[k]; }
-    if (Object.values(edge).some(Boolean)) device = "pad";
+    if (Object.values(edge).some(Boolean)) setDevice("pad");
     if (gameMode() && !overlayOpen()) {
       for (const k of ["left", "right", "up", "down", "jump", "act"]) {
         if (edge[k]) queue.add(k);
@@ -116,6 +194,7 @@ const Input = (() => {
     }
   }
   (function loop(t) { poll(t); requestAnimationFrame(loop); })(0);
+  setDevice("kbd");
 
   return {
     held: (n) => !!held[n],

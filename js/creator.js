@@ -19,8 +19,12 @@ const Creator = (() => {
   function buildControls() {
     document.querySelectorAll("#creator-screen [data-cycle]").forEach((el) => {
       const key = el.dataset.cycle;
-      const prev = document.createElement("button"), val = document.createElement("span"), next = document.createElement("button");
-      prev.type = next.type = "button"; prev.className = next.className = "cyc";
+      const prev = document.createElement("button"), val = document.createElement("button"), next = document.createElement("button");
+      prev.type = next.type = val.type = "button"; prev.className = next.className = "cyc";
+      prev.tabIndex = next.tabIndex = -1;          // the value itself takes focus; left and right change it
+      val.dataset.adjust = "1";
+      val.addEventListener("adjust", (e) => cycle(key, e.detail));
+      val.onclick = () => cycle(key, 1);
       prev.textContent = "◀"; next.textContent = "▶";
       prev.setAttribute("aria-label", "Previous"); next.setAttribute("aria-label", "Next");
       val.className = "cyc-val"; val.dataset.val = key;
@@ -34,12 +38,18 @@ const Creator = (() => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "sw"; b.style.background = c; b.dataset.color = c;
         b.setAttribute("role", "radio"); b.setAttribute("aria-label", `${key} color ${i + 1}`);
-        b.onclick = () => { p[key] = c; Sound.sfx("move"); refresh(); };
+        const pick = () => { if (p[key] === c) return; p[key] = c; Sound.sfx("move"); refresh(); };
+        b.onclick = pick;
+        b.onfocus = () => { if (document.body.classList.contains("nav-pad")) pick(); };   // moving onto a color picks it
         return b;
       }));
     });
     const name = $("#cr-name");
     name.oninput = () => { p.name = name.value.replace(/[<>]/g, "").slice(0, 14); refresh(true); };
+    name.addEventListener("padconfirm", () => {         // no keyboard on a controller: A picks a new name
+      const others = Player.NAMES.filter((n) => n !== p.name);
+      p.name = others[Math.floor(Math.random() * others.length)]; name.value = p.name; Sound.sfx("select"); refresh();
+    });
     name.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") $("#cr-next").focus(); if (e.key === "Escape") name.blur(); };
     $("#cr-dice").onclick = () => {
       const r = Player.random(); r.name = Player.NAMES.filter((n) => n !== p.name)[Math.floor(Math.random() * (Player.NAMES.length - 1))];
@@ -138,14 +148,6 @@ const Creator = (() => {
   document.addEventListener("keydown", (e) => {
     if (!open) return;
     if (e.key === "Escape") { e.preventDefault(); if (!$("#cr-step2").hidden) step(1); else close(true); return; }
-    const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-    if (d && document.activeElement !== $("#cr-name")) {
-      e.preventDefault();
-      const panel = $("#cr-step1").hidden ? $("#cr-step2") : $("#cr-step1");
-      const list = [...panel.querySelectorAll("button, input")];
-      const i = list.indexOf(document.activeElement);
-      list[(i + d + list.length) % list.length].focus();
-    }
   });
 
   let built = false;

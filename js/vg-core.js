@@ -116,6 +116,39 @@ const VG = (() => {
     // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
     if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
   }
+  // Optional "detailed" look: CC0 photo textures from Poly Haven, tinted to the clay palette (data/tex/ph, credits in data/tex/CREDITS.md)
+  const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
+  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  const DETAIL = { uDetail: { value: null }, uDetailOn: { value: 0 } };
+  let PHT = null;
+  function phTex() {
+    if (PHT) return PHT;
+    const ld = new THREE.TextureLoader(); PHT = {};          // the ground grain is a multiplier, so it stays linear
+    for (const n of ["plaster", "stone", "rock", "cobble", "wood", "roof", "floor", "ground"]) {
+      const t = ld.load(`data/tex/ph/${n}.jpg`); t.colorSpace = n === "ground" ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
+    }
+    DETAIL.uDetail.value = PHT.ground;
+    return PHT;
+  }
+  function applyLook() {
+    const P = LOOKS.ph ? phTex() : null;
+    for (const k in MATS) { const m = MATS[k], src = PH_KEYS[m.userData.key]; if (!src || !m.userData.base) continue; m.map = P ? P[src] : m.userData.base; m.needsUpdate = true; }
+    DETAIL.uDetailOn.value = P ? 1 : 0;
+  }
+  function setLookMode(ph) { LOOKS.ph = !!ph; try { localStorage.setItem("wwj.look", ph ? "ph" : "painted"); } catch (e) {} applyLook(); }
+  // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
+  function groundDetail(m) {
+    if (LOOKS.ph) phTex();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetailOn = DETAIL.uDetailOn;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform float uDetailOn;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dt = texture2D(uDetail, vGdW.xz / 3.0).rgb * 2.0; diffuseColor.rgb *= mix(vec3(1.0), dt, 0.6); }");
+    };
+    m.customProgramCacheKey = () => "vgground1";
+    DETAIL.uDetailOn.value = LOOKS.ph ? 1 : 0;
+    return m;
+  }
   function mat(key) {
     if (MATS[key]) return MATS[key];
     const T = textures();
@@ -138,6 +171,7 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
+    if (MATS[key].map) { MATS[key].userData.base = MATS[key].map; if (LOOKS.ph && PH_KEYS[key]) MATS[key].map = phTex()[PH_KEYS[key]]; }
     if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }
@@ -362,6 +396,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
   <button type="button" class="menu-item" id="vg-p-items">Items</button>
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
+  <button type="button" class="menu-item" id="vg-p-look">Textures: Painted</button>
   <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
@@ -1301,6 +1336,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
     $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
+    const lookLbl = () => ($("#vg-p-look").textContent = "Textures: " + (LOOKS.ph ? "Detailed (test)" : "Painted"));
+    lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(!LOOKS.ph); lookLbl(); };
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
@@ -1358,7 +1395,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, textures, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
   };
 })();

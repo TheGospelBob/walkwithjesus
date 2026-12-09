@@ -20,6 +20,7 @@ How they were made: each verse was spoken separately at 0.9x speed with a short 
 verses, then joined into one MP3 per chapter (48 kbps mono). The verse start times are in
 `index.json`, so the chapter page can highlight each verse as it is read. A few names were
 spelled out phonetically for the voice (Esaias, Zabulon, Nephthalim, Capernaum, Zebedee, Decapolis).
+AI chapters so far: Matthew 4, Mark 1, Luke 5.
 
 Not used: Coqui XTTS (its model license forbids commercial use).
 

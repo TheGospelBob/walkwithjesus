@@ -214,7 +214,8 @@ function drawSteps(ctx,from,to){for(let i=from;i<to;i++){const st=steps[i];if(st
   else if(st.t!=='hero'){ctx.setTransform(s,0,0,s,0,0);st.d(ctx);ctx.setTransform(1,0,0,1,0,0)}}}
 const split=()=>steps.findIndex(st=>st.t==='hero');
 function drawBack(ctx,cam,time){camX=cam;t=time;ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(sky,0,0);drawSteps(ctx,0,split())}
-function drawFront(ctx,cam,time){camX=cam;t=time;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);drawSteps(ctx,split()+1,steps.length);
+function drawFront(ctx,cam,time,holes){camX=cam;t=time;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);drawSteps(ctx,split()+1,steps.length);
+  if(holes){const k=ctx.canvas.width/960;ctx.save();ctx.globalCompositeOperation='destination-out';for(const h of holes){ctx.setTransform(k,0,0,k*1.35,0,0);const y=h.y/1.35,g=ctx.createRadialGradient(h.x,y,h.r*.3,h.x,y,h.r);g.addColorStop(0,`rgba(0,0,0,${h.a})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(h.x-h.r,y-h.r,h.r*2,h.r*2)}ctx.restore();ctx.setTransform(1,0,0,1,0,0)}
   if(!grainPat)grainPat=grainMake(ctx);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.08;ctx.fillStyle=grainPat;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.drawImage(vig,0,0,ctx.canvas.width,ctx.canvas.height)}
 return{setScene,drawBack,drawFront,V,sunFrac:()=>cur.sun.f};
 })();

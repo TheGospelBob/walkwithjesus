@@ -92,6 +92,13 @@
                 <button type="button" class="pill" data-value="off">On request</button>
               </div>
             </div>
+            <div class="row">
+              <span class="label" id="voice-label">Speak Scripture in play</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="voice-label" data-setting="voiceLines">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
           </section>
         </div>
         <div class="options-foot">
@@ -211,6 +218,7 @@
       <canvas id="st-bg" class="st-layer"></canvas>
       <canvas id="st-gl" class="st-layer" width="960" height="540"></canvas>
       <canvas id="st-fg" class="st-layer"></canvas>
+      <canvas id="st-mini" class="st-layer" width="960" height="540" hidden></canvas>
       <!-- clean HUD: floating text and icons, no boxes -->
       <div class="st-loc"><div id="st-loc-a" class="a"></div><div id="st-loc-b" class="b"></div><div class="st-goal" id="st-goal"><span id="st-goal-text"></span></div></div>
       <div class="st-journey" id="st-journey"></div>
@@ -271,6 +279,7 @@
   <script src="js/proto3d.js"></script>
   <script src="js/backdrop.js"></script>
   <script src="js/journey.js"></script>
+  <script src="js/fishing.js"></script>
   <script src="js/story.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/title.js"></script>

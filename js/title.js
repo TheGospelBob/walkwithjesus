@@ -184,7 +184,7 @@
       sel.replaceChildren(o); sel.disabled = true; $("#opt-preview").disabled = true; return;
     }
     sel.disabled = false; $("#opt-preview").disabled = false;
-    const chosen = Settings.get(`narrator.${trId}`) || list[0].id;
+    const chosen = Settings.get(`narrator.${trId}`) || Narration.defaultId(trId) || list[0].id;
     const opt = (n) => {
       const o = document.createElement("option"); o.value = n.id; o.textContent = `${n.name} · ${n.desc}`; o.selected = n.id === chosen; return o;
     };

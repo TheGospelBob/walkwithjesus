@@ -80,6 +80,7 @@ const Story = (() => {
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
     const cam = { lead: 0, goal: 0, v: 0 };
+    let acts = [], mini = null;
     let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability();
 
     // ---------- world building
@@ -183,7 +184,8 @@ const Story = (() => {
         for (let k = 0; k < 4; k++) for (const s of solids) if (x + 0.35 > s.x0 && x - 0.35 < s.x1 && s.top > y + 0.01 && s.top < y + 2.6) y = s.top;
         c.group.position.set(x, y, o.z ?? -0.6); scene.add(c.group);
         const n = { c, x, y, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, home: x };
-        if (n.sick) { c.rig.rotation.x = 0.32; c.rig.position.y = -0.05; }
+        n.pose = { lean: n.sick ? 0.32 : 0, lie: o.lying ? 1 : 0, kneel: o.sitting ? 1 : 0, reach: 0, joy: 0, shake: 0 };
+        if (o.lying) block(x - 1.4, y, (o.z ?? -0.6) - 0.5, x + 0.4, y + 0.08, (o.z ?? -0.6) + 0.5, "", { color: "#c8a878", cast: false });
         npcs.push(n); return n;
       },
     };
@@ -237,7 +239,7 @@ const Story = (() => {
     function gateX() { const b = def.beats[beatI]; return b ? b.gate : (allBeatsDone() ? Infinity : Infinity); }
     const allBeatsDone = () => beatI >= def.beats.length;
     function updatePlayer(dt) {
-      const free = !dlg && !ended && !reading;
+      const free = !dlg && !ended && !reading && !mini;
       const left = free && Input.held("left"), right = free && Input.held("right");
       const dir = (right ? 1 : 0) - (left ? 1 : 0);
       if (free && Input.pressed("jump")) player.buffer = BUFFER;
@@ -362,6 +364,43 @@ const Story = (() => {
       const lastT = trail[0];
       if (!lastT || Math.hypot(gp.x - lastT.x, gp.y - lastT.y) > 0.12) { trail.unshift({ x: gp.x, y: gp.y, f: Math.sign(guide.vx) || 1 }); if (trail.length > 200) trail.pop(); }
     }
+    // Where the player's attention is: the person they're about to talk to, or who is speaking
+    function focusX(self) {
+      if (mini) return null;
+      if (promptFor && promptFor.n && promptFor.n !== self) return promptFor.n.c.group.position.x;
+      if (dlg) {
+        const who = dlg.lines[dlg.i] && dlg.lines[dlg.i].who, n = who && npcBy(who);
+        if (n && n !== self && !n.follow) return n.c.group.position.x;
+        if (guide && guide !== self) return guide.c.group.position.x;
+      }
+      return null;
+    }
+    // Poses for acting out the story, applied after the walk/idle animation each frame
+    function applyPose(n) {
+      const P = n.pose; if (!P) return;
+      const r = n.c.rig;
+      r.rotation.x = P.lean + P.kneel * 0.12;
+      r.rotation.z = -1.5708 * P.lie + (P.shake ? Math.sin(t * 42) * P.shake : 0);
+      if (P.lie) r.position.y += 0.42 * P.lie;
+      if (P.kneel) { r.position.y -= 0.42 * P.kneel; n.c.legs.forEach((l) => (l.rotation.x = -1.45 * P.kneel)); }
+      if (P.reach) { n.c.arms[1].rotation.x = -1.5 * P.reach; n.c.arms[0].rotation.x = -0.4 * P.reach; }
+      if (P.joy) {
+        n.c.arms.forEach((a, i) => { a.rotation.x = -2.9 * P.joy; a.rotation.z = (i ? -0.5 : 0.5) * P.joy; });
+        r.position.y += Math.abs(Math.sin(t * 9 + (n.x || 0))) * 0.55 * P.joy;
+      }
+    }
+    function tween(n, key, to, dur, done) {
+      if (!n.pose) n.pose = { lean: 0, lie: 0, kneel: 0, reach: 0, joy: 0, shake: 0 };
+      const from = n.pose[key];
+      acts.push({ t: 0, dur, fn: (k) => (n.pose[key] = from + (to - from) * (k * k * (3 - 2 * k))), done });
+    }
+    function wait(sec, fn) { acts.push({ t: 0, dur: sec, fn: () => {}, done: fn, lock: true }); }
+    function beam(x, y = 0, z = -0.5, color = "#fff1b8") {       // a soft column of light from above
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 14, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.set(x, y + 7, z); scene.add(m);
+      acts.push({ t: 0, dur: 2.2, fn: (k) => { m.material.opacity = Math.sin(k * Math.PI) * 0.35; m.scale.x = m.scale.z = 0.6 + k * 0.5; }, done: () => scene.remove(m) });
+    }
     function updateFollowers(dt) {
       followers.forEach((n, i) => {
         const idx = Math.min(trail.length - 1, 11 + i * 10);
@@ -369,10 +408,14 @@ const Story = (() => {
         const p = n.c.group.position, target = trail[idx] || { x: lead.x - 1.4 * (i + 1), y: lead.y, f: 1 };
         // walk (and hop) along Jesus's path with real physics, never through things
         if (n.vx === undefined) { n.vx = 0; n.vy = 0; n.ground = true; }
-        const dx = target.x - p.x;
+        // when you go to talk with someone, step aside and stand back so nobody blocks them
+        const fx = focusX(n);
+        let tx = target.x, tz = -0.3 - (i % 2) * 0.4;
+        if (fx != null) { const side = Math.sign(fx - player.x) || 1; tx = player.x - side * (1.5 + i * 1.05); tz = -1.6 - (i % 2) * 0.35; }
+        const dx = tx - p.x;
         const want = Math.abs(dx) < 0.2 ? 0 : Math.sign(dx) * Math.min(9, Math.abs(dx) * 3 + 1.5);
         walk(n, p, want, dt, 10);
-        p.z += (-0.3 - (i % 2) * 0.4 - p.z) * Math.min(1, dt * 3);
+        p.z += (tz - p.z) * Math.min(1, dt * 3);
         const vx = n.vx;
         if (Math.abs(vx) > 0.4) n.c.turn = Math.sign(vx) * 1.2; else if (!dlg) n.c.turn = Math.sign(lead.x - p.x) * 0.5;
         Blocky.animate(n.c, { speed: Math.min(1, Math.abs(vx) / MAX_RUN), air: n.ground ? 0 : n.vy, dt, t: t + i });
@@ -395,6 +438,25 @@ const Story = (() => {
     }
 
     // ---------- dialogue
+    // The level's account: pages are passages, possibly from different books.
+    // def.account = { title, pages: ["Luke 5:1-3", "Mark 1:16-18", ...] }
+    const ACCOUNT = (() => {
+      const pg = def.account.pages.map((r) => {
+        const m = /^(.+) (\d+):(\d+)(?:-(\d+))?$/.exec(r);
+        return { ref: r, book: m[1], ch: +m[2], chapter: `${m[1]} ${m[2]}`, from: +m[3], to: +(m[4] || m[3]) };
+      });
+      const books = [...new Set(pg.map((p) => p.chapter))];
+      return { title: def.account.title, pages: pg, label: books.join(", ") };
+    })();
+    // Scripture lines are spoken by the chosen narrator (Options: Speak Scripture in play).
+    // Invented lines stay silent. The next line, or closing the box, stops the voice.
+    function voice(l) {
+      try {
+        Narration.stop();
+        if (!l || !l.ref || l.text || Settings.get("voiceLines") === "off") return;
+        Narration.verse(Bible.current().id, l.ref);
+      } catch (e) { /* narration is optional */ }
+    }
     function verse(ref) { try { return Bible.verse(ref) || ""; } catch (e) { return ""; } }
     function abbr() { try { return Bible.current().abbr; } catch (e) { return "KJV"; } }
     function say(lines, onEnd) { dlg = { lines, i: 0, onEnd }; showLine(); }
@@ -402,10 +464,11 @@ const Story = (() => {
       const l = dlg.lines[dlg.i];
       if (l.do) l.do();
       dlg.full = (l.ref && !l.text ? verse(l.ref) : l.text) || "";
+      voice(l);
       dlg.shown = 0; dlg.start = t;
       ui.bubbleName.textContent = l.who || ""; ui.bubbleName.hidden = !l.who;
       ui.bubbleRef.textContent = l.ref && Settings.get("verseRefs") !== "off" ? `${l.ref} (${abbr()})` : "";
-      dlg.at = l.who ? headOf(l.who) : null;
+      dlg.at = l.who && !l.center ? headOf(l.who) : null;
       ui.bubble.classList.toggle("narration", !dlg.at);
       ui.bubble.hidden = false;
       ui.bubble.classList.remove("pop"); void ui.bubble.offsetWidth; ui.bubble.classList.add("pop");
@@ -421,7 +484,7 @@ const Story = (() => {
       if (!dlg) return;
       if (Input.pressed("jump") || Input.pressed("act")) {
         if (dlg.shown < dlg.full.length) dlg.start = -1e9;
-        else { dlg.i++; if (dlg.i >= dlg.lines.length) { const cb = dlg.onEnd; dlg = null; ui.bubble.hidden = true; if (cb) cb(); return; } showLine(); }
+        else { dlg.i++; if (dlg.i >= dlg.lines.length) { const cb = dlg.onEnd; dlg = null; voice(null); ui.bubble.hidden = true; if (cb) cb(); return; } showLine(); }
       }
       const n = Math.min(dlg.full.length, Math.floor((t - dlg.start) * cps()));
       if (n !== dlg.shown) { if (Math.floor(n / 3) !== Math.floor(dlg.shown / 3)) Sound.sfx("talk"); dlg.shown = n; renderText(n); }
@@ -453,16 +516,65 @@ const Story = (() => {
         n.follow = true; followers.push(n); sparkle(n.c.group.position.x, n.c.group.position.y, "#ffe8a8", 10);
         Sound.sfx("call");
       },
-      heal(name) {
-        const n = npcBy(name); if (!n) return;
-        n.sick = false; n.healed = true; n.c.rig.rotation.x = 0; n.c.rig.position.y = 0; n.c.squash = -0.8; n.hop = 0.6;
-        sparkle(n.c.group.position.x, n.c.group.position.y, "#fff2b0", 26); Sound.sfx("heal");
+      // Healing: Jesus reaches out, light falls, the person straightens, stands, and rejoices.
+      heal(name, done) {
+        const n = npcBy(name); if (!n) { if (done) done(); return; }
+        const p = n.c.group.position;
+        if (guide) { guide.c.turn = Math.sign(p.x - guide.c.group.position.x) * 0.9; tween(guide, "reach", 1, 0.5); }
+        beam(p.x, p.y, p.z); Sound.sfx("heal");
+        wait(0.6, () => {
+          n.sick = false; n.healed = true;
+          sparkle(p.x, p.y, "#fff2b0", 28);
+          tween(n, "lean", 0, 0.7); tween(n, "kneel", 0, 0.8); tween(n, "lie", 0, 1.0);
+          wait(1.0, () => {
+            n.c.squash = -0.8; n.hop = 0.6; tween(n, "joy", 1, 0.3);
+            if (guide) tween(guide, "reach", 0, 0.6);
+            wait(1.6, () => { tween(n, "joy", 0, 0.4); if (done) done(); });
+          });
+        });
       },
-      wisp(name) {
-        const n = npcBy(name); if (!n) return; const p = n.c.group.position;
-        for (let i = 0; i < 26; i++) setTimeout(() => sparkle(p.x, p.y + 1.2, i % 2 ? "#3a2448" : "#5a4070", 2, 3.2), i * 40);
+      // The unclean spirit: the man is shaken and cries out, darkness leaves him, then light.
+      wisp(name, done) {
+        const n = npcBy(name); if (!n) { if (done) done(); return; }
+        const p = n.c.group.position;
+        if (guide) tween(guide, "reach", 1, 0.4);
         Sound.sfx("rumble");
+        tween(n, "shake", 0.28, 0.25);
+        for (let i = 0; i < 30; i++) wait(0.2 + i * 0.045, () => sparkle(p.x + Math.sin(i) * 0.3, p.y + 1.4, i % 2 ? "#241830" : "#4a3060", 2, 2.6 + i * 0.05));
+        wait(1.5, () => {
+          tween(n, "shake", 0, 0.3);
+          tween(n, "kneel", 1, 0.3);
+          wait(0.5, () => { if (guide) tween(guide, "reach", 0, 0.6); if (done) done(); });
+        });
       },
+      // Lift someone lying ill by the hand (Mark 1:31)
+      raise(name, done) {
+        const n = npcBy(name); if (!n) { if (done) done(); return; }
+        const p = n.c.group.position;
+        if (guide) { guide.c.turn = Math.sign(p.x - guide.c.group.position.x) * 1.2; tween(guide, "reach", 1, 0.6); }
+        wait(0.6, () => {
+          beam(p.x, p.y, p.z); Sound.sfx("heal"); sparkle(p.x, p.y, "#fff2b0", 24);
+          n.sick = false; n.healed = true;
+          tween(n, "lie", 0, 1.4); tween(n, "lean", 0, 1.4);
+          wait(1.5, () => { n.c.squash = -0.6; n.hop = 0.6; if (guide) tween(guide, "reach", 0, 0.6); if (done) done(); });
+        });
+      },
+      celebrate(names, sec = 2.4) {
+        for (const name of names) { const n = npcBy(name); if (!n) continue; tween(n, "joy", 1, 0.25); wait(sec, () => tween(n, "joy", 0, 0.4)); }
+        Sound.sfx("chime");
+      },
+      kneel(name, on = true) { const n = npcBy(name); if (n) tween(n, "kneel", on ? 1 : 0, 0.5); },
+      pose(name, key, v, dur = 0.4) { const n = name === "Jesus" ? guide : npcBy(name); if (n) tween(n, key, v, dur); },
+      wait,
+      minigame(game, done) {
+        const cv = $("#st-mini"); cv.hidden = false; promptFor = null; ui.prompt.hidden = true;
+        mini = game; Input.clear();
+        game.start(cv, {
+          say: (lines, cb) => say(lines, cb), busy: () => !!dlg, flash, me: () => Player.current(), t: () => t,
+          end: () => { mini = null; cv.hidden = true; Input.clear(); if (done) done(); },
+        });
+      },
+
       goal(text) { ui.goal.hidden = !text; ui.goalText.textContent = text || ""; },
       npc: npcBy,
       sickLeft: () => npcs.filter((n) => n.sick).length,
@@ -514,8 +626,7 @@ const Story = (() => {
     // ---------- pages and the chapter reader
     function collect(p) {
       gotPages.add(p.i); p.g.visible = false; Sound.sfx("chime"); sparkle(p.x, p.y - 0.4, "#fff0c0", 14);
-      const [a, b] = def.chapter.pages[p.i];
-      flash(`Page of your account found: ${def.chapter.book} ${def.chapter.ch}:${a}-${b}`);
+      flash(`Page of your account found: ${ACCOUNT.pages[p.i].ref}`);
       updateCount();
     }
     function updateCount() {
@@ -529,24 +640,25 @@ const Story = (() => {
       const recap = mode === "recap";
       if (recap) { recapOpen = true; ui.pause.hidden = true; } else reading = true;
       Input.clear(); Sound.sfx(recap ? "select" : "unlock");
-      const C = def.chapter;
-      ui.readerTitle.textContent = recap ? `Recap: ${C.book} ${C.ch}` : `${C.book} ${C.ch}`;
+      ui.readerTitle.textContent = recap ? `Recap: ${ACCOUNT.title}` : ACCOUNT.title;
       ui.readerSub.textContent = recap
         ? `Pages of ${Player.current().name}'s account so far: ${gotPages.size} of ${pages.length}.`
         : gotPages.size === pages.length
-        ? `${Player.current().name}'s account is complete. Here it is beside the whole chapter (${abbr()}).`
+        ? `${Player.current().name}'s account is complete. Here it is in the words of Scripture (${abbr()}).`
         : `${Player.current().name}'s account has ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
       const body = ui.readerBody; body.replaceChildren();
-      C.pages.forEach(([a, b], i) => {
+      ACCOUNT.pages.forEach((P, i) => {
+        const a = P.from, b = P.to;
         const sec = document.createElement("section");
         sec.className = "pg" + (gotPages.has(i) ? "" : " missing");
         if (!gotPages.has(i)) {
-          sec.textContent = recap ? `Page ${i + 1} not found yet: verses ${a} to ${b}.`
-            : `Page ${i + 1} is missing: verses ${a} to ${b}. Go back and find it to read this part.`;
+          sec.textContent = recap ? `Page ${i + 1} not found yet: ${P.ref}.`
+            : `Page ${i + 1} is missing: ${P.ref}. Go back and find it to read this part.`;
         } else {
+          const h = document.createElement("div"); h.className = "pg-ref"; h.textContent = P.ref; sec.append(h);
           for (let v = a; v <= b; v++) {
-            const txt = verse(`${C.book} ${C.ch}:${v}`); if (!txt) continue;
-            const sp = document.createElement("span"); sp.className = "v"; sp.dataset.v = v;
+            const txt = verse(`${P.chapter}:${v}`); if (!txt) continue;
+            const sp = document.createElement("span"); sp.className = "v"; sp.dataset.v = `${P.chapter}:${v}`;
             const num = document.createElement("sup"); num.textContent = v;
             sp.append(num, document.createTextNode(txt + " "));
             sec.append(sp);
@@ -559,10 +671,11 @@ const Story = (() => {
       ui.readerBack.hidden = recap || !missing;
       ui.readerNext.hidden = recap; ui.readerTitleBtn.hidden = recap; ui.readerClose.hidden = !recap;
       // narration: a Read aloud button, and auto-read if it's switched on in Options
-      const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })(), key = `${C.book} ${C.ch}`;
-      const canRead = (() => { try { return Narration.has(trId, key) && gotPages.size > 0; } catch (e) { return false; } })();
+      const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })();
+      const found = ACCOUNT.pages.filter((_, i) => gotPages.has(i));
+      const canRead = (() => { try { return found.some((P) => Narration.has(trId, P.chapter)); } catch (e) { return false; } })();
       ui.readerRead.hidden = !canRead; setReadLabel(false);
-      ui.readerCredit.textContent = canRead ? `Narrated by ${Narration.credit(trId, Settings.get(`narrator.${trId}`), key)}` : "";
+      ui.readerCredit.textContent = canRead ? `Narrated by ${[...new Set(found.filter((P) => Narration.has(trId, P.chapter)).map((P) => Narration.credit(trId, Settings.get(`narrator.${trId}`), P.chapter)))].join(" and ")}` : "";
       if (canRead && !recap && Settings.get("autoRead") === "on") setTimeout(() => { if (reading) startReading(); }, 700);
       ui.readerNext.textContent = def.nextLabel || "Next level";
       ui.readerKeys.textContent = Input.device() === "pad"
@@ -597,14 +710,14 @@ const Story = (() => {
     function setReadLabel(on) { ui.readerRead.innerHTML = on ? "&#10074;&#10074; Pause" : "&#9654; Read aloud"; }
     function highlight(v) {
       ui.readerBody.querySelectorAll(".v.now").forEach((el) => el.classList.remove("now"));
-      const el = v && ui.readerBody.querySelector(`.v[data-v="${v}"]`);
+      const el = v && ui.readerBody.querySelector(`.v[data-v="${CSS.escape(v)}"]`);
       if (el) { el.classList.add("now"); const b = ui.readerBody, top = el.offsetTop - b.offsetTop; if (top < b.scrollTop + 20 || top > b.scrollTop + b.clientHeight - 60) b.scrollTo({ top: top - 40, behavior: "smooth" }); }
     }
     function startReading() {
-      const C = def.chapter, trId = Bible.current().id;
-      const skip = C.pages.filter((_, i) => !gotPages.has(i));
-      const ok = Narration.play(trId, `${C.book} ${C.ch}`, {
-        narrator: Settings.get(`narrator.${trId}`), skip, volume: 1,
+      const trId = Bible.current().id;
+      const segs = ACCOUNT.pages.filter((_, i) => gotPages.has(i)).map((P) => ({ chapter: P.chapter, from: P.from, to: P.to }));
+      const ok = Narration.playList(trId, segs, {
+        narrator: Settings.get(`narrator.${trId}`), volume: 1,
         onVerse: highlight, onEnd: () => { setReadLabel(false); highlight(0); },
       });
       setReadLabel(ok);
@@ -635,11 +748,12 @@ const Story = (() => {
       if (!paused) {
         t += dt;
         updateDialogue();
+        if (mini) mini.update(dt);
         updatePlayer(dt);
         updateGuide(dt);
         updateFollowers(dt);
         // talk prompt
-        const tg = !dlg && !ended && !reading ? talkTarget() : null;
+        const tg = !dlg && !ended && !reading && !mini && !acts.some((x) => x.lock) ? talkTarget() : null;
         if ((tg && tg.n) !== (promptFor && promptFor.n) || (tg && promptFor && tg.beat !== promptFor.beat)) {
           promptFor = tg;
           if (tg) {
@@ -651,7 +765,7 @@ const Story = (() => {
         }
         if (tg) { ui.promptKey.textContent = Input.glyph("act"); const p = tg.n.c.group.position; placeAbove(ui.prompt, { x: p.x, y: p.y + Blocky.HEAD_TOP + 0.3, z: p.z }, 6, true); }
         if (tg && Input.pressed("act")) { ui.prompt.hidden = true; promptFor = null; talk(tg); }
-        if (!dlg) Input.pressed("act");
+        if (!dlg && !mini) Input.pressed("act");
         // automatic beats (reaching a spot) and the end of the level
         const b = def.beats[beatI];
         if (!dlg && b && b.auto && player.x >= b.auto) { b.auto = null; b.run(story); }
@@ -672,8 +786,12 @@ const Story = (() => {
           else if (!dlg) n.c.turn = 0;
           if (n.hop > 0) { n.hop -= dt; n.c.group.position.y = n.y + Math.max(0, Math.sin((0.6 - n.hop) / 0.6 * Math.PI)) * 0.7; }
           Blocky.animate(n.c, { speed: 0, dt, t: t + n.x });
-          if (n.sick) { n.c.rig.rotation.x = 0.32; n.c.rig.position.y = -0.05; }
         }
+        // run story animations; callbacks may queue new ones, which join on the next frame
+        { const run = acts; acts = []; const keep = [];
+          for (const a of run) { a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k, dt); if (k >= 1) { if (a.done) a.done(); } else keep.push(a); }
+          acts = keep.concat(acts); }
+        for (const n of npcs) applyPose(n);
         puffs = puffs.filter((p) => {
           p.life -= dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.vy -= p.g * dt;
           if (p.fade) p.m.material.opacity = Math.max(0, p.life); else p.m.scale.setScalar(Math.max(0.01, p.life * 0.36));
@@ -698,7 +816,10 @@ const Story = (() => {
       if (def.journey) Journey.set(def.journey[0] + (def.journey[1] - def.journey[0]) * Math.max(0, Math.min(1, player.x / def.endX)));
       Backdrop.drawBack(bgCtx, camX * PPU, t);
       renderer.render(scene, camera);
-      Backdrop.drawFront(fgCtx, camX * PPU, t);
+      // keep the blurred foreground from hiding you or whoever you're with
+      const sx = (x) => 480 + (x - camX) * PPU, holes = [{ x: sx(player.x), y: GROUND_PX - 70, r: 170, a: dlg ? 1 : 0.8 }];
+      const fx = focusX(null); if (fx != null) holes.push({ x: sx(fx), y: GROUND_PX - 70, r: 170, a: 1 });
+      Backdrop.drawFront(fgCtx, camX * PPU, t, holes);
       requestAnimationFrame(frame);
     }
     let flashTimer;
@@ -762,9 +883,9 @@ const Story = (() => {
       updateCount();
       story.goal(def.beats[0].goal);
       camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
-      ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
+      ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${ACCOUNT.label}`;
       ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
-      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read it at the end.`)); }, 3300);
+      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Write your account: find all ${pages.length} pages to read at the end.`)); }, 3300);
     }
     function stop(reason) {
       running = false; Input.clear(); Narration.stop();

@@ -305,3 +305,5 @@ body.nav-pad #stage .cyc-val:focus { outline: 3px solid #fff3cc; }
 .jm-here-core { fill: #fff6d8 !important; stroke: #b07a20; stroke-width: 1.2; }
 @keyframes herePulse { 50% { transform: scale(1.6); opacity: 0.15; } }
 .jm-label { position: absolute; top: 46px; transform: translateX(-50%); font: 700 11px Nunito, sans-serif; letter-spacing: 0.6px; color: #fff1cc; white-space: nowrap; text-transform: uppercase; }
+#st-mini[hidden] { display: none; }
+.st-reader-body .pg-ref { font: 800 12px Nunito, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #9a7444; margin: 4px 0 4px; }

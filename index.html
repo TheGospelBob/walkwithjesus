@@ -150,6 +150,42 @@
       </div>
     </section>
 
+    <!-- Story levels: painted 2.5D side-scrollers -->
+    <section id="story-screen" class="screen" aria-label="Level" hidden>
+      <canvas id="st-bg" class="st-layer"></canvas>
+      <canvas id="st-gl" class="st-layer" width="960" height="540"></canvas>
+      <canvas id="st-fg" class="st-layer"></canvas>
+      <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div id="st-loc-a" class="a"></div><div id="st-loc-b" class="b"></div></div></div>
+      <div class="panel st-hud">
+        <div class="st-pages"><span class="leaf" aria-hidden="true"></span><span class="k">Pages</span> <span id="st-count">0 / 5</span></div>
+        <div class="st-goal" id="st-goal"><span id="st-goal-text"></span></div>
+      </div>
+      <div class="panel p3-prompt" id="st-prompt" hidden><span id="st-prompt-name"></span><span class="key" id="st-prompt-key">E</span></div>
+      <div class="panel p3-bubble" id="st-bubble" aria-live="polite" hidden>
+        <div class="head"><span id="st-name" class="name"></span><span id="st-ref" class="ref"></span></div>
+        <div id="st-text" class="text"></div>
+        <div id="st-more" class="more" aria-hidden="true">&#9660;</div>
+      </div>
+      <div class="panel lv-flash p3-flash st-flash" id="st-flash" role="status" hidden></div>
+      <div class="panel lv-banner" id="st-banner" hidden><div class="a"></div><div class="b"></div></div>
+      <div class="lv-help">Arrows or stick to run · Space or A to jump (hold for higher) · E or B to talk · Esc or Start to pause</div>
+      <div class="panel lv-pause" id="st-pause" hidden>
+        <h2>Paused</h2>
+        <button type="button" class="menu-item selected" id="st-resume">Resume</button>
+        <button type="button" class="menu-item" id="st-quit">Back to title</button>
+      </div>
+      <div class="panel st-reader" id="st-reader" hidden>
+        <h2 id="st-reader-h"></h2>
+        <p class="sub" id="st-reader-sub"></p>
+        <div class="st-reader-body" id="st-reader-body" tabindex="0"></div>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="st-reader-next">Next level</button>
+          <button type="button" class="pill" id="st-reader-back">Go back for missing pages</button>
+          <button type="button" class="pill" id="st-reader-title">Back to title</button>
+        </div>
+      </div>
+    </section>
+
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
@@ -159,10 +195,11 @@
   <script src="js/input.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>
-  <script src="js/level1.js"></script>
-  <script src="js/level2.js"></script>
   <script src="js/blocky.js"></script>
   <script src="js/proto3d.js"></script>
+  <script src="js/backdrop.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/levels.js"></script>
   <script src="js/title.js"></script>
 </body>
 </html>

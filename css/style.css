@@ -175,3 +175,25 @@ input[type=range] { accent-color: var(--gold); width: 190px; height: 28px; }
 .p3-bubble.narration.pop { animation: none; }
 @keyframes pop { from { opacity: 0; transform: scale(0.6) translateY(10px); } to { opacity: 1; transform: none; } }
 .p3-flash { top: 64px; white-space: normal; max-width: 600px; text-align: center; }
+
+/* Story levels (painted 2.5D) */
+.st-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-hud { right: 16px; top: 14px; max-width: 360px; padding: 8px 14px; border-radius: 6px; }
+.st-pages { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.st-pages .k { color: var(--gold); }
+.st-pages .leaf { width: 14px; height: 18px; background: #f4e8c8; border-radius: 2px; box-shadow: 0 0 10px #ffe8a0; }
+.st-goal { margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--cream-soft); }
+.st-goal[hidden] { display: none; }
+.p3-prompt.story { background: rgba(60, 40, 16, 0.95); }
+.st-flash { top: auto; bottom: 34px; }
+.st-reader { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 680px; max-height: 500px; padding: 20px 26px 18px; display: flex; flex-direction: column; text-align: center; background: rgba(36, 28, 22, 0.97); }
+.st-reader[hidden] { display: none; }
+.st-reader h2 { margin: 0; font: 700 30px/1.1 Cinzel, serif; color: var(--gold); }
+.st-reader .sub { margin: 6px 0 10px; color: var(--cream-soft); font-size: 15px; }
+.st-reader-body { flex: 1; min-height: 0; overflow-y: auto; text-align: left; padding: 14px 18px; border-radius: 8px; background: #f3e6c8; color: #2e2216; font: 17px/1.55 Georgia, serif; }
+.st-reader-body .pg { margin: 0 0 12px; }
+.st-reader-body .pg.missing { padding: 12px; border: 2px dashed #b89a6a; border-radius: 6px; color: #8a6e4a; font: italic 15px Nunito, sans-serif; text-align: center; }
+.st-reader-body sup { font: 700 11px Nunito, sans-serif; color: #9a6a2a; margin-right: 3px; }
+.st-reader .row-btns { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+.st-reader .row-btns .pill { height: 44px; }
+.st-reader .row-btns [hidden] { display: none; }

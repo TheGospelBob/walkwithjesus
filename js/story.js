@@ -1,0 +1,607 @@
+// Story levels: painted 2.5D side-scrollers.
+//
+// Layers, back to front: a painted backdrop canvas (sky to the walking ground), a
+// transparent WebGL canvas with the blocky characters, platforms and pages, then a
+// painted foreground canvas. The camera never tilts, so the painted ground and the
+// 3D world scroll together at PPU stage pixels per world unit.
+//
+//   const L = Story.make(def);  L.start(exitCb);  L.isRunning();
+//
+// A level def gives its scene, chapter pages, a build(api) that places platforms,
+// people and pages, and story beats that run in order as Jesus walks the level.
+// Disciples who are called join the walk and follow behind him.
+const Story = (() => {
+  const GRAV = -40, JUMP_V = 13.2, HOLD_GRAV = 0.5, MAX_RUN = 7.5, ACC = 48, DEC = 56, AIR_ACC = 30;
+  const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.4;
+  const CAM_Z = 22, FOV = 32, GROUND_PX = 468;
+  const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * Math.PI / 180);
+  const PPU = 540 / VIEW_H;                          // stage pixels per world unit at z = 0
+  const CAM_Y = (GROUND_PX - 270) / PPU;             // puts world y = 0 on the painted ground
+  const $ = (s) => document.querySelector(s);
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+
+  // ---------- painted textures for platforms
+  const texCache = {};
+  function painted(kind, w, h) {
+    const key = `${kind}:${Math.round(w * 2)}:${Math.round(h * 2)}`;
+    if (texCache[key]) return texCache[key];
+    const P = PAL[kind] || PAL.rock, D = 40;
+    const cw = Math.min(512, Math.max(32, Math.round(w * D))), ch = Math.min(512, Math.max(32, Math.round(h * D)));
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const g = c.getContext("2d");
+    let seed = (cw * 31 + ch * 17 + kind.length * 7) | 0;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const gr = g.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, P[1]); gr.addColorStop(1, P[0]);
+    g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    if (P.stones) {
+      for (let y = 0; y < ch; y += 9 + r() * 5) for (let x = -r() * 12; x < cw;) {
+        const sw = 12 + r() * 18, sh = 7 + r() * 4;
+        g.fillStyle = shade(P[r() < 0.5 ? 0 : 1], (r() - 0.5) * 30); g.beginPath(); g.roundRect(x, y, sw, sh, 3); g.fill();
+        g.fillStyle = "rgba(255,190,130,.16)"; g.fillRect(x, y, sw, 1.5);
+        x += sw + 2;
+      }
+    }
+    if (P.planks) for (let y = 0; y < ch; y += 10) { g.fillStyle = "rgba(40,20,10,.35)"; g.fillRect(0, y, cw, 1.5); }
+    for (let i = 0; i < (cw * ch) / 30; i++) {
+      g.fillStyle = shade(P[r() < 0.5 ? 0 : 1], (r() - 0.5) * 36).replace("rgb", "rgba").replace(")", ",.28)");
+      g.beginPath(); g.ellipse(r() * cw, r() * ch, 3 + r() * 8, 1 + r() * 2.5, (r() - 0.5) * 0.6, 0, 6.283); g.fill();
+    }
+    g.fillStyle = P.rim || "rgba(255,220,170,.5)"; g.fillRect(0, 0, cw, 3);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (texCache[key] = t);
+  }
+  function shade(hex, d) {
+    const n = parseInt(hex.slice(1), 16), cl = (v) => Math.max(0, Math.min(255, Math.round(v + d)));
+    return `rgb(${cl(n >> 16)},${cl((n >> 8) & 255)},${cl(n & 255)})`;
+  }
+  const PAL = {
+    rock: ["#6a6058", "#9a9284"], sand: ["#a88a64", "#d8b88c"], wood: ["#6e4424", "#a8703a"],
+    plank: ["#6e4424", "#a8703a"], basket: ["#8a6430", "#c89a58"], basalt: ["#25232a", "#46424a", "stones"], lime: ["#c8a882", "#ecd6b4"],
+    cloth: ["#8a3a2e", "#c85a3e"], cloth2: ["#2e5a6a", "#4a8a9a"], jar: ["#8a4a2a", "#b8703e"], hull: ["#4a2e1e", "#7a5232"],
+  };
+  PAL.basalt.stones = true; PAL.basalt.rim = "rgba(255,160,100,.45)"; PAL.plank.planks = true; PAL.lime.stones = true;
+
+  // One WebGL renderer for every story level (they share the same canvas).
+  let shared = null;
+  function sharedRenderer() {
+    if (shared) return shared;
+    shared = new THREE.WebGLRenderer({ canvas: $("#st-gl"), antialias: true, alpha: true });
+    shared.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    shared.setSize(960, 540, false); shared.setClearColor(0x000000, 0);
+    shared.shadowMap.enabled = true; shared.shadowMap.type = THREE.PCFSoftShadowMap;
+    return shared;
+  }
+
+  function make(def) {
+    let renderer, scene, camera, dirLight, shadowPlane, bgCtx, fgCtx, ui;
+    let running = false, paused = false, onExit = null, last = 0, t = 0;
+    let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
+    let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
+    let promptFor = null, gateMsgAt = 0, built = false;
+
+    // ---------- world building
+    function block(x0, y0, z0, x1, y1, z1, kind, o = {}) {
+      const mat = o.color ? Blocky.mat(o.color) : new THREE.MeshLambertMaterial({ map: painted(kind, Math.max(x1 - x0, z1 - z0), y1 - y0) });
+      const m = new THREE.Mesh(geo, mat);
+      m.scale.set(x1 - x0, y1 - y0, z1 - z0);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      m.castShadow = o.cast !== false; m.receiveShadow = true;
+      (o.parent || scene).add(m);
+      return m;
+    }
+    const solid = (x0, x1, top, kind = "block") => solids.push({ x0, x1, top, kind });
+    const api = {
+      block,
+      solid,
+      rock(x0, x1, top, depth = 1.5) {        // a stepped, blocky boulder
+        const w = x1 - x0;
+        block(x0, -0.4, -depth / 2, x1, top - 0.35, depth / 2, "rock");
+        block(x0 + 0.12, top - 0.4, -depth / 2 + 0.12, x1 - 0.12, top, depth / 2 - 0.12, "rock");
+        block(x0 - 0.25, -0.4, -depth / 2 + 0.25, x0 + w * 0.35, Math.min(top * 0.55, top - 0.5), depth / 2 + 0.1, "rock");
+        block(x1 - w * 0.3, -0.4, -depth / 2 - 0.15, x1 + 0.2, Math.min(top * 0.4, top - 0.6), depth / 2 - 0.3, "rock");
+        block(x0 + 0.2, top - 0.06, -depth / 2 + 0.2, x1 - 0.2, top + 0.02, depth / 2 - 0.2, "", { color: "#b0a690", cast: false });
+        solid(x0, x1, top);
+      },
+      crate(x0, y0, size = 1.3) {
+        block(x0, y0, -0.65, x0 + size, y0 + size, 0.65, "plank");
+        solid(x0, x0 + size, y0 + size);
+      },
+      basket(x0) {
+        block(x0, 0, -0.5, x0 + 1.1, 0.9, 0.5, "basket");
+        for (let k = 0; k < 3; k++) block(x0 + 0.12 + k * 0.32, 0.85, -0.25, x0 + 0.38 + k * 0.32, 1.0, 0.25, "", { color: "#c8d8e0", cast: false });
+        solid(x0, x0 + 1.1, 0.95);
+      },
+      upturnedBoat(x0, x1) {
+        block(x0, 0, -1, x1, 0.8, 1, "hull"); block(x0 + 0.4, 0.8, -0.8, x1 - 0.4, 1.3, 0.8, "wood");
+        solid(x0, x1, 1.3);
+      },
+      jetty(x0, x1, top) {
+        block(x0, top - 0.25, -1.2, x1, top, 1.0, "plank");
+        for (let x = x0 + 0.3; x < x1; x += 2.6) block(x, -1, -1, x + 0.3, top - 0.25, -0.7, "", { color: "#4e3220" });
+        solid(x0, x1, top, "oneway");
+      },
+      netRack(x) {
+        block(x, 0, -1.6, x + 0.15, 2.8, -1.45, "", { color: "#5e432a" }); block(x + 4, 0, -1.6, x + 4.15, 2.8, -1.45, "", { color: "#5e432a" });
+        block(x, 2.7, -1.6, x + 4.15, 2.85, -1.45, "", { color: "#5e432a" });
+        const net = new THREE.MeshLambertMaterial({ color: "#efe2c2", transparent: true, opacity: 0.55 });
+        for (let k = 0; k < 9; k++) { const m = block(x + 0.3 + k * 0.42, 0.8, -1.55, x + 0.34 + k * 0.42, 2.7, -1.53, ""); m.material = net; }
+        for (let k = 0; k < 5; k++) { const m = block(x + 0.15, 0.9 + k * 0.4, -1.55, x + 4, 0.93 + k * 0.4, -1.53, ""); m.material = net; }
+      },
+      // a fishing boat drawn up at the water's edge, behind the path, with a mast and furled sail
+      fishingBoat(x, z = -2.6) {
+        const b = new THREE.Group();
+        block(-3.2, 0, -1.1, 3.2, 0.9, 1.1, "hull", { parent: b }); block(-3.5, 0.9, -1.2, 3.5, 1.1, 1.2, "wood", { parent: b });
+        block(-0.12, 1.1, -0.12, 0.12, 5.2, 0.12, "", { color: "#5a3518", parent: b }); block(0.12, 2.0, -0.06, 2.4, 4.8, 0.06, "", { color: "#ece5d2", parent: b });
+        b.position.set(x, -0.2, z); scene.add(b); props.push({ g: b, bob: true, y: -0.2, ph: x });
+        return b;
+      },
+      house(x0, x1, top, o = {}) {      // black basalt house: a solid block with a flat roof you can stand on
+        const z0 = o.z0 ?? -1.4, z1 = o.z1 ?? 1.0;
+        if (o.decor) o.door = o.door ?? true;
+        block(x0, 0, z0, x1, top, z1, "basalt");
+        block(x0 - 0.12, top, z0 - 0.1, x1 + 0.12, top + 0.18, z1 + 0.1, "", { color: "#2c2629" });
+        if (o.door !== false) block((x0 + x1) / 2 - 0.4, 0, z1, (x0 + x1) / 2 + 0.4, Math.min(1.6, top - 0.3), z1 + 0.03, "", { color: "#120e10", cast: false });
+        if (top > 2) {
+          const wx = x0 + (x1 - x0) * 0.25;
+          const lit = new THREE.MeshBasicMaterial({ color: "#ffc46e" });
+          const w = block(wx, top - 1.0, z1, wx + 0.35, top - 0.6, z1 + 0.03, ""); w.material = lit;
+        }
+        if (!o.decor) solid(x0, x1, top + 0.18);
+      },
+      steps(x0, n, rise = 0.55, run = 0.8, kind = "basalt") {      // a stair of solid blocks going up to the right (or left if run < 0)
+        for (let i = 0; i < n; i++) {
+          const a = x0 + i * run, b = a + run, top = (i + 1) * rise;
+          block(Math.min(a, b), 0, -0.9, Math.max(a, b), top, 0.9, kind); solid(Math.min(a, b), Math.max(a, b), top);
+        }
+      },
+      awning(x0, x1, top, kind = "cloth") {      // market stall: posts and a cloth roof you can land on from below
+        block(x0, top - 0.12, -1.1, x1, top, 0.9, kind);
+        for (const x of [x0 + 0.1, x1 - 0.25]) block(x, 0, 0.6, x + 0.15, top - 0.12, 0.75, "", { color: "#5e432a" });
+        block(x0 + 0.2, 0, -0.9, x1 - 0.2, 0.9, 0.5, "plank");
+        solid(x0, x1, top, "oneway"); solid(x0 + 0.2, x1 - 0.2, 0.9);
+      },
+      jar(x0) { block(x0, 0, -0.35, x0 + 0.7, 0.9, 0.35, "jar"); solid(x0, x0 + 0.7, 0.9); },
+      synagogue(x0, x1) {        // white limestone front with columns and steps
+        const w = x1 - x0;
+        block(x0, 0, -4.2, x1, 5.2, -3.2, "lime");
+        block(x0 - 0.3, 5.2, -4.4, x1 + 0.3, 5.6, -2.0, "lime");
+        for (let i = 0; i <= 6; i++) { const cx = x0 + 0.4 + (i * (w - 0.8)) / 6; block(cx - 0.3, 0.6, -2.6, cx + 0.3, 5.2, -2.0, "lime"); }
+        block(x0 - 0.6, 0, -3.2, x1 + 0.6, 0.3, 0.9, "lime", { cast: false }); solid(x0 - 0.6, x1 + 0.6, 0.3);
+        block(x0 - 0.2, 0.3, -3.2, x1 + 0.2, 0.6, -0.2, "lime", { cast: false }); solid(x0 - 0.2, x1 + 0.2, 0.6);
+        block(x0 + w / 2 - 0.8, 0.6, -3.21, x0 + w / 2 + 0.8, 3.2, -3.18, "", { color: "#2a2018", cast: false });
+      },
+      page(x, y) { pages.push({ x, y, i: pages.length }); },
+      npc(kind, x, name, line, o = {}) {
+        const c = Blocky.character(Blocky.CAST[kind] || Blocky.CAST.villager1);
+        c.group.position.set(x, o.y || 0, o.z ?? -0.6); scene.add(c.group);
+        const n = { c, x, y: o.y || 0, z: o.z ?? -0.6, name, line, kind, sick: !!o.sick, story: !!o.story, home: x };
+        if (n.sick) { c.rig.rotation.x = 0.32; c.rig.position.y = -0.05; }
+        npcs.push(n); return n;
+      },
+    };
+
+    function build() {
+      renderer = sharedRenderer();
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.1, 200);
+      const L = def.light;
+      scene.add(new THREE.HemisphereLight(L.sky, L.ground, L.hemi));
+      const fill = new THREE.DirectionalLight(L.fill, 0.7); fill.position.set(0, 4, 20); scene.add(fill);
+      dirLight = new THREE.DirectionalLight(L.sun, L.sunI);
+      dirLight.castShadow = true; dirLight.shadow.mapSize.set(2048, 2048);
+      Object.assign(dirLight.shadow.camera, { left: -18, right: 18, top: 12, bottom: -6, near: 1, far: 60 });
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight); scene.add(dirLight.target);
+      shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(400, 8), new THREE.ShadowMaterial({ opacity: 0.28 }));
+      shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.position.set(def.length / 2, 0.005, 0); shadowPlane.receiveShadow = true; scene.add(shadowPlane);
+      def.build(api);
+      // pages: glowing parchment leaves
+      const glowTex = (() => {
+        const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+        gr.addColorStop(0, "rgba(255,240,190,.9)"); gr.addColorStop(1, "rgba(255,220,150,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      })();
+      for (const p of pages) {
+        const g = new THREE.Group();
+        block(-0.26, -0.34, -0.02, 0.26, 0.34, 0.02, "", { color: "#f4e8c8", parent: g });
+        for (let k = 0; k < 4; k++) block(-0.18, 0.18 - k * 0.12, 0.021, 0.16 - (k === 3 ? 0.1 : 0), 0.2 - k * 0.12, 0.03, "", { color: "#8a7458", parent: g, cast: false });
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        glow.scale.set(1.8, 1.8, 1); g.add(glow);
+        g.position.set(p.x, p.y, 0); scene.add(g); p.g = g;
+      }
+      jc = Blocky.character(Blocky.JESUS); scene.add(jc.group);
+      built = true;
+    }
+
+    // ---------- player
+    function resetPlayer(x = def.startX || 1) {
+      player = { x, y: 0, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, idle: 0 };
+      jc.group.position.set(x, 0, 0);
+      trail = [];
+    }
+    function landOn(prevY, y, x) {
+      let best = null;
+      for (const s of solids) {
+        if (x + HALF < s.x0 || x - HALF > s.x1) continue;
+        if (prevY >= s.top - 0.02 && y <= s.top && (!best || s.top > best.top)) best = s;
+      }
+      return best;
+    }
+    function gateX() { const b = def.beats[beatI]; return b ? b.gate : (allBeatsDone() ? Infinity : Infinity); }
+    const allBeatsDone = () => beatI >= def.beats.length;
+    function updatePlayer(dt) {
+      const free = !dlg && !ended && !reading;
+      const left = free && Input.held("left"), right = free && Input.held("right");
+      const dir = (right ? 1 : 0) - (left ? 1 : 0);
+      if (free && Input.pressed("jump")) player.buffer = BUFFER;
+      const acc = player.ground ? ACC : AIR_ACC;
+      if (dir) { player.vx += dir * acc * dt; player.face = dir; }
+      else { const d = (player.ground ? DEC : DEC * 0.3) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
+      player.vx = Math.max(-MAX_RUN, Math.min(MAX_RUN, player.vx));
+      player.coyote = player.ground ? COYOTE : player.coyote - dt;
+      player.buffer -= dt;
+      if (player.buffer > 0 && player.coyote > 0) {
+        player.vy = JUMP_V; player.ground = false; player.coyote = 0; player.buffer = 0;
+        jc.squash = -0.6; Sound.sfx("jump"); puff(player.x, player.y + 0.05, 4);
+      }
+      const holding = free && Input.held("jump");
+      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV : player.vy < 0 ? 1.25 : 1);
+      player.vy = Math.max(-24, player.vy + g * dt);
+      const prevY = player.y, prevX = player.x;
+      let nx = Math.max(-2, Math.min(def.length + 2, player.x + player.vx * dt));
+      const gx = gateX();
+      if (nx > gx) {
+        nx = gx; player.vx = 0;
+        if (t - gateMsgAt > 2.5) { gateMsgAt = t; flash(def.beats[beatI].blocked || "Someone here wants to speak with you."); Sound.sfx("denied"); }
+      }
+      player.x = nx;
+      for (const s of solids) {
+        if (s.kind !== "block" || player.y >= s.top - 0.05) continue;
+        if (player.x + HALF > s.x0 && player.x - HALF < s.x1) { player.x = prevX <= s.x0 + 0.01 ? s.x0 - HALF : s.x1 + HALF; player.vx = 0; }
+      }
+      player.y += player.vy * dt;
+      const wasGround = player.ground;
+      player.ground = false;
+      if (player.y <= 0 && player.vy <= 0) { player.y = 0; player.vy = 0; player.ground = true; if (!wasGround) { Sound.sfx("step"); jc.squash = 0.5; } }
+      else if (player.vy <= 0) {
+        const s = landOn(prevY, player.y, player.x);
+        if (s) {
+          if (!wasGround && player.vy < -6) { jc.squash = Math.min(1, -player.vy / 18); puff(player.x, s.top + 0.05, 6); Sound.sfx("step"); }
+          player.y = s.top; player.vy = 0; player.ground = true;
+        }
+      }
+      if (player.ground && Math.abs(player.vx) > 1 && Math.floor(t * 4.2) !== Math.floor((t - dt) * 4.2)) Sound.sfx("step");
+      player.idle = dir || !player.ground ? 0 : player.idle + dt;
+      jc.group.position.set(player.x, player.y, 0);
+      jc.turn = player.idle > 0.6 || (dlg && player.ground) ? 0 : player.face * 1.2;
+      Blocky.animate(jc, { speed: Math.abs(player.vx) / MAX_RUN, air: player.ground ? 0 : player.vy, dt, t });
+      // breadcrumbs for the disciples who follow
+      const lastT = trail[0];
+      if (!lastT || Math.hypot(player.x - lastT.x, player.y - lastT.y) > 0.12) { trail.unshift({ x: player.x, y: player.y, f: player.face }); if (trail.length > 200) trail.pop(); }
+    }
+    function updateFollowers(dt) {
+      followers.forEach((n, i) => {
+        const idx = Math.min(trail.length - 1, 11 + i * 10);
+        const p = n.c.group.position, target = trail[idx] || { x: player.x - 1.4 * (i + 1), y: 0, f: 1 };
+        const dx = target.x - p.x, dy = target.y - p.y;
+        const k = Math.min(1, dt * 10);
+        const vx = (dx * k) / dt;
+        p.x += dx * k; p.y += dy * k; p.z += (-0.5 - (i % 2) * 0.5 - p.z) * Math.min(1, dt * 3);
+        if (Math.abs(vx) > 0.4) n.c.turn = Math.sign(vx) * 1.2; else if (!dlg) n.c.turn = Math.sign(player.x - p.x) * 0.5;
+        Blocky.animate(n.c, { speed: Math.min(1, Math.abs(vx) / MAX_RUN), air: Math.abs(dy) > 0.05 ? dy : 0, dt, t: t + i });
+        n.x = p.x; n.y = p.y;
+      });
+    }
+    function puff(x, y, n, color = "#e6cfa0") {
+      for (let i = 0; i < n; i++) {
+        const m = block(0, 0, 0, 0.16, 0.16, 0.16, "", { color, cast: false });
+        m.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.1, (Math.random() - 0.5) * 0.6);
+        puffs.push({ m, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 1.5, life: 0.5, g: 4 });
+      }
+    }
+    function sparkle(x, y, color = "#ffe08a", n = 18, up = 2.4) {
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true }));
+        m.scale.setScalar(0.12); m.position.set(x + (Math.random() - 0.5) * 1.2, y + Math.random() * 2, (Math.random() - 0.5) * 0.8);
+        scene.add(m); puffs.push({ m, vx: (Math.random() - 0.5) * 0.8, vy: up * (0.5 + Math.random()), life: 1.1, g: up < 0 ? 0 : -0.5, fade: true });
+      }
+    }
+
+    // ---------- dialogue
+    function verse(ref) { try { return Bible.verse(ref) || ""; } catch (e) { return ""; } }
+    function abbr() { try { return Bible.current().abbr; } catch (e) { return "KJV"; } }
+    function say(lines, onEnd) { dlg = { lines, i: 0, onEnd }; showLine(); }
+    function showLine() {
+      const l = dlg.lines[dlg.i];
+      if (l.do) l.do();
+      dlg.full = (l.ref && !l.text ? verse(l.ref) : l.text) || "";
+      dlg.shown = 0; dlg.start = t;
+      ui.bubbleName.textContent = l.who || ""; ui.bubbleName.hidden = !l.who;
+      ui.bubbleRef.textContent = l.ref && Settings.get("verseRefs") !== "off" ? `${l.ref} (${abbr()})` : "";
+      dlg.at = l.who ? headOf(l.who) : null;
+      ui.bubble.classList.toggle("narration", !dlg.at);
+      ui.bubble.hidden = false;
+      ui.bubble.classList.remove("pop"); void ui.bubble.offsetWidth; ui.bubble.classList.add("pop");
+      renderText(0);
+    }
+    function renderText(n) {
+      const shown = document.createElement("span"); shown.textContent = dlg.full.slice(0, n);
+      const rest = document.createElement("span"); rest.className = "rest"; rest.textContent = dlg.full.slice(n);
+      ui.bubbleText.replaceChildren(shown, rest);
+    }
+    const cps = () => ({ slow: 28, normal: 55, fast: 120 }[Settings.get("textSpeed")] || 55);
+    function updateDialogue() {
+      if (!dlg) return;
+      if (Input.pressed("jump") || Input.pressed("act")) {
+        if (dlg.shown < dlg.full.length) dlg.start = -1e9;
+        else { dlg.i++; if (dlg.i >= dlg.lines.length) { const cb = dlg.onEnd; dlg = null; ui.bubble.hidden = true; if (cb) cb(); return; } showLine(); }
+      }
+      const n = Math.min(dlg.full.length, Math.floor((t - dlg.start) * cps()));
+      if (n !== dlg.shown) { if (Math.floor(n / 3) !== Math.floor(dlg.shown / 3)) Sound.sfx("talk"); dlg.shown = n; renderText(n); }
+      ui.bubbleMore.hidden = n < dlg.full.length;
+      if (dlg.at) placeAbove(ui.bubble, dlg.at(), 16, true);
+    }
+    const tmp = new THREE.Vector3();
+    function toScreen(p) { tmp.set(p.x, p.y, p.z || 0).project(camera); return { x: (tmp.x + 1) * 480, y: (1 - tmp.y) * 270 }; }
+    function placeAbove(el, p, gap, tail) {
+      const s = toScreen(p), w = el.offsetWidth, h = el.offsetHeight;
+      let left = s.x - w / 2, top = s.y - h - gap;
+      left = Math.max(10, Math.min(950 - w, left)); top = Math.max(60, top);
+      el.style.left = left + "px"; el.style.top = top + "px";
+      if (tail) el.style.setProperty("--tail", Math.max(18, Math.min(w - 18, s.x - left)) + "px");
+    }
+    const npcBy = (name) => npcs.find((m) => m.name === name);
+    const headOf = (who) => () => {
+      if (who === "Jesus") return { x: player.x, y: player.y + Blocky.HEAD_TOP + 0.15, z: 0 };
+      const n = npcBy(who); if (!n) return { x: player.x, y: Blocky.HEAD_TOP, z: 0 };
+      const p = n.c.group.position; return { x: p.x, y: p.y + Blocky.HEAD_TOP + 0.15, z: p.z };
+    };
+
+    // ---------- story helpers available to beats
+    const story = {
+      say,
+      flash,
+      join(name) {
+        const n = npcBy(name); if (!n || followers.includes(n)) return;
+        n.follow = true; followers.push(n); sparkle(n.c.group.position.x, n.c.group.position.y, "#ffe8a8", 10);
+        Sound.sfx("call");
+      },
+      heal(name) {
+        const n = npcBy(name); if (!n) return;
+        n.sick = false; n.healed = true; n.c.rig.rotation.x = 0; n.c.rig.position.y = 0; n.c.squash = -0.8; n.hop = 0.6;
+        sparkle(n.c.group.position.x, n.c.group.position.y, "#fff2b0", 26); Sound.sfx("heal");
+      },
+      wisp(name) {
+        const n = npcBy(name); if (!n) return; const p = n.c.group.position;
+        for (let i = 0; i < 26; i++) setTimeout(() => sparkle(p.x, p.y + 1.2, i % 2 ? "#3a2448" : "#5a4070", 2, 3.2), i * 40);
+        Sound.sfx("rumble");
+      },
+      goal(text) { ui.goal.hidden = !text; ui.goalText.textContent = text || ""; },
+      npc: npcBy,
+      sickLeft: () => npcs.filter((n) => n.sick).length,
+      next: () => nextBeat(),
+    };
+    function nextBeat() {
+      beatI++;
+      const b = def.beats[beatI];
+      story.goal(b ? b.goal : def.endGoal);
+      if (b && b.onStart) b.onStart(story);
+    }
+
+    // ---------- talking: story beats and townsfolk
+    function talkTarget() {
+      const b = def.beats[beatI];
+      let best = null, bd = 2.3;
+      for (const n of npcs) {
+        if (n.follow) continue;
+        const p = n.c.group.position, d = Math.abs(p.x - player.x);
+        const isBeatN = b && (b.npc === n.name || (b.talk && b.talk(n, story)));
+        if ((d < bd || (isBeatN && d < 2.3 && !(best && best.beat))) && Math.abs(p.y - player.y) < 1.6) {
+          const isBeat = b && (b.npc === n.name || (b.talk && b.talk(n, story)));
+          if (!isBeat && !n.line) continue;
+          if (best && best.beat && !isBeat) continue;          // the story always comes first
+          bd = isBeat ? d : d; best = { n, beat: isBeat ? b : null };
+        }
+      }
+      return best;
+    }
+    function talk(tg) {
+      const n = tg.n, p = n.c.group.position;
+      Sound.sfx("select");
+      n.c.turn = player.x < p.x ? -0.9 : 0.9;
+      player.face = p.x > player.x ? 1 : -1;
+      if (tg.beat) { tg.beat.run(story, n); return; }
+      const lines = Array.isArray(n.line) ? n.line : [n.line];
+      say(lines.map((text) => ({ who: n.name, text })), () => (n.c.turn = 0));
+    }
+    function promptText(tg) {
+      if (tg.beat) return typeof tg.beat.prompt === "function" ? tg.beat.prompt(tg.n) : tg.beat.prompt;
+      return `Talk to ${tg.n.name}`;
+    }
+
+    // ---------- pages and the chapter reader
+    function collect(p) {
+      gotPages.add(p.i); p.g.visible = false; Sound.sfx("chime"); sparkle(p.x, p.y - 0.4, "#fff0c0", 14);
+      const [a, b] = def.chapter.pages[p.i];
+      flash(`Page found: ${def.chapter.book} ${def.chapter.ch}:${a}-${b}`);
+      updateCount();
+    }
+    function updateCount() { ui.count.textContent = `${gotPages.size} / ${pages.length}`; }
+    function openReader() {
+      reading = true; Input.clear(); Sound.sfx("unlock");
+      const C = def.chapter;
+      ui.readerTitle.textContent = `${C.book} ${C.ch}`;
+      ui.readerSub.textContent = gotPages.size === pages.length
+        ? `You found every page. Here is the whole chapter (${abbr()}).`
+        : `You found ${gotPages.size} of ${pages.length} pages. Missing pages are left blank.`;
+      const body = ui.readerBody; body.replaceChildren();
+      C.pages.forEach(([a, b], i) => {
+        const sec = document.createElement("section");
+        sec.className = "pg" + (gotPages.has(i) ? "" : " missing");
+        if (!gotPages.has(i)) {
+          sec.textContent = `Page ${i + 1} is missing: verses ${a} to ${b}. Go back and find it to read this part.`;
+        } else {
+          for (let v = a; v <= b; v++) {
+            const txt = verse(`${C.book} ${C.ch}:${v}`); if (!txt) continue;
+            const sp = document.createElement("span"); sp.className = "v";
+            const num = document.createElement("sup"); num.textContent = v;
+            sp.append(num, document.createTextNode(txt + " "));
+            sec.append(sp);
+          }
+        }
+        body.append(sec);
+      });
+      body.scrollTop = 0;
+      const missing = gotPages.size < pages.length;
+      ui.readerBack.hidden = !missing;
+      ui.readerNext.textContent = def.nextLabel || "Next level";
+      ui.reader.hidden = false;
+      saveProgress();
+      setTimeout(() => ui.readerNext.focus(), 50);
+    }
+    function saveProgress() {
+      try {
+        const s = JSON.parse(localStorage.getItem("wwj.save") || "{}");
+        s.completed = [...new Set([...(s.completed || []), def.n])].sort();
+        s.pages = s.pages || {};
+        s.pages[def.n] = [...new Set([...(s.pages[def.n] || []), ...gotPages])].sort();
+        localStorage.setItem("wwj.save", JSON.stringify(s));
+      } catch (e) { /* storage may be blocked */ }
+    }
+    function readerInput() {
+      if (Input.held("down")) ui.readerBody.scrollTop += 9;
+      if (Input.held("up")) ui.readerBody.scrollTop -= 9;
+      const btns = [ui.readerNext, ui.readerBack, ui.readerTitleBtn].filter((b) => !b.hidden);
+      const i = btns.indexOf(document.activeElement);
+      if (Input.pressed("right")) btns[(i + 1) % btns.length].focus();
+      if (Input.pressed("left")) btns[(i - 1 + btns.length) % btns.length].focus();
+      if (Input.pressed("jump") || Input.pressed("act")) (btns[i] || btns[0]).click();
+    }
+
+    // ---------- frame
+    function frame(ts) {
+      if (!running) return;
+      const dt = Math.min(0.033, (ts - (last || ts)) / 1000); last = ts;
+      if (Input.pressed("pause") && !reading) togglePause();
+      if (!paused) {
+        t += dt;
+        if (reading) readerInput();
+        updateDialogue();
+        updatePlayer(dt);
+        updateFollowers(dt);
+        // talk prompt
+        const tg = !dlg && !ended && !reading ? talkTarget() : null;
+        if ((tg && tg.n) !== (promptFor && promptFor.n) || (tg && promptFor && tg.beat !== promptFor.beat)) {
+          promptFor = tg;
+          if (tg) {
+            ui.promptName.textContent = promptText(tg);
+            ui.prompt.classList.toggle("story", !!tg.beat);
+            ui.prompt.hidden = false; ui.prompt.classList.remove("pop"); void ui.prompt.offsetWidth; ui.prompt.classList.add("pop");
+            Sound.sfx("move");
+          } else ui.prompt.hidden = true;
+        }
+        if (tg) { ui.promptKey.textContent = Input.glyph("act"); const p = tg.n.c.group.position; placeAbove(ui.prompt, { x: p.x, y: p.y + Blocky.HEAD_TOP + 0.3, z: p.z }, 6, true); }
+        if (tg && Input.pressed("act")) { ui.prompt.hidden = true; promptFor = null; talk(tg); }
+        if (!dlg) Input.pressed("act");
+        // automatic beats (reaching a spot) and the end of the level
+        const b = def.beats[beatI];
+        if (!dlg && b && b.auto && player.x >= b.auto) { b.auto = null; b.run(story); }
+        if (!dlg && !ended && allBeatsDone() && player.x >= def.endX) {
+          ended = true; ui.prompt.hidden = true;
+          say(def.outro, openReader);
+        }
+        // pages
+        for (const p of pages) {
+          if (gotPages.has(p.i)) continue;
+          p.g.rotation.y = Math.sin(t * 2 + p.i) * 0.7; p.g.position.y = p.y + Math.sin(t * 2.6 + p.x) * 0.12;
+          if (Math.abs(p.x - player.x) < 0.7 && Math.abs(p.y - (player.y + 1.1)) < 1.3) collect(p);
+        }
+        for (const n of npcs) {
+          if (n.follow) continue;
+          const dx = player.x - n.c.group.position.x;
+          if (!dlg && !n.sick && Math.abs(dx) < 3.2) n.c.turn = Math.sign(dx) * 0.5;
+          else if (!dlg) n.c.turn = 0;
+          if (n.hop > 0) { n.hop -= dt; n.c.group.position.y = n.y + Math.max(0, Math.sin((0.6 - n.hop) / 0.6 * Math.PI)) * 0.7; }
+          Blocky.animate(n.c, { speed: 0, dt, t: t + n.x });
+          if (n.sick) { n.c.rig.rotation.x = 0.32; n.c.rig.position.y = -0.05; }
+        }
+        puffs = puffs.filter((p) => {
+          p.life -= dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.vy -= p.g * dt;
+          if (p.fade) p.m.material.opacity = Math.max(0, p.life); else p.m.scale.setScalar(Math.max(0.01, p.life * 0.36));
+          if (p.life <= 0) { scene.remove(p.m); return false; }
+          return true;
+        });
+        props.forEach((o) => { if (o.bob) { o.g.position.y = o.y + Math.sin(t * 1.1 + o.ph) * 0.06; o.g.rotation.z = Math.sin(t * 0.9 + o.ph) * 0.03; } });
+      }
+      // camera follows with a little look-ahead; it never tilts so the painted ground stays aligned
+      const tx = Math.max(def.camMin ?? 6, Math.min(def.length - 6, player.x + player.face * 1.8));
+      camX += (tx - camX) * Math.min(1, dt * 5);
+      camera.position.set(camX, CAM_Y, CAM_Z); camera.lookAt(camX, CAM_Y, 0);
+      dirLight.position.set(camX + def.light.dir[0], def.light.dir[1], def.light.dir[2]); dirLight.target.position.set(camX, 0, 0);
+      shadowPlane.position.x = camX;
+      Backdrop.drawBack(bgCtx, camX * PPU, t);
+      renderer.render(scene, camera);
+      Backdrop.drawFront(fgCtx, camX * PPU, t);
+      requestAnimationFrame(frame);
+    }
+    let flashTimer;
+    function flash(m) { ui.flash.textContent = m; ui.flash.hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => (ui.flash.hidden = true), 3400); }
+    function togglePause() { paused = !paused; ui.pause.hidden = !paused; Input.clear(); if (paused) $("#st-resume").focus(); }
+
+    // ---------- public
+    function bindUi() {
+      ui = {
+        screen: $("#story-screen"),
+        bubble: $("#st-bubble"), bubbleName: $("#st-name"), bubbleRef: $("#st-ref"), bubbleText: $("#st-text"), bubbleMore: $("#st-more"),
+        prompt: $("#st-prompt"), promptName: $("#st-prompt-name"), promptKey: $("#st-prompt-key"),
+        count: $("#st-count"), flash: $("#st-flash"), pause: $("#st-pause"), goal: $("#st-goal"), goalText: $("#st-goal-text"),
+        reader: $("#st-reader"), readerTitle: $("#st-reader-h"), readerSub: $("#st-reader-sub"), readerBody: $("#st-reader-body"),
+        readerNext: $("#st-reader-next"), readerBack: $("#st-reader-back"), readerTitleBtn: $("#st-reader-title"),
+        locA: $("#st-loc-a"), locB: $("#st-loc-b"), banner: $("#st-banner"),
+      };
+      // buttons are shared by both levels, so rebind them for whoever is running
+      $("#st-resume").onclick = togglePause;
+      $("#st-quit").onclick = () => { togglePause(); stop(); };
+      ui.readerNext.onclick = () => stop("next");
+      ui.readerTitleBtn.onclick = () => stop();
+      ui.readerBack.onclick = () => { ui.reader.hidden = true; reading = false; ended = false; Input.clear(); player.x = Math.min(player.x, def.endX - 3); flash("Find the missing pages, then walk on to finish."); };
+    }
+    function start(exitCb) {
+      onExit = exitCb;
+      bindUi();
+      const bg = $("#st-bg"), fg = $("#st-fg"), dpr = Math.min(2, window.devicePixelRatio || 1);
+      for (const c of [bg, fg]) { c.width = 960 * dpr; c.height = 540 * dpr; }
+      bgCtx = bg.getContext("2d"); fgCtx = fg.getContext("2d");
+      Backdrop.setScene(def.scene, bg.width, bg.height);
+      if (!built) build();
+      restart();
+      running = true; last = 0;
+      requestAnimationFrame(frame);
+    }
+    function restart() {
+      // rebuild people so callings and healings start fresh
+      for (const n of npcs) scene.remove(n.c.group);
+      npcs = []; followers = [];
+      def.people(api);
+      resetPlayer();
+      for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(player.x - 1.2 * (followers.length), 0, -0.6); } }
+      dlg = null; ended = false; reading = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
+      pages.forEach((p) => (p.g.visible = true));
+      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader].forEach((el) => (el.hidden = true));
+      ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
+      updateCount();
+      story.goal(def.beats[0].goal);
+      camX = Math.max(def.camMin ?? 6, player.x); t = 0; Input.clear();
+      ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `Level ${def.n} · ${def.chapter.book} ${def.chapter.ch}`;
+      ui.banner.hidden = false; ui.banner.classList.remove("show"); void ui.banner.offsetWidth; ui.banner.classList.add("show");
+      setTimeout(() => { if (running && !dlg) say(def.intro, () => flash(`Find all ${pages.length} pages of ${def.chapter.book} ${def.chapter.ch} to read the chapter at the end.`)); }, 3300);
+    }
+    function stop(reason) {
+      running = false; Input.clear();
+      [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader, ui.banner].forEach((el) => (el.hidden = true));
+      if (onExit) onExit(reason);
+    }
+    return { start, isRunning: () => running, screen: "#story-screen", debug: () => ({ player, beatI, gotPages, pages, npcs }) };
+  }
+  return { make, PPU };
+})();

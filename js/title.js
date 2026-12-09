@@ -78,7 +78,7 @@
 
   // ---- Level 1
   const levelScreen = $("#level-screen");
-  const LEVELS = [null, Level1, Level2];
+  const LEVELS = StoryLevels;
   const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Proto3D.isRunning();
   Input.setGameMode(anyRunning);
   const protoScreen = $("#proto-screen");
@@ -101,11 +101,13 @@
   }
   function startLevel(n = 1) {
     Sound.unlock();
-    title.hidden = true; levelScreen.hidden = false;
+    const screen = LEVELS[n].screen ? $(LEVELS[n].screen) : levelScreen;
+    title.hidden = true; screen.hidden = false;
     $("#scene").hidden = true;
     LEVELS[n].start((reason) => {
       if (reason === "next" && LEVELS[n + 1]) { startLevel(n + 1); return; }
-      levelScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+      screen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+      if (reason === "next") toast("That's every level so far. More of the journey is coming soon.");
       refreshContinue(); select(0, true); showTitleVerse();
       items[0].focus();
     });

@@ -60,7 +60,7 @@ const Input = (() => {
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   function focusables() {
-    const scope = [...document.querySelectorAll("#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu")].pop();
+    const scope = [...document.querySelectorAll("#lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu")].pop();
     if (!scope) return [];
     return [...scope.querySelectorAll("button:not([disabled]), input, a[href]")].filter((el) => el.offsetParent !== null && !el.hidden);
   }

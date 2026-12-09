@@ -8,8 +8,9 @@
 //   const L = Story.make(def);  L.start(exitCb);  L.isRunning();
 //
 // A level def gives its scene, chapter pages, a build(api) that places platforms,
-// people and pages, and story beats that run in order as Jesus walks the level.
-// Disciples who are called join the walk and follow behind him.
+// people and pages, and story beats that run in order as the level is walked.
+// The player is their own character (see player.js). Jesus is a guide who walks
+// ahead to the next story beat, and disciples who are called follow behind him.
 const Story = (() => {
   const GRAV = -40, JUMP_V = 13.2, HOLD_GRAV = 0.5, MAX_RUN = 7.5, ACC = 48, DEC = 56, AIR_ACC = 30;
   const COYOTE = 0.1, BUFFER = 0.13, HALF = 0.4;
@@ -77,7 +78,7 @@ const Story = (() => {
     let running = false, paused = false, onExit = null, last = 0, t = 0;
     let player, jc, npcs = [], solids = [], pages = [], puffs = [], sparks = [], props = [];
     let dlg = null, camX = 0, beatI = 0, ended = false, reading = false, gotPages = new Set(), trail = [], followers = [];
-    let promptFor = null, gateMsgAt = 0, built = false;
+    let promptFor = null, gateMsgAt = 0, built = false, guide = null, ab = Player.ability();
 
     // ---------- world building
     function block(x0, y0, z0, x1, y1, z1, kind, o = {}) {
@@ -209,7 +210,6 @@ const Story = (() => {
         glow.scale.set(1.8, 1.8, 1); g.add(glow);
         g.position.set(p.x, p.y, 0); scene.add(g); p.g = g;
       }
-      jc = Blocky.character(Blocky.JESUS); scene.add(jc.group);
       built = true;
     }
 
@@ -234,18 +234,18 @@ const Story = (() => {
       const left = free && Input.held("left"), right = free && Input.held("right");
       const dir = (right ? 1 : 0) - (left ? 1 : 0);
       if (free && Input.pressed("jump")) player.buffer = BUFFER;
-      const acc = player.ground ? ACC : AIR_ACC;
+      const acc = (player.ground ? ACC : AIR_ACC) * ab.acc, maxRun = MAX_RUN * ab.run;
       if (dir) { player.vx += dir * acc * dt; player.face = dir; }
       else { const d = (player.ground ? DEC : DEC * 0.3) * dt; player.vx = Math.abs(player.vx) <= d ? 0 : player.vx - Math.sign(player.vx) * d; }
-      player.vx = Math.max(-MAX_RUN, Math.min(MAX_RUN, player.vx));
+      player.vx = Math.max(-maxRun, Math.min(maxRun, player.vx));
       player.coyote = player.ground ? COYOTE : player.coyote - dt;
       player.buffer -= dt;
       if (player.buffer > 0 && player.coyote > 0) {
-        player.vy = JUMP_V; player.ground = false; player.coyote = 0; player.buffer = 0;
+        player.vy = JUMP_V * ab.jump; player.ground = false; player.coyote = 0; player.buffer = 0;
         jc.squash = -0.6; Sound.sfx("jump"); puff(player.x, player.y + 0.05, 4);
       }
       const holding = free && Input.held("jump");
-      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV : player.vy < 0 ? 1.25 : 1);
+      const g = GRAV * (player.vy > 0 && holding ? HOLD_GRAV * ab.float : player.vy < 0 ? (holding && ab.float < 1 ? 0.8 : 1.25) : 1);
       player.vy = Math.max(-24, player.vy + g * dt);
       const prevY = player.y, prevX = player.x;
       let nx = Math.max(-2, Math.min(def.length + 2, player.x + player.vx * dt));
@@ -275,19 +275,64 @@ const Story = (() => {
       jc.group.position.set(player.x, player.y, 0);
       jc.turn = player.idle > 0.6 || (dlg && player.ground) ? 0 : player.face * 1.2;
       Blocky.animate(jc, { speed: Math.abs(player.vx) / MAX_RUN, air: player.ground ? 0 : player.vy, dt, t });
-      // breadcrumbs for the disciples who follow
+    }
+
+    // ---------- Jesus walks ahead to the next story beat; called disciples follow him
+    const GUIDE_SPEED = 4.6, GUIDE_LEAD = 8, GUIDE_Z = -0.45;
+    function heightAt(x) {
+      let h = 0;
+      for (const s of solids) if (s.kind !== "oneway" && x + 0.3 > s.x0 && x - 0.3 < s.x1 && s.top > h) h = s.top;
+      return h;
+    }
+    function guideTarget() {
+      if (guide.goTo) return guide.goTo.x;
+      const b = def.beats[beatI];
+      const x = b ? (b.at ?? b.gate - 1.2) : def.endX + 2;
+      // stay within sight of the player, but never walk back toward them
+      return Math.max(Math.min(x, player.x + GUIDE_LEAD), Math.min(guide.c.group.position.x, x));
+    }
+    function updateGuide(dt) {
+      if (!guide) return;
+      const gp = guide.c.group.position;
+      const walking = !dlg || guide.goTo;
+      const dx = walking ? guideTarget() - gp.x : 0;
+      const dir = Math.abs(dx) > 0.12 ? Math.sign(dx) : 0;
+      // he walks, but hurries to catch up if the player has run on ahead of him
+      const speed = GUIDE_SPEED + Math.max(0, Math.min(5, (player.x - gp.x - 2) * 1.2));
+      const want = dir * Math.min(speed, Math.abs(dx) * 3 + 1);
+      guide.vx += (want - guide.vx) * Math.min(1, dt * 8);
+      // hop up onto rocks and roofs instead of walking through them
+      const ahead = heightAt(gp.x + Math.sign(guide.vx || dir) * 0.5);
+      if (guide.ground && dir && ahead > gp.y + 0.15) {
+        guide.vy = Math.sqrt(2 * 40 * (ahead - gp.y + 0.45)); guide.ground = false; guide.c.squash = -0.5;
+      }
+      const nx = gp.x + guide.vx * dt;
+      if (heightAt(nx) <= gp.y + 0.05) gp.x = nx; else guide.vx = 0;
+      guide.vy -= 40 * dt; gp.y += guide.vy * dt;
+      const floor = heightAt(gp.x);
+      if (gp.y <= floor) { if (!guide.ground && guide.vy < -5) guide.c.squash = 0.4; gp.y = floor; guide.vy = 0; guide.ground = true; }
+      else if (gp.y > floor + 0.02) guide.ground = false;
+      gp.z += (GUIDE_Z - gp.z) * Math.min(1, dt * 4);
+      guide.x = gp.x; guide.y = gp.y;
+      if (Math.abs(guide.vx) > 0.4) guide.c.turn = Math.sign(guide.vx) * 1.2;
+      else if (!dlg && Math.abs(player.x - gp.x) < 4) guide.c.turn = Math.sign(player.x - gp.x) * 0.5;
+      else if (!dlg) guide.c.turn = 0;
+      Blocky.animate(guide.c, { speed: Math.min(1, Math.abs(guide.vx) / MAX_RUN), air: guide.ground ? 0 : guide.vy, dt, t });
+      if (guide.goTo && Math.abs(guideTarget() - gp.x) < 0.2 && guide.ground) { const cb = guide.goTo.cb; guide.goTo = null; if (cb) cb(); }
+      // breadcrumbs for the disciples who follow him
       const lastT = trail[0];
-      if (!lastT || Math.hypot(player.x - lastT.x, player.y - lastT.y) > 0.12) { trail.unshift({ x: player.x, y: player.y, f: player.face }); if (trail.length > 200) trail.pop(); }
+      if (!lastT || Math.hypot(gp.x - lastT.x, gp.y - lastT.y) > 0.12) { trail.unshift({ x: gp.x, y: gp.y, f: Math.sign(guide.vx) || 1 }); if (trail.length > 200) trail.pop(); }
     }
     function updateFollowers(dt) {
       followers.forEach((n, i) => {
         const idx = Math.min(trail.length - 1, 11 + i * 10);
-        const p = n.c.group.position, target = trail[idx] || { x: player.x - 1.4 * (i + 1), y: 0, f: 1 };
+        const lead = guide ? guide.c.group.position : player;
+        const p = n.c.group.position, target = trail[idx] || { x: lead.x - 1.4 * (i + 1), y: lead.y, f: 1 };
         const dx = target.x - p.x, dy = target.y - p.y;
         const k = Math.min(1, dt * 10);
         const vx = (dx * k) / dt;
         p.x += dx * k; p.y += dy * k; p.z += (-0.5 - (i % 2) * 0.5 - p.z) * Math.min(1, dt * 3);
-        if (Math.abs(vx) > 0.4) n.c.turn = Math.sign(vx) * 1.2; else if (!dlg) n.c.turn = Math.sign(player.x - p.x) * 0.5;
+        if (Math.abs(vx) > 0.4) n.c.turn = Math.sign(vx) * 1.2; else if (!dlg) n.c.turn = Math.sign(lead.x - p.x) * 0.5;
         Blocky.animate(n.c, { speed: Math.min(1, Math.abs(vx) / MAX_RUN), air: Math.abs(dy) > 0.05 ? dy : 0, dt, t: t + i });
         n.x = p.x; n.y = p.y;
       });
@@ -352,7 +397,7 @@ const Story = (() => {
     }
     const npcBy = (name) => npcs.find((m) => m.name === name);
     const headOf = (who) => () => {
-      if (who === "Jesus") return { x: player.x, y: player.y + Blocky.HEAD_TOP + 0.15, z: 0 };
+      if (who === "You" || who === Player.current().name) return { x: player.x, y: player.y + Blocky.HEAD_TOP + 0.15, z: 0 };
       const n = npcBy(who); if (!n) return { x: player.x, y: Blocky.HEAD_TOP, z: 0 };
       const p = n.c.group.position; return { x: p.x, y: p.y + Blocky.HEAD_TOP + 0.15, z: p.z };
     };
@@ -380,6 +425,9 @@ const Story = (() => {
       npc: npcBy,
       sickLeft: () => npcs.filter((n) => n.sick).length,
       next: () => nextBeat(),
+      guideBusy: () => !!(guide && guide.goTo),
+      guideTo(x, cb) { if (!guide) { if (cb) cb(); return; } guide.goTo = { x, cb }; },
+      me: () => Player.current(),
     };
     function nextBeat() {
       beatI++;
@@ -488,6 +536,7 @@ const Story = (() => {
         if (reading) readerInput();
         updateDialogue();
         updatePlayer(dt);
+        updateGuide(dt);
         updateFollowers(dt);
         // talk prompt
         const tg = !dlg && !ended && !reading ? talkTarget() : null;
@@ -514,10 +563,10 @@ const Story = (() => {
         for (const p of pages) {
           if (gotPages.has(p.i)) continue;
           p.g.rotation.y = Math.sin(t * 2 + p.i) * 0.7; p.g.position.y = p.y + Math.sin(t * 2.6 + p.x) * 0.12;
-          if (Math.abs(p.x - player.x) < 0.7 && Math.abs(p.y - (player.y + 1.1)) < 1.3) collect(p);
+          if (Math.abs(p.x - player.x) < 0.7 * ab.reach && Math.abs(p.y - (player.y + 1.1)) < 1.3 * (ab.reach > 1 ? 1.35 : 1)) collect(p);
         }
         for (const n of npcs) {
-          if (n.follow) continue;
+          if (n.follow || n.guide) continue;
           const dx = player.x - n.c.group.position.x;
           if (!dlg && !n.sick && Math.abs(dx) < 3.2) n.c.turn = Math.sign(dx) * 0.5;
           else if (!dlg) n.c.turn = 0;
@@ -583,8 +632,15 @@ const Story = (() => {
       for (const n of npcs) scene.remove(n.c.group);
       npcs = []; followers = [];
       def.people(api);
+      // the player's own character, and Jesus walking just ahead
+      if (jc) scene.remove(jc.group);
+      jc = Blocky.character(Player.blocky()); scene.add(jc.group);
+      ab = Player.ability();
       resetPlayer();
-      for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(player.x - 1.2 * (followers.length), 0, -0.6); } }
+      const gx = (def.startX || 1) + 3;
+      guide = api.npc("jesus", gx, "Jesus", null, { z: GUIDE_Z });
+      Object.assign(guide, { guide: true, vx: 0, vy: 0, ground: true, goTo: null });
+      for (const name of def.startFollowers || []) { const n = npcBy(name); if (n) { n.follow = true; followers.push(n); n.c.group.position.set(gx - 1.2 * (followers.length), 0, -0.6); } }
       dlg = null; ended = false; reading = false; paused = false; promptFor = null; beatI = 0; gotPages = new Set();
       pages.forEach((p) => (p.g.visible = true));
       [ui.bubble, ui.prompt, ui.flash, ui.pause, ui.reader].forEach((el) => (el.hidden = true));

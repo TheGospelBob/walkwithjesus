@@ -107,17 +107,18 @@ const Blocky = (() => {
       box(head, -W + 0.6, top - 0.2, -HD + 1, W - 0.6, top + 1.2, HD + 0.2, o.hair);  // top and fringe
       box(head, -W + 1, top + 1.2, -HD + 2, -0.4, top + 2.2, HD - 1, o.hair);         // parted
       box(head, 0.4, top + 1.2, -HD + 2, W - 1, top + 2.2, HD - 1, o.hair);
-      mirror((s) => {
+      if (o.hairStyle !== "short") mirror((s) => {
         for (let i = 0; i < S.locks; i++) {
           const z1 = HD - i * (S.headD / S.locks) - 0.4, z0 = z1 - S.headD / S.locks + 0.3;
           const [a, b] = side(s, W - 1.1, W + (i % 2) * 0.3);
           box(head, a, fy + S.lockDrop - i * 0.4, z0, b, top + 0.6, z1, i % 2 ? h2 : o.hair);
         }
       });
-      box(head, -W + 0.4, fy - S.backDrop, -HD - 0.2, W - 0.4, fy + 1, -HD + 1.6, o.hair);   // long at the back
+      if (o.hairStyle !== "short") box(head, -W + 0.4, fy - S.backDrop, -HD - 0.2, W - 0.4, fy + 1, -HD + 1.6, o.hair);   // long at the back
+      else mirror((s) => { const [a, b] = side(s, W - 1.1, W); box(head, a, fy + S.faceH * 0.55, -HD, b, top + 0.6, HD - 2.2, o.hair); });
     }
+    const bh = o.beardLen === "short" ? 1.3 : S.beardH;
     if (o.beard) {
-      const bh = S.beardH;
       box(head, -W + 0.8, fy - 0.8, -HD + 2, W - 0.8, fy + bh, HD + 0.3, o.beard);
       mirror((s) => { const [a, b] = side(s, W - 1.6, W - 0.6); box(head, a, fy + bh - 0.2, HD - 3, b, fy + bh + 1.6, HD + 0.25, o.beard); });
       box(head, -1.2, fy + bh * 0.35, HD + 0.3, 1.2, fy + bh * 0.35 + 1.1, HD + 0.45, o.skin, false);
@@ -125,7 +126,7 @@ const Blocky = (() => {
     } else {
       box(head, -1, fy + 1.4, HD, 1, fy + 1.75, HD + 0.15, "#a05a50", false);
     }
-    const ey = fy + (o.beard ? S.beardH : 1.2) + S.eyeLift;
+    const ey = fy + (o.beard ? bh : 1.2) + S.eyeLift;
     mirror((s) => {
       const [a, b] = side(s, S.eyeGap, S.eyeGap + S.eyeW);
       box(head, a, ey, HD, b, ey + S.eyeH, HD + 0.2, o.eye, false);

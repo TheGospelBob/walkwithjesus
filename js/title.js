@@ -3,10 +3,7 @@
   const $ = (s) => document.querySelector(s);
   const TITLE_VERSE = "Matthew 4:19";
   // Shown in the picker but not playable yet.
-  const UPCOMING = [
-    { id: "web", name: "World English Bible", desc: "Modern English · public domain", badge: "Coming soon" },
-    { id: "niv-nlt", name: "NIV and NLT", desc: "Licensed · selected verses only", badge: "Planned" },
-  ];
+  const UPCOMING = [];          // NIV, ESV, NLT, NKJV and NET are copyrighted and can't be bundled in full
 
   // ---- Fit the 960x540 stage to the window
   const stage = $("#stage");
@@ -193,7 +190,7 @@
     const cur = bibleReady ? Bible.current().id : "kjv";
     const ready = bibleReady ? Bible.list() : [{ id: "kjv", name: "King James Version", abbr: "KJV" }];
     const rows = [
-      ...ready.map((t) => ({ id: t.id, name: t.name, desc: `${t.abbr} · ${t.license || "public domain"} · all four Gospels`, badge: "Available", ok: true })),
+      ...ready.map((t) => ({ id: t.id, name: t.name, desc: t.about || `${t.abbr} · ${t.license || "public domain"} · all four Gospels`, badge: t.id === "kjv" ? "Default" : "Free", ok: true })),
       ...UPCOMING,
     ];
     list.replaceChildren(...rows.map((t) => {

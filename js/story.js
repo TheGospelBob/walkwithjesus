@@ -1023,7 +1023,7 @@ const Story = (() => {
       ui.locA.textContent = def.place; ui.locB.textContent = def.sub;
       updateCount();
       story.goal(def.beats[0].goal);
-      for (const id of ["pr-tint", "pr-fade"]) { const o = document.getElementById(id); if (o) { o.style.transition = "none"; o.style.opacity = "0"; } }   // prologue overlays never carry over
+      for (const id of ["pr-tint", "pr-fade", "pr-glory"]) { const o = document.getElementById(id); if (o) { o.style.transition = "none"; o.style.opacity = "0"; } }   // prologue overlays never carry over
       if (def.onStart) def.onStart(story);
       camX = Math.max(def.camMin ?? 6, player.x); cam.goal = camX; cam.v = 0; cam.lead = 0; t = 0; Input.clear();
       ui.banner.querySelector(".a").textContent = def.title; ui.banner.querySelector(".b").textContent = `${def.label || `Level ${def.n}`} · ${ACCOUNT.label}`;

@@ -121,8 +121,8 @@ const World3D = (() => {
   // ---------- a builder that merges every box of one material into a single mesh
   function Builder(scene) {
     const groups = new Map();
-    function add(mat, g, cast) {
-      const key = mat.uuid + (cast ? "c" : "n");
+    function add(mat, g, cast, cx) {
+      const key = mat.uuid + (cast ? "c" : "n") + Math.floor(cx / 20);
       let G = groups.get(key); if (!G) groups.set(key, (G = { mat, cast, pos: [], nrm: [], uv: [], idx: [] }));
       const base = G.pos.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, I = g.index;
       for (let i = 0; i < P.count; i++) { G.pos.push(P.getX(i), P.getY(i), P.getZ(i)); G.nrm.push(N.getX(i), N.getY(i), N.getZ(i)); G.uv.push(U.getX(i), U.getY(i)); }
@@ -135,7 +135,7 @@ const World3D = (() => {
       worldUV(g, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, sx, sy, sz, (mat.map && mat.map.userData.world) || 2);
       g.scale(sx, sy, sz); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       if (o.matrix) g.applyMatrix4(o.matrix);
-      add(mat, g, o.cast !== false); g.dispose();
+      add(mat, g, o.cast !== false, o.matrix ? new THREE.Vector3().setFromMatrixPosition(o.matrix).x : (x0 + x1) / 2); g.dispose();
     }
     function finish(parent = scene) {
       const out = [];
@@ -417,8 +417,8 @@ const World3D = (() => {
     const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
       gr.addColorStop(0, "rgba(255,220,150,1)"); gr.addColorStop(0.25, "rgba(255,180,90,.5)"); gr.addColorStop(1, "rgba(255,150,60,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     const haloMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
-    for (const p of lamps) { const s = new THREE.Sprite(haloMat); s.position.copy(p); s.scale.set(1.6, 1.6, 1); s.userData.dress = true; scene.add(s); halos.push(s); }
-    const pool = []; for (let i = 0; i < 4; i++) { const l = new THREE.PointLight("#ffa858", 0, 6, 1.6); l.userData.dress = true; scene.add(l); pool.push(l); }
+    for (const p of lamps) { const s = new THREE.Sprite(haloMat); s.position.copy(p); s.scale.set(2.2, 2.2, 1); s.userData.dress = true; scene.add(s); halos.push(s); }
+    const pool = []; if (lamps.length) for (let i = 0; i < 3; i++) { const l = new THREE.PointLight("#ffa858", 0, 6, 1.6); l.visible = false; l.userData.dress = true; scene.add(l); pool.push(l); }
 
     // ---- living townsfolk: simple daily routines that repeat, so the place feels lived in
     const LOOKS = ["villager1", "villager2", "villager3", "villager4"];
@@ -458,7 +458,7 @@ const World3D = (() => {
       for (const a of anim) a(dt, t);
       // lamps light up at dusk and at night
       const want = env.night ? 1 : env.dusk ? 0.75 : 0;
-      if (want !== lampK) { lampK = want; haloMat.opacity = want * 0.9; const on = want > 0; if (on !== glowOn) { glowOn = on; M.window.color.set(on ? "#ffb85a" : "#2a1e1c"); M.window.emissive = M.window.emissive || new THREE.Color(); M.window.emissive.set(on ? "#ff9a3a" : "#000000"); } }
+      if (want !== lampK) { lampK = want; haloMat.opacity = want; pool.forEach((l) => (l.visible = want > 0)); const on = want > 0; if (on !== glowOn) { glowOn = on; M.window.color.set(on ? "#ffb85a" : "#2a1e1c"); M.window.emissive = M.window.emissive || new THREE.Color(); M.window.emissive.set(on ? "#ff9a3a" : "#000000"); } }
       if (want > 0 && lamps.length) {
         near.set(camX, 1.5, 0);
         const sorted = lamps.filter((p) => Math.abs(p.x - camX) < 16).sort((a, b) => a.distanceToSquared(near) - b.distanceToSquared(near));
@@ -466,7 +466,7 @@ const World3D = (() => {
       } else pool.forEach((l) => (l.intensity = 0));
       // townsfolk routines (only those near the camera are animated)
       for (const p of people) {
-        const g = p.c.group; if (Math.abs(g.position.x - camX) > 20) continue;
+        const g = p.c.group, on = Math.abs(g.position.x - camX) < 17; if (g.visible !== on) g.visible = on; if (!on) continue;
         p.t += dt; let speed = 0;
         if (p.role === "talkA" || p.role === "talkB") {       // take turns: one speaks with a hand, the other nods; now and then both laugh
           const turnA = Math.floor((p.t + (p.role === "talkB" ? 0 : 0)) / 2.6) % 2 === (p.role === "talkA" ? 0 : 1);
@@ -492,7 +492,7 @@ const World3D = (() => {
         if (p.role === "mend") { Blocky.animate(p.c, { speed: 0, dt, t }); p.c.turn = -0.6; p.c.rig.rotation.x = 0.35; p.c.rig.position.y = -0.3; p.c.legs.forEach((l) => (l.rotation.x = 1.4)); p.c.arms[0].rotation.x = -1.1 + Math.sin(p.t * 4) * 0.25; p.c.arms[1].rotation.x = -1.0 - Math.sin(p.t * 4) * 0.25; continue; }
       }
       for (const s of flock) {          // sheep graze, then trot a few steps
-        if (Math.abs(s.g.position.x - camX) > 20) continue;
+        const on = Math.abs(s.g.position.x - camX) < 17; if (s.g.visible !== on) s.g.visible = on; if (!on) continue;
         s.t += dt; if (s.t > 3 + (s.home % 2)) { s.t = 0; s.goal = s.home + (R() - 0.5) * 3; }
         const d = s.goal - s.g.position.x; if (Math.abs(d) > 0.05) { s.g.position.x += Math.sign(d) * 0.5 * dt; s.g.rotation.y = d > 0 ? 0 : Math.PI; s.head.position.y = 0.7; } else s.head.position.y = 0.45 + Math.sin(s.t * 3) * 0.04;
       }

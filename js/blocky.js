@@ -24,6 +24,27 @@ const Blocky = (() => {
     return m;
   }
   const mirror = (f) => { f(1); f(-1); };
+  // Fold every part's little boxes into one mesh per colour. A character drops from about 60 draw calls
+  // to about 15, and the parts (head, arms, legs) still move on their own.
+  function mergeParts(root) {
+    const nodes = []; root.traverse((n) => { if (!n.isMesh) nodes.push(n); });
+    for (const node of nodes) {
+      const sets = new Map();
+      for (const m of node.children) if (m.isMesh && m.geometry === geo && !m.children.length) { const k = m.material.uuid + (m.castShadow ? "c" : ""); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(m); }
+      for (const list of sets.values()) {
+        if (list.length < 2) continue;
+        const pos = [], nrm = [], idx = [], P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        for (const m of list) {
+          m.updateMatrix(); nm.getNormalMatrix(m.matrix); const base = pos.length / 3;
+          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nrm.push(v.x, v.y, v.z); }
+          for (let i = 0; i < I.count; i++) idx.push(I.getX(i) + base);
+          node.remove(m);
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); g.computeBoundingSphere();
+        const mm = new THREE.Mesh(g, list[0].material); mm.castShadow = list[0].castShadow; mm.receiveShadow = true; node.add(mm);
+      }
+    }
+  }
 
   const JESUS = {
     skin: "#f4d0ac", hair: "#6e4a34", hair2: "#5e3e2a", beard: "#6e4a34", robe: "#f4f1ea", sash: "#c8242c", sashStyle: "stepped",
@@ -137,6 +158,7 @@ const Blocky = (() => {
     });
 
     group.userData.blocky = true;
+    mergeParts(group);
     return { group, rig, head, body, arms, legs, phase: 0, face: 0, turn: 0, squash: 0 };
   }
   // Height of the top of a character's head, in world units (for speech bubbles).

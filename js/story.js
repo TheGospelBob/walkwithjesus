@@ -68,10 +68,35 @@ const Story = (() => {
   function sharedRenderer() {
     if (shared) return shared;
     shared = new THREE.WebGLRenderer({ canvas: $("#st-gl"), antialias: true, alpha: true });
-    shared.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    window.__wwjGL = shared;
     shared.setSize(960, 540, false); shared.setClearColor(0x000000, 0);
-    shared.shadowMap.enabled = true; shared.shadowMap.type = THREE.PCFSoftShadowMap;
+    shared.shadowMap.enabled = true; shared.shadowMap.type = THREE.PCFShadowMap;
+    applyQuality();
     return shared;
+  }
+  // Quality steps. The game starts at the top step for the device and steps down by itself whenever
+  // the frame rate stays low, so it keeps running smoothly on phones and older computers.
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  const QUALITY = [
+    { pr: Math.min(DPR, 1.5), shadow: 2048 },
+    { pr: Math.min(DPR, 1.2), shadow: 1536 },
+    { pr: Math.min(DPR, 1.0), shadow: 1024 },
+    { pr: 0.8, shadow: 1024 },
+  ];
+  let qi = 0, fpsT = 0, fpsN = 0, slowRuns = 0;
+  function applyQuality(light) {
+    if (!shared) return;
+    const q = QUALITY[qi];
+    shared.setPixelRatio(q.pr); shared.setSize(960, 540, false);
+    if (light && light.shadow.mapSize.x !== q.shadow) { light.shadow.mapSize.set(q.shadow, q.shadow); if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; } }
+  }
+  function watchFrameRate(dt, light) {
+    if (document.hidden || dt <= 0 || dt > 0.25) return;
+    fpsT += dt; fpsN++;
+    if (fpsT < 2.5) return;
+    const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
+    if (fps < 48 && qi < QUALITY.length - 1) { if (++slowRuns >= 2) { qi++; slowRuns = 0; applyQuality(light); } }
+    else slowRuns = 0;
   }
 
   function make(def) {
@@ -224,8 +249,7 @@ const Story = (() => {
       const rim = new THREE.DirectionalLight(L.sun, L.sunI * 0.45); rim.position.set(-L.dir[0] * 1.5, L.dir[1] * 0.6, -30); scene.add(rim);    // back light: bright edges on people and walls
       dirLight = new THREE.DirectionalLight(L.sun, L.sunI * 1.15);
       dirLight.castShadow = true;
-      const big = renderer.capabilities.maxTextureSize >= 8192;
-      dirLight.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
+      dirLight.shadow.mapSize.set(QUALITY[qi].shadow, QUALITY[qi].shadow);
       // the shadow box covers the path and the scenery behind it (to z = -15), and moves in whole steps
       // so shadow edges never crawl or shimmer as the camera scrolls
       Object.assign(dirLight.shadow.camera, { left: -26, right: 26, top: 22, bottom: -10, near: 0.5, far: 90 });
@@ -941,6 +965,7 @@ const Story = (() => {
         }
         for (const n of npcs) {
           if (n.follow || n.guide) continue;
+          if (!n.walkTo && Math.abs(n.c.group.position.x - camX) > 18) continue;      // off screen: nothing to animate
           const dx = player.x - n.c.group.position.x;
           if (!dlg && !n.sick && Math.abs(dx) < 3.2) n.c.turn = Math.sign(dx) * 0.5;
           else if (!dlg) n.c.turn = idleTurn(n);
@@ -990,7 +1015,7 @@ const Story = (() => {
       if (def.journey) Journey.set(def.journey[0] + (def.journey[1] - def.journey[0]) * Math.max(0, Math.min(1, player.x / def.endX)));
       Backdrop.drawBack(bgCtx, camX * PPU, t);
       renderer.render(scene, camera);
-      if (postCtx && Settings.get("glow") !== "off") World3D.bloom(postCtx, [bgCtx.canvas, renderer.domElement], env.night ? 0.9 : env.dusk ? 0.7 : 0.45, env.night ? 0.62 : env.dusk ? 0.74 : 0.86);
+      watchFrameRate(dt, dirLight);
       // keep the blurred foreground from hiding you or whoever you're with
       const sx = (x) => 480 + (x - camX) * PPU, holes = [{ x: sx(player.x), y: GROUND_PX - 70, r: 170, a: dlg ? 1 : 0.8 }];
       const fx = focusX(null); if (fx != null) holes.push({ x: sx(fx), y: GROUND_PX - 70, r: 170, a: 1 });
@@ -1031,7 +1056,7 @@ const Story = (() => {
       const bg = $("#st-bg"), fg = $("#st-fg"), dpr = Math.min(2, window.devicePixelRatio || 1);
       for (const c of [bg, fg]) { c.width = 960 * dpr; c.height = 540 * dpr; }
       bgCtx = bg.getContext("2d"); fgCtx = fg.getContext("2d");
-      const post = $("#st-post"); if (post) { post.width = 480; post.height = 270; postCtx = post.getContext("2d"); }
+      const post = $("#st-post"); if (post) { post.width = 4; post.height = 4; }
       Backdrop.setDress(true);
       Backdrop.setScene(def.scene, bg.width, bg.height);
       if (!built) build();

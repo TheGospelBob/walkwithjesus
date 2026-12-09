@@ -18,6 +18,21 @@ const Prologue = (() => {
   };
 
   // ---------- shared bits
+  function style() {
+      if (!document.getElementById("pr-style")) {
+        const st = document.createElement("style"); st.id = "pr-style";
+        st.textContent = `.pr-jar{position:absolute;z-index:6;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+        .pr-jar[hidden]{display:none}.pr-jar svg{width:30px;height:34px}.pr-jar .tilt{width:46px;height:6px;border-radius:3px;background:rgba(20,14,16,.7);position:relative;overflow:hidden}
+        .pr-jar .tilt::before{content:"";position:absolute;inset:0 30%;background:rgba(240,199,94,.35)}.pr-jar .tilt i{position:absolute;top:0;width:6px;height:6px;border-radius:3px;background:#f3e6c8;left:20px}
+        .pr-jar.warn .tilt i{background:#ff8a5a}.pr-jar.spill svg{animation:prShake .18s infinite}
+        @keyframes prShake{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+        .pr-result{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:7;text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:prRise .6s ease-out}
+        .pr-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.pr-result span{font-size:17px}
+        .pr-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
+        @keyframes prRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}`;
+        document.head.appendChild(st);
+      }
+  }
   function save(key, gotPages) {
     try {
       const s = JSON.parse(localStorage.getItem("wwj.save") || "{}");
@@ -119,19 +134,7 @@ const Prologue = (() => {
         <path d="M14 4h12v5c6 3 10 9 10 18 0 9-7 15-16 15S4 36 4 27c0-9 4-15 10-18z" fill="none" stroke="#f0c75e" stroke-width="2.4"/></svg>
         <div class="tilt"><i></i></div>`;
       document.getElementById("story-screen").appendChild(hud);
-      if (!document.getElementById("pr-style")) {
-        const st = document.createElement("style"); st.id = "pr-style";
-        st.textContent = `.pr-jar{position:absolute;z-index:6;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
-        .pr-jar[hidden]{display:none}.pr-jar svg{width:30px;height:34px}.pr-jar .tilt{width:46px;height:6px;border-radius:3px;background:rgba(20,14,16,.7);position:relative;overflow:hidden}
-        .pr-jar .tilt::before{content:"";position:absolute;inset:0 30%;background:rgba(240,199,94,.35)}.pr-jar .tilt i{position:absolute;top:0;width:6px;height:6px;border-radius:3px;background:#f3e6c8;left:20px}
-        .pr-jar.warn .tilt i{background:#ff8a5a}.pr-jar.spill svg{animation:prShake .18s infinite}
-        @keyframes prShake{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
-        .pr-result{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:7;text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:prRise .6s ease-out}
-        .pr-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.pr-result span{font-size:17px}
-        .pr-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
-        @keyframes prRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}`;
-        document.head.appendChild(st);
-      }
+      style();
       return hud;
     }
     function result(title, sub, stars) {
@@ -355,7 +358,175 @@ const Prologue = (() => {
     return Story.make(def);
   }
 
-  const chapters = [chapter1()];
+
+  // =====================================================================
+  // Chapter 2 · The hill country: Mary goes "with haste" to Elizabeth (Luke 1:39-56).
+  // Mini-game: gusts of wind sweep down the terraces. Leaves warn of each gust; shelter
+  // in the lee of a wall or tree, or lean into it. Grapes along the vineyard terraces
+  // make a gift for Elizabeth. At the house the Magnificat is sung.
+  // =====================================================================
+  function chapter2() {
+    const HOUSE = 122;
+    const grapes = [], leaves = [], shelters = [];
+    let scene = null, gust = 0, gustT = 6, warn = 0, gotGrapes = 0, elizabethN = null, joy = 0, hud = null, wasGust = false;
+    const LOOK2 = {
+      elizabeth: { skin: "#e8c4a4", hair: "#c8c0b0", beard: null, robe: "#9a5a7a", trim: "#d8b890", headcloth: "#efe6d6", shawl: "#7a4060", sashStyle: "belt", sash: "#d8c8a8", brow: "#a8a090" },
+      zacharias: { skin: "#e4c4a4", hair: "#d0c8b8", beard: "#e0d8c8", robe: "#ece4d0", trim: "#3a5a9a", sash: "#3a5a9a", sashStyle: "belt", headcloth: "#f4f0e6", band: "#3a5a9a", brow: "#b0a898" },
+      vinedresser: { ...B.CAST.villager1, robe: "#7a6a3a", headcloth: "#d8c8a0" },
+      traveller: { ...B.CAST.villager4, robe: "#6a5a7a" },
+    };
+    function terrace(a, x0, x1, top) {
+      a.block(x0, 0, -1.3, x1, top - 0.25, 1.1, "rock");
+      a.block(x0 - 0.05, top - 0.25, -1.32, x1 + 0.05, top, 1.12, "", { color: "#8a7a4e" });
+      for (let x = x0 + 0.4; x < x1 - 0.3; x += 0.9) a.block(x, top, -1.15, x + 0.5, top + 0.12, -0.6, "", { color: "#6e8a3e", cast: false });
+      a.solid(x0, x1, top);
+      if (top > 1.3) shelters.push([x0 - 1.6, x0 - 0.1]);
+    }
+    function vineRow(a, x0, x1, y) {
+      for (let x = x0; x < x1; x += 1.3) {
+        a.block(x, y, -1.9, x + 0.1, y + 1.4, -1.8, "", { color: "#5e432a" });
+        a.block(x - 0.45, y + 0.8, -2.1, x + 0.55, y + 1.5, -1.6, "", { color: "#5a7a34" });
+      }
+    }
+    function grape(a, x, y) { grapes.push({ x, y }); }
+    const def = {
+      n: "p2", label: "Prologue", title: "With Haste", place: "THE HILL COUNTRY", sub: "A city of Juda", scene: "hills",
+      light: { sky: "#fff4e0", ground: "#7a7a5a", hemi: 1.3, fill: "#fff0dc", sun: "#ffe0b0", sunI: 1.6, dir: [8, 12, 8] },
+      length: 134, endX: 129, startX: 1.5, guide: false,
+      hero: { name: "Mary", look: LOOK.mary },
+      chapter: { book: "Luke", ch: 1, pages: [[39, 45], [46, 50], [51, 56]] },
+      pagesHint: "Find the 3 pages of Luke 1 on the way to Elisabeth's house.",
+      intro: [{ ref: "Luke 1:39" }],
+      outro: [{ ref: "Luke 1:56" }],
+      endGoal: "Walk on",
+      nextLabel: "Continue the story",
+      save: (got) => save(2, got),
+      build(a) {
+        scene = a.scene ? a.scene() : scene;
+        terrace(a, 10, 16, 0.9); terrace(a, 16, 21, 1.8); terrace(a, 21, 25, 0.9); grape(a, 18.5, 2.6);
+        vineRow(a, 27, 36, 0);
+        terrace(a, 38, 42, 1.0); terrace(a, 42, 46, 2.0); terrace(a, 46, 50, 3.0); a.page(48, 4.6); terrace(a, 50, 53, 2.0); terrace(a, 53, 56, 1.0);
+        grape(a, 30, 1.4); grape(a, 33.5, 1.4); grape(a, 44, 2.8);
+        a.rock(60, 62, 1.2); a.rock(63.5, 65, 2.3); a.rock(66.5, 68.5, 3.3); a.page(67.5, 5.1); a.rock(70, 71.5, 2.0);
+        vineRow(a, 74, 86, 0); grape(a, 76, 1.4); grape(a, 80, 1.4); grape(a, 84, 1.4);
+        terrace(a, 89, 93, 1.2); terrace(a, 93, 97, 2.4); terrace(a, 97, 101, 3.6); a.page(99, 5.2); terrace(a, 101, 104, 2.4); terrace(a, 104, 107, 1.2);
+        grape(a, 95, 3.2);
+        // the house of Zacharias, set back from the path, with a vine over the door
+        a.block(HOUSE - 3, 0, -4.2, HOUSE + 3, 3.4, -1.8, "lime"); a.block(HOUSE - 3.2, 3.4, -4.4, HOUSE + 3.2, 3.62, -1.6, "", { color: "#9a8468" });
+        a.block(HOUSE - 1.6, 3.62, -4.0, HOUSE + 1.4, 5.0, -2.4, "lime"); a.block(HOUSE - 1.7, 5.0, -4.1, HOUSE + 1.5, 5.18, -2.3, "", { color: "#9a8468" });
+        a.block(HOUSE - 0.5, 0, -1.8, HOUSE + 0.5, 1.9, -1.77, "", { color: "#3a2a20", cast: false });
+        for (let k = 0; k < 8; k++) a.block(HOUSE - 1.2 + k * 0.32, 1.9 + (k % 2) * 0.2, -1.78, HOUSE - 0.9 + k * 0.32, 2.3 + (k % 2) * 0.2, -1.7, "", { color: k % 2 ? "#5a7a3a" : "#6e9040", cast: false });
+      },
+      people(a) {
+        a.npc("villager1", 6, "Vinedresser", ["Off to Juda, all by yourself? Mind the wind on the terraces.", "When the leaves start flying, duck behind a wall until the gust passes."], { look: LOOK2.vinedresser });
+        a.npc("villager4", 58, "Traveller", "The grapes on these slopes are the sweetest in Judaea. Take some, there's plenty.", { look: LOOK2.traveller });
+        elizabethN = a.npc("villager2", HOUSE + 2.0, "Elisabeth", null, { look: LOOK2.elizabeth, z: -0.9 });
+        a.npc("villager3", HOUSE + 4.0, "Zacharias", null, { look: LOOK2.zacharias, z: -1.2 });
+      },
+      beats: [
+        {
+          npc: "Elisabeth", prompt: "Greet Elisabeth", gate: HOUSE + 0.9,
+          goal: "Go to the house of Zacharias",
+          blocked: "Elisabeth is waiting.",
+          run: (s) => visit(s),
+        },
+      ],
+      onStart(s) {
+        scene = s.scene();
+        gust = 0; gustT = 7; warn = 0; gotGrapes = 0; joy = 0;
+        for (const g of grapes) {
+          if (!g.m) {
+            g.m = new THREE.Group();
+            for (const [dx, dy] of [[0, 0], [-0.13, 0.13], [0.13, 0.13], [0, 0.26], [-0.2, 0.3], [0.2, 0.3], [0, 0.4]]) {
+              const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), B.mat("#6a3a7a")); m.position.set(dx, dy, 0); g.m.add(m);
+            }
+            const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05), B.mat("#4a6a2a")); st.position.set(0, 0.52, 0); g.m.add(st);
+            scene.add(g.m);
+          }
+          g.got = false; g.m.visible = true; g.m.position.set(g.x, g.y, 0);
+        }
+        s.goal("Go to the house of Zacharias · Grapes for Elisabeth: 0 of " + grapes.length);
+      },
+      update(dt, s) {
+        const p = s.player(), t = s.time(), cx = s.camera().position.x;
+        // grapes
+        for (const g of grapes) {
+          if (g.got) continue;
+          g.m.rotation.y = Math.sin(t * 1.8 + g.x) * 0.5; g.m.position.y = g.y + Math.sin(t * 2.4 + g.x) * 0.08;
+          if (Math.abs(g.x - p.x) < 0.75 && Math.abs(g.y - (p.y + 1.0)) < 1.3) {
+            g.got = true; g.m.visible = false; gotGrapes++; Sound.sfx("chime"); s.sparkle(g.x, g.y - 0.3, "#c89ae0", 12);
+            s.goal(`Go to the house of Zacharias · Grapes for Elisabeth: ${gotGrapes} of ${grapes.length}`);
+          }
+        }
+        // wind: a warning flurry, then a gust from the east, then calm
+        if (s.busy() || p.x > HOUSE - 8) { gust = 0; warn = 0; }
+        else {
+          gustT -= dt;
+          if (gustT <= 0 && !warn && !gust) { warn = 1.4; s.flash("The leaves are stirring... a gust is coming!"); }
+          if (warn > 0) { warn -= dt; if (warn <= 0) { warn = 0; gust = 2.6 + Math.random(); Sound.sfx("rumble"); } }
+          if (gust > 0) { gust -= dt; if (gust <= 0) { gust = 0; gustT = 5 + Math.random() * 4; } }
+        }
+        const sheltered = shelters.some(([a, b]) => p.x > a && p.x < b && p.y < 1.4);
+        if (gust > 0 && !sheltered) {
+          const push = p.ground ? 62 : 38;
+          p.vx -= push * dt;
+          if (p.ground && Math.abs(p.vx) < 0.5 && Math.random() < dt * 3) s.puff(p.x + 0.4, p.y + 0.05, 1);
+        }
+        // leaves stream across the screen
+        const rate = gust > 0 ? 40 : warn > 0 ? 10 : 0.6;
+        if (Math.random() < rate * dt) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.02), B.mat(Math.random() < 0.5 ? "#7a9a44" : "#b8a050"));
+          m.position.set(cx + 11, 0.4 + Math.random() * 6, -1 + Math.random() * 3); scene.add(m);
+          leaves.push({ m, vx: -(gust > 0 ? 14 : 6) * (0.7 + Math.random() * 0.6), vy: (Math.random() - 0.5) * 2, spin: (Math.random() - 0.5) * 12, life: 3 });
+        }
+        for (let i = leaves.length - 1; i >= 0; i--) {
+          const L = leaves[i]; L.life -= dt;
+          L.m.position.x += L.vx * dt; L.m.position.y += (L.vy + Math.sin(t * 6 + i) * 1.2) * dt; L.m.rotation.z += L.spin * dt; L.m.rotation.x += L.spin * 0.6 * dt;
+          if (L.life <= 0 || L.m.position.x < cx - 12) { scene.remove(L.m); leaves.splice(i, 1); }
+        }
+        // Mary leans into the wind and holds her veil
+        const h = s.hero();
+        if (gust > 0 && !sheltered && !s.busy()) { h.rig.rotation.z = -0.12; h.arms[1].rotation.x = -2.6; }
+        else h.rig.rotation.z *= 0.9;
+        if (gust > 0 !== wasGust) { wasGust = gust > 0; if (!wasGust && !s.busy()) s.flash(sheltered ? "Well sheltered!" : "The gust has passed."); }
+        // Elisabeth's joy: a little hop
+        if (joy > 0) { joy -= dt; elizabethN.c.group.position.y = Math.max(0, Math.sin(joy * 9)) * 0.35; }
+      },
+    };
+    function visit(s) {
+      const n = grapes.length, stars = gotGrapes >= n ? 3 : gotGrapes >= n / 2 ? 2 : 1;
+      s.say([
+        { ref: "Luke 1:40" },
+        { ref: "Luke 1:41", do: () => { joy = 1.4; s.sparkle(elizabethN.c.group.position.x, 0.8, "#fff2c0", 26, 2); Sound.sfx("heal"); } },
+        { who: "Elisabeth", ref: "Luke 1:42" },
+        { who: "Elisabeth", ref: "Luke 1:43" },
+        { who: "Elisabeth", ref: "Luke 1:44" },
+        { who: "Elisabeth", ref: "Luke 1:45" },
+        { who: "Mary", ref: "Luke 1:46", do: () => s.sparkle(s.player().x, 1.5, "#ffe8a8", 20, 1.5) },
+        { who: "Mary", ref: "Luke 1:47" },
+        { who: "Mary", ref: "Luke 1:48" },
+        { who: "Mary", ref: "Luke 1:49" },
+        { who: "Mary", ref: "Luke 1:50" },
+        { who: "Mary", ref: "Luke 1:51" },
+        { who: "Mary", ref: "Luke 1:52" },
+        { who: "Mary", ref: "Luke 1:53" },
+        { who: "Mary", ref: "Luke 1:54" },
+        { who: "Mary", ref: "Luke 1:55" },
+        { who: "Zacharias", text: "(Zacharias cannot speak, but he smiles and waves them both inside.)" },
+      ], () => {
+        if (gotGrapes) {
+          style(); const el = document.createElement("div"); el.className = "pr-result";
+          el.innerHTML = `<b>A gift for Elisabeth</b><div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><span></span>`;
+          el.querySelector("span").textContent = `${gotGrapes} of ${n} bunches of grapes gathered on the way`;
+          document.getElementById("story-screen").appendChild(el); setTimeout(() => el.remove(), 4000);
+        }
+        s.next();
+      });
+    }
+    return Story.make(def);
+  }
+
+  const chapters = [chapter1(), chapter2()];
   return {
     chapters, progress, LOOK, wings, kneel,
     nextIndex() { const d = progress().done || []; for (let i = 0; i < chapters.length; i++) if (!d.includes(i + 1)) return i; return -1; },

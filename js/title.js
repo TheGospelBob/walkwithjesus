@@ -62,6 +62,7 @@
     Sound.sfx("select");
     if (a === "options") openOptions();
     else if (a === "start") startLevel(1);
+    else if (a === "proto") startProto();
     else if (a === "continue") {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
       if (LEVELS[next]) startLevel(next);
@@ -78,7 +79,23 @@
   // ---- Level 1
   const levelScreen = $("#level-screen");
   const LEVELS = [null, Level1, Level2];
-  const anyRunning = () => LEVELS.some((L) => L && L.isRunning());
+  const anyRunning = () => LEVELS.some((L) => L && L.isRunning()) || Proto3D.isRunning();
+  Input.setGameMode(anyRunning);
+  const protoScreen = $("#proto-screen");
+  function startProto() {
+    Sound.unlock();
+    title.hidden = true; protoScreen.hidden = false; $("#scene").hidden = true;
+    try {
+      Proto3D.start(() => {
+        protoScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+        select(0, true); items[0].focus();
+      });
+    } catch (err) {
+      console.error(err);
+      protoScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
+      toast("The 3D test needs WebGL, which this browser didn't allow.");
+    }
+  }
   function savedProgress() {
     try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").completed || []; } catch (e) { return []; }
   }

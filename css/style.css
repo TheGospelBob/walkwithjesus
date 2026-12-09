@@ -35,7 +35,7 @@ body { display: grid; place-items: center; font-family: Nunito, system-ui, sans-
 }
 .title-panel p { margin: 8px 0 0; font-size: 17px; color: var(--cream-soft); }
 
-.menu { left: 330px; top: 244px; width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.menu { left: 330px; top: 196px; width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
 .menu-item {
   display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 18px;
   border: 0; border-radius: 6px; background: transparent; color: var(--cream);
@@ -149,3 +149,29 @@ input[type=range] { accent-color: var(--gold); width: 190px; height: 28px; }
 .lv-end .verse .ref { font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 4px; }
 .lv-end .row-btns { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
 .lv-end .row-btns .pill { height: 44px; }
+
+/* 2.5D test level */
+#proto-view { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p3-count { right: 16px; top: 14px; padding: 8px 14px; font-size: 16px; font-weight: 700; border-radius: 6px; }
+.p3-count .k { color: var(--gold); }
+.p3-prompt { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; font-size: 15px; font-weight: 700; white-space: nowrap; border-radius: 20px; pointer-events: none; }
+.p3-prompt .key { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items: center; border-radius: 13px; background: var(--gold); color: #2a1e10; font-size: 13px; }
+.p3-prompt::after, .p3-bubble::after {
+  content: ""; position: absolute; left: var(--tail, 50%); bottom: -9px; width: 14px; height: 14px; margin-left: -7px;
+  background: rgba(30, 23, 32, 0.95); border-right: 2px solid var(--gold-line); border-bottom: 2px solid var(--gold-line); transform: rotate(45deg);
+}
+.p3-bubble { width: max-content; max-width: 440px; min-width: 200px; padding: 10px 16px 12px; border-radius: 14px; background: rgba(30, 23, 32, 0.95); }
+.p3-bubble .head { display: flex; justify-content: space-between; gap: 14px; }
+.p3-bubble .name { font-size: 16px; font-weight: 700; color: var(--gold); }
+.p3-bubble .ref { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.p3-bubble .text { font-size: 17px; line-height: 1.42; margin-top: 2px; padding-right: 10px; }
+.p3-bubble .rest { visibility: hidden; }
+.p3-bubble .more { position: absolute; right: 10px; bottom: 6px; font-size: 11px; color: var(--gold); animation: bob 0.8s ease-in-out infinite alternate; }
+.p3-bubble .more[hidden], .p3-prompt[hidden], .p3-bubble[hidden] { display: none; }
+.p3-bubble.narration { left: 50% !important; top: 64px !important; transform: translateX(-50%); width: 640px; max-width: 640px; }
+.p3-bubble.narration::after { display: none; }
+.p3-bubble.narration .text { font-style: italic; color: var(--cream-soft); }
+.pop { animation: pop 0.22s cubic-bezier(.2,1.6,.4,1); }
+.p3-bubble.narration.pop { animation: none; }
+@keyframes pop { from { opacity: 0; transform: scale(0.6) translateY(10px); } to { opacity: 1; transform: none; } }
+.p3-flash { top: 64px; white-space: normal; max-width: 600px; text-align: center; }

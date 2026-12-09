@@ -24,6 +24,7 @@
         <button type="button" class="menu-item" data-action="start">Start Game</button>
         <button type="button" class="menu-item" data-action="continue">Continue <span class="note">No save yet</span></button>
         <button type="button" class="menu-item" data-action="options">Options</button>
+        <button type="button" class="menu-item" data-action="proto">Try the 3D test <span class="note">New</span></button>
       </nav>
 
       <aside class="panel verse-panel" aria-live="polite">
@@ -120,15 +121,48 @@
       </div>
     </section>
 
+    <!-- 2.5D test level -->
+    <section id="proto-screen" class="screen" aria-label="3D test level" hidden>
+      <canvas id="proto-view" width="960" height="540"></canvas>
+      <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div class="a">SEA OF GALILEE</div><div class="b">2.5D test level</div></div></div>
+      <div class="panel p3-count"><span class="k">Scrolls</span> <span id="p3-count">0 / 5</span></div>
+      <div class="panel p3-prompt" id="p3-prompt" hidden><span id="p3-prompt-name"></span><span class="key" id="p3-prompt-key">E</span></div>
+      <div class="panel p3-bubble" id="p3-bubble" aria-live="polite" hidden>
+        <div class="head"><span id="p3-name" class="name"></span><span id="p3-ref" class="ref"></span></div>
+        <div id="p3-text" class="text"></div>
+        <div id="p3-more" class="more" aria-hidden="true">&#9660;</div>
+      </div>
+      <div class="panel lv-flash p3-flash" id="p3-flash" role="status" hidden></div>
+      <div class="lv-help">Arrows or stick to run · Space or A to jump (hold for higher) · E or B to talk · Esc or Start to pause</div>
+      <div class="panel lv-pause" id="p3-pause" hidden>
+        <h2>Paused</h2>
+        <button type="button" class="menu-item selected" id="p3-resume">Resume</button>
+        <button type="button" class="menu-item" id="p3-quit">Back to title</button>
+      </div>
+      <div class="panel lv-end" id="p3-end" hidden>
+        <h2>End of the 3D test</h2>
+        <p class="sub">You reached Simon's boat and found <strong id="p3-end-count">0 of 5</strong> scrolls.</p>
+        <p class="sub">This is a short test of the new 2.5D look. Once the style feels right, Levels 1 and 2 get rebuilt this way.</p>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="p3-end-title">Back to title</button>
+          <button type="button" class="pill" id="p3-end-again">Play again</button>
+        </div>
+      </div>
+    </section>
+
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
+  <script src="js/vendor/three.min.js"></script>
   <script src="js/bible.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/input.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/level1.js"></script>
   <script src="js/level2.js"></script>
+  <script src="js/blocky.js"></script>
+  <script src="js/proto3d.js"></script>
   <script src="js/title.js"></script>
 </body>
 </html>

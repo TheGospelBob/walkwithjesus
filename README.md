@@ -20,3 +20,7 @@ Controls: arrow keys or WASD to move, Space or Enter to act and advance text, Es
 ## Level 2: Authority in Capernaum
 
 Finishing Level 1 leads into Level 2, based on Mark 1:21-34 (and Luke 4:31-41). Walk through Capernaum on the Sabbath to the synagogue, teach with authority and free the man with the unclean spirit, lift Simon's mother-in-law from her fever, then heal the sick the town brings to the door at sunset. It ends at night: light the street lamps in the order of the words of Mark 1:22. Continue on the title screen starts the next level you haven't finished.
+
+## 2.5D test level
+
+"Try the 3D test" on the title screen opens a short side-scrolling test in the new 2.5D style: blocky 3D characters modeled on the Walk with Jesus figure, built with [three.js](https://threejs.org) (r160, MIT license, vendored in `js/vendor/`). Run, jump (hold for higher), collect scrolls, and talk to people on the way to Simon's boat. Works with a keyboard or a gamepad.

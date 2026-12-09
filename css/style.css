@@ -204,6 +204,6 @@ input[type=range] { accent-color: var(--gold); width: 190px; height: 28px; }
 .st-reader-body .v { border-radius: 3px; transition: background 0.3s; }
 .st-reader-body .v.now { background: rgba(240, 190, 80, 0.45); }
 .st-reader .credit { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
-#opt-narrator { height: 34px; max-width: 210px; padding: 0 8px; border: 2px solid var(--gold-line); border-radius: 6px; background: #241b22; color: var(--cream); font: 700 14px Nunito, sans-serif; }
+#opt-narrator { height: 34px; max-width: 240px; padding: 0 8px; border: 2px solid var(--gold-line); border-radius: 6px; background: #241b22; color: var(--cream); font: 700 14px Nunito, sans-serif; }
 #opt-narrator:focus-visible { outline: 2px solid #fff3cc; outline-offset: 2px; }
 #opt-preview { width: 36px; padding: 0; }

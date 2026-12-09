@@ -180,7 +180,11 @@ const NazWorld = (() => {
   function house(api, out, h) {
     const grid = out.grid, b = B(), y0 = h.base || 0, top = y0 + h.h, col = h.color || "plaster";
     const { x0, z0, x1, z1 } = h;
-    b.box("stone", x0 - 0.1, y0 - 0.3, z0 - 0.1, x1 + 0.1, y0 + 0.42, z1 + 0.1, { s: 1.4 });
+    // stone footing, cut away under the door so the door panel never shares a face with it (that flickered)
+    { const g0 = h.door - 0.62, g1 = h.door + 0.62;
+      b.box("stone", x0 - 0.1, y0 - 0.3, z0 - 0.1, g0, y0 + 0.42, z1 + 0.1, { s: 1.4 });
+      b.box("stone", g1, y0 - 0.3, z0 - 0.1, x1 + 0.1, y0 + 0.42, z1 + 0.1, { s: 1.4 });
+      b.box("stone", g0, y0 - 0.3, z0 - 0.1, g1, y0 + 0.42, z1 - 0.04, { s: 1.4, skip: "s" }); }
     b.box(col, x0, y0 + 0.42, z0, x1, top, z1, { skip: "b" });
     if (h.upper) { const u = h.upper; b.box(col, u.x0, top, u.z0, u.x1, top + u.h, u.z1, { skip: "b" }); b.box("roof", u.x0 + 0.2, top + u.h, u.z0 + 0.2, u.x1 - 0.2, top + u.h + 0.05, u.z1 - 0.2); }
     // parapet with a gap where the stairs arrive
@@ -204,8 +208,8 @@ const NazWorld = (() => {
     const dx = h.door;
     b.box("wood", dx - 0.72, y0, z1, dx - 0.56, y0 + 2.05, z1 + 0.14); b.box("wood", dx + 0.56, y0, z1, dx + 0.72, y0 + 2.05, z1 + 0.14);
     b.box("wood", dx - 0.8, y0 + 2.0, z1, dx + 0.8, y0 + 2.2, z1 + 0.16);
-    b.box("dark", dx - 0.56, y0, z1, dx + 0.56, y0 + 2.0, z1 + 0.02);
-    b.box("stone", dx - 0.75, y0, z1, dx + 0.75, y0 + 0.08, z1 + 0.45);          // threshold stone
+    b.box("dark", dx - 0.56, y0 + 0.07, z1 - 0.04, dx + 0.56, y0 + 2.0, z1 + 0.01, { skip: "b" });
+    b.box("stone", dx - 0.66, y0 - 0.05, z1 - 0.03, dx + 0.66, y0 + 0.07, z1 + 0.46, { skip: "b" });          // threshold stone
     const pivot = new THREE.Group(); pivot.position.set(dx - 0.56, y0, z1 + 0.06);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.98, 0.08), VG.mat("wood").clone());
     panel.position.set(0.56, 0.99, 0); panel.castShadow = true; pivot.add(panel);

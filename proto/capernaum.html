@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capernaum detail prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #120c14; overflow: hidden; font-family: Nunito, system-ui, sans-serif; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 960px; height: 540px; transform-origin: 0 0; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hud { position: absolute; left: 18px; top: 12px; color: #fff3d8; text-shadow: 0 2px 4px rgba(0,0,0,.55); pointer-events: none; }
+  .hud .a { font: 700 22px Georgia, serif; letter-spacing: 1.5px; }
+  .hud .b { font-size: 14px; margin-top: 2px; opacity: .92; }
+  .note { position: absolute; right: 14px; bottom: 10px; color: #fff3d8; font-size: 12px; opacity: .75; text-shadow: 0 1px 3px #000; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+  <canvas id="gl" width="1920" height="1080"></canvas>
+  <canvas id="post" width="1920" height="1080"></canvas>
+  <div class="hud"><div class="a">CAPERNAUM</div><div class="b">A talk to the fishermen</div></div>
+  <div class="note">Detail prototype · left and right arrows (or drag) to pan</div>
+</div>
+<script src="../js/vendor/three.min.js"></script>
+<script src="../js/blocky.js"></script>
+<script>
+// A one-screen look test for Bobby's Capernaum concept: pixel-textured stone blocks,
+// terraces and houses receding in depth, a columned synagogue, dense props, a sunset
+// lake with a boat and sun glints, people at work, and a warm bloom pass.
+const W = 1920, H = 1080;
+const fit = () => { const k = Math.min(innerWidth / 960, innerHeight / 540); const st = document.getElementById("stage"); st.style.transform = `scale(${k}) translate(-50%,-50%)`; st.style.left = "50%"; st.style.top = "50%"; st.style.transformOrigin = "0 0"; st.style.transform = `translate(-50%,-50%) scale(${k})`; };
+addEventListener("resize", fit); fit();
+
+// ---------- pixel textures, painted on tiny canvases and shown with nearest filtering
+function rnd(seed) { let a = seed | 0; return () => { a = (a + 0x6D2B79F5) | 0; let q = Math.imul(a ^ (a >>> 15), 1 | a); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; }
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgb = (c) => `rgb(${c.map((v) => Math.max(0, Math.min(255, v | 0))).join(",")})`;
+const shade = (c, k) => c.map((v) => v * k);
+function pixTex(size, paint, rep = 1) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = size; const g = cv.getContext("2d"); paint(g, size);
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.userData.world = rep; return t;
+}
+// stone courses of varied blocks, with a lit top edge, dark mortar and the odd mossy or cracked stone
+function bricks(base, o = {}) {
+  const r = rnd(o.seed || 7), B = hex(base), bw = o.bw || 8, bh = o.bh || 4;
+  return pixTex(32, (g, n) => {
+    g.fillStyle = rgb(shade(B, 0.45)); g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y += bh) {
+      const off = (y / bh) % 2 ? bw / 2 : 0;
+      for (let x = -off; x < n; x += bw) {
+        const w = bw - 1 + (r() < 0.2 ? -2 : 0), k = 0.82 + r() * 0.3, c = shade(B, k);
+        const tint = r() < 0.12 ? [10, 4, -6] : r() < 0.1 ? [-8, -4, 6] : [0, 0, 0];
+        g.fillStyle = rgb(c.map((v, i) => v + tint[i])); g.fillRect(x, y, w, bh - 1);
+        g.fillStyle = rgb(shade(c, 1.18)); g.fillRect(x, y, w, 1);                      // lit top edge
+        g.fillStyle = rgb(shade(c, 0.78)); g.fillRect(x, y + bh - 2, w, 1);              // shadowed bottom
+        if (r() < 0.25) { g.fillStyle = rgb(shade(c, 0.88)); g.fillRect(x + 1 + ((r() * (w - 3)) | 0), y + 1, 1 + (r() < 0.5), 1); }
+        if (o.moss && r() < 0.08) { g.fillStyle = "rgba(90,110,50,.55)"; g.fillRect(x, y + bh - 2, w * 0.6, 1); }
+        for (let xx = x; xx < x + w; xx++) if (xx < 0 || xx >= n) continue;
+      }
+    }
+  }, o.world || 2);
+}
+function planks(base, o = {}) {
+  const r = rnd(o.seed || 3), B = hex(base);
+  return pixTex(32, (g, n) => {
+    for (let y = 0; y < n; y += 4) { const c = shade(B, 0.8 + r() * 0.35); g.fillStyle = rgb(c); g.fillRect(0, y, n, 4); g.fillStyle = rgb(shade(c, 0.6)); g.fillRect(0, y + 3, n, 1);
+      g.fillStyle = rgb(shade(c, 1.15)); g.fillRect(0, y, n, 1); for (let k = 0; k < 2; k++) { g.fillStyle = rgb(shade(c, 0.7)); g.fillRect((r() * n) | 0, y + 1, 1, 2); } }
+  }, o.world || 2);
+}
+function stripes(cols, world = 2) {
+  return pixTex(32, (g, n) => { cols.forEach((c, i) => { g.fillStyle = c; g.fillRect((i * n) / cols.length, 0, n / cols.length, n); });
+    g.fillStyle = "rgba(0,0,0,.12)"; for (let y = 0; y < n; y += 2) g.fillRect(0, y, n, 1); }, world);
+}
+function noiseTex(base, amt, world = 2, seed = 5) {
+  const r = rnd(seed), B = hex(base);
+  return pixTex(32, (g, n) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = rgb(shade(B, 1 - amt / 2 + r() * amt)); g.fillRect(x, y, 1, 1); } }, world);
+}
+function paving(base) {
+  const r = rnd(11), B = hex(base);
+  return pixTex(32, (g, n) => { g.fillStyle = rgb(shade(B, 0.5)); g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y += 8) for (let x = (y / 8) % 2 ? -5 : 0; x < n; x += 10) { const c = shade(B, 0.82 + r() * 0.3); g.fillStyle = rgb(c); g.fillRect(x, y, 9, 7); g.fillStyle = rgb(shade(c, 1.15)); g.fillRect(x, y, 9, 1); g.fillStyle = rgb(shade(c, 0.85)); g.fillRect(x + 2 + ((r() * 5) | 0), y + 3, 2, 1); } }, 2.4);
+}
+const TEX = {
+  stone: bricks("#8a7a86", { seed: 1, moss: true }),           // the purple-grey courses of the terraces
+  stoneDark: bricks("#6a5c6a", { seed: 2, moss: true }),
+  lime: bricks("#d8bf94", { seed: 3, bw: 10, bh: 5 }),          // warm limestone (synagogue, upper houses)
+  limeSm: bricks("#cdb08a", { seed: 4 }),
+  quay: bricks("#7a6e80", { seed: 5, bw: 12, bh: 6, world: 3 }),
+  pave: paving("#b49a86"),
+  wood: planks("#7a5232"), woodLt: planks("#9a7048", { seed: 9 }), roofPl: noiseTex("#c8b494", 0.18),
+  cloth: stripes(["#c84a3a", "#e8d6b0", "#4a6a9a", "#e8d6b0", "#d8a040", "#e8d6b0"]),
+  clay: noiseTex("#c0703e", 0.22), leaf: noiseTex("#4a6a2e", 0.5, 1), leafLt: noiseTex("#6a8a3a", 0.5, 1), bark: noiseTex("#6a4e34", 0.35, 1),
+};
+const MAT = {}; for (const k in TEX) MAT[k] = new THREE.MeshLambertMaterial({ map: TEX[k] });
+MAT.dark = new THREE.MeshLambertMaterial({ color: "#1c1418" });
+MAT.glow = new THREE.MeshBasicMaterial({ color: "#ffc46e" });
+MAT.gold = new THREE.MeshLambertMaterial({ color: "#d8a848" });
+// boxes whose UVs are in world units, so one small texture tiles at the same pixel size everywhere
+function box(x0, y0, z0, x1, y1, z1, mat, o = {}) {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, wsz = (mat.map && mat.map.userData.world) || 2;
+  for (let i = 0; i < P.count; i++) { const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)); const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (ny > 0.5) U.setXY(i, x / wsz, z / wsz); else if (nx > 0.5) U.setXY(i, z / wsz, y / wsz); else U.setXY(i, x / wsz, y / wsz); }
+  const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = true; (o.parent || scene).add(m); return m;
+}
+
+// ---------- the scene
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("gl"), antialias: true, alpha: true });
+renderer.setSize(W, H, false); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog("#f0a080", 30, 95);
+const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 200);
+let camX = 0, camGoal = 0;
+scene.add(new THREE.HemisphereLight("#ffe0c0", "#5a3a50", 1.35));
+const sun = new THREE.DirectionalLight("#ffb878", 2.6); sun.position.set(26, 16, 14); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -10, near: 1, far: 120 }); sun.shadow.bias = -0.0004;
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight("#9a8ad8", 0.5); fill.position.set(-14, 8, 18); scene.add(fill);
+const rim = new THREE.DirectionalLight("#ff9a58", 1.2); rim.position.set(20, 6, -30); scene.add(rim);
+
+// quay front wall and the walkway
+box(-30, -2.2, 1.6, 6, 0, 3.2, MAT.quay);
+box(-30, -0.02, -1.6, 6, 0, 1.6, MAT.pave, { cast: false });
+// terrace 1 (with steps up the middle)
+box(-30, 0, -4.4, -1.4, 1.3, -1.6, MAT.stone); box(1.6, 0, -4.4, 5, 1.3, -1.6, MAT.stone);
+for (let i = 0; i < 4; i++) box(-1.4, 0, -1.6 - i * 0.7 - 0.7, 1.6, 0.33 * (i + 1), -1.6 - i * 0.7, MAT.stoneDark);
+box(-1.4, 0, -4.4, 1.6, 1.3, -4.4 + 0.01, MAT.stone);
+// terrace 2
+box(-30, 1.3, -8.6, 4.4, 2.8, -4.4, MAT.stone);
+for (let i = 0; i < 4; i++) box(-6.6, 1.3, -4.4 - i * 0.7 - 0.7, -4.4, 1.3 + 0.38 * (i + 1), -4.4 - i * 0.7, MAT.stoneDark);
+// terrace 3 behind, for the upper town
+box(-30, 2.8, -14, -3.4, 4.2, -8.9, MAT.stoneDark);
+
+// ---------- the synagogue: limestone, columns, pediment, cornice, arched doors
+(function synagogue() {
+  const x0 = -2.6, x1 = 4.2, z = -12.4, base = 2.8;
+  box(x0 - 0.5, base, z - 0.6, x1 + 0.5, base + 0.5, -8.9, MAT.lime);             // podium
+  box(x0, base + 0.5, z - 0.4, x1, base + 5.2, z + 0.4, new THREE.MeshLambertMaterial({ map: TEX.limeSm, color: "#b8a0a0" }));   // back wall, in the portico shade
+  for (const dx of [0.9, 2.65, 4.4]) {                                                 // arched doors with lamplight
+    box(x0 + dx - 0.45, base + 0.5, z + 0.4, x0 + dx + 0.45, base + 2.6, z + 0.42, MAT.dark, { cast: false });
+    box(x0 + dx - 0.3, base + 2.6, z + 0.4, x0 + dx + 0.3, base + 2.85, z + 0.42, MAT.dark, { cast: false });
+    const l = new THREE.PointLight("#ffb060", 1.4, 4); l.position.set(x0 + dx, base + 1.6, z + 1); scene.add(l);
+  }
+  for (let i = 0; i < 6; i++) {                                                          // columns with capitals
+    const cx = x0 + 0.3 + (i * (x1 - x0 - 0.6)) / 5;
+    box(cx - 0.32, base + 0.5, -10.1, cx + 0.32, base + 0.75, -9.5, MAT.lime);
+    box(cx - 0.22, base + 0.75, -10, cx + 0.22, base + 4.6, -9.6, MAT.limeSm);
+    box(cx - 0.34, base + 4.6, -10.12, cx + 0.34, base + 4.85, -9.48, MAT.lime);
+  }
+  box(x0 - 0.3, base + 4.85, z - 0.5, x1 + 0.3, base + 5.4, -9.3, MAT.lime);          // entablature
+  box(x0 - 0.4, base + 5.4, z - 0.5, x1 + 0.4, base + 5.55, -9.2, MAT.limeSm);
+  for (let k = 0; k < 7; k++) {                                                          // a low pediment, in pixel steps
+    const w = (x1 - x0) / 2 + 0.3 - k * 0.55; if (w <= 0.3) break;
+    box((x0 + x1) / 2 - w, base + 5.55 + k * 0.17, -9.9, (x0 + x1) / 2 + w, base + 5.72 + k * 0.17, -9.3, MAT.lime);
+  }
+  box((x0 + x1) / 2 - 0.4, base + 5.75, -9.29, (x0 + x1) / 2 + 0.4, base + 6.05, -9.27, MAT.gold, { cast: false });
+  box(x1 - 0.1, base + 0.5, z - 0.4, x1 + 2.6, base + 3.6, z + 2.2, MAT.lime);       // side wing
+})();
+
+// ---------- houses: stone, with flat roofs, parapets, windows (some lamplit), doors
+const lamps = [];
+function house(x0, x1, y0, z0, z1, h, mat, o = {}) {
+  box(x0, y0, z0, x1, y0 + h, z1, mat);
+  box(x0 - 0.12, y0 + h, z0 - 0.12, x1 + 0.12, y0 + h + 0.18, z1 + 0.12, MAT.roofPl);
+  box(x0 - 0.12, y0 + h + 0.18, z1 - 0.1, x1 + 0.12, y0 + h + 0.45, z1 + 0.12, mat);   // parapet
+  const nw = Math.max(1, Math.round((x1 - x0) / 1.6));
+  for (let i = 0; i < nw; i++) {
+    const wx = x0 + ((i + 0.5) * (x1 - x0)) / nw, lit = o.lit ?? (i + Math.round(x0)) % 2 === 0;
+    for (let f = 0; f < (o.floors || 1); f++) {
+      const wy = y0 + h * (0.55 + f * 0.3) - (o.floors > 1 ? h * 0.2 : 0);
+      box(wx - 0.22, wy, z1, wx + 0.22, wy + 0.45, z1 + 0.02, lit ? MAT.glow : MAT.dark, { cast: false });
+      box(wx - 0.3, wy - 0.08, z1, wx + 0.3, wy, z1 + 0.12, MAT.limeSm, { cast: false });
+      if (lit && f === 0) lamps.push([wx, wy + 0.2, z1 + 0.6]);
+    }
+  }
+  if (o.door) box(o.door - 0.4, y0, z1, o.door + 0.4, y0 + 1.6, z1 + 0.02, MAT.dark, { cast: false });
+}
+// left: the market house on terrace 1 and the houses climbing behind
+house(-12.5, -6.2, 1.3, -4.3, -2.2, 2.7, MAT.stone, { door: -7.2, lit: true });
+house(-16, -12.7, 1.3, -4.3, -2.4, 3.6, MAT.stone, { floors: 2 });
+house(-11.5, -7.2, 2.8, -8.4, -6.4, 2.6, MAT.lime, { floors: 1 });
+house(-10.6, -8.0, 5.4, -8.2, -6.8, 1.6, MAT.lime, { lit: true });
+house(-7, -3.6, 2.8, -8.4, -6.8, 1.9, MAT.limeSm);
+house(-14.5, -9, 4.2, -13.6, -9.2, 3.8, MAT.lime, { floors: 2 });
+house(-8.8, -3.4, 4.2, -13.6, -10, 2.4, MAT.limeSm, { lit: true });
+house(-18, -14.6, 4.2, -13.6, -9.6, 5, MAT.lime, { floors: 2 });
+// the market awning on poles, with a counter, baskets and a lantern
+box(-11.8, 2.75, -2.3, -7.6, 2.95, -0.2, new THREE.MeshLambertMaterial({ map: TEX.cloth }));
+for (let k = 0; k < 8; k++) box(-11.8 + k * 0.53, 2.6, -0.24, -11.8 + k * 0.53 + 0.4, 2.76, -0.2, new THREE.MeshLambertMaterial({ map: TEX.cloth }), { cast: false });
+for (const x of [-11.7, -7.75]) box(x, 1.3, -0.4, x + 0.14, 2.8, -0.26, MAT.wood);
+box(-11.4, 1.3, -1.4, -8.2, 2.1, -0.7, MAT.wood);
+const lantern = new THREE.Group(); box(-0.15, -0.3, -0.15, 0.15, 0.1, 0.15, MAT.gold, { parent: lantern }); box(-0.1, -0.25, -0.1, 0.1, 0.05, 0.1, MAT.glow, { parent: lantern, cast: false });
+lantern.position.set(-8.6, 2.6, -0.5); scene.add(lantern);
+const lanternL = new THREE.PointLight("#ffaa50", 2.4, 6, 1.5); lanternL.position.set(-8.6, 2.3, 0); scene.add(lanternL);
+for (const [x, y, z] of lamps) { const l = new THREE.PointLight("#ffa860", 0.6, 3); l.position.set(x, y, z); scene.add(l); }
+
+// ---------- palms: segmented trunks and drooping fronds
+function palm(x, y, z, h, lean = 0.4) {
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const N = Math.round(h / 0.32);
+  for (let i = 0; i < N; i++) { const k = i / N, px = lean * k * k * h * 0.4; box(px - 0.2 + (i % 2) * 0.03, i * 0.32, -0.2, px + 0.2, i * 0.32 + 0.34, 0.2, MAT.bark, { parent: g }); }
+  const top = new THREE.Group(); top.position.set(lean * h * 0.4, h, 0); g.add(top);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2, fr = new THREE.Group(); fr.rotation.y = a; top.add(fr);
+    for (let s = 0; s < 6; s++) { const L = 0.42; const seg = box(0, -0.06, -0.08 - s * 0.03, L, 0.06, 0.08 + s * 0.03, s % 2 ? MAT.leafLt : MAT.leaf, { parent: fr });
+      seg.position.set(0.2 + s * L * 0.92, -s * s * 0.045, 0); seg.rotation.z = -s * 0.14; }
+  }
+  box(-0.3, -0.3, -0.3, 0.3, 0.1, 0.3, MAT.bark, { parent: top });
+  return top;
+}
+const palms = [palm(-9.6, 2.8, -7.4, 4.4, 0.5), palm(-1.2, 1.3, -3.4, 4.2, -0.3), palm(6.2, 0, -9, 3.6, 0.6), palm(7.6, 0, -11, 3.2, -0.4), palm(-15, 4.2, -9.4, 3.4, 0.3)];
+
+// ---------- props: pots, barrels, crates, plants, a net pile, the jetty, mooring posts
+function pot(x, y, z, s = 1) { box(x - 0.3 * s, y, z - 0.3 * s, x + 0.3 * s, y + 0.6 * s, z + 0.3 * s, MAT.clay); box(x - 0.22 * s, y + 0.6 * s, z - 0.22 * s, x + 0.22 * s, y + 0.72 * s, z + 0.22 * s, MAT.clay); box(x - 0.15 * s, y + 0.72 * s, z - 0.15 * s, x + 0.15 * s, y + 0.82 * s, z + 0.15 * s, MAT.clay); }
+function barrel(x, y, z) { box(x - 0.35, y, z - 0.35, x + 0.35, y + 0.8, z + 0.35, MAT.woodLt); for (const yy of [0.12, 0.62]) box(x - 0.37, y + yy, z - 0.37, x + 0.37, y + yy + 0.07, z + 0.37, MAT.dark); }
+function crate(x, y, z, s = 0.7) { box(x - s / 2, y, z - s / 2, x + s / 2, y + s, z + s / 2, MAT.wood); }
+function bush(x, y, z, s = 1) { for (let i = 0; i < 6; i++) { const r = rnd(i * 31 + x * 7); box(x - 0.3 * s + r() * 0.3 * s, y + r() * 0.4 * s, z - 0.3 * s + r() * 0.3 * s, x + 0.3 * s + r() * 0.3 * s, y + 0.5 * s + r() * 0.5 * s, z + 0.3 * s, r() < 0.5 ? MAT.leaf : MAT.leafLt); } }
+pot(-13.2, 1.3, -1.4); pot(-12.5, 1.3, -1.2, 0.8); pot(-3.4, 0, 0.9, 1.1); pot(-15.4, 4.2, -9.0, 0.9); pot(-14.7, 4.2, -9.1, 0.7);
+barrel(-2.2, 0, 1.0); barrel(2.6, 0, 1.1); barrel(3.4, 0, 0.6); crate(-5.6, 2.8, -4.9); crate(-5.0, 2.8, -5.2, 0.55);
+bush(-6.0, 1.3, -1.9, 1.1); bush(-0.2, 2.8, -5.0, 1.2); bush(3.4, 1.3, -2.4); bush(-13.5, 2.8, -5.0, 1.2); bush(-2.9, 2.8, -8.4, 0.9);
+// jetty: planks, posts, and a fishing shelter with a thatched roof
+box(4.5, -0.25, -1.4, 14, 0, 1.4, MAT.wood);
+for (let x = 5; x < 14; x += 1.5) for (const z of [-1.3, 1.25]) box(x, -2, z - 0.12, x + 0.24, 0.55, z + 0.12, MAT.woodLt);
+for (const [x, z] of [[9.8, 1.3], [11.3, 1.3], [12.8, -1.2]]) box(x - 0.18, 0, z - 0.18, x + 0.18, 1.1, z + 0.18, MAT.wood);
+box(6.4, 0, -2.6, 6.6, 2.4, -2.4, MAT.wood); box(9.2, 0, -2.6, 9.4, 2.4, -2.4, MAT.wood);
+box(6.1, 2.4, -3.3, 9.7, 2.6, -1.3, new THREE.MeshLambertMaterial({ map: TEX.roofPl, color: "#d8b880" }));
+// a net piled between the fishermen: a translucent, pixel-gridded sheet draped over a mound
+const netTex = pixTex(16, (g, n) => { g.clearRect(0, 0, n, n); g.fillStyle = "#e8d6a8"; for (let i = 0; i < n; i += 4) { g.fillRect(i, 0, 1, n); g.fillRect(0, i, n, 1); } }, 0.6);
+const netMat = new THREE.MeshLambertMaterial({ map: netTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+for (let k = 0; k < 5; k++) { const m = box(4.4 + k * 0.32, 0, -0.5 + (k % 2) * 0.1, 5.8 - k * 0.15, 0.45 - k * 0.07, 0.7, netMat, { cast: false }); }
+const drape = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), netMat); drape.position.set(5.1, 0.7, 0.2); drape.rotation.set(-0.5, 0.3, 0.2); scene.add(drape);
+
+// ---------- the lake: a pixel wave texture that scrolls, a sun glint path, a sailboat
+const waterTex = pixTex(64, (g, n) => { const r = rnd(99); g.fillStyle = "#8a5a8a"; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 200; i++) { const x = (r() * n) | 0, y = (r() * n) | 0, w = 2 + ((r() * 6) | 0); g.fillStyle = r() < 0.4 ? "#a46a90" : r() < 0.7 ? "#d07c86" : "#f6a878"; g.fillRect(x, y, w, 1); } }, 4);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(160, 80), new THREE.MeshBasicMaterial({ map: waterTex, transparent: true, opacity: 0.4, fog: false, depthWrite: false }));
+water.rotation.x = -Math.PI / 2; water.position.set(40, -0.6, -60);
+water.geometry = new THREE.PlaneGeometry(200, 120); scene.add(water);
+waterTex.repeat.set(40, 20);
+const glints = [];
+const glintMat = new THREE.SpriteMaterial({ color: "#ffe2a0", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+for (let i = 0; i < 220; i++) { const sp = new THREE.Sprite(glintMat.clone()); const z = -3 - Math.random() * 56; sp.position.set(12 + (-z) * 0.78 + (Math.random() - 0.5) * (1.2 + -z * 0.1), -0.55, z); sp.scale.set(0.5 + Math.random() * 1.1, 0.09, 1); sp.userData.ph = Math.random() * 6; scene.add(sp); glints.push(sp); }
+const boat = new THREE.Group(); scene.add(boat); boat.position.set(15, -0.55, -13);
+box(-2, 0, -0.6, 2, 0.6, 0.6, MAT.wood, { parent: boat }); box(-2.4, 0.35, -0.55, -1.8, 1.0, 0.55, MAT.wood, { parent: boat }); box(1.8, 0.35, -0.55, 2.4, 1.1, 0.55, MAT.wood, { parent: boat });
+box(-0.08, 0.6, -0.08, 0.08, 4.6, 0.08, MAT.wood, { parent: boat });
+const sail = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), new THREE.MeshLambertMaterial({ color: "#f2e4c8", side: THREE.DoubleSide })); sail.position.set(0.9, 2.9, 0); sail.rotation.y = 0.5; boat.add(sail);
+
+// ---------- people at their work (Blocky characters from the game)
+const people = [];
+function person(look, x, y, z, o = {}) { const c = Blocky.character(look); c.group.position.set(x, y, z); c.turn = o.turn ?? 0; c.group.rotation.y = c.turn; scene.add(c.group); people.push({ c, o }); return c; }
+const jesus = person(Blocky.JESUS, 0.6, 0, 0.2, { turn: 0.25 });
+// a Roman soldier: bronze helmet with a red crest, a red cloak, a spear
+const soldier = person({ hair: "#3a2618", beard: "#3a2618", robe: "#a82a22", trim: "#d8a848", sash: "#6a4a2e", sashStyle: "belt", skin: "#e0b890" }, -4.2, 0, 0.3, { turn: 0.35 });
+Blocky.box(soldier.head, -5.7, 4.6, -5, 5.7, 9.4, 4.0, "#b8893a"); Blocky.box(soldier.head, -0.9, 9.4, -5.6, 0.9, 12.4, 4.6, "#c0281e");
+for (const s of [-1, 1]) Blocky.box(soldier.head, s > 0 ? 4.6 : -5.8, 0.6, -1, s > 0 ? 5.8 : -4.6, 5, 4.3, "#a87a30");
+Blocky.box(soldier.body, -4.1, 4.5, -2.7, 4.1, 10.5, 2.7, "#9a7a4a");
+const spear = new THREE.Group(); box(-0.04, 0, -0.04, 0.04, 2.9, 0.04, MAT.wood, { parent: spear }); box(-0.08, 2.9, -0.04, 0.08, 3.3, 0.04, new THREE.MeshLambertMaterial({ color: "#d8d8d0" }), { parent: spear });
+spear.position.set(-3.55, 0, 0.55); scene.add(spear);
+person(Blocky.CAST.villager2, -9.3, 1.3, -0.9, { turn: 0.4 });                 // at the stall
+person(Blocky.CAST.villager1, -10.6, 1.3, -1.1, { turn: -0.3, sway: true });
+person(Blocky.CAST.andrew, -5.6, 2.8, -6.0, { turn: 0.3 });                     // on the terraces
+person(Blocky.CAST.villager4, -4.6, 2.8, -6.3, { turn: -0.2 });
+person(Blocky.CAST.villager3, -2.0, 1.3, -2.6, { turn: 0.5 });
+person(Blocky.CAST.villager2, -12.0, 4.2, -8.8, { turn: 0.2 });
+person(Blocky.CAST.villager3, -7.8, 4.2, -9.6, { turn: -0.3 });
+// fishermen mending the net: one kneeling, one bending over it
+const f1 = person({ ...Blocky.CAST.simon, headcloth: "#e8dcc8", band: "#4a6a9a" }, 4.2, 0, 0.3, { turn: 0.9, mend: true, kneel: true });
+const f2 = person({ ...Blocky.CAST.james, band: "#4a6a9a" }, 6.4, 0, 0.1, { turn: -0.9, mend: true });
+
+// ---------- the painted sky and far shore behind
+const bg = document.getElementById("bg").getContext("2d");
+let T = 0;
+function paintSky(off) {
+  const g = bg.createLinearGradient(0, 0, 0, H); [[0, "#2c2c62"], [0.14, "#6a3c74"], [0.26, "#d0604e"], [0.33, "#f79a4a"], [0.37, "#ffcf7a"], [1, "#f0a080"]].forEach(([k, c]) => g.addColorStop(k, c));
+  bg.fillStyle = g; bg.fillRect(0, 0, W, H);
+  const sx = 1640 - off * 0.04, sy = 352, gl = bg.createRadialGradient(sx, sy, 0, sx, sy, 520); gl.addColorStop(0, "rgba(255,230,160,.95)"); gl.addColorStop(0.18, "rgba(255,170,80,.5)"); gl.addColorStop(1, "rgba(255,120,60,0)");
+  bg.fillStyle = gl; bg.fillRect(0, 0, W, H); bg.fillStyle = "#fff4d0"; bg.beginPath(); bg.arc(sx, sy, 62, 0, 7); bg.fill();
+  // clouds: soft lit puffs
+  const cl = [[1240, 170, 1.0], [1560, 230, 0.8], [1020, 270, 0.6], [1800, 130, 0.55]];
+  for (const [x, y, k] of cl) { const cx = x - off * 0.02, rr = rnd(x);
+    const lobes = []; for (let i = 0; i < 11; i++) lobes.push([cx + (rr() - 0.5) * 300 * k, y + (rr() - 0.5) * 50 * k - Math.abs(rr()) * 30 * k, (40 + rr() * 60) * k]);
+    bg.fillStyle = "#8a4a78"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.arc(a, b + 10 * k, r, 0, 7); bg.fill(); }
+    bg.fillStyle = "#d8707a"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.arc(a + 4, b + 2, r * 0.92, 0, 7); bg.fill(); }
+    bg.save(); bg.beginPath(); for (const [a, b, r] of lobes) { bg.moveTo(a + 4 + r * 0.92, b + 2); bg.arc(a + 4, b + 2, r * 0.92, 0, 7); } bg.clip();
+    bg.fillStyle = "#ffa878"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.ellipse(a + 18 * k, b + r * 0.55, r * 0.8, r * 0.5, 0, 0, 7); bg.fill(); }
+    bg.fillStyle = "#ffdca0"; for (const [a, b, r] of lobes) { bg.beginPath(); bg.ellipse(a + 26 * k, b + r * 0.85, r * 0.6, r * 0.32, 0, 0, 7); bg.fill(); }
+    bg.restore(); }
+  // far hills and a pale town on the far shore
+  bg.fillStyle = "#7a4a72"; bg.beginPath(); bg.moveTo(0, 420); for (let x = 0; x <= W; x += 20) bg.lineTo(x, 372 - Math.sin((x + off * 0.06) * 0.004) * 26 - Math.sin((x + off * 0.06) * 0.013) * 8); bg.lineTo(W, 420); bg.fill();
+  const r = rnd(4); for (let i = 0; i < 120; i++) { const x = ((1000 + r() * 900 - off * 0.08) % W + W) % W, y = 374 + r() * 12; bg.fillStyle = r() < 0.6 ? "#e8c0a8" : "#c89888"; bg.fillRect(x, y, 6 + r() * 10, 5 + r() * 6); }
+  bg.fillStyle = "#e89a8a"; bg.fillRect(0, 386, W, 14);
+  // the lake's sunset reflection: shimmering strokes under the sun (seen through the translucent water)
+  const lg = bg.createLinearGradient(0, 398, 0, H); lg.addColorStop(0, "#f0a888"); lg.addColorStop(0.4, "#9a5a86"); lg.addColorStop(1, "#4a2e5a"); bg.fillStyle = lg; bg.fillRect(0, 398, W, H - 398);
+  for (let y = 400; y < H; y += 5) { const k = (y - 400) / (H - 400), w = (30 + k * 260) * (0.6 + 0.4 * Math.sin(T * 2.4 + y * 0.31)), xo = Math.sin(T * 1.3 + y * 0.12) * (6 + k * 30);
+    bg.fillStyle = `rgba(255,${(220 - k * 60) | 0},${(140 - k * 40) | 0},${0.85 * (1 - k * 0.7)})`; bg.fillRect(sx - w / 2 + xo, y, w, 2 + k * 2); }
+}
+
+// ---------- bloom and grade: blur the bright parts of the frame back over it
+const post = document.getElementById("post").getContext("2d");
+const small = document.createElement("canvas"); small.width = W / 4; small.height = H / 4; const sg = small.getContext("2d");
+function bloom() {
+  post.clearRect(0, 0, W, H);
+  sg.clearRect(0, 0, small.width, small.height); sg.filter = "brightness(1.15) contrast(1.6) blur(3px)";
+  sg.drawImage(document.getElementById("bg"), 0, 0, small.width, small.height); sg.drawImage(renderer.domElement, 0, 0, small.width, small.height); sg.filter = "none";
+  post.globalCompositeOperation = "screen"; post.globalAlpha = 0.32; post.imageSmoothingEnabled = true; post.drawImage(small, 0, 0, W, H);
+  post.globalAlpha = 1; post.globalCompositeOperation = "source-over";
+  // warm vignette and blurred foreground bushes in the corners (depth of field)
+  const v = post.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.7); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(30,10,30,.5)"); post.fillStyle = v; post.fillRect(0, 0, W, H);
+  post.filter = "blur(14px)"; post.fillStyle = "#2a3018"; for (const [x, y, r] of [[60 - camX * 12, 1060, 170], [260 - camX * 12, 1110, 140], [1840 - camX * 12, 1070, 180], [1650 - camX * 12, 1120, 120]]) { post.beginPath(); post.arc(x, y, r, 0, 7); post.fill(); }
+  post.filter = "none";
+}
+
+// ---------- loop
+let t = 0, last = 0, keys = {};
+addEventListener("keydown", (e) => (keys[e.key] = true)); addEventListener("keyup", (e) => (keys[e.key] = false));
+let drag = null; addEventListener("pointerdown", (e) => (drag = e.clientX)); addEventListener("pointerup", () => (drag = null));
+addEventListener("pointermove", (e) => { if (drag != null) { camGoal -= (e.clientX - drag) * 0.02; drag = e.clientX; } });
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts; t += dt;
+  if (keys.ArrowRight) camGoal += dt * 5; if (keys.ArrowLeft) camGoal -= dt * 5;
+  camGoal = Math.max(-8, Math.min(8, camGoal)); camX += (camGoal - camX) * Math.min(1, dt * 5);
+  camera.position.set(camX, 5.2, 22); camera.lookAt(camX, 3.4, 0);
+  sun.target.position.set(camX, 0, -4);
+  waterTex.offset.x = t * 0.01; waterTex.offset.y = Math.sin(t * 0.3) * 0.004;
+  for (const g of glints) g.material.opacity = Math.max(0, Math.sin(t * 3 + g.userData.ph)) * 0.9;
+  boat.position.y = -0.55 + Math.sin(t * 1.1) * 0.06; boat.rotation.z = Math.sin(t * 0.9) * 0.03; boat.position.x = 15 + Math.sin(t * 0.05) * 2;
+  palms.forEach((p, i) => (p.rotation.z = Math.sin(t * 0.8 + i) * 0.04));
+  lanternL.intensity = 2.2 + Math.sin(t * 9) * 0.2 + Math.sin(t * 23) * 0.15; lantern.rotation.z = Math.sin(t * 1.4) * 0.08;
+  for (const p of people) {
+    Blocky.animate(p.c, { speed: 0, dt, t: t + p.c.group.position.x });
+    if (p.o.mend) { p.c.arms[0].rotation.x = -1.1 + Math.sin(t * 4 + p.c.group.position.x) * 0.25; p.c.arms[1].rotation.x = -1.0 - Math.sin(t * 4) * 0.25; p.c.rig.rotation.x = 0.35; }
+    if (p.o.kneel) { p.c.rig.position.y -= 0.42; p.c.legs.forEach((l) => (l.rotation.x = -1.45)); }
+    if (p.o.sway) p.c.head.rotation.y = Math.sin(t * 0.7) * 0.3;
+  }
+  soldier.arms[1].rotation.x = -0.25;
+  T = t; paintSky(camX * 60);
+  renderer.render(scene, camera);
+  bloom();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

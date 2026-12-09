@@ -1058,6 +1058,8 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
     ui.help.textContent = helpText();
     document.addEventListener("inputdevice", onDev);
     Input.setMapButton(true);
+    // music: the chapter's recorded song replaces the title's music; no sea sounds inland
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); Sound.track(ch.music || null); }
     running = true; last = 0; t = 0; Input.clear();
     raf = requestAnimationFrame(loop);
   }
@@ -1068,6 +1070,7 @@ body[data-dev=ps] .vg-prompt b{background:#d878c8}
   function onDev() { if (ui) ui.help.textContent = helpText(); }
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); }
     for (const p of pops) p.el.remove(); pops.length = 0;
     try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
     document.removeEventListener("inputdevice", onDev);

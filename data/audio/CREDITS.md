@@ -50,3 +50,8 @@ Matthew 4, Sundiata for Mark 1) and the credit line names who is reading.
 Add a folder `data/audio/<translation id>/<narrator>/` and a matching entry under
 `translations` in `index.json`. Copyrighted translations (NIV, NLT) need the publisher's
 permission before any audio of them is made.
+
+## Music
+`music/morning-in-nazareth.mp3`: "Morning in Nazareth", made by the game's creator with Suno
+(re-encoded to 128 kbps, cover art removed). Commercial use depends on the Suno plan the song
+was made on (paid plans grant ownership of the output; free-plan songs are non-commercial).

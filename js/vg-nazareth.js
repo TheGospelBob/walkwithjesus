@@ -8,6 +8,7 @@
 //   Nazareth.open(exitCb)    the chooser (from the title menu)
 const Nazareth = (() => {
   const C = Blocky.CAST, P = Prologue, LOOK = P.LOOK;
+  const MORNING = "data/audio/music/morning-in-nazareth.mp3";          // Bobby's own song, made with Suno
   let A = null;                 // the engine api while a chapter runs
   const rnd = VG.rnd;
   const ROBES = ["#9a6a4a", "#7a5a8a", "#5e7a4e", "#b46a5a", "#4f7a8e", "#8a7a5a", "#a85a4a", "#6a5a7e", "#c9b48a", "#7a8a5a"];
@@ -536,7 +537,7 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", hero: { name: "Mary", look: { ...LOOK.mary } },
+      id: "mary", title: "Highly Favoured", music: MORNING, hero: { name: "Mary", look: { ...LOOK.mary } },
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => "morning",
       pages: [
@@ -694,6 +695,7 @@ const Nazareth = (() => {
       annunciation(api);
     }
     async function annunciation(api) {
+      Sound.track(null);          // the village song fades for Gabriel
       const p = api.player, st = api.state;
       st.stage = "angel";
       // the room fills with light, and the angel comes in unto her (Luke 1:28)
@@ -728,7 +730,7 @@ const Nazareth = (() => {
         html: pagesHtml(api, ch),
         buttons: [
           { label: "Play Joseph's evening", fn: () => { api.stop("next-joseph"); } },
-          { label: "Keep exploring", fn: () => { api.lock(false); api.goal("Explore Nazareth: find the missing pages and notes"); } },
+          { label: "Keep exploring", fn: () => { api.lock(false); Sound.track(MORNING); api.goal("Explore Nazareth: find the missing pages and notes"); } },
           { label: "Back to title", fn: () => api.stop("quit") },
         ],
       });

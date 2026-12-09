@@ -7,7 +7,7 @@
 //   Sound.setMusic(0..10)     // volume levels from the Options sliders
 //   Sound.setSfx(0..10)
 const Sound = (() => {
-  let ac = null, musicBus, sfxBus, ambBus, reverb;
+  let ac = null, musicBus, sfxBus, ambBus, reverb, trackBus;
   let musicLevel = 5, sfxLevel = 5;
   const vol = (lvl) => Math.pow(lvl / 10, 2);   // gentler at the low end
 
@@ -159,6 +159,7 @@ const Sound = (() => {
     const wet = ac.createGain(); wet.gain.value = 0.35; reverb.connect(wet).connect(master);
     musicBus = ac.createGain(); musicBus.connect(master); musicBus.connect(reverb);
     sfxBus = ac.createGain(); sfxBus.connect(master);
+    trackBus = ac.createGain(); trackBus.gain.value = 0; trackBus.connect(master);
     ambBus = ac.createGain(); ambBus.connect(master); ambBus.connect(reverb);
     apply();
     // fade the music in
@@ -167,6 +168,7 @@ const Sound = (() => {
     nextBar = ac.currentTime + 0.2;
     scheduleMusic(); setInterval(scheduleMusic, 250);
     startWaves(); setTimeout(gull, 4000);
+    if (track.pending !== undefined) { const u = track.pending; delete track.pending; playTrack(u); }
   }
   let duckK = 1;                 // lowered while a chapter is read aloud
   let holdK = 1;                 // 0 while a mini-game plays its own music
@@ -175,7 +177,45 @@ const Sound = (() => {
     const t = ac.currentTime;
     musicBus.gain.setTargetAtTime(vol(musicLevel) * duckK * holdK, t, ramp);
     sfxBus.gain.setTargetAtTime(vol(sfxLevel) * Math.max(duckK, 0.35), t, ramp);
-    ambBus.gain.setTargetAtTime(vol(sfxLevel) * duckK, t, ramp);
+    ambBus.gain.setTargetAtTime(vol(sfxLevel) * duckK * ambK, t, ramp);
+    trackBus.gain.setTargetAtTime(track.url ? vol(musicLevel) * duckK * 0.9 : 0, t, ramp);
+  }
+  let ambK = 1;                  // 0 where the sea ambience doesn't belong (inland Nazareth)
+  // ---- Recorded music tracks (MP3), looped with a soft crossfade so the seam isn't heard
+  const track = { url: null, buf: null, srcs: [], timer: 0, gen: 0 };
+  const bufCache = {};
+  function loadBuf(url) {
+    if (!bufCache[url]) bufCache[url] = fetch(url).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)));
+    return bufCache[url];
+  }
+  function playTrack(url, xf = 2.5) {
+    if (!ac) { track.pending = url; return; }
+    if (track.url === url) return;
+    stopTrack(1.2);
+    track.url = url; const gen = ++track.gen; apply(1.0);
+    if (!url) return;
+    loadBuf(url).then((buf) => {
+      if (gen !== track.gen) return;
+      const dur = buf.duration, step = Math.max(4, dur - xf);
+      let at = ac.currentTime + 0.15;
+      const startOne = () => {
+        if (gen !== track.gen) return;
+        const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + xf);
+        g.gain.setValueAtTime(1, at + step); g.gain.linearRampToValueAtTime(0, at + dur);
+        src.connect(g).connect(trackBus); src.start(at); src.stop(at + dur + 0.05);
+        track.srcs.push({ src, g }); src.onended = () => { track.srcs = track.srcs.filter((x) => x.src !== src); };
+        at += step;
+        track.timer = setTimeout(startOne, Math.max(0, (at - ac.currentTime - 1.5) * 1000));
+      };
+      startOne();
+    }).catch(() => { /* missing file: stay silent */ });
+  }
+  function stopTrack(fade = 1.2) {
+    clearTimeout(track.timer); track.gen++;
+    const t = ac ? ac.currentTime : 0;
+    for (const { src, g } of track.srcs) { try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.05); } catch (e) { /* already stopped */ } }
+    track.srcs = []; track.url = null;
   }
   // Pause everything while the tab is hidden.
   document.addEventListener("visibilitychange", () => {
@@ -194,5 +234,8 @@ const Sound = (() => {
     ctx: () => ac,
     musicVol: () => vol(musicLevel),
     holdMusic: (on) => { holdK = on ? 0 : 1; apply(0.4); },
+    // play a recorded track (looped), or null to fade it out
+    track: (url) => { if (url) playTrack(url); else if (ac) { stopTrack(1.5); apply(0.5); } else delete track.pending; },
+    ambience: (on) => { ambK = on ? 1 : 0; apply(0.8); },
   };
 })();

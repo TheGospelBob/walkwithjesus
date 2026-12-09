@@ -253,7 +253,7 @@
   function renderOptions() {
     renderTranslations();
     renderNarrators();
-    for (const k of ["music", "sfx"]) {
+    for (const k of ["music", "sfx", "env"]) {
       $(`#opt-${k}`).value = Settings.get(k);
       $(`#out-${k}`).textContent = Settings.get(k);
     }
@@ -266,7 +266,7 @@
     });
   }
 
-  for (const k of ["music", "sfx"]) {
+  for (const k of ["music", "sfx", "env"]) {
     $(`#opt-${k}`).addEventListener("input", (e) => {
       Settings.set(k, Number(e.target.value));
       applyVolumes();
@@ -308,6 +308,7 @@
   function applyVolumes() {
     Sound.setMusic(Settings.get("music"));
     Sound.setSfx(Settings.get("sfx"));
+    Sound.setEnv(Settings.get("env"));
   }
   applyVolumes();
   const unlock = () => {

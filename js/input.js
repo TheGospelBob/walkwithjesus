@@ -22,7 +22,7 @@ const Input = (() => {
     e: ["act"], E: ["act"], Enter: ["act"], x: ["act"], X: ["act"], j: ["act"], J: ["act"],
     Escape: ["pause"], p: ["pause"], P: ["pause"],
     m: ["map"], M: ["map"], Tab: ["map"],
-    "+": ["zin"], "=": ["zin"], "-": ["zout"], "_": ["zout"],
+    "+": ["zin"], "=": ["zin"], "-": ["zout"], "_": ["zout"], c: ["padx"], C: ["padx"], g: ["pady"], G: ["pady"],
   };
   function onKey(e) {
     if (e.isTrusted) setDevice("kbd");
@@ -100,7 +100,7 @@ const Input = (() => {
       if (other) gp = other;
     }
     if (!gp) gp = list.find((p) => p.mapping === "standard") || list[0] || null;
-    if (!gp) { activeIdx = -1; pad = null; analog.x = analog.y = 0; dpad.x = dpad.y = 0; return null; }   // pad gone (asleep, unplugged): never keep walking
+    if (!gp) { activeIdx = -1; pad = null; analog.x = analog.y = 0; analog2.x = analog2.y = 0; dpad.x = dpad.y = 0; return null; }   // pad gone (asleep, unplugged): never keep walking
     activeIdx = gp.index;
     {
       const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
@@ -113,7 +113,7 @@ const Input = (() => {
       const hatDir = hat > 1.1 || hat < -1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
       if (activePad !== gp.id) { activePad = gp.id; padType = kind(gp.id); }
       pad = gp;
-      analog.x = lx; analog.y = ly; analog.t = performance.now();
+      analog.x = lx; analog.y = ly; analog.t = performance.now(); analog2.x = rx; analog2.y = ry;
       const dl = b(14) || !!hatDir.left, dr = b(15) || !!hatDir.right, du = b(12) || !!hatDir.up, dd = b(13) || !!hatDir.down;
       dpad.x = (dr ? 1 : 0) - (dl ? 1 : 0); dpad.y = (dd ? 1 : 0) - (du ? 1 : 0);
       // Stick directions switch on at about half tilt and only off again near the centre
@@ -124,12 +124,12 @@ const Input = (() => {
       sd.up = y < (sd.up ? -OFF : -ON); sd.down = y > (sd.down ? OFF : ON);
       return {
         left: dl || sd.left, right: dr || sd.right, up: du || sd.up, down: dd || sd.down,
-        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), pause: b(9) || (b(8) && !mapButton), map: b(8) && mapButton, lb: b(4) || b(6), rb: b(5) || b(7),
+        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), bx: b(2), by: b(3), pause: b(9) || (b(8) && !mapButton), map: b(8) && mapButton, lb: b(4) || b(6), rb: b(5) || b(7),
       };
     }
   }
   let pad = null, mapButton = false;
-  const analog = { x: 0, y: 0, t: 0 }, dpad = { x: 0, y: 0 };
+  const analog = { x: 0, y: 0, t: 0 }, dpad = { x: 0, y: 0 }, analog2 = { x: 0, y: 0 };
   const rest = {}, stickDir = { left: false, right: false, up: false, down: false };
   // Rumble, where the browser supports it (Chrome and Edge do for Xbox pads).
   const RUMBLE = {
@@ -332,6 +332,9 @@ const Input = (() => {
       if (edge.jump) queue.add("hop");          // the jump button itself (not d-pad up), for the village
       if (edge.rb) queue.add("zin");            // bumpers zoom the village map
       if (edge.lb) queue.add("zout");
+      if (edge.back) queue.add("back");         // B alone, and X and Y alone (village map: close, find Mary, find the goal)
+      if (edge.bx) queue.add("padx");
+      if (edge.by) queue.add("pady");
     } else {
       menuInput(s, edge, now);
     }
@@ -355,6 +358,8 @@ const Input = (() => {
     // Free movement for the village: the analog stick when a pad is in use, else the arrow keys.
     // Free movement for the village, read fresh every frame (no latched flags):
     // keys if any are held, otherwise the pad's left stick, otherwise its d-pad.
+    // the right stick (village map zoom), with its own deadzone
+    axis2: () => { if (!pad) return { x: 0, y: 0 }; const m = Math.hypot(analog2.x, analog2.y); return m > 0.25 ? { x: analog2.x, y: analog2.y } : { x: 0, y: 0 }; },
     axis: () => {
       let x = (keyHeld.right ? 1 : 0) - (keyHeld.left ? 1 : 0), y = (keyHeld.down ? 1 : 0) - (keyHeld.up ? 1 : 0);
       if (!x && !y && pad) {

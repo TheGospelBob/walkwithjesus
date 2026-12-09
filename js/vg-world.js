@@ -648,7 +648,7 @@ const NazWorld = (() => {
     const VX = 430, VY = 132, VW = Wc - 100 - VX, VH = Hc - 118 - VY;
     const k0 = Math.min(VW / W, VH / D), vw = W * k0, vh = D * k0, vx = VX + (VW - vw) / 2, vy = VY + (VH - vh) / 2;
     const zoom = info.zoom || 1, k = k0 * zoom;
-    const cx = zoom > 1 ? info.cx : W / 2, cz = zoom > 1 ? info.cz : D / 2;
+    const cx = info.cx != null ? info.cx : W / 2, cz = info.cz != null ? info.cz : D / 2;
     const ox = vx + vw / 2 - cx * k, oy = vy + vh / 2 - cz * k;
     const X = (x) => ox + x * k, Y = (z) => oy + z * k;
     g.save(); VG.roundRect(g, vx, vy, vw, vh, 22); g.clip();
@@ -660,8 +660,9 @@ const NazWorld = (() => {
     const gs = extra.goalAt ? { x: X(extra.goalAt.x) + 34, y: Y(extra.goalAt.z) - 26 } : null;
     if (gs) boxes.push({ x0: gs.x - 20, y0: gs.y - 20, x1: gs.x + 20, y1: gs.y + 20 });
     const hit = (r) => boxes.some((o) => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
-    const label = (text, x, z, dy = 0) => {
-      g.font = "700 21px Cinzel, serif"; g.textAlign = "center"; const w = g.measureText(text).width + 18;
+    const label = (text, x, z, dy = 0, small = false, alpha = 1) => {
+      g.save(); g.globalAlpha = alpha;
+      g.font = small ? "700 16px Nunito, sans-serif" : "700 21px Cinzel, serif"; g.textAlign = "center"; const w = g.measureText(text).width + 18;
       let cx = X(x), cy = Y(z) + dy;
       const tries = [[0, 0], [0, 28], [0, -28], [w * 0.45, 0], [-w * 0.45, 0], [w * 0.45, -20], [-w * 0.45, 20], [0, 56], [0, -56]];
       for (const [ddx, ddy] of tries) { const r = { x0: cx + ddx - w / 2 - 3, y0: cy + ddy - 20, x1: cx + ddx + w / 2 + 3, y1: cy + ddy + 11 }; if (!hit(r)) { cx += ddx; cy += ddy; break; } }
@@ -670,12 +671,26 @@ const NazWorld = (() => {
       g.fillStyle = "#5a3a22"; VG.roundRect(g, cx - w / 2 - 2.5, cy - 19.5, w + 5, 30, 12); g.fill();
       g.fillStyle = "#fbf0d4"; VG.roundRect(g, cx - w / 2, cy - 17, w, 25, 10); g.fill();
       g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(cx - w / 2 + 8, cy - 14, w - 16, 2.5);
-      g.fillStyle = "#4a2e1a"; g.fillText(text, cx, cy + 4);
+      g.fillStyle = small ? "#5a3a1a" : "#4a2e1a"; g.fillText(text, cx, cy + (small ? 2 : 4));
+      g.restore();
     };
     label("MARY'S HOUSE", 15.5, 22.5, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
     label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
     label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
     label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);
+    // closer in, smaller places appear, then the people of the village
+    const near = Math.max(0, Math.min(1, (zoom - 1.5) / 0.4));
+    if (near > 0) {
+      for (const [t, x, z, dy] of [["Neighbour's house", 23, 15.5, 14], ["Baking house", 32.2, 32.5, 22], ["The family house", 68, 30, 20], ["Olive press", 26, 50.5, 18], ["Watchtower", 73, 3, 26],
+        ["Clay ovens", 22, 45.6, 18], ["Vineyard", 40, 9.5, 0], ["Sheepfold gate", 79, 38, 0], ["Wheat field", 83, 56, 0], ["Ploughed field", 62, 66.5, 0], ["Market stalls", 63, 45, -12]]) label(t, x, z, dy, true, near);
+    }
+    const close2 = Math.max(0, Math.min(1, (zoom - 2.3) / 0.4));
+    if (close2 > 0) for (const pe of extra.people || []) {
+      g.save(); g.globalAlpha = close2; const px = X(pe.x), py = Y(pe.z);
+      g.fillStyle = "#3a2210"; g.beginPath(); g.arc(px, py, 7.5, 0, 7); g.fill(); g.fillStyle = pe.color || "#d8b880"; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill();
+      if (pe.name) { g.font = "800 14px Nunito, sans-serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(250,240,214,.9)"; g.strokeText(pe.name, px, py - 12); g.fillStyle = "#3a2210"; g.fillText(pe.name, px, py - 12); }
+      g.restore();
+    }
     // signposts (Nazareth notes)
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
     // task markers
@@ -712,18 +727,17 @@ const NazWorld = (() => {
     if (info.inside) { g.font = "italic 700 18px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, SX + 20, 330); }
     if (extra.signs) { const left = extra.signs.filter((x) => !x.read).length; signMark(g, SX + 36, 366, 1.4, false); g.textAlign = "left"; g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#f0dcb0"; g.fillText(left ? `${left} sign${left > 1 ? "s" : ""} to read` : "All signs read", SX + 60, 366); }
     compass(g, SX + SW / 2, 540, 62);
-    g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, SX, 660, SW, 150, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
+    g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, SX, 660, SW, 172, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
     const pad = Input.device() === "pad";
     g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText(`ZOOM  ${zoom > 1 ? zoom.toFixed(1).replace(".0", "") + "x" : "1x"}`, SX + 20, 694);
     g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#fbf1dc";
-    g.fillText(pad ? `${Input.padGlyph("jump")} or RB   zoom in` : "+ or Space   zoom in", SX + 20, 728);
-    g.fillText(pad ? "LB   zoom out" : "-   zoom out", SX + 20, 756);
-    g.fillText(pad ? "Left stick   look around" : "Arrows   look around", SX + 20, 784);
-    if (extra.footnote) { g.font = "italic 600 16px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; wrap(g, extra.footnote, SX, 850, SW, 20, 3); }
+    const lines = pad ? ["Right stick   zoom in / out", "RB or A  in     LB  out", "Left stick   look around", "X  find you     Y  find goal"] : ["Mouse wheel or + / -   zoom", "Arrows   look around", "C  find you     G  find goal"];
+    lines.forEach((ln, i) => g.fillText(ln, SX + 20, 726 + i * 26));
+    if (extra.footnote) { g.font = "italic 600 16px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; wrap(g, extra.footnote, SX, 866, SW, 20, 3); }
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
+    g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
     void bar;
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up

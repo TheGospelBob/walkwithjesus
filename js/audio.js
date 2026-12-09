@@ -7,7 +7,8 @@
 //   Sound.setMusic(0..10)     // volume levels from the Options sliders
 //   Sound.setSfx(0..10)
 const Sound = (() => {
-  let ac = null, musicBus, sfxBus, ambBus, reverb, trackBus;
+  let ac = null, musicBus, sfxBus, ambBus, reverb, trackBus, envBus;
+  let envLevel = 7, trackK = 1;     // world sounds volume; the recorded song's share (softer in the village)
   let musicLevel = 5, sfxLevel = 5;
   const vol = (lvl) => Math.pow(lvl / 10, 2);   // gentler at the low end
 
@@ -161,6 +162,7 @@ const Sound = (() => {
     sfxBus = ac.createGain(); sfxBus.connect(master);
     trackBus = ac.createGain(); trackBus.gain.value = 0; trackBus.connect(master);
     ambBus = ac.createGain(); ambBus.connect(master); ambBus.connect(reverb);
+    envBus = ac.createGain(); envBus.connect(master); const envWet = ac.createGain(); envWet.gain.value = 0.25; envBus.connect(envWet).connect(reverb);
     apply();
     // fade the music in
     musicBus.gain.setValueAtTime(0, ac.currentTime);
@@ -178,7 +180,8 @@ const Sound = (() => {
     musicBus.gain.setTargetAtTime(vol(musicLevel) * duckK * holdK, t, ramp);
     sfxBus.gain.setTargetAtTime(vol(sfxLevel) * Math.max(duckK, 0.35), t, ramp);
     ambBus.gain.setTargetAtTime(vol(sfxLevel) * duckK * ambK, t, ramp);
-    trackBus.gain.setTargetAtTime(track.url ? vol(musicLevel) * duckK * 0.9 : 0, t, ramp);
+    trackBus.gain.setTargetAtTime(track.url ? vol(musicLevel) * duckK * 0.9 * trackK : 0, t, ramp);
+    envBus.gain.setTargetAtTime(vol(envLevel) * Math.max(duckK, 0.45), t, ramp);
   }
   let ambK = 1;                  // 0 where the sea ambience doesn't belong (inland Nazareth)
   // ---- Recorded music tracks (MP3), looped with a soft crossfade so the seam isn't heard
@@ -237,5 +240,9 @@ const Sound = (() => {
     // play a recorded track (looped), or null to fade it out
     track: (url) => { if (url) playTrack(url); else if (ac) { stopTrack(1.5); apply(0.5); } else delete track.pending; },
     ambience: (on) => { ambK = on ? 1 : 0; apply(0.8); },
+    // world sounds (village chickens, hammering...): their own bus and Options slider
+    setEnv: (l) => { envLevel = l; apply(); },
+    envBus: () => envBus,
+    trackLevel: (k) => { trackK = k; apply(1.2); },
   };
 })();

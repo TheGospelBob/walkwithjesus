@@ -1314,17 +1314,19 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function openMap() {
     if (!chapter.drawMap) return;
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
-    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; ui.map.addEventListener("wheel", (e) => { if (mapOpen) { e.preventDefault(); mapZoom(e.deltaY < 0 ? 1 : -1); } }, { passive: false }); }
-    const at = cur.interior && cur.outside ? cur.outside : player; mapView.zoom = 1; mapView.cx = at.x; mapView.cz = at.z;
+    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; ui.map.addEventListener("wheel", (e) => { if (mapOpen) { e.preventDefault(); const v = mapView; if (v.zt < 1.05 && e.deltaY < 0) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * (e.deltaY < 0 ? 1.18 : 1 / 1.18), 1, 4.2); } }, { passive: false }); }
+    const at = cur.interior && cur.outside ? cur.outside : player; mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = at.x; mapView.cz = mapView.tz = at.z;
     mapT = 0; drawMapNow();
   }
-  // map zoom: 1x shows the whole village; closer views pan with the stick or arrows
-  const ZOOMS = [1, 1.8, 3], mapView = { zoom: 1, cx: 0, cz: 0 };
+  // map zoom: 1x shows the whole village; closer views glide in, pan with the left stick or arrows,
+  // zoom smoothly with the right stick (up = in), RB/LB, A, +/- or the mouse wheel
+  const ZSTOPS = [1, 1.8, 3, 4.2], mapView = { zoom: 1, zt: 1, cx: 48, cz: 36, tx: 48, tz: 36 };
+  function mapFocus(x, z) { mapView.tx = x; mapView.tz = z; }
   function mapZoom(dir) {
-    const i = ZOOMS.indexOf(mapView.zoom), j = clamp(i + dir, 0, ZOOMS.length - 1);
-    if (j === i) { if (dir > 0) { mapView.zoom = 1; Sound.sfx("back"); } return; }          // zoom in past the closest view: back to the whole map
-    if (i === 0) { const at = cur.interior && cur.outside ? cur.outside : player; mapView.cx = at.x; mapView.cz = at.z; }
-    mapView.zoom = ZOOMS[j]; Sound.sfx("select");
+    const z = mapView.zt;
+    if (dir > 0) { const nx = ZSTOPS.find((s) => s > z + 0.05); if (!nx) { mapView.zt = 1; Sound.sfx("back"); return; } if (z < 1.05) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } mapView.zt = nx; }
+    else { const pv = [...ZSTOPS].reverse().find((s) => s < z - 0.05); if (!pv) return; mapView.zt = pv; }
+    Sound.sfx("select");
   }
   let mapT = 0, miniT = 0;
   // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
@@ -1341,17 +1343,27 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   function mapUpdate(dt) {
     mapT += dt;
+    const v = mapView, at = cur.interior && cur.outside ? cur.outside : player;
     if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
     if (Input.pressed("zout")) mapZoom(-1);
-    if (mapView.zoom > 1) {
-      const a = Input.axis(), sp = 26 / mapView.zoom;
-      mapView.cx += a.x * sp * dt; mapView.cz += a.y * sp * dt;
-      const hw = 48 / mapView.zoom, hd = 36 / mapView.zoom;          // half the visible area (the village is 96 x 72)
-      mapView.cx = clamp(mapView.cx, hw, 96 - hw); mapView.cz = clamp(mapView.cz, hd, 72 - hd);
+    if (Input.pressed("padx")) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(at.x, at.z); Sound.sfx("select"); }
+    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; if (ex.goalAt) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
+    const r = Input.axis2();
+    if (r.y) { if (v.zt < 1.05 && r.y < 0) mapFocus(v.cx > 1 && v.zoom > 1.05 ? v.cx : at.x, v.zoom > 1.05 ? v.cz : at.z); v.zt = clamp(v.zt * Math.pow(2.6, -r.y * dt), 1, 4.2); }
+    if (v.zt > 1.02) {
+      const a = Input.axis(), sp = 28 / v.zoom;
+      v.tx += a.x * sp * dt; v.tz += a.y * sp * dt;
     }
+    const hw = 48 / v.zt, hd = 36 / v.zt;          // keep the view inside the village (96 x 72)
+    v.tx = clamp(v.tx, hw, 96 - hw); v.tz = clamp(v.tz, hd, 72 - hd);
+    const k = Math.min(1, dt * 7);
+    v.zoom += (v.zt - v.zoom) * k; if (Math.abs(v.zt - v.zoom) < 0.002) v.zoom = v.zt;
+    v.cx += (v.tx - v.cx) * k; v.cz += (v.tz - v.cz) * k;
     drawMapNow();
-    if (Input.pressed("map") || Input.pressed("act") || Input.pressed("pause")) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
+    const close = Input.pressed("map") || Input.pressed("pause") || Input.pressed("back") || (Input.pressed("act") && Input.device() !== "pad");
+    if (close) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
   }
+
 
   // ---------------------------------------------------------------- run / stop
   const api = {
@@ -1418,7 +1430,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     document.addEventListener("keydown", pauseKey);
     Input.setMapButton(true);
     // music: the chapter's recorded song replaces the title's music; no sea sounds inland
-    if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); Sound.track(ch.music || null); }
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); if (Sound.trackLevel) Sound.trackLevel(0.5); Sound.track(ch.music || null); }
     running = true; last = 0; t = 0; Input.clear();
     raf = requestAnimationFrame(loop);
   }
@@ -1436,7 +1448,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function onDev() { if (ui) ui.help.textContent = helpText(); }
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
-    if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); }
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); if (Sound.trackLevel) Sound.trackLevel(1); }
+    if (typeof VGSound !== "undefined") VGSound.stop();
     for (const p of pops) p.el.remove(); pops.length = 0;
     try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
     document.removeEventListener("inputdevice", onDev);

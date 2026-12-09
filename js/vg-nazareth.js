@@ -273,7 +273,7 @@ const Nazareth = (() => {
     const dp = Math.hypot(p.x - e.x, p.z - e.z);
     if (p.map === e.map && dp < 1.3 && e.akind !== "donkey") { e.target = [e.x + (e.x - p.x) * 2, e.z + (e.z - p.z) * 2]; e.wait = 0; }
     e.baa -= dt;
-    if (e.baa < 0 && p.map === e.map && dp < 9) { e.baa = 10 + rnd() * 16; if (e.akind === "sheep" || e.akind === "lamb") A.pop(e, e.akind === "lamb" ? "Meh-eh!" : "Baa!", 1.4); else if (e.akind === "goat") A.pop(e, "Meh!", 1.2); else if (e.akind === "chicken") A.pop(e, "Bawk!", 1.0); }
+    if (e.baa < 0 && p.map === e.map && dp < 9) { e.baa = 10 + rnd() * 16; if (e.akind === "sheep" || e.akind === "lamb") { A.pop(e, e.akind === "lamb" ? "Meh-eh!" : "Baa!", 1.4); VGSound.play("baa", e.x, e.z, 16, 1, e.akind === "lamb"); } else if (e.akind === "goat") { A.pop(e, "Meh!", 1.2); VGSound.play("baa", e.x, e.z, 16, 1, true); } else if (e.akind === "chicken") { A.pop(e, "Bawk!", 1.0); VGSound.play("cluck", e.x, e.z, 13); } }
     if (!e.region) { e.speed = 0; return; }
     if (e.wait > 0) { e.wait -= dt; e.speed = 0; return; }
     if (!e.target) { const r = e.region; e.target = [r[0] + rnd() * (r[2] - r[0]), r[1] + rnd() * (r[3] - r[1])]; }
@@ -421,6 +421,25 @@ const Nazareth = (() => {
       }
     }
     lifeSolid = true;
+    // world sounds (all made in code; see js/vg-sound.js)
+    VGSound.clear();
+    const pick = (k) => { const l = api.ents.filter((e) => e.akind === k && e.map === "out"); return l.length ? l[(rnd() * l.length) | 0] : null; };
+    const hen = { e: null }; const henX = () => (hen.e = pick("chicken")) ? hen.e.x : -999, henZ = () => (hen.e ? hen.e.z : -999);
+    VGSound.addEmitter("cluck", henX, henZ, 14, [1.8, 4.5], 1.6);
+    const joseph = () => api.ents.some((e) => e.name === "Joseph" && e.map === "out" && Math.hypot(e.x - 42.6, e.z - 18.85) < 3);
+    VGSound.addEmitter("hammer", 42.6, 18.85, 18, [3, 7], 2.4, joseph);
+    VGSound.addEmitter("saw", 42.0, 19.5, 16, [7, 13], 1.8, joseph);
+    VGSound.addEmitter("rustle", 11.4, 35.6, 12, [5, 9], 1.2);                 // winnowing at the threshing floor
+    VGSound.addEmitter("grind", 26, 50.5, 13, [3, 6], 1.6);                       // the olive press
+    VGSound.addEmitter("grind", 32.2, 35.4, 11, [2.5, 4.5], 1.4);              // a hand mill in the baking house
+    VGSound.addEmitter("drip", 48, 38, 9, [3, 7], 1);
+    for (const [x, z] of [[17, 62], [9, 57], [26, 60], [56, 12], [72, 10]]) VGSound.addEmitter("rustle", x, z, 14, [5, 11], 0.9);
+    for (const [x, z] of OVENS) { VGSound.addEmitter("crackle", x, z, 8, [1.2, 3.2], 1.4); VGSound.addLoop("fire", x, z, 5, 0.45); }
+    for (const [x, z] of FLOCKS) VGSound.addEmitter("chirp", x, z, 11, [2.5, 6], 1.5, () => (st.birds || []).some((b) => b.state === "ground" && Math.hypot(b.hx - x, b.hz - z) < 2.5));
+    VGSound.addLoop("murmur", 63.5, 46, 18, 2);                                 // the market
+    VGSound.addLoop("murmur", 48, 38.5, 13, 1.4);                               // talk at the well
+    VGSound.addLoop("breeze", 48, 36, 999, 0.6);
+    VGSound.start();
     for (const [xa, xb, z, top, col] of AIRING) {
       const m = new THREE.MeshStandardMaterial({ map: clothTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
       bx(lifeGroup, w, 0.04, 0.5, cx, top + 0.38, z - 0.03, m);
@@ -443,6 +462,7 @@ const Nazareth = (() => {
   }
   function updateLife(dt, api) {
     const st = api.state, t = api.t, p = api.player, out = api.maps.out;
+    VGSound.update(dt, api);
     if (!st.smoke) return;
     if (api.cur.id !== "out") return;
     for (const s of st.smoke) {
@@ -462,7 +482,7 @@ const Nazareth = (() => {
         b.hop = Math.max(0, (b.hop || 0) - dt); b.peck = Math.max(0, (b.peck || 0) - dt);
         b.g.position.set(b.x, b.y + Math.sin((b.hop / 0.18) * Math.PI) * 0.1, b.z); b.g.rotation.set(b.peck > 0 ? 0.5 : 0, b.face, 0);
         b.wl.rotation.z = b.wr.rotation.z = 0;
-        if (near(b)) { b.state = "fly"; const a = Math.atan2(b.x - p.x, b.z - p.z) + (rnd() - 0.5) * 1.2; b.fx = Math.sin(a); b.fz = Math.cos(a); b.face = a; b.vy = 2.6 + rnd(); b.t = 0; if (!st.birdSfx || t - st.birdSfx > 1) { st.birdSfx = t; Sound.sfx && Sound.sfx("hop"); } }
+        if (near(b)) { b.state = "fly"; const a = Math.atan2(b.x - p.x, b.z - p.z) + (rnd() - 0.5) * 1.2; b.fx = Math.sin(a); b.fz = Math.cos(a); b.face = a; b.vy = 2.6 + rnd(); b.t = 0; if (!st.birdSfx || t - st.birdSfx > 1) { st.birdSfx = t; VGSound.play("chirp", b.x, b.z, 10, 1.3); VGSound.play("rustle", b.x, b.z, 8, 0.6); } }
       } else if (b.state === "fly") {
         b.t += dt; b.x += b.fx * dt * 4.5; b.z += b.fz * dt * 4.5; b.y += b.vy * dt; b.vy = Math.max(0.6, b.vy - dt * 1.2);
         const fl = Math.sin(t * 40 + b.hx) * 0.9; b.wl.rotation.z = fl; b.wr.rotation.z = -fl;
@@ -727,6 +747,7 @@ const Nazareth = (() => {
     signsSolid = true;
     counts(api);
   }
+  function peopleList() { return (A ? A.ents : []).filter((e) => e.kind === "npc" && e.map === "out" && e.mesh && e.mesh.visible).map((e) => ({ x: e.x, z: e.z, name: e.name && !/^(Villager|Child|Boy|Girl)/.test(e.name) ? e.name : null, color: e.look && e.look.robe })); }
   function signList() { const got = (A && A.state.notes) || new Set(); return NOTES.map((n) => ({ x: n.x, z: n.z, read: got.has(n.id), icon: n.icon })); }
   function counts(api) {
     const st = api.state;
@@ -909,7 +930,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
@@ -1081,7 +1102,7 @@ const Nazareth = (() => {
       ...sharedHooks,
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const s = A.state.stage; return { signs: signList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
+      mapExtra() { const s = A.state.stage; return { signs: signList(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { teardownExtras(A); },

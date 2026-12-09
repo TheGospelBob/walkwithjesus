@@ -119,6 +119,7 @@ const VG = (() => {
   // Optional "detailed" look: CC0 photo textures from Poly Haven, tinted to the clay palette (data/tex/ph, credits in data/tex/CREDITS.md)
   const LOOKS = { ph: (() => { try { return localStorage.getItem("wwj.look") === "ph" || /[?&]look=ph/.test(location.search); } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "cobble", flags: "cobble", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  const PH_ALWAYS = { stone: true, rock: true };          // Bobby approved the clay-styled Stone Wall: used in both looks
   const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uDetailOn: { value: 0 } };
   let PHT = null;
   function phTex() {
@@ -132,7 +133,7 @@ const VG = (() => {
   }
   function applyLook() {
     const P = LOOKS.ph ? phTex() : null;
-    for (const k in MATS) { const m = MATS[k], src = PH_KEYS[m.userData.key]; if (!src || !m.userData.base) continue; m.map = P ? P[src] : m.userData.base; m.needsUpdate = true; }
+    for (const k in MATS) { const m = MATS[k], src = PH_KEYS[m.userData.key]; if (!src || !m.userData.base) continue; m.map = P || PH_ALWAYS[src] ? phTex()[src] : m.userData.base; m.needsUpdate = true; }
     DETAIL.uDetailOn.value = P ? 1 : 0;
   }
   function setLookMode(ph) { LOOKS.ph = !!ph; try { localStorage.setItem("wwj.look", ph ? "ph" : "painted"); } catch (e) {} applyLook(); }
@@ -171,7 +172,7 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
-    if (MATS[key].map) { MATS[key].userData.base = MATS[key].map; if (LOOKS.ph && PH_KEYS[key]) MATS[key].map = phTex()[PH_KEYS[key]]; }
+    if (MATS[key].map) { MATS[key].userData.base = MATS[key].map; if (PH_KEYS[key] && (LOOKS.ph || PH_ALWAYS[PH_KEYS[key]])) MATS[key].map = phTex()[PH_KEYS[key]]; }
     if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }

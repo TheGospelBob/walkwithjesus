@@ -26,7 +26,11 @@ const NazWorld = (() => {
       { x0: 12.5, z0: 28, x1: 15, z1: 31, h0: 1, h1: 0, axis: "z" },
     ],
     houses: [
-      { id: "mary", name: "Mary's house", x0: 12, z0: 15, x1: 19, z1: 21, h: 3.0, base: 1, door: 15.5, stairs: "w", room: "mary", vine: true },
+      // Mary's house is Bobby's clay model (marys_house.glb): a house with outside stairs to the roof and a walled
+      // courtyard with a gate, at 0.75 of its Blender size so the door suits Mary. x0..z1 is the house block itself;
+      // without the model it falls back to a blocky house on the same spot.
+      { id: "mary", name: "Mary's house", x0: 6.7, z0: 15.7, x1: 13.8, z1: 19.8, h: 3.5, base: 1, door: 8.9, stairs: "e", room: "mary", vine: true, lampDx: 1.2,
+        model: { name: "marys_house", k: 0.75, x: 12, z: 19.9 }, yard: { x0: 6.75, z0: 15.7, x1: 17.5, z1: 24.0, gate: [13.05, 14.5] } },
       { id: "nbr", x0: 20.5, z0: 13, x1: 25.5, z1: 18, h: 2.6, base: 1, door: 23, locked: "No one is home. The family must be out in the fields." },
       { id: "joseph", name: "Joseph's house", x0: 32, z0: 17, x1: 38, z1: 23, h: 2.9, door: 35, room: "joseph", stairs: "w" },
       { id: "syn", name: "Synagogue", x0: 58, z0: 16, x1: 68, z1: 23, h: 3.7, door: 63, color: "plasterW", locked: "The synagogue is quiet today. The village gathers here on the sabbath.", porch: true },
@@ -47,7 +51,7 @@ const NazWorld = (() => {
       [[48, 18], [48, 30.5]], [[48, 45.5], [48, 72]], [[29, 22.8], [36, 26], [44, 31.5]], [[40.5, 38], [27, 38], [17, 40], [17, 48]],
       [[55.5, 38], [78, 37]], [[52, 43], [62, 47]], [[63, 23.5], [58, 30.5]], [[69, 33.5], [66, 38]], [[35, 23.5], [42, 27]],
       [[31.5, 46.5], [34, 50], [40.5, 52.5]], [[38, 61.5], [44, 63], [48, 63]], [[58.5, 60.5], [52, 63], [48, 63]], [[75, 23.5], [74, 30], [72, 37]],
-      [[15.5, 21.5], [14, 27], [13.8, 31], [17, 36], [27, 38]], [[53.3, 17.8], [53, 22], [49, 28]], [[23, 18.5], [22, 22], [16, 22]],
+      [[13.75, 24.3], [13.8, 27], [13.8, 31], [17, 36], [27, 38]], [[53.3, 17.8], [53, 22], [49, 28]], [[23, 18.5], [21.6, 22.4], [19.6, 25.0], [14.6, 25.2]],
       [[56, 33.5], [52, 34]], [[12, 33], [17, 36]],
     ],
     market: { x0: 55, z0: 41, x1: 72, z1: 51 },
@@ -83,7 +87,7 @@ const NazWorld = (() => {
     const T = L.trees, add = (x, z, k = "olive", s = 1) => T.push({ x, z, k, s });
     for (let x = 6; x <= 29; x += 3.6) for (let z = 56; z <= 68; z += 3.4) { if (x < 10 && z > 63) continue; add(x + (rnd() - 0.5) * 1.2, z + (rnd() - 0.5) * 1.0, "olive", 0.9 + rnd() * 0.3); }
     add(9.5, 67.2, "olive", 1.15);                              // the dark corner of the grove (a page hides behind it)
-    [[8, 16], [8, 24], [24, 25], [44, 26.5], [27, 33], [37, 37], [54, 36.5], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
+    [[7.4, 13.2], [6.6, 26.2], [24, 25], [44, 26.5], [27, 33], [37, 37], [54, 36.5], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
       [24, 44], [34, 53], [45, 57], [63, 53], [52, 25], [69, 25], [56, 14.5], [80, 14], [83, 20], [86, 52], [30, 64]].forEach(([x, z], i) => add(x, z, i % 3 === 1 ? "fig" : "olive", 0.85 + rnd() * 0.3));
     for (let x = 38; x <= 76; x += 5) add(x + rnd(), 3.5 + rnd(), "olive", 0.8);
     for (let x = 54; x <= 82; x += 4.5) add(x + rnd(), 11 + rnd() * 2, x % 9 < 4 ? "fig" : "olive", 0.8);
@@ -191,6 +195,7 @@ const NazWorld = (() => {
 
   // A flat-roofed house with a parapet, beam ends, a wooden door that swings and (maybe) outside stairs to the roof.
   function house(api, out, h) {
+    if (h.model && typeof Figures !== "undefined" && Figures.ready(h.model.name) && Figures.get(h.model.name).heights) return modelHouse(api, out, h);
     const grid = out.grid, b = B(), y0 = h.base || 0, top = y0 + h.h, col = h.color || "plaster";
     const { x0, z0, x1, z1 } = h;
     // stone footing, cut away under the door so the door panel never shares a face with it (that flickered)
@@ -265,6 +270,50 @@ const NazWorld = (() => {
     out.group.add(hg);
     out.fades.push({ x0, x1, z0, z1, h: top + (h.upper ? h.upper.h : 0), meshes });
     h.pivot = pivot; h.top = top;
+    return h;
+  }
+
+  // A house from a Blender model (Bobby's Tripo clay house) with its own walkable height grid. The grid is in
+  // model units (y=0 the courtyard floor); each game cell takes the highest model cell under its middle 0.4 m,
+  // so thin walls never fall between cells. Then the stairs become a smooth ramp, and parapets are raised out of
+  // hopping reach so nobody tumbles off the roof. The door has no swinging panel (the model's door is carved).
+  function modelHouse(api, out, h) {
+    const M = h.model, gl = Figures.get(M.name), HJ = gl.heights, k = M.k, y0 = h.base || 0, grid = out.grid;
+    const s = gl.scene.clone(true); s.scale.setScalar(k); s.position.set(M.x, y0 + 0.04, M.z);          // a hair above the terrace so its ground never shows through the courtyard floor
+    const meshes = [];
+    s.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.castShadow = true; n.receiveShadow = true; meshes.push(n); } });
+    out.group.add(s);
+    const W = (mx) => M.x + mx * k, Zw = (mz) => M.z + mz * k;          // model -> world
+    const c = HJ.cell, HT = HJ.heights, roofTop = HJ.parapet;
+    const sample = (x, z) => {
+      const ax = (x - 0.2 - M.x) / k, bx = (x + 0.2 - M.x) / k, az = (z - 0.2 - M.z) / k, bz = (z + 0.2 - M.z) / k;
+      const i0 = Math.max(0, Math.ceil((ax - HJ.x0) / c - 0.5)), i1 = Math.min(HJ.nx - 1, Math.floor((bx - HJ.x0) / c - 0.5));
+      const j0 = Math.max(0, Math.ceil((az - HJ.z0) / c - 0.5)), j1 = Math.min(HJ.ny - 1, Math.floor((bz - HJ.z0) / c - 0.5));
+      let m = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m = Math.max(m, HT[j][i]);
+      return m;
+    };
+    const roof = y0 + 4.7 * k;
+    grid.rect(W(HJ.x0), Zw(HJ.z0), W(HJ.x0 + HJ.nx * c), Zw(HJ.z0 + HJ.ny * c), (x, z, old) => {
+      const m = sample(x, z); if (m <= 0) return old;
+      const mx = (x - M.x) / k, mz = (z - M.z) / k, B0 = HJ.block;
+      const onRoof = mx > B0.x0 + 0.7 && mx < B0.x1 - 0.7 && mz > B0.z0 + 0.7 && mz < B0.z1 - 0.7;
+      if (m > roofTop && !onRoof) return roof + 1.2;                      // parapets: too tall to hop onto
+      if (m > 1.4 && m < 3) return Math.max(old, y0 + m * k + 0.35);      // courtyard walls: no hopping over them
+      return Math.max(old, y0 + Math.min(m, 4.75) * k);                   // the roof's clay bumps, evened out
+    });
+    // the stairs: a smooth ramp, two cells wide, between solid walls, up to a flat top at the back; from there a
+    // step west onto a ledge and another onto the roof (each step 0.22-0.3, within a stride)
+    const S = HJ.stairs, q = (v) => Math.round(v * 2) / 2;
+    const gx0 = q(W(S.x0)), gx1 = q(W(S.x1)), zTop = q(Zw(-3.4)), zBot = Zw(S.zBot), lz0 = q(Zw(S.landing.z0)), zFront = Zw(HJ.block.z1);
+    const hTop = y0 + 4.0 * k;
+    grid.ramp(gx0, zTop, gx1, zBot, hTop, y0 + S.hBot * k, "z");
+    grid.rect(gx0, lz0, gx1, zTop, hTop);
+    grid.rect(gx0 - 0.5, lz0, gx0, zTop, y0 + 4.4 * k);                   // the ledge onto the roof
+    grid.rect(gx1, lz0, gx1 + 0.5, zFront, VG.SOLID);                     // outer stair wall
+    grid.rect(gx0 - 0.5, zTop, gx0, zFront, VG.SOLID);                    // inner stair wall (the roof's parapet side)
+    grid.rect(gx0 - 0.5, lz0 - 0.5, gx1 + 0.5, lz0, roof + 1.2);          // parapet behind the stair top
+    out.fades.push({ x0: h.x0, x1: h.x1, z0: h.z0, z1: h.z1, h: roof + 0.5, meshes });
+    h.pivot = null; h.top = roof; h.obj = s;
     return h;
   }
 
@@ -607,6 +656,12 @@ const NazWorld = (() => {
       g.strokeStyle = "rgba(255,250,228,.8)"; g.lineWidth = 3; rr(X0 + 4, Z0 + 4, X1 - X0 - 8, Z1 - Z0 - 8, 6); g.stroke();
       g.fillStyle = "rgba(120,90,50,.16)"; rr(X0 + 9, Z0 + 9, X1 - X0 - 18, Z1 - Z0 - 18, 5); g.fill();
     };
+    // a walled courtyard (Mary's house): low stone walls with a gap for the gate
+    for (const h of L.houses) if (h.yard) {
+      const y = h.yard, seg = (ax, az, bx, bz) => { for (const [w, c] of [[9, INK], [5, "#dcc49a"]]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(P(ax), P(az)); g.lineTo(P(bx), P(bz)); g.stroke(); } };
+      g.fillStyle = "rgba(226,200,150,.55)"; g.fillRect(P(y.x0), P(h.z1), P(y.x1 - y.x0), P(y.z1 - h.z1));
+      seg(y.x0, h.z1 - 0.2, y.x0, y.z1); seg(y.x0, y.z1, y.gate[0], y.z1); seg(y.gate[1], y.z1, y.x1, y.z1); seg(y.x1, y.z1, y.x1, y.z0 + 0.6); seg(y.x1, y.z0 + 0.6, h.x1, y.z0 + 0.6);
+    }
     for (const h of L.houses) block(h.x0, h.z0, h.x1, h.z1, h.h, h.color === "plasterR" ? "#efc8a6" : h.color === "plasterW" ? "#f8f0dc" : "#f2e2bc", h.color === "plasterR" ? "#d49c78" : "#d8bc8c", h.door);
     const sh = L.shop; block(sh.x0, sh.z0, sh.x1, sh.z1, sh.h, "#d6a866", "#a87c48", null);
     // market stalls: striped awnings
@@ -691,7 +746,7 @@ const NazWorld = (() => {
       g.fillStyle = small ? "#5a3a1a" : "#4a2e1a"; g.fillText(text, cx, cy + (small ? 2 : 4));
       g.restore();
     };
-    label("MARY'S HOUSE", 15.5, 22.5, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
+    label("MARY'S HOUSE", 12.1, 25.6, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
     label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
     label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
     label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);

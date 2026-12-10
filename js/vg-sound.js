@@ -38,7 +38,29 @@ const VGSound = (() => {
   function bp(f, q) { const n = ac.createBiquadFilter(); n.type = "bandpass"; n.frequency.value = f; n.Q.value = q; return n; }
 
   // ---- one-shot voices: each takes (t, dest, v) where v is 0..1 variety
+  // A villager's voice: a soft, closed-mouth "hm", "mm-hm", "hmm?" (no words), pitch set per person.
+  // A rounded triangle tone with a gentle pitch curve, a nasal bump near 300 Hz and a low-pass, very quiet.
+  function hum(t, dest, o = {}) {
+    const base = (o.pitch || 150) * (0.96 + rnd() * 0.08), n = o.n || 1 + ((rnd() * 2.4) | 0);
+    const ask = o.ask != null ? o.ask : rnd() < 0.35;          // a rising end, like a question
+    let tt = t;
+    for (let i = 0; i < n; i++) {
+      const last = i === n - 1, dur = (last ? 0.2 : 0.11) + rnd() * 0.12;
+      const f0 = base * (i === 0 ? 1 : 0.97 + rnd() * 0.08), f1 = last ? f0 * (ask ? 1.16 : 0.84) : f0 * (0.97 + rnd() * 0.05);
+      const osc = ac.createOscillator(); osc.type = "triangle";
+      osc.frequency.setValueAtTime(f0, tt); osc.frequency.exponentialRampToValueAtTime(f1, tt + dur);
+      const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 5 + rnd() * 2; vg.gain.value = f0 * 0.012; vib.connect(vg).connect(osc.frequency);
+      const nas = ac.createBiquadFilter(); nas.type = "peaking"; nas.frequency.value = 260 + rnd() * 80; nas.Q.value = 1.2; nas.gain.value = 7;
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 850 + rnd() * 250; lp.Q.value = 0.5;
+      const g = ac.createGain(), pk = (o.level || 0.07) * (0.8 + rnd() * 0.3);
+      g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(pk, tt + 0.035); g.gain.setValueAtTime(pk * 0.85, tt + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur + 0.05);
+      osc.connect(nas).connect(lp).connect(g).connect(dest);
+      osc.start(tt); vib.start(tt); osc.stop(tt + dur + 0.08); vib.stop(tt + dur + 0.08);
+      tt += dur + 0.03 + rnd() * 0.05;
+    }
+  }
   const V = {
+    hum,
     cluck(t, dest) {                      // a hen: 1-4 quick throaty blips, sometimes a rising "ba-gawk"
       const n = 1 + ((rnd() * 4) | 0), long = rnd() < 0.18;
       for (let i = 0; i < n + (long ? 1 : 0); i++) {
@@ -113,24 +135,17 @@ const VGSound = (() => {
 
   // ---- loop beds: built once, their gain follows the listener
   const BEDS = {
-    murmur(dest) {                        // a few voices chatting: buzzy tones whose vowels hop at syllable speed
-      const nodes = [];
-      for (let i = 0; i < 4; i++) {
-        const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = [118, 165, 210, 140][i];
-        const f1 = bp(600, 5), f2 = bp(1300, 7), g = ac.createGain(); g.gain.value = 0;
-        o.connect(f1).connect(g); o.connect(f2).connect(g); g.connect(dest); o.start();
-        nodes.push({ o, f1, f2, g, next: 0, talk: rnd() * 3 });
-      }
-      return { nodes, tick(now) {
-        for (const v of nodes) {
+    murmur(dest) {                        // people chatting nearby: soft hums from a few voices, over a faint hush of talk
+      const s = noiseSrc(ac.currentTime), f = bp(420, 0.9), lp = ac.createBiquadFilter(), g = ac.createGain();
+      lp.type = "lowpass"; lp.frequency.value = 800; g.gain.value = 0;
+      s.connect(f).connect(lp).connect(g).connect(dest);
+      const voices = [110, 125, 190, 215, 240].map((p) => ({ p: p * (0.95 + rnd() * 0.1), next: rnd() * 3 }));
+      return { tick(now) {
+        g.gain.setTargetAtTime(0.012 + 0.008 * Math.sin(now * 0.37) * Math.sin(now * 0.13 + 2), now, 0.6);
+        for (const v of voices) {
           if (now < v.next) continue;
-          v.talk -= 0.18;
-          if (v.talk < 0) { v.g.gain.setTargetAtTime(0, now, 0.08); v.next = now + 0.8 + rnd() * 2.5; v.talk = 1 + rnd() * 3; continue; }
-          const vow = [[700, 1200], [400, 2000], [550, 900], [300, 2300], [650, 1700]][(rnd() * 5) | 0];
-          v.f1.frequency.setTargetAtTime(vow[0], now, 0.03); v.f2.frequency.setTargetAtTime(vow[1], now, 0.03);
-          v.o.frequency.setTargetAtTime(v.o.frequency.value * (0.94 + rnd() * 0.12), now, 0.05);
-          v.g.gain.setTargetAtTime(0.035 + rnd() * 0.03, now, 0.03); v.g.gain.setTargetAtTime(0.008, now + 0.12, 0.04);
-          v.next = now + 0.16 + rnd() * 0.08;
+          hum(now + 0.02, dest, { pitch: v.p, level: 0.035 + rnd() * 0.02 });
+          v.next = now + 1.6 + rnd() * 4.5;                // unhurried, so it never sounds like a machine
         }
       } };
     },
@@ -179,5 +194,13 @@ const VGSound = (() => {
       play(e.kind, typeof e.x === "function" ? e.x() : e.x, typeof e.z === "function" ? e.z() : e.z, e.r, e.base * muffle);
     }
   }
-  return { play, addLoop, addEmitter, update, start, stop, clear, get on() { return on; } };
+  // a person says something: a hum from where they stand (o: { pitch, n, ask })
+  function say(e, o, near) { if (!on || !ready()) return; const sp = near ? { g: 1, pan: 0 } : spatial(e.x, e.z, 14); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), o); }
+  // pitch from how someone looks: men low, women higher, children highest
+  function pitchFor(e) {
+    if (e.voiceP) return e.voiceP;
+    const l = e.look || {}, kid = (e.scale || 0.8) < 0.7, man = !!l.beard;
+    return (e.voiceP = (kid ? 290 : man ? 112 : 200) * (0.9 + rnd() * 0.2));
+  }
+  return { play, say, pitchFor, addLoop, addEmitter, update, start, stop, clear, get on() { return on; } };
 })();

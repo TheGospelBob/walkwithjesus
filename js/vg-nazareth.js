@@ -210,10 +210,15 @@ const Nazareth = (() => {
   }
 
   // ------------------------------------------------------------ people and animals
-  // which clay figure stands in for a villager (children stay blocky until their own models exist)
+  // which clay figure stands in for a villager
   const isBlue = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); return h.h > 0.45 && h.h < 0.72 && h.s > 0.15; };
   function figFor(o) {
-    const L = o.look; if (!L || (o.scale && o.scale < 0.7)) return null;
+    const L = o.look; if (!L) return null;
+    // children: Mary's clay figure, smaller, in their own colours; boys in a plain head cloth (until child models exist)
+    if (o.scale && o.scale < 0.7) {
+      const boy = /boy/i.test(o.name || "") || L.sashStyle === "belt";
+      return { fig: "mary", tint: { blue: L.robe || (boy ? "#b08050" : "#c87a5a"), white: boy ? "#d6c4a0" : "#efe4cc" } };
+    }
     if (o.name === "Mary") return { fig: "mary" };
     if (o.name === "Joseph") return { fig: "joseph" };
     const elder = L.hair && new THREE.Color(L.hair).getHSL({}).l > 0.6;

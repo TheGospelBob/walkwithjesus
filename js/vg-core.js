@@ -772,14 +772,19 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       ui.nText.textContent = "";
     }
     voice(l);
-    Sound.sfx("talk");
+    // a villager (or Mary) speaking: one soft hum for the line instead of typing blips; Scripture stays silent
+    const who = !l.ref && sp && sp.x != null ? sp : null;
+    hummed = !!(who && typeof VGSound !== "undefined" && VGSound.on);
+    if (hummed) VGSound.say(who, { pitch: VGSound.pitchFor(who), n: Math.min(4, 1 + Math.floor(typeFull.split(" ").length / 6)), ask: /\?\W*$/.test(typeFull) }, true);
+    else Sound.sfx("talk");
   }
+  let hummed = false;
   function talkUpdate(dt) {
     const q = talkQ; if (!q) return;
     const speed = { slow: 30, normal: 55, fast: 110 }[(typeof Settings !== "undefined" && Settings.get("textSpeed")) || "normal"] || 55;
     if (typeShown < typeFull.length) {
       typeT += dt * speed; const n = Math.min(typeFull.length, Math.floor(typeT));
-      if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0) Sound.sfx("talk"); }
+      if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0 && !hummed) Sound.sfx("talk"); }
     }
     if (q.cur && q.cur.sp && !ui.bubble.hidden) bubbleAt(ui.bubble, q.cur.sp, 0.35);
     if (Input.pressed("act") || Input.pressed("hop")) {
@@ -804,6 +809,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (pops.some((p) => p.e === e)) return;
     const el = document.createElement("div"); el.className = "vg-bubble small"; el.textContent = text;
     ui.screen.insertBefore(el, ui.fade); pops.push({ e, el, t: secs });
+    if (typeof VGSound !== "undefined" && e !== player && e.kind === "npc") VGSound.say(e, { pitch: VGSound.pitchFor(e), n: 1 + (text.length > 10 ? 1 : 0) });
   }
   function popsUpdate(dt) {
     for (const p of pops) { p.t -= dt; if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }

@@ -283,9 +283,12 @@ const Nazareth = (() => {
     else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }
   }
   function beast(kind, x, z, region, o = {}) {
-    const mesh = animal(kind), e = A.makeEnt({ kind: "animal", mesh, map: o.map || "out", x, z, face: rnd() * 6, r: kind === "chicken" ? 0.16 : kind === "donkey" ? 0.5 : 0.36, name: o.name });
+    // Bobby's clay sheep (0.95 tall beside the 1.95 adults; lambs smaller) when it's loaded, else the blocky one
+    const clay = (kind === "sheep" || kind === "lamb") && typeof Figures !== "undefined" && Figures.ready("sheep");
+    const fc = clay ? Figures.creature("sheep", { height: Blocky.HEAD_TOP * 0.8 * (0.95 / 1.95) * (kind === "lamb" ? 0.66 : 0.92 + rnd() * 0.16) }) : null;
+    const mesh = fc ? fc.group : animal(kind), e = A.makeEnt({ kind: "animal", mesh, map: o.map || "out", x, z, face: rnd() * 6, r: kind === "chicken" ? 0.16 : kind === "donkey" ? 0.5 : 0.36, name: o.name });
     e.region = region; e.walk = kind === "chicken" ? 1.3 : 0.8; e.wait = rnd() * 3; e.akind = kind; e.noTag = o.noTag; e.seed = rnd() * 10; e.talk = o.talk; e.talkLabel = o.talkLabel;
-    e.update = beastUpdate; e.anim = beastAnim; e.baa = 6 + rnd() * 12;
+    e.update = beastUpdate; e.anim = beastAnim; e.baa = 6 + rnd() * 12; e.fc = fc;
     unstick(e);
     return e;
   }
@@ -312,7 +315,15 @@ const Nazareth = (() => {
     if (Math.hypot(e.x - was[0], e.z - was[1]) < 1e-4 && e.speed) e.speed = 0;
   }
   function beastAnim(e, dt) {
-    const m = e.mesh; m.position.set(e.x, e.y + (e.speed > 0.1 ? Math.abs(Math.sin(A.t * 9 + e.seed)) * (e.akind === "chicken" ? 0.06 : 0.04) : 0), e.z);
+    const m = e.mesh;
+    if (e.fc) {
+      m.position.set(e.x, e.y, e.z);
+      let d = e.turn - m.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; m.rotation.y += d * Math.min(1, dt * 6);
+      const p = A.player, dp = p && p.map === e.map ? Math.hypot(p.x - e.x, p.z - e.z) : 99;
+      Figures.setShadow(e.fc, dp < 14);
+      Figures.animateCreature(e.fc, { speed: e.speed || 0, dt, lod: dp > 16 ? 3 : dp > 10 ? 2 : 1 });
+      return;
+    } m.position.set(e.x, e.y + (e.speed > 0.1 ? Math.abs(Math.sin(A.t * 9 + e.seed)) * (e.akind === "chicken" ? 0.06 : 0.04) : 0), e.z);
     let d = e.turn - m.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; m.rotation.y += d * Math.min(1, dt * 6);
     const h = m.userData.head; if (h) h.rotation.x = e.speed > 0.1 ? 0 : 0.45 + Math.sin(A.t * 2 + e.seed) * 0.12;
     if (e.akind === "chicken" && e.speed < 0.1) m.children[0].rotation.x = Math.max(0, Math.sin(A.t * 3 + e.seed)) * 0.5;
@@ -1149,7 +1160,7 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1452,7 +1463,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

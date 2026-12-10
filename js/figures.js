@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb" };
   const cache = {}, pending = {};
   function load(name) {
     if (cache[name]) return Promise.resolve(cache[name]);
@@ -103,6 +103,37 @@ const Figures = (() => {
     m.traverse((n) => { if (n.isMesh) { n.castShadow = c.shadow; c.meshes.push(n); } });
     bone.add(m); return m;
   }
+  // ---- animals (Bobby's Tripo sheep): Walk, Idle and an optional Graze clip that comes and goes on its own
+  function creature(name, o = {}) {
+    const g = cache[name], model = SkeletonUtils.clone(g.scene), meshes = [];
+    model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = true; if (n.geometry.userData.cull) n.boundingSphere = n.geometry.userData.cull.clone(); meshes.push(n); } });
+    const group = new THREE.Group(); group.add(model); model.scale.setScalar((o.height || 0.5) / g.height);
+    const mixer = new THREE.AnimationMixer(model);
+    // each animal starts its clips at a random point, so a flock never moves in step
+    const act = (nm) => { const c = g.animations.find((a) => a.name === nm); if (!c) return null; const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); a.time = Math.random() * c.duration; return a; };
+    const walk = act("Walk"), idle = act("Idle"), graze = act("Graze");
+    if (idle) idle.setEffectiveWeight(1);
+    return { glb: true, creature: true, name, group, model, meshes, mixer, walk, idle, graze, walkW: 0, grazeW: 0, grazing: false, next: 1 + Math.random() * 6, acc: 0, tick: (Math.random() * 6) | 0, shadow: true };
+  }
+  function animateCreature(c, s) {
+    const { speed = 0, lod = 1 } = s; c.acc += s.dt || 0.016;
+    if (lod > 1 && (++c.tick % lod)) return;
+    const dt = c.acc; c.acc = 0;
+    // standing still: now and then the head goes down to the grass for a whole nibble (or two), then back to looking around
+    c.next -= dt;
+    if (c.next < 0) {
+      if (!c.grazing && c.graze && speed < 0.1 && Math.random() < 0.7) { c.grazing = true; c.graze.time = 0; c.next = c.graze.getClip().duration * (Math.random() < 0.5 ? 1 : 2) - 0.05; }
+      else { c.grazing = false; c.next = 3 + Math.random() * 7; }
+    }
+    if (speed > 0.1 && c.grazing && c.grazeW < 0.05) c.grazing = false;
+    const k = Math.min(1, dt * 5);
+    c.walkW += ((speed > 0.08 ? 1 : 0) - c.walkW) * Math.min(1, dt * 8);
+    c.grazeW += ((c.grazing ? 1 : 0) - c.grazeW) * k;
+    if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.6, Math.min(2, speed / 0.8)); }
+    if (c.graze) c.graze.setEffectiveWeight((1 - c.walkW) * c.grazeW);
+    if (c.idle) c.idle.setEffectiveWeight((1 - c.walkW) * (1 - (c.graze ? c.grazeW : 0)));
+    c.mixer.update(dt);
+  }
   // rotate a bone about the figure's own axes (x: left, y: up, z: forward), on top of the animated pose
   const _pq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Quaternion();
   // The mixer only writes a bone when its animated value changed since the last frame, so a pose added on
@@ -158,5 +189,5 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, character, animate, setShadow, hold, FILES };
+  return { load, ready, character, animate, setShadow, hold, creature, animateCreature, FILES };
 })();

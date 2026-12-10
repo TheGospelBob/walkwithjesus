@@ -744,13 +744,14 @@ const NazWorld = (() => {
     const pad = Input.device() === "pad";
     g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText(`ZOOM  ${zoom > 1 ? zoom.toFixed(1).replace(".0", "") + "x" : "1x"}`, SX + 20, 694);
     g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#fbf1dc";
-    const lines = pad ? ["Right stick   zoom in / out", "RB or A  in     LB  out", "Left stick   look around", "X  find you     Y  find goal"] : ["Mouse wheel or + / -   zoom", "Arrows   look around", "C  find you     G  find goal"];
+    const touch = Input.device() === "touch";
+    const lines = touch ? ["Pinch   zoom in / out", "Drag   look around", "◎  find you     ★  find goal"] : pad ? ["Right stick   zoom in / out", "RB or A  in     LB  out", "Left stick   look around", "X  find you     Y  find goal"] : ["Mouse wheel or + / -   zoom", "Arrows   look around", "C  find you     G  find goal"];
     lines.forEach((ln, i) => g.fillText(ln, SX + 20, 726 + i * 26));
     if (extra.footnote) { g.font = "italic 600 16px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; wrap(g, extra.footnote, SX, 866, SW, 20, 3); }
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fbf1dc"; g.fillText(Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
+    g.fillStyle = "#fbf1dc"; g.fillText(touch ? "Tap  ✕  to close the map" : Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
     void bar;
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up

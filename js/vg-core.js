@@ -1661,5 +1661,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf,
+    // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
+    mapTouch: {
+      open: () => mapOpen,
+      pan(dx, dy, w) { const v = mapView, k = 96 / v.zoom / Math.max(1, w); v.tx -= dx * k; v.tz -= dy * k; v.cx -= dx * k; v.cz -= dy * k; },
+      zoom(mul) { const v = mapView; if (v.zt < 1.05 && mul > 1) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * mul, 1, 4.2); },
+    },
   };
 })();

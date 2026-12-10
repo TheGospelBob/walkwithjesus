@@ -1455,7 +1455,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; doneShow[id] = performance.now(); if (chapter.onQuestDone) setTimeout(() => chapter.onQuestDone(q, api), 50); toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
   function questMarks() { return quests.filter((q) => !q.done && q.at && (!q.at.map || q.at.map === "out")).map((q) => ({ x: q.at.x, z: q.at.z, color: "#f0c040" })); }
   const toastQ = []; let toastT = 0;
-  function toast(icon, small, text) { toastQ.push([icon, small, text]); }
+  function toast(icon, small, text) { if (typeof VGHud !== "undefined" && VGHud.toast(icon, small, text)) return; toastQ.push([icon, small, text]); }   // task pop-ups belong to js/vg-hud.js
   function toastUpdate(dt) {
     if (toastT > 0) { toastT -= dt; if (toastT <= 0.35) ui.toast.classList.remove("on"); return; }
     const n = toastQ.shift(); if (!n) return;
@@ -1773,7 +1773,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, Grid, SOLID, mat, textures, groundDetail, hillDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
-    get renderer() { return renderer; }, perf, reachCount,
+    get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
     mapTouch: {
       open: () => mapOpen,

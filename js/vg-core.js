@@ -502,6 +502,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const LIGHT = {
     morning: { sky: "#fff0d8", ground: "#7a6448", hemi: 0.85, sun: "#ffdcaa", sunI: 3.0, dir: [-14, 22, 10], bg: "#c8b498", fog: "#e8d4b4", exp: 1.0 },
     day: { sky: "#fff6e8", ground: "#8a7a5a", hemi: 0.9, sun: "#fff0d8", sunI: 3.0, dir: [-8, 26, 12], bg: "#c8b498", fog: "#e8dcc4", exp: 1.05 },
+    afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
     dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
     night: { sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
     interior: { sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },

@@ -135,10 +135,31 @@
   // A new game begins with the prologue (playing as Mary and the others who were there),
   // then the character creator opens as the ministry begins.
   function newGame() { startPrologue(0); }
+  // The main game's prologue: the explorable village stands in for chapter 1 (Mary's day in Nazareth)
+  // and chapter 3 (Joseph's evening); the other chapters are the painted 2.5D levels.
+  function prologueSeq() {
+    const P = Prologue.chapters.slice();
+    if (typeof Nazareth !== "undefined" && Nazareth.level && typeof VG !== "undefined") { P[0] = Nazareth.level("mary"); P[2] = Nazareth.level("joseph"); }
+    return P;
+  }
   function startPrologue(i = 0) {
-    const P = Prologue.chapters, L = P[i];
+    const P = prologueSeq(), L = P[i];
     if (!L) { withCreator(() => startLevel(1)); return; }
     Sound.unlock();
+    if (L.village) {
+      title.hidden = true; $("#scene").hidden = true;
+      try {
+        L.start((reason) => {
+          if (reason === "next") { if (P[i + 1]) startPrologue(i + 1); else withCreator(() => startLevel(1)); return; }
+          title.hidden = false; $("#scene").hidden = false;
+          refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+        });
+      } catch (err) {
+        console.error(err); title.hidden = false; $("#scene").hidden = false;
+        toast("Nazareth needs WebGL, which this browser didn't allow.");
+      }
+      return;
+    }
     const screen = $(L.screen);
     title.hidden = true; screen.hidden = false; $("#scene").hidden = true;
     L.start((reason) => {

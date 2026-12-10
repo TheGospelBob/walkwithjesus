@@ -1026,13 +1026,13 @@ const Nazareth = (() => {
         o.got = true; o.m.visible = false; st.pages.push(o.i);
         Sound.sfx("catch"); Input.rumble("page");
         api.flash(`Page found: ${o.ref}`, 3.2); counts(api);
-        saveV("p", (v) => { v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
+        saveV("p", (v) => { v.pages = v.pages || {}; v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
       }
     }
     for (const o of st.noteObjs) { const read = st.notes.has(o.n.id); o.spr.visible = !read; if (!read) { o.spr.position.y = o.y + 2.35 + Math.sin(t * 2.6 + o.n.x) * 0.12; o.spr.material.opacity = 0.85 + Math.sin(t * 3 + o.n.z) * 0.15; } }
   }
   function pagesHtml(api, ch) {
-    const got = new Set([...(loadV().pages[ch.id] || []), ...api.state.pages]);
+    const got = new Set([...((loadV().pages || {})[ch.id] || []), ...api.state.pages]);
     return ch.pages.map((pg, i) => {
       if (!got.has(i)) return `<p class="miss"><b>${pg.ref}</b> · Not found yet. ${pg.hint}</p>`;
       let txt = ""; try { txt = Bible.passage(pg.ref).map((v) => v.text).join(" "); } catch (e) { txt = ""; }
@@ -1130,7 +1130,7 @@ const Nazareth = (() => {
     const ch = {
       id: "mary", title: "Highly Favoured", music: MORNING, hero: { name: "Mary", look: { ...LOOK.mary } },
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
-      light: () => "morning",
+      light: () => (A && A.state && A.state.light) || "morning",
       pages: [
         { ref: "Luke 1:26-29", map: "out", x: 55.2, z: 30.6, y: 2.8, hint: "Some neighbours dry figs up on their roofs..." },
         { ref: "Luke 1:30-33", map: "potter", x: 7.9, z: 4.7, hint: "The potter dropped something behind his jars." },
@@ -1138,7 +1138,7 @@ const Nazareth = (() => {
       ],
       world: (api) => { NazWorld.build(api); },
       setup(api) {
-        A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh;
+        A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh; st.light = "morning"; st.chores = 0;
         houseLamps(api);
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
@@ -1165,7 +1165,7 @@ const Nazareth = (() => {
         doorJar.visible = true;
         // a bouncing marker and a glow so it's clear which jar is Mary's
         if (!st.jarMark) { st.jarMark = textSprite("▼"); st.jarMark.scale.set(0.75, 0.75, 1); api.maps.out.group.add(st.jarMark); st.jarGlow = glowSprite(1.6, "255,220,120", 0.7); api.maps.out.group.add(st.jarGlow); }
-        api.quest("main", { title: "Mary's morning", main: true, silent: true, step: "Say good morning to your neighbour" });
+        api.quest("main", { title: "Mary's day", main: true, silent: true, step: "Say good morning to your neighbour" });
         const outm = api.maps.out;
         outm.spots = outm.spots.filter((s) => !s.chapter);
         outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up your water jar", when: () => st.stage === "jar", act: () => {
@@ -1187,7 +1187,13 @@ const Nazareth = (() => {
         // the well: draw water, refill
         const out = api.maps.out;
         for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
-        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, get prio() { return st.stage === "fetch" || (carrying && slosh.pct() < 97) ? 3 : 1.2; }, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : st.stage === "fetch" ? "Draw water" : "Look into the well"), act: () => { if (st.stage === "start" || st.stage === "jar" || st.stage === "buy") { api.flash(st.stage === "buy" ? "Deep and cool. You need a jar that doesn't leak first." : "Deep and cool. You'd need a jar to carry any home."); return; } drawWater(api); } });
+        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, get prio() { return st.stage === "fetch" || (carrying && slosh.pct() < 97) ? 3 : 1.2; }, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : st.stage === "fetch" ? "Draw water" : "Look into the well"), act: () => { if (st.stage !== "fetch" && st.stage !== "carry") { if (st.waterDone) { api.flash("Deep and cool. The household jar at home is already full."); return; } api.flash(st.stage === "buy" ? "Deep and cool. You need a jar that doesn't leak first." : "Deep and cool. You'd need a jar to carry any home."); return; } drawWater(api); } });
+        // at dusk, with the day's work done, Mary goes home: Gabriel comes (the hour is our choice; Luke doesn't say)
+        const md = out.doors.find((d) => d.house && d.house.id === "mary");
+        if (md) md.onEnter = () => { if (st.stage === "dusk") { st.stage = "angel"; setTimeout(() => annunciation(api), 900); } };
+        // the road out of the village, used the next morning (Luke 1:39)
+        if (!st.roadMark) { st.roadMark = textSprite("▼"); st.roadMark.scale.set(0.9, 0.9, 1); api.maps.out.group.add(st.roadMark); st.roadGlow = glowSprite(2.2, "255,220,120", 0.7); api.maps.out.group.add(st.roadGlow); }
+        st.roadMark.visible = st.roadGlow.visible = false;
         // Mary's big jar at home
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
         home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" ? "Pour the water" : "The household jar"), act: () => pour(api) });
@@ -1205,7 +1211,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
-        updateExtras(dt, api); updateCoins(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false);
+        updateExtras(dt, api); updateCoins(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(13.7, 2.35 + Math.sin(api.t * 4) * 0.12, 21.65); st.jarGlow.position.set(13.7, 1.45, 21.65); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
@@ -1217,7 +1223,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" ? HOME : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
@@ -1296,9 +1302,51 @@ const Nazareth = (() => {
       const stars = pct >= 85 ? 3 : pct >= 55 ? 2 : 1;
       if (pct >= 90) api.badge("steady");
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
-      Sound.sfx("chime"); st.stage = "home"; api.goal("");
+      Sound.sfx("chime"); st.stage = "home"; st.waterDone = true; api.goal("");
       await api.wait(2200);
-      annunciation(api);
+      api.flash("The household jar is full. Now for the rest of the day's work.", 4);
+      dayCheck(api, true);
+    }
+    // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
+    const DAY_LIGHT = ["morning", "day", "day", "afternoon", "dusk"];
+    function chores(api) {
+      const st = api.state, qs = api.quests(), done = (id) => !!qs.find((q) => q.id === id && q.done);
+      return [
+        { id: "water", name: "water", ok: !!st.waterDone, hint: "Fetch water for the house" },
+        { id: "bread", name: "bread", ok: done("bread"), hint: st.barley === "offer" ? "Help the widow by the south lane" : st.barley === "grind" ? "Grind the widow's barley at home" : st.barley === "flour" ? "Bring the widow her flour" : "Bake bread at a clay oven" },
+        { id: "wool", name: "wool", ok: done("wool"), hint: inv("yarn") > 0 ? "Give the yarn to the weaver" : inv("wool") > 0 ? "Spin the wool at the weaver's house" : st.woolGiven ? "Spin the wool at the weaver's house" : done("bread") ? "Take a loaf to the shepherd boy" : "Wool for the weaver (the shepherd boy trades wool for bread)" },
+        { id: "kid", name: "the lost kid", ok: st.kid === "done", hint: st.kid === "offer" ? "Ask the shepherd boy in the pasture what's wrong" : "Bring the lost kid back to the pasture" },
+      ];
+    }
+    let dayT = 0;
+    function dayTick(dt, api) {
+      const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
+      if (st.waterDone && !["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);
+      if (st.stage === "road") {
+        const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
+        st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
+        const p = api.player; if (p.map === "out" && p.z > 64.2 && Math.abs(p.x - 48) < 4.5 && !api.locked()) leaveNazareth(api);
+      }
+    }
+    function dayCheck(api, force) {
+      const st = api.state, list = chores(api), n = list.filter((c) => c.ok).length;
+      const left = list.filter((c) => !c.ok);
+      if (n !== st.chores || force) {
+        const was = st.chores; st.chores = n; st.light = DAY_LIGHT[n];
+        if (api.cur.id === "out") api.applyLight(st.light);
+        if (n > was && n < 4 && !force) api.toast(["🌅", "☀️", "☀️", "🌤️"][n], `Chores done: ${n} of 4`, n === 3 ? "The afternoon sun slants across the hills" : "The sun climbs higher");
+      }
+      if (left.length) {
+        const step = `Today's chores: ${n} of 4 done. Next: ${left[0].hint}${left.length > 1 ? ` (also: ${left.slice(1).map((c) => c.name).join(", ")})` : ""}.`;
+        if (st.dayStep !== step) { st.dayStep = step; api.quest("main", { step, at: null }); api.goal(`Chores: ${n} of 4 · ${left[0].hint}`); }
+        return;
+      }
+      // every chore done: evening falls
+      st.stage = "dusk"; st.light = "dusk"; if (api.cur.id === "out") api.applyLight("dusk");
+      api.quest("main", { step: "The day's work is done. Evening is falling: go home.", at: { map: "out", x: HOME.x, z: HOME.z + 0.6 } });
+      api.goal("Evening is falling. Go home.");
+      api.toast("🌇", "All four chores done", "Evening falls over Nazareth");
+      api.flash("The sun is setting over the hills. Time to go home.", 4);
     }
     async function annunciation(api) {
       Sound.track(null);          // the village song fades for Gabriel
@@ -1326,9 +1374,39 @@ const Nazareth = (() => {
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
         saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; });
-        await api.wait(900);
-        endCard(api);
+        await api.wait(1400);
+        nextMorning(api);
       }, { speakers: { Gabriel: gab, Mary: p } });
+    }
+    // Luke 1:39: "And Mary arose in those days, and went into the hill country with haste"
+    async function nextMorning(api) {
+      const st = api.state; api.lock(true);
+      await api.fade(true, 1100);
+      st.light = "morning"; st.stage = "road";
+      api.gotoMap("out", HOME.x, HOME.z + 1.0, 0); api.applyLight("morning");
+      for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === "out") e.greet = ["Safe travels, Mary!", "Shalom, Mary. Go in peace.", "Off so early?"];
+      await api.wait(400); await api.fade(false, 1100);
+      // the next chapter opens by reading Luke 1:39 aloud, so here it's only a hint
+      api.lock(false); Sound.track(MORNING);
+      api.areaBanner("Morning", "Mary sets out in haste (Luke 1:39)");
+      api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
+      api.goal("Set out on the south road to the hill country");
+      setTimeout(() => api.flash("The road south leaves the village past the market.", 4), 1500);
+    }
+    async function leaveNazareth(api) {
+      const st = api.state, p = api.player; st.stage = "leaving"; api.lock(true);
+      api.questDone("road"); markPrologue(1);
+      const t0 = performance.now(); const f = api.fade(true, 1400);
+      while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
+      await f;
+      api.end({
+        title: "Highly Favoured", sub: `Chapter complete · Pages: ${st.pages.length} of ${ch.pages.length} · Notes: ${st.notes.size} of ${NOTES.length}`,
+        html: pagesHtml(api, ch),
+        buttons: [
+          { label: "Continue: With Haste", fn: () => api.stop("next") },
+          { label: "Back to title", fn: () => api.stop("quit") },
+        ],
+      });
     }
     function endCard(api) {
       const side = api.quests().filter((q) => !q.main), left = side.filter((q) => !q.done).length;
@@ -1474,13 +1552,12 @@ const Nazareth = (() => {
         Sound.sfx("unlock");
         saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "joseph"])]; });
         await api.wait(600); api.camZoom(1);
-        api.questDone("main");
+        api.questDone("main"); markPrologue(3);
         api.end({
           title: "Fear Not, Joseph", sub: `Pages found: ${api.state.pages.length} of ${ch.pages.length} · Nazareth notes: ${api.state.notes.size} of ${NOTES.length}`,
           html: pagesHtml(api, ch),
           buttons: [
-            { label: "Keep exploring Nazareth", fn: () => { api.lock(false); api.goal("Free roam: find pages, notes and flowers"); } },
-            { label: "Play Mary's morning", fn: () => api.stop("next-mary") },
+            { label: "Continue: No Room", fn: () => api.stop("next") },
             { label: "Back to title", fn: () => api.stop("quit") },
           ],
         });
@@ -1489,6 +1566,14 @@ const Nazareth = (() => {
     return ch;
   }
 
+  // the village chapters stand in for prologue chapters 1 (Mary) and 3 (Joseph) in the main game
+  function markPrologue(key) {
+    try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const p = s.prologue || (s.prologue = { done: [], pages: {} }); p.done = [...new Set([...(p.done || []), key])].sort((a, b) => a - b); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ }
+  }
+  function level(id) {
+    const make = id === "joseph" ? josephChapter : maryChapter;
+    return { village: true, title: id === "joseph" ? "Fear Not, Joseph" : "Highly Favoured", isRunning: () => VG.isRunning(), start: (cb) => VG.run(make(), (reason) => cb(reason === "next" ? "next" : "quit")) };
+  }
   // ------------------------------------------------------------ entry from the title menu
   function open(exitCb) {
     const after = (reason) => {
@@ -1501,5 +1586,5 @@ const Nazareth = (() => {
       { label: "Joseph's evening (Matthew 1)", go: () => VG.run(josephChapter(), after) },
     ], exitCb);
   }
-  return { open, maryChapter, josephChapter, NOTES };
+  return { open, level, maryChapter, josephChapter, NOTES };
 })();

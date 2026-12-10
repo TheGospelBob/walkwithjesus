@@ -1239,11 +1239,11 @@ const Nazareth = (() => {
         gab.update = (e) => { e.speed = 0; };
         // intro
         api.goal("");
-        api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
-          api.areaBanner("Nazareth", "A city of Galilee");
+        // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
+        api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
           api.goal("Say good morning to your neighbour");
           setTimeout(() => api.flash("Nazareth: a quiet farming village of a few hundred people.", 4), 1800);
-        }, { narrate: true });
+        }, { narrate: true }));
       },
       update(dt, api) {
         updateFinds(dt, api, ch);

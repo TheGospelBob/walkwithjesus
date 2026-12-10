@@ -462,6 +462,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 @keyframes vgZ{from{opacity:0;transform:translate(-50%,-60%) scale(.6)}20%{opacity:1}to{opacity:0;transform:translate(-10%,-260%) scale(1.3)}}
 .vg-dream{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 50% 40%,rgba(255,244,210,.0) 20%,rgba(60,50,140,.55) 70%,rgba(10,8,40,.92) 100%)}
 .vg-dream.on{opacity:1}
+.vg-tc{position:absolute;inset:0;z-index:40;pointer-events:auto;overflow:hidden}
+.vg-tc .tc-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(58,36,20,.94) 0%,rgba(20,12,6,.95) 75%)}
+.vg-tc .tc-iris{position:absolute;left:50%;top:50%;width:0;height:0;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1200px rgba(26,16,8,.95),inset 0 0 36px 26px rgba(26,16,8,.95);opacity:0}
+.vg-tc .tc-rib{position:absolute;left:50%;top:50%;width:690px;height:192px;margin:-96px 0 0 -345px;transform:scaleX(0)}
+.vg-tc .tc-rib svg.tc-band{position:absolute;inset:0;width:100%;height:100%}
+.vg-tc .tc-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.vg-tc .tc-kick{font:800 14px Nunito,sans-serif;letter-spacing:.4em;color:#8a5a2a;opacity:0;padding-left:.4em}
+.vg-tc h2{margin:0;font:700 42px/1.05 Cinzel,serif;color:#3a2210;text-shadow:0 2px 0 rgba(255,255,255,.6);white-space:nowrap}
+.vg-tc h2 span{display:inline-block;opacity:0}
+.vg-tc .tc-sub{font:600 13px Nunito,sans-serif;color:#6a4a2a;opacity:0}
 .vg-result{position:absolute;left:50%;top:130px;transform:translateX(-50%);text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:vgRise .6s ease-out}
 .vg-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.vg-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
 @keyframes vgRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -891,6 +901,46 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
 
   let flashT = 0;
+  // Chapter title card (Bobby's pick, "A: Storybook ribbon"): the scene waits behind a warm dark veil, a parchment
+  // ribbon unrolls, the title's letters drop in one by one, an olive sprig draws itself, then the ribbon rolls up and
+  // the veil opens like an iris onto the village. Any key, click or tap hurries it along. Resolves when the scene shows.
+  function titleCard(o = {}) {
+    const el = document.createElement("div"); el.className = "vg-tc";
+    el.innerHTML = `<div class="tc-veil"></div><div class="tc-iris"></div><div class="tc-rib"><svg class="tc-band" viewBox="0 0 900 250" aria-hidden="true"><path d="M60 40 L840 40 L870 125 L840 210 L60 210 L30 125 Z" fill="#5a3a22"/><path d="M70 50 L830 50 L856 125 L830 200 L70 200 L44 125 Z" fill="#f4e4c0"/><path d="M70 50 L830 50 L856 125 L830 200 L70 200 L44 125 Z" fill="none" stroke="#c89a58" stroke-width="3" stroke-dasharray="2 8"/></svg>
+      <div class="tc-in"><div class="tc-kick"></div><h2></h2><svg class="tc-sprig" width="280" height="26" viewBox="0 0 360 34" aria-hidden="true"><path d="M10 17 C90 4 150 30 180 17 C210 4 270 30 350 17" fill="none" stroke="#6a8a3a" stroke-width="3" stroke-linecap="round" stroke-dasharray="420" stroke-dashoffset="420"/></svg><div class="tc-sub"></div></div></div>`;
+    el.querySelector(".tc-kick").textContent = o.kicker || "";
+    el.querySelector(".tc-sub").textContent = o.sub || "";
+    const h = el.querySelector("h2"), letters = [];
+    for (const ch of o.title || "") { const sp = document.createElement("span"); if (ch === " ") sp.style.width = "0.32em"; else { sp.textContent = ch; letters.push(sp); } h.append(sp); }
+    ui.screen.insertBefore(el, ui.fade);
+    const anims = [], A = (node, kf, opt) => { if (node.animate) anims.push(node.animate(kf, { fill: "both", ...opt })); };
+    el._anims = anims;
+    const rib = el.querySelector(".tc-rib"), veil = el.querySelector(".tc-veil"), sprig = el.querySelector(".tc-sprig path");
+    // keyframe easings (an easing on the whole animation would bend the hold times too)
+    const IN = "cubic-bezier(.2,.9,.25,1)", OUT = "ease-in";
+    const fadeIO = [{ opacity: 0, offset: 0, easing: "ease-out" }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.85, easing: OUT }, { opacity: 0, offset: 1 }];
+    A(rib, [{ transform: "scaleX(0)", easing: IN }, { transform: "scaleX(1)", offset: 0.2 }, { transform: "scaleX(1)", offset: 0.84, easing: OUT }, { transform: "scaleX(0)" }], { duration: 3800, delay: 200 });
+    letters.forEach((sp, i) => A(sp, [{ opacity: 0, transform: "translateY(-36px) rotate(-8deg)", easing: "cubic-bezier(.3,1.5,.5,1)" }, { opacity: 1, transform: "none", offset: 0.17 }, { opacity: 1, transform: "none", offset: 0.88, easing: OUT }, { opacity: 0, transform: "translateY(8px)" }], { duration: 2900 - i * 55, delay: 700 + i * 55 }));
+    A(el.querySelector(".tc-kick"), fadeIO, { duration: 2300, delay: 1200 });
+    A(el.querySelector(".tc-sub"), fadeIO, { duration: 2100, delay: 1400 });
+    A(sprig, [{ strokeDashoffset: 420, easing: "ease-in-out" }, { strokeDashoffset: 0, offset: 0.45 }, { strokeDashoffset: 0, offset: 0.85, easing: OUT }, { strokeDashoffset: 420 }], { duration: 1900, delay: 1600 });
+    // the veil gives way to an iris that opens from the middle onto the village
+    A(veil, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 3900 });
+    const iris = el.querySelector(".tc-iris");
+    A(iris, [{ width: "0px", height: "0px", opacity: 1, easing: "cubic-bezier(.5,0,.75,.4)" }, { width: "1400px", height: "1400px", opacity: 1 }], { duration: 1200, delay: 3900 });
+    setTimeout(() => { try { Sound.sfx("chime"); } catch (e) {} }, 350);
+    lock++;
+    return new Promise((res) => {
+      let over = false;
+      const end = () => { if (over) return; over = true; lock = Math.max(0, lock - 1); el.remove(); document.removeEventListener("keydown", hurry, true); res(); };
+      // a press plays the rest quickly (the veil still opens, so the change is never a jump cut)
+      const hurry = () => { for (const a of anims) a.playbackRate = 4; };
+      document.addEventListener("keydown", hurry, true); el.addEventListener("pointerdown", hurry);
+      const last = anims[anims.length - 1];
+      if (last && last.finished) last.finished.then(end, end); else setTimeout(end, 5000);
+      setTimeout(end, o.maxMs || 9000);          // never left on screen
+    });
+  }
   function flash(msg, secs = 3) { ui.flash.textContent = msg; ui.flash.classList.add("on"); flashT = secs; }
   function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
   let areaT = 0, areaName = "";
@@ -1649,7 +1699,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // ---------------------------------------------------------------- run / stop
   const api = {
     get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
-    say, flash, goal, areaBanner, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
+    say, flash, goal, areaBanner, titleCard, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
     autoWalk, walkTo, applyLight, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,

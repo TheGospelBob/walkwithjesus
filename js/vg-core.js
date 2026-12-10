@@ -928,7 +928,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const e of ents) {
       if (e.map !== cur.id || !e.talk || e === player || (e.mesh && !e.mesh.visible)) continue;
       if (Math.abs(e.y - player.y) > 1) continue;
-      consider(e, e.x, e.z, 1.9, e.talkLabel || "Talk", () => talkTo(e));
+      consider(e, e.x, e.z, 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
     }
     for (const d of cur.doors) if (!d.hidden && (!d.when || d.when())) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
     if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }
@@ -1127,7 +1127,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (mag > 0.15) { p.face = Math.atan2(ax, az); p.turn = p.face; }
     // A: a little hop (over low walls and onto ledges)
     if (!lock && !paused && Input.pressed("hop") && p.ground) { p.vy = 6.4; p.ground = false; Sound.sfx("jump"); if (p.c) p.c.squash = -0.4; }
-    if (lock) Input.pressed("hop");
+    if (lock && !api.mgInput) Input.pressed("hop");          // a mini-game may read the hop button itself
     Input.pressed("jump");
     const wasAir = !p.ground;
     { const g = maps[p.map].grid; if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely

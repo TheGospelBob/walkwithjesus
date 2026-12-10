@@ -23,3 +23,4 @@ Thanks to the Poly Haven artists. No attribution is required, but it is given gl
 `toy/plaster.jpg`, `toy/roof.jpg`, `toy/wood.jpg`, `toy/floor.jpg`, `toy/leaf.jpg`, `toy/bark.jpg`, `toy/cloth.jpg` and `toy/clay.jpg` are original too, painted by `tools/paint_textures2.py`. The Painted look (the default) uses them for every wall, roof, beam, floor, tree, fabric and pot. The Poly Haven files in `data/tex/ph` are no longer loaded.
 
 - toy/plaza.jpg: Bobby's own clay-style stone floor (made by the game's creator in Gemini, 2026-12-10), cropped to one seamless 1024 px tile. Used for the well plaza, the village lanes and room floors.
+- toy/turf.jpg: Bobby's own clay grass (made by the game's creator in Gemini, 2026-12-10), one seamless 1024 px tile of his 2x2 image. Laid on the village grass, blended with a second shifted copy so the repeat doesn't show.

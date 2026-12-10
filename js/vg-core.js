@@ -138,16 +138,16 @@ const VG = (() => {
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", cloth: "cloth", clothR: "cloth", clothB: "cloth", clothW: "cloth", wool: "cloth", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
   let PHT = null;
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
-    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay"]) {
+    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf"]) {
       const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
     }
-    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza;
+    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf;
     return PHT;
   }
   function paintMat(m) {
@@ -173,10 +173,10 @@ const VG = (() => {
     // o.lanes = { canvas, w, d }: white where a cobbled lane runs (world 0..w, 0..d); Bobby's stone floor is laid there too
     if (o.lanes) { const t = new THREE.CanvasTexture(o.lanes.canvas); t.colorSpace = THREE.NoColorSpace; t.flipY = false; DETAIL.uLanes.value = t; DETAIL.uLaneSize.value.set(o.lanes.w, o.lanes.d); }
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize;
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); diffuseColor.rgb *= mix(1.0, mix(dd, gg, green), 0.65); if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uPave, vGdW.xz / 3.2).rgb * 0.92, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uPave, vGdW.xz / 3.2).rgb * 0.92, lm); } }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); diffuseColor.rgb *= mix(1.0, dd, 0.65 * (1.0 - green)); if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); vec3 tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uPave, vGdW.xz / 3.2).rgb * 0.92, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uPave, vGdW.xz / 3.2).rgb * 0.92, lm); } }");
     };
     m.customProgramCacheKey = () => "vgground3";
     return m;

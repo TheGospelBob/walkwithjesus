@@ -500,7 +500,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   // ---------------------------------------------------------------- lighting presets
   const LIGHT = {
-    morning: { sky: "#fff0d8", ground: "#7a6448", hemi: 0.85, sun: "#ffdcaa", sunI: 3.0, dir: [-14, 22, 10], bg: "#c8b498", fog: "#e8d4b4", exp: 1.0 },
+    morning: { sky: "#fff0d8", ground: "#7a6448", hemi: 0.85, sun: "#ffd49c", sunI: 3.0, dir: [-14, 22, 10], bg: "#c8b498", fog: "#e8d4b4", exp: 1.0 },
     day: { sky: "#fff6e8", ground: "#8a7a5a", hemi: 0.9, sun: "#fff0d8", sunI: 3.0, dir: [-8, 26, 12], bg: "#c8b498", fog: "#e8dcc4", exp: 1.05 },
     afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
     dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
@@ -531,12 +531,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // An entity walks on its map's grid. kind: "player" | "npc" | "animal"
   function makeEnt(o) {
     const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
-    if (e.look) { e.c = Blocky.character(e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
+    if (e.look) { e.c = makeFigure(e, e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
     e.turn = e.face;
     if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
     if (e.map) place(e, e.map, e.x, e.z, e.face);
     ents.push(e);
     return e;
+  }
+  // a clay figure (GLB) when one is named and loaded, else a blocky character
+  function makeFigure(e, look) {
+    if (e.fig && typeof Figures !== "undefined" && Figures.ready(e.fig)) return Figures.character(e.fig, { height: Blocky.HEAD_TOP * (e.figH || 1.0), tint: e.tintFor ? e.tintFor(look) : e.tint });
+    return Blocky.character(look);
   }
   function place(e, mapId, x, z, face) {
     const m = maps[mapId]; e.map = mapId; e.x = x; e.z = z; if (face != null) { e.face = face; e.turn = face; }
@@ -546,7 +551,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // swap a character's look (an outfit), keeping position; extra things on the old rig move across
   function setLook(e, look) {
     const old = e.mesh, oldRig = e.c && e.c.rig, base = oldRig && oldRig.userData.baseKids;
-    e.look = look; e.c = Blocky.character(look); e.mesh = e.c.group; e.mesh.scale.copy(old.scale);
+    e.look = look; e.c = makeFigure(e, look); e.mesh = e.c.group; e.mesh.scale.copy(old.scale);
     e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
     if (oldRig && base) for (const k of [...oldRig.children]) if (!base.includes(k)) e.c.rig.add(k);
     e.c.rig.userData.baseKids = [...e.c.rig.children];
@@ -1150,10 +1155,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function animateEnt(e, dt) {
     if (!e.mesh || e.pose === 2) return;          // pose 2: a cutscene moves the mesh by hand
     e.mesh.position.set(e.x, e.y, e.z);
-    if (e.c && !e.pose) {
-      e.c.turn = e.mesh.rotation.y + angDiff(e.mesh.rotation.y, e.turn);
-      Blocky.animate(e.c, { speed: clamp(e.speed / 5, 0, 1), air: e.ground ? 0 : e.vy, dt, t: t + (e.seed || 0) });
-      if (e.carryPose) e.carryPose(e);
+    if (e.c && (!e.pose || e.c.glb)) {
+      if (!e.pose) e.c.turn = e.mesh.rotation.y + angDiff(e.mesh.rotation.y, e.turn);
+      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground ? 0 : e.vy, dt, t: t + (e.seed || 0) });
+      if (e.carryPose && !e.pose) e.carryPose(e);
     } else if (e.anim) e.anim(e, dt);
   }
   // ---------------------------------------------------------------- frame rate: an optional readout, and quality that steps down if the machine can't keep up
@@ -1496,6 +1501,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
 
   function run(ch, cb) {
+    // clay figures load first (a second or two); if they can't, everyone stays blocky
+    if (ch.figures && !ch._figs && typeof Figures !== "undefined") {
+      ch._figs = true; initGL(); ui.screen.hidden = false; ui.chooser.hidden = true;
+      const ld = document.createElement("div"); ld.className = "vg-loading"; ld.textContent = "Loading Nazareth...";
+      ld.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;background:#120c0a;color:#f6d488;font:800 26px Cinzel,serif;letter-spacing:1px;z-index:40";
+      ui.screen.appendChild(ld);
+      Promise.allSettled(ch.figures.map((n) => Figures.load(n))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); ld.remove(); run(ch, cb); });
+      return;
+    }
     initGL();
     chapter = ch; exitCb = cb;
     ui.screen.hidden = false;
@@ -1506,7 +1520,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const e of [...ents]) removeEnt(e);
     clearProps(); ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
     if (ch.world) ch.world(api);                                        // builds the maps once
-    player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3 });
+    player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3, fig: ch.hero.fig, tintFor: ch.hero.tintFor });
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);

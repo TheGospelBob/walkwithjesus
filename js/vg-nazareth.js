@@ -210,8 +210,19 @@ const Nazareth = (() => {
   }
 
   // ------------------------------------------------------------ people and animals
+  // which clay figure stands in for a villager (children stay blocky until their own models exist)
+  const isBlue = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); return h.h > 0.45 && h.h < 0.72 && h.s > 0.15; };
+  function figFor(o) {
+    const L = o.look; if (!L || (o.scale && o.scale < 0.7)) return null;
+    if (o.name === "Mary") return { fig: "mary" };
+    if (o.name === "Joseph") return { fig: "joseph" };
+    const elder = L.hair && new THREE.Color(L.hair).getHSL({}).l > 0.6;
+    if (L.beard) return elder ? { fig: "elder" } : { fig: "joseph", tint: { blue: L.robe, hair: L.hair && new THREE.Color(L.hair).getHSL({}).l < 0.15 ? "dark" : null } };
+    return { fig: "mary", tint: { blue: isBlue(L.robe) ? "#8a6a4a" : L.robe, white: L.headcloth || "#e0d2b4", hair: elder ? "grey" : null } };
+  }
   function person(o) {
-    const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3 });
+    const f = figFor(o);
+    const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3, fig: f && f.fig, tint: f && f.tint });
     e.talk = o.talk; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
     e.update = npcUpdate; e.carryPose = pose;
@@ -1128,7 +1139,8 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, hero: { name: "Mary", look: { ...LOOK.mary } },
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder"],
+      hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary", tintFor: (l) => ({ blue: l.robe !== LOOK.mary.robe ? l.robe : null, white: l.shawl !== LOOK.mary.shawl ? l.shawl : null }) },
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
       pages: [
@@ -1427,7 +1439,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, hero: { name: "Joseph", look: { ...LOOK.joseph } },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

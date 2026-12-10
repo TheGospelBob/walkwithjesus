@@ -1413,8 +1413,8 @@ const Nazareth = (() => {
       await f;
       api.end({
         title: "Highly Favoured", sub: `Chapter complete · Pages: ${st.pages.length} of ${ch.pages.length} · Notes: ${st.notes.size} of ${NOTES.length}`,
-        html: pagesHtml(api, ch),
-        buttons: [
+        html: pagesHtml(api, ch) + (window.WWJ_ONLY_NAZARETH ? '<p class="vg-soon">Mary sets out for the hill country of Judah (Luke 1:39).<br><b>More of the story is coming soon.</b></p>' : ""),
+        buttons: window.WWJ_ONLY_NAZARETH ? [{ label: "Back to title", fn: () => api.stop("quit") }] : [
           { label: "Continue: With Haste", fn: () => api.stop("next") },
           { label: "Back to title", fn: () => api.stop("quit") },
         ],

@@ -416,3 +416,7 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 @keyframes taFly { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(26px, -18px); } 40% { transform: translate(48px, 4px); } 60% { transform: translate(22px, 16px); } 80% { transform: translate(-14px, -8px); } }
 .ta-bird { scale: 1.25; }
 @media (prefers-reduced-motion: reduce) { #ti-art { animation: none !important; } }
+
+/* end of Mary's day while only Nazareth is playable */
+.vg-soon { margin: 14px 0 0; text-align: center; font-size: 15px; line-height: 1.5; color: #f3e6c8; }
+.vg-soon b { color: #f6d488; }

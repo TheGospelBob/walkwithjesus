@@ -84,6 +84,10 @@
     $("#reading-name").textContent = cur.name;
   }
 
+  // ---- Bobby, 2026-12-10: only Mary's day in Nazareth is playable until that level is locked down.
+  // The other chapters stay in the code; flip this to false to open them again.
+  const ONLY_NAZARETH = window.WWJ_ONLY_NAZARETH = true;
+  const SOON = "More of the story is coming soon.";
   // ---- Title menu
   const items = [...document.querySelectorAll(".menu-item")];
   const cont = items.find((b) => b.dataset.action === "continue");
@@ -110,6 +114,7 @@
     else if (a === "start") newGame();
     else if (a === "proto") startProto();
     else if (a === "village") startVillage();
+    else if (a === "continue" && ONLY_NAZARETH) startPrologue(0);
     else if (a === "continue") {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
       if (!done.length && Prologue.nextIndex() >= 0) startPrologue(Prologue.nextIndex());
@@ -190,6 +195,7 @@
     return P;
   }
   function startPrologue(i = 0) {
+    if (ONLY_NAZARETH && i > 0) { title.hidden = false; $("#scene").hidden = false; refreshContinue(); select(0, true); showTitleVerse(); items[0].focus(); toast(SOON); return; }
     const P = prologueSeq(), L = P[i];
     if (!L) { withCreator(() => startLevel(1)); return; }
     Sound.unlock();

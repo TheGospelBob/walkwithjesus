@@ -23,7 +23,7 @@
     const rnd = (a, b) => a + Math.random() * (b - a);
     const clouds = $("#ta-clouds"), motes = $("#ta-motes"), birds = $("#ta-birds");
     for (let i = 0; i < 6; i++) {                    // clouds drift right across the sky band, behind the hills
-      const c = document.createElement("img"); c.className = "ta-cloud"; c.src = "data/title/cloud.webp"; c.alt = "";
+      const c = document.createElement("img"); c.className = "ta-cloud"; c.src = "data/title/cloud.webp?v=2"; c.alt = "";
       const w = rnd(70, 170), dur = rnd(90, 160);
       c.style.cssText = `width:${w}px; left:${-w}px; top:${rnd(-6, 78)}px; --dx:${960 + w * 2}px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; opacity:${rnd(.7, .95)}`;
       clouds.appendChild(c);

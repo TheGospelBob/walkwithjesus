@@ -386,7 +386,7 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 
 /* Loading card (village chapters): the title painting, softened, with a clay card and a progress bar */
 .vg-loading { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; background: #2a1e14; }
-.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/art.jpg) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
+.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/art.jpg?v=2) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
 .vg-loading .ld-card { position: relative; width: 420px; padding: 20px 26px 22px; border-radius: 18px; text-align: center; color: #3b2a1c;
   background: linear-gradient(180deg, rgba(251, 242, 222, .96), rgba(236, 220, 188, .96)); box-shadow: inset 0 -6px 0 rgba(120, 80, 40, .25), 0 10px 30px rgba(0, 0, 0, .45); }
 .vg-loading .ld-place { font: 400 34px/1 "Lilita One", Nunito, sans-serif; color: #e0901a; -webkit-text-stroke: 1.5px #6a3a12; paint-order: stroke fill; text-shadow: 0 3px 0 #8a4c0c; letter-spacing: 1px; }

@@ -511,7 +511,8 @@ body.touch #title-screen .hint-key { display: none; }
 #options-screen .tr .desc { margin-top: 3px; font-size: 13px; font-weight: 700; line-height: 1.25; color: #6a4a2a; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 #options-screen .tr .badge { order: 1; font: 900 12px Nunito, sans-serif; padding: 2px 7px; border-radius: 6px; background: #3b2a1c; color: #ffe2a0; }
 #options-screen .tr[aria-checked="true"] .name { color: #3b2a1c; }
-#options-screen .op-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+#options-screen .op-foot { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+
 body.nav-pad #options-screen button:focus, body.nav-pad #options-screen select:focus, body.nav-pad #options-screen input:focus,
 body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-offset: 3px; }
 #title-screen .menu-item:focus-visible, #options-screen .op-tab:focus-visible, #options-screen .pill:focus-visible, #options-screen .tr:focus-visible { outline: 4px solid #fff3cc; outline-offset: 3px; }

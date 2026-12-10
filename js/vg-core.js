@@ -518,6 +518,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
   <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
   <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
+  <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
   <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
   <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
   <small class="vg-build"></small></div>
@@ -1260,7 +1261,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       p.stuckLong = 0; p.stuckT = 0;
       await fade(false, 300);
       flash("Mary climbs back out.", 2.2);
-    } catch (err) { console.error("rescue", err); perf.err = String(err && err.message || err); }
+    } catch (err) { console.error("rescue", err); if (window.Report) Report.error(err, { where: "rescue" }); perf.err = String(err && err.message || err); }
     finally { clearTimeout(guard); release(); }
   }
   function controlPlayer(dt) {
@@ -1345,6 +1346,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
+    if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
     if (lock || perf.lock != null) return;          // cutscenes and the first second after a change don't count
@@ -1362,6 +1364,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       } else perf.high = 0;
     }
   }
+  if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0 } : {});
   function setQuality(lv) {
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
     try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}
@@ -1405,6 +1408,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     catch (err) {
       // one bad frame must never freeze the game: note it (shown in the fps counter), still draw, and let input go
       if (!perf.err) console.error(err);
+      if (window.Report) Report.error(err, { where: "frame" });
       perf.err = String((err && err.message) || err).slice(0, 80);
       try { if (perf.el) { perf.el.hidden = false; perf.el.textContent = "⚠ " + perf.err; } renderFrame(); } catch (_) { /* */ }
     }
@@ -1428,7 +1432,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       if (e === player || e.map !== cur.id) continue;
       // one person's routine going wrong must not stop the rest of the village
       try { if (e.update) e.update(e, dt); if (!e.fly) gravity(e, dt); }
-      catch (err) { if (!perf.err) console.error(e.name, err); perf.err = `${e.name || "someone"}: ${String((err && err.message) || err).slice(0, 70)}`; e.nav = null; }
+      catch (err) { if (!perf.err) console.error(e.name, err); if (window.Report) Report.error(err, { where: "walker", who: e.name || "?" }); perf.err = `${e.name || "someone"}: ${String((err && err.message) || err).slice(0, 70)}`; e.nav = null; }
     }
     // people far off-screen aren't drawn (or shadowed); they keep walking their routines
     for (const e of ents) {
@@ -1765,6 +1769,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
+    $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
+      Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your progress in this chapter so far will be lost.", () => { closePause(); stop("quit"); });
     ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };

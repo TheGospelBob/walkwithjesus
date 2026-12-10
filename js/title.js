@@ -404,6 +404,7 @@
     });
   });
   $("#opt-back").addEventListener("click", closeOptions);
+  $("#opt-report").addEventListener("click", () => { if (window.Report) Report.open({ onClose: () => $("#opt-report").focus() }); });
   $("#opt-reset").addEventListener("click", async () => {
     Settings.reset();
     applyVolumes();

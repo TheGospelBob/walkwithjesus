@@ -134,7 +134,7 @@ const VG = (() => {
   // (tools/paint_textures.py, data/tex/toy, no outside assets), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
   const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
-  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", cloth: "cloth", clothR: "cloth", clothB: "cloth", clothW: "cloth", wool: "cloth", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
@@ -144,7 +144,7 @@ const VG = (() => {
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
-    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble"]) {
+    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble", "hill"]) {
       const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf; DETAIL.uDirt.value = PHT.dirt; DETAIL.uCobble.value = PHT.cobble;
@@ -168,6 +168,18 @@ const VG = (() => {
   function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
   // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
+  // the land beyond the village: Bobby's rocky hillside, two copies (one turned) blended by a slow noise so its big rocks don't line up
+  function hillDetail(m) {
+    phTex();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uHill = { value: PHT.hill }; sh.uniforms.uNoise = DETAIL.uDetail2;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHlW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvHlW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHlW;\nuniform sampler2D uHill;\nuniform sampler2D uNoise;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nvec2 hw = vec2(vHlW.x, -vHlW.z); float hb = smoothstep(0.4, 0.6, texture2D(uNoise, vHlW.xz / 37.0).r); diffuseColor.rgb *= mix(texture2D(uHill, hw / 7.0).rgb, texture2D(uHill, mat2(0.8, -0.6, 0.6, 0.8) * hw / 6.1 + vec2(0.3, 0.6)).rgb, hb);");
+    };
+    m.customProgramCacheKey = () => "hill";
+    return m;
+  }
   function groundDetail(m, o = {}) {
     phTex(); if (o.plaza) DETAIL.uPlaza.value.set(o.plaza.x, o.plaza.z, o.plaza.r);
     // o.lanes = { canvas, w, d }: white where a cobbled lane runs (world 0..w, 0..d); Bobby's stone floor is laid there too
@@ -188,7 +200,7 @@ const VG = (() => {
     const defs = {
       plaster: () => std({ map: T.plaster, color: "#fff8ec" }), plasterW: () => std({ map: T.plaster, color: "#fff0dc" }),
       plasterR: () => std({ map: T.plaster, color: "#f4c9a4" }),
-      stone: () => std({ map: T.stone }), rock: () => std({ map: T.rock }), cobble: () => std({ map: T.cobble }),
+      stone: () => std({ map: T.stone }), rock: () => std({ map: T.rock }), hill: () => std({ map: T.rock }), cobble: () => std({ map: T.cobble }),
       wood: () => std({ map: T.wood }), woodD: () => std({ map: T.wood, color: "#a08070" }),
       roof: () => std({ map: T.roof }), floor: () => std({ map: T.floor }), flags: () => std({ map: T.flags }),
       thatch: () => std({ map: T.thatch }),
@@ -1751,7 +1763,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, textures, groundDetail, hillDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

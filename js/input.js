@@ -293,8 +293,8 @@ const Input = (() => {
   }
   // LB / RB (and PgUp / PgDn) page through a long text like the chapter page.
   function page(dir) {
-    const o = document.querySelector("#options-screen:not([hidden]) .options-panel");   // Options: LB / RB switch tabs
-    if (o && scopeEl() === o) { o.dispatchEvent(new CustomEvent("tabpage", { detail: dir })); return; }
+    const sc0 = scopeEl();   // menus with tabs (Options, the village pause menu): LB / RB switch tabs
+    if (sc0 && sc0.closest("[data-tabs]")) { sc0.closest("[data-tabs]").dispatchEvent(new CustomEvent("tabpage", { detail: dir })); return; }
     const sc = scopeEl() && scopeEl().querySelector("[data-scroll]");
     if (sc) sc.scrollTop += dir * (sc.clientHeight - 40);
   }

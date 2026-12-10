@@ -385,8 +385,52 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-shop #vg-shop-list{display:flex;flex-direction:column;gap:5px}.vg-shop #vg-shop-list button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;cursor:pointer}
 .vg-shop #vg-shop-list button:focus,.vg-shop #vg-shop-list button:hover{border-color:#f0c75e}.vg-shop #vg-shop-list button i{font-style:normal;font-size:22px;width:28px;text-align:center}.vg-shop #vg-shop-list button b{flex:1}.vg-shop #vg-shop-list button em{font-style:normal;color:#f0c75e}
 .vg-shop #vg-shop-list button.own{opacity:.55}.vg-shop #vg-shop-list button.own em{color:#7ad07a}.vg-shop .info{min-height:38px;margin:9px 0 6px;font:600 12.5px/1.35 Nunito,sans-serif;color:#e8d8b8}.vg-shop .row-btns{display:flex;justify-content:center}
-.vg-pause{position:absolute;left:calc(50% - 165px);top:50%;transform:translate(-50%,-50%);width:290px;padding:16px;display:flex;flex-direction:column;gap:4px}
-.vg-pause h2{margin:0 0 8px;font:700 26px/1.1 Cinzel,serif;color:var(--gold,#f0c75e);text-align:center}
+.vg-pause{position:absolute;inset:0;z-index:20;display:flex;gap:26px;padding:22px 32px 26px;color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15}
+.vp-dim{position:absolute;inset:0;background:rgba(30,18,8,.34);-webkit-backdrop-filter:blur(4px) brightness(.8);backdrop-filter:blur(4px) brightness(.8)}
+.vp-rail,.vp-main{position:relative}.vp-main[hidden]{display:none!important}
+.vp-clay{position:relative;border:0;cursor:pointer;color:#3b2a1c;font:900 20px/1 Nunito,sans-serif;border-radius:12px;background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);transition:transform .08s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vp-clay:active{transform:translateY(3px) scale(.97)}
+.vp-clay.vp-gold,.vp-clay.on,.vp-tab[aria-selected=true]{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vp-clay:not(.on):not(.vp-gold):not([aria-selected=true]):hover{background:linear-gradient(180deg,#fff6e4,#f0dcb6)}
+.vp-clay:focus{outline:none}body.nav-pad .vp-clay:focus,.vp-clay:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
+.vp-rail{width:232px;flex:none;display:flex;flex-direction:column;gap:13px}
+.vp-sign{height:61px;flex:none;margin:0;border-radius:11px;display:flex;align-items:center;justify-content:center;font:400 32px/1 "Lilita One",Nunito,sans-serif;color:#fff2d0;letter-spacing:.5px;text-shadow:0 3px 0 #5a3418;background:repeating-linear-gradient(90deg,transparent 0 16%,rgba(0,0,0,.07) 16% 16.5%),linear-gradient(180deg,#b77a45,#8d5730);box-shadow:inset 0 3px 0 rgba(255,220,170,.35),inset 0 -5px 0 rgba(0,0,0,.3),0 4px 9px rgba(0,0,0,.35);border:4px solid #7b7166}
+.vp-rail .vp-clay{height:61px;flex:none;text-align:left;padding:0 10px 3px 50px;font-size:19px;white-space:nowrap}
+.vp-ico{position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-13px}.vp-ico svg{display:block;width:100%;height:100%}
+.vp-quit{color:#8a3a22!important}
+.vg-pause .vg-build{margin-top:auto;font:700 11px Nunito,sans-serif;color:rgba(255,247,228,.7);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.vp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.vp-tabs{display:flex;gap:11px;flex:none}.vp-tab{flex:1;height:61px;padding:0 8px 3px;font-size:20px}
+.vp-card{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:15px;padding:18px 22px;background:linear-gradient(180deg,rgba(251,242,222,.97),rgba(236,220,188,.97));box-shadow:inset 0 -6px 0 rgba(120,80,40,.22),0 6px 13px rgba(0,0,0,.4)}
+.vp-pane{display:none}.vp-pane.on{display:block}
+.vp-card h4{margin:0 0 9px;font:900 15px/1 Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b0701c}
+.vp-jr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:22px}
+.vp-jr .q{display:flex;gap:11px;align-items:flex-start;padding:11px 12px;margin-bottom:9px;border-radius:11px;background:rgba(255,255,255,.45);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12)}
+.vp-jr .q::before{content:"";flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:#d8c4a0}
+.vp-jr .q.main::before{content:"★";width:30px;height:30px;margin-top:0;display:grid;place-items:center;background:linear-gradient(180deg,#ffdd7a,#f0a828);color:#6a3a08;font-size:17px}
+.vp-jr .q b{display:block;font:900 19px/1.15 Nunito,sans-serif}.vp-jr .q span{display:block;margin-top:3px;font:700 16px/1.25 Nunito,sans-serif;color:#5a4028}.vp-jr .q span:empty{display:none}
+.vp-jr .q.done{opacity:.6}.vp-jr .q.done b::after{content:"  ✓";color:#4a8a2a}
+.vp-jr .q.empty{background:none;box-shadow:none;padding:2px 0}.vp-jr .q.empty::before{display:none}.vp-jr .q.empty span{margin:0}
+.vp-jr #vg-q-list h4:not(:first-child){margin-top:18px}
+.vp-jr .col{display:grid;grid-template-columns:minmax(0,1fr) 50px 48px;align-items:center;column-gap:11px}
+.vp-jr .col>*{height:45px;display:flex;align-items:center;border-top:2px solid rgba(120,80,40,.12)}.vp-jr .col>:nth-child(-n+3){border-top:0}
+.vp-jr .col .lb{font:800 16px Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:45px}
+.vp-jr .col .n{justify-content:flex-end;font:900 16px Nunito,sans-serif;color:#8a5a18}
+.vp-jr .col i{display:block;height:12px;border-radius:12px;background:#d8c4a0;box-shadow:inset 0 2px 3px rgba(80,50,20,.3);overflow:hidden;margin:auto 0;width:100%;align-self:center;border-top:0}
+.vp-jr .col i em{display:block;height:100%;border-radius:12px;background:linear-gradient(180deg,#ffd770,#e8981e)}
+.vp-gw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px}
+.vp-grid{display:grid;grid-template-columns:repeat(4,66px);grid-auto-rows:66px;gap:13px;align-content:start;padding:4px}
+.vp-grid .vp-clay{padding:0;font-size:30px;display:grid;place-items:center;border-radius:14px}
+.vp-grid .vp-clay.no{filter:grayscale(1);opacity:.5}.vp-grid .vp-clay.sel{box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 0 0 4px #f0a828,0 5px 11px rgba(40,20,5,.4)}
+.vp-grid .vp-clay small{position:absolute;right:5px;bottom:6px;font:900 12px Nunito,sans-serif;background:#3b2a1c;color:#ffe2a0;border-radius:7px;padding:1px 5px}
+.vp-info{padding:15px;border-radius:12px;background:rgba(255,255,255,.45);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12);align-self:start;font:700 15px/1.35 Nunito,sans-serif;color:#5a4028}
+.vp-info .big{font-size:36px;line-height:1}.vp-info h5{margin:8px 0 0;font:900 20px/1.15 Nunito,sans-serif;color:#3b2a1c}.vp-info p{margin:6px 0 0}
+.vp-info .tag{display:inline-block;margin-top:9px;font:900 12px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#8a6a48;border-radius:6px;padding:3px 8px}.vp-info .tag.got{background:#5a9a3a}
+.vp-info .count{margin-top:10px;font:800 14px Nunito,sans-serif;color:#8a6a48}.vp-info .era{color:#8a6a48;font-size:13.5px}
+.vp-info blockquote{margin:9px 0 0;padding:8px 11px;border-left:4px solid #f0a828;background:rgba(255,255,255,.5);border-radius:0 9px 9px 0;font:italic 600 14px/1.4 Georgia,serif;color:#3b2a1c}.vp-info blockquote cite{display:block;margin-top:4px;font:800 12px Nunito,sans-serif;font-style:normal;color:#9a5a18}
+.vp-row{display:flex;align-items:center;justify-content:space-between;gap:22px;height:86px}.vp-row+.vp-row{border-top:2px solid rgba(120,80,40,.14)}
+.vp-row b{font:900 21px Nunito,sans-serif}.vp-row i{display:block;margin-top:4px;font:700 15px Nunito,sans-serif;font-style:normal;color:#8a6a48}
+.vp-seg{display:flex;gap:11px}.vp-seg .vp-clay{height:56px;padding:0 15px 3px;font-size:19px}.vp-seg .vp-clay::after{content:"";position:absolute;inset:-3px -2px}
 .vg-confirm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:18px 20px;text-align:center}
 .vg-confirm h2{margin:0 0 6px;font:700 22px Cinzel,serif;color:#f0c75e}.vg-confirm p{margin:0 0 12px;color:#e8dcc4}
 .vg-chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;padding:18px;display:flex;flex-direction:column;gap:6px}
@@ -437,18 +481,26 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <div class="panel vg-shop" id="vg-shop" hidden><h2 id="vg-shop-h"></h2><p class="sub" id="vg-shop-sub"></p><div id="vg-shop-list"></div><div class="info" id="vg-shop-info"></div><div class="row-btns"><button type="button" class="btn-back" id="vg-shop-close">Done</button></div></div>
 <div class="vg-track" id="vg-track"></div>
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
-<div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2><small class="vg-build" style="position:absolute;right:16px;bottom:10px;opacity:.45;font:600 11px Nunito,sans-serif"></small>
-  <button type="button" class="menu-item" id="vg-p-resume">Resume</button>
-  <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
-  <button type="button" class="menu-item" id="vg-p-items">Items</button>
-  <button type="button" class="menu-item" id="vg-p-map">Village map</button>
-  <button type="button" class="menu-item" id="vg-p-look">Look: Painted</button>
-  <button type="button" class="menu-item" id="vg-p-view">Camera: High</button>
-  <button type="button" class="menu-item" id="vg-p-fps">FPS counter: On</button>
-  <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
-  <button type="button" class="menu-item" id="vg-p-opts">Options</button>
-  <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
-  <div class="panel vg-qlog" id="vg-qlog" hidden><h3>Journal</h3><div id="vg-q-list"></div><div id="vg-q-col"></div><h4>Badges</h4><div class="bd" id="vg-q-bd"></div><div class="sel" id="vg-q-sel"></div></div></div>
+<div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
+  <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
+  <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
+  <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
+  <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
+  <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
+  <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
+  <small class="vg-build"></small></div>
+  <div class="vp-main" id="vg-qlog"><div class="vp-tabs" role="tablist">
+    <button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="vw">View</button></div>
+    <div class="vp-card">
+      <div class="vp-pane" data-pane="jr"><div class="vp-jr"><div id="vg-q-list"></div><div id="vg-q-col"></div></div></div>
+      <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
+      <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
+      <div class="vp-pane" data-pane="vw">
+        <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
+        <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
+        <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
+      </div>
+    </div></div></div>
 <div class="panel vg-confirm" id="vg-confirm" data-linear hidden><h2 id="vg-c-h"></h2><p id="vg-c-p"></p><div class="row-btns">
   <button type="button" class="btn-back" id="vg-c-no">Stay</button><button type="button" class="pill" id="vg-c-yes">Leave</button></div></div>
 <div class="panel vg-chooser" id="vg-chooser" hidden><h2>Nazareth</h2><p>A test of the new explorable village. Pick a chapter.</p><div id="vg-ch-list" style="display:flex;flex-direction:column;gap:4px"></div></div>`;
@@ -1352,7 +1404,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   // ---------------------------------------------------------------- pause and map
   function openPause() {
-    paused = true; ui.pause.hidden = false; Sound.sfx("select"); renderLog();
+    paused = true; ui.pause.hidden = false; ui.qlog.hidden = false; Sound.sfx("select");
+    renderLog(); renderItems(); renderView(); pauseTab(pauseTabId || "jr");
     setTimeout(() => $("#vg-p-resume").focus(), 30);
   }
   function closePause() { paused = false; ui.pause.hidden = true; ui.qlog.hidden = true; Input.clear(); }
@@ -1438,37 +1491,52 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     document.addEventListener("keydown", esc);
     ui.shop.querySelector("#vg-shop-close").onclick = close;
   }
-  function renderItems() {
-    ui.qlog.hidden = false; logView = "items";
-    const items = chapter.items ? chapter.items(api) : [];
-    const ql = ui.qlog.querySelector("#vg-q-list"); ui.qlog.querySelector("#vg-q-col").innerHTML = ""; ui.qlog.querySelector("#vg-q-bd").innerHTML = ""; ui.qlog.querySelector("#vg-q-sel").textContent = ""; ui.qlog.querySelector("#vg-q-sel").hidden = true;
-    ui.qlog.querySelector("h4") && ui.qlog.querySelectorAll(":scope > h4").forEach((h) => (h.hidden = true));
-    ql.innerHTML = '<h4>Items and finds</h4><div class="it"></div><div class="idesc"></div>';
-    const grid = ql.querySelector(".it"), desc = ql.querySelector(".idesc");
-    const show = (it) => {
-      desc.innerHTML = "<h5></h5><p class=what></p><p class=era></p>";
-      desc.querySelector("h5").textContent = it.have ? `${it.icon} ${it.name}${it.count != null ? ` (${it.count})` : ""}` : `${it.icon} ${it.name} (not found yet)`;
-      desc.querySelector(".what").textContent = it.have ? it.desc : "Where to find it: " + it.hint;
-      desc.querySelector(".era").textContent = (it.era || "") + (it.have && it.useLabel ? `  (${Input.glyph("act") || "Click"}: ${it.useLabel()})` : "");
-      if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); desc.appendChild(q); }
-    };
-    for (const it of items) {
-      const b = document.createElement("button"); b.type = "button"; b.className = it.have ? "" : "no"; b.textContent = it.icon;
-      if (it.count != null && it.have) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
-      b.setAttribute("aria-label", it.name); b.onfocus = b.onmouseenter = () => show(it); b.onclick = () => { if (it.have && it.use) { it.use(); Sound.sfx("select"); } show(it); }; grid.appendChild(b);
-    }
-    desc.textContent = items.length ? "Point at an item to read about it." : "Nothing here yet.";
+  // the pause menu's tabs: Journal, Badges, Items, View (tap them, or LB / RB, PgUp / PgDn)
+  let pauseTabId = "jr";
+  function pauseTab(id, focus) {
+    pauseTabId = id;
+    ui.pause.querySelectorAll(".vp-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+    ui.pause.querySelectorAll(".vp-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === id));
+    if (focus) ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).focus();
   }
-  let logView = "log";
+  // a grid of clay tiles with a details card beside it (badges and items)
+  function tileGrid(grid, info, list, has, render, first) {
+    grid.innerHTML = "";
+    const pick = (b, it) => { grid.querySelectorAll(".vp-clay").forEach((x) => x.classList.toggle("sel", x === b)); render(it, info); };
+    list.forEach((it, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay" + (has(it) ? "" : " no"); b.textContent = it.icon;
+      if (it.count != null && has(it)) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
+      b.setAttribute("aria-label", it.name || it.title);
+      b.onfocus = b.onmouseenter = () => pick(b, it);
+      b.onclick = () => { if (it.have && it.use) { it.use(); Sound.sfx("select"); } pick(b, it); };
+      grid.appendChild(b); if (i === first) pick(b, it);
+    });
+  }
+  function renderItems() {
+    const items = chapter.items ? chapter.items(api) : [];
+    const grid = ui.qlog.querySelector("#vg-q-it"), desc = ui.qlog.querySelector("#vg-q-idesc");
+    if (!items.length) { grid.innerHTML = ""; desc.textContent = "Nothing here yet."; return; }
+    tileGrid(grid, desc, items, (it) => it.have, (it, el) => {
+      el.innerHTML = '<div class="big"></div><h5></h5><p class="what"></p><p class="era"></p><span class="tag"></span>';
+      el.querySelector(".big").textContent = it.icon;
+      el.querySelector("h5").textContent = it.name + (it.have && it.count != null ? ` (${it.count})` : "");
+      el.querySelector(".what").textContent = it.have ? it.desc : "Where to find it: " + it.hint;
+      el.querySelector(".era").textContent = (it.era || "") + (it.have && it.useLabel ? `  (${Input.glyph("act") || "Tap"}: ${it.useLabel()})` : "");
+      const tg = el.querySelector(".tag"); tg.textContent = it.have ? "Found" : "Not found yet"; tg.classList.toggle("got", !!it.have);
+      if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); el.insertBefore(q, tg); }
+    }, Math.max(0, items.findIndex((it) => it.have)));
+  }
+  function renderView() {
+    const set = (id, v) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    set("vg-p-look", LOOKS.classic ? "classic" : "painted"); set("vg-p-view", VIEW.k); set("vg-p-fps", perf.counter ? "on" : "off");
+  }
   function renderLog() {
-    logView = "log"; ui.qlog.querySelectorAll(":scope > h4").forEach((h) => (h.hidden = false)); ui.qlog.querySelector("#vg-q-sel").hidden = false;
-    ui.qlog.hidden = false;
     const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
     const main = quests.filter((q) => q.main), side = quests.filter((q) => !q.main);
     const sec = (title, list, empty) => {
       const h = document.createElement("h4"); h.textContent = title; ql.appendChild(h);
-      if (!list.length) { const d = document.createElement("div"); d.className = "q"; d.innerHTML = "<span></span>"; d.firstChild.textContent = empty; ql.appendChild(d); }
-      for (const q of [...list].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : "") + (q.main ? " main" : ""); d.innerHTML = "<b></b><span></span>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
+      if (!list.length) { const d = document.createElement("div"); d.className = "q empty"; d.innerHTML = "<span></span>"; d.firstChild.textContent = empty; ql.appendChild(d); }
+      for (const q of [...list].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : "") + (q.main ? " main" : ""); d.innerHTML = "<div><b></b><span></span></div>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
     };
     sec("Main story", main, "—");
     sec("Side tasks", side, "Look for villagers with a ! over their head.");
@@ -1478,18 +1546,21 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (items.length) {
       const h = document.createElement("h4"); h.textContent = "Collections"; col.appendChild(h);
       const g = document.createElement("div"); g.className = "col"; col.appendChild(g);
-      for (const it of items) { const a = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), em = document.createElement("em"); a.textContent = it.label; b.className = "n"; b.textContent = `${it.n} / ${it.of}`; em.style.width = Math.round(100 * Math.min(1, it.n / Math.max(1, it.of))) + "%"; i.appendChild(em); g.append(a, b, i); }
+      for (const it of items) { const a = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), em = document.createElement("em"); a.className = "lb"; a.textContent = it.label; a.title = it.label; b.className = "n"; b.textContent = `${it.n} / ${it.of}`; em.style.width = Math.round(100 * Math.min(1, it.n / Math.max(1, it.of))) + "%"; i.appendChild(em); g.append(a, b, i); }
     }
-    const bd = ui.qlog.querySelector("#vg-q-bd"), sel = ui.qlog.querySelector("#vg-q-sel"); bd.innerHTML = "";
+    // badges: their own tab
     const got = vload().badges || [], all = chapter.badges || [];
-    const show = (b) => { const has = got.includes(b.id); sel.innerHTML = "<b></b> <span></span>"; sel.querySelector("b").textContent = b.icon + " " + b.title + (has ? " (earned)" : ""); sel.querySelector("span").textContent = (has ? "" : "How to earn it: ") + b.desc; };
-    for (const b of all) {
-      const bt = document.createElement("button"), has = got.includes(b.id); bt.type = "button"; bt.className = has ? "" : "no"; bt.innerHTML = "<i></i><em></em>";
-      bt.querySelector("i").textContent = b.icon; bt.querySelector("em").textContent = b.title; bt.setAttribute("aria-label", b.title + ". " + b.desc);
-      bt.onmouseenter = bt.onfocus = () => show(b); bt.onclick = () => show(b); bd.appendChild(bt);
-    }
-    const n = all.filter((b) => got.includes(b.id)).length, next = all.find((b) => !got.includes(b.id));
-    sel.textContent = all.length ? `${n} of ${all.length} badges earned. ` + (next ? "Point at a badge to see how to earn it." : "You found them all!") : "";
+    const n = all.filter((b) => got.includes(b.id)).length;
+    const bd = ui.qlog.querySelector("#vg-q-bd"), sel = ui.qlog.querySelector("#vg-q-sel");
+    if (!all.length) { bd.innerHTML = ""; sel.textContent = "No badges in this chapter."; return; }
+    tileGrid(bd, sel, all, (b) => got.includes(b.id), (b, el) => {
+      const has = got.includes(b.id);
+      el.innerHTML = '<div class="big"></div><h5></h5><p></p><span class="tag"></span><div class="count"></div>';
+      el.querySelector(".big").textContent = b.icon; el.querySelector("h5").textContent = b.title;
+      el.querySelector("p").textContent = (has ? "" : "How to earn it: ") + b.desc;
+      const tg = el.querySelector(".tag"); tg.textContent = has ? "Earned" : "Not earned yet"; tg.classList.toggle("got", has);
+      el.querySelector(".count").textContent = `${n} of ${all.length} badges earned` + (n === all.length ? ". You found them all!" : "");
+    }, Math.max(0, all.findIndex((b) => !got.includes(b.id))));
   }
 
   function confirm(h, p, yes) {
@@ -1612,19 +1683,14 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);
     $("#vg-p-resume").onclick = closePause;
-    $("#vg-p-log").onfocus = $("#vg-p-log").onmouseenter = () => { if (logView !== "log") renderLog(); };
-    $("#vg-p-log").onclick = () => { renderLog(); const b = ui.qlog.querySelector("#vg-q-bd button"); if (b) b.focus(); };
+    ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
+    ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
-    if (perf.software && !perf.warned) { perf.warned = true; setTimeout(() => { if (running) toast("⚠️", "Graphics card not in use", "Turn on hardware acceleration in your browser settings"); }, 4000); }
-    $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
-    $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
-    const lookLbl = () => ($("#vg-p-look").textContent = "Look: " + (LOOKS.classic ? "Classic" : "Painted"));
-    lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(LOOKS.classic); lookLbl(); };
-    const viewLbl = () => ($("#vg-p-view").textContent = "Camera: " + VIEWS[VIEW.k].label);
-    const fpsLbl = () => ($("#vg-p-fps").textContent = "FPS counter: " + (perf.counter ? "On" : "Off"));
-    fpsLbl(); $("#vg-p-fps").onclick = () => { perf.counter = !perf.counter; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); fpsLbl(); };
-    viewLbl(); $("#vg-p-view").onclick = () => { const ks = Object.keys(VIEWS); setView(ks[(ks.indexOf(VIEW.k) + 1) % ks.length]); viewLbl(); };
+    const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
+    seg("vg-p-look", (v) => setLookMode(v === "painted"));
+    seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
+    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };

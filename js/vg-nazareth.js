@@ -565,7 +565,7 @@ const Nazareth = (() => {
       const worn = () => loadV().outfit || (owned("shawl") ? "shawl" : "plain");
       const wearable = (id, label) => ({ use: () => wearId(api, worn() === id ? "plain" : id), useLabel: () => (worn() === id ? "take it off" : label) });
       return [
-        { icon: "🏺", name: "Mary's water jar", have: owned("waterjar") || (!!mary && st.stage && !["start", "jar", "buy"].includes(st.stage)), hint: "Mary's old jar is cracked. The potter's wife sells new ones for 3 prutah.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
+        { icon: "🏺", name: "Mary's water jar", have: !!st.jarBought || (!!mary && st.stage && !["start", "jar", "buy"].includes(st.stage)), hint: "Mary's old jar is cracked. The potter's wife sells new ones for 3 prutah.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
         { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "Earn them by helping: the potter's apprentice pays for smashing his cracked rejects, and tasks and badges pay too.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
         { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Ten grow hidden around Nazareth.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
         { icon: "🌾", name: "Barley flour", have: inv("flour") > 0, count: inv("flour"), hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
@@ -987,14 +987,14 @@ const Nazareth = (() => {
     for (const e of api.ents) {
       const sh = SHOP[e.name]; if (!sh || e.map !== "out") continue;
       const oldTalk = e.talk; e.talkLabel = "Talk / Buy";
-      e.talk = () => { api.faceTo(e, api.player.x, api.player.z); api.shop({ ...sh, items: sh.items.map((it) => ({ ...it, owned: () => !it.consumable && owned(it.id) })), hint: Array.isArray(oldTalk) ? oldTalk[0] : sh.sub, buy: (it) => buyItem(api, it, wearJar) }); return null; };
+      e.talk = () => { api.faceTo(e, api.player.x, api.player.z); api.shop({ ...sh, items: sh.items.map((it) => ({ ...it, owned: () => !it.consumable && (it.id === "waterjar" ? !!api.state.jarBought : owned(it.id)) })), hint: Array.isArray(oldTalk) ? oldTalk[0] : sh.sub, buy: (it) => buyItem(api, it, wearJar) }); return null; };
     }
     placeKeepsakes(api); api.state.wearJar = wearJar;
     const ow = loadV().outfit || (owned("shawl") ? "shawl" : "plain"); if (ow !== "plain" && (owned(ow))) wear(api, OUTFITS[ow], wearJar);
   }
   function buyItem(api, it, wearJar) {
     if (it.consumable) { addInv(api, it.consumable, 1, null); api.flash(`You have ${inv(it.consumable)} ${INV[it.consumable].name}.`, 2.4); return; }
-    if (it.id === "waterjar") { saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; }); if (api.state.onJarBought) api.state.onJarBought(); return; }
+    if (it.id === "waterjar") { api.state.jarBought = true; saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; }); if (api.state.onJarBought) api.state.onJarBought(); return; }
     saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
     if (it.outfit) wearId(api, it.id);
     else { placeKeepsakes(api); api.flash(`The ${it.name.toLowerCase()} is waiting in Mary's house.`, 3); }
@@ -1193,7 +1193,7 @@ const Nazareth = (() => {
           "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
         ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
         nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
-        if (doorJar && doorJar.userData.cracked && owned("waterjar")) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
+        if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
         if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(13.7, 1, 21.65); api.maps.out.group.add(doorJar); }
         doorJar.visible = true;
         // a bouncing marker and a glow so it's clear which jar is Mary's
@@ -1204,7 +1204,8 @@ const Nazareth = (() => {
         outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up your water jar", when: () => st.stage === "jar", act: () => {
           if (api.held) { api.flash("Set down what you're carrying first."); return; }
           // the old jar has a crack: Mary needs a new one from the potter's wife (invented)
-          if (!owned("waterjar")) {
+          // Bobby: every new day the old jar is cracked, so Mary always buys a new one (only a jar bought today counts)
+          if (!st.jarBought) {
             st.stage = "buy"; Sound.sfx("denied"); crackJar(doorJar);
             api.say([{ who: "Mary", text: "Oh no... there's a crack right down the side. It would leak all the way home." }, { who: "Mary", text: "The potter's wife sells water jars at the market. A new one costs three prutah." }], () => { buyStep(api, true); }, speakers(api));
             return;

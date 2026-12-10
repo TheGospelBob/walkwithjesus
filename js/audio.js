@@ -244,5 +244,7 @@ const Sound = (() => {
     setEnv: (l) => { envLevel = l; apply(); },
     envBus: () => envBus,
     trackLevel: (k) => { trackK = k; apply(1.2); },
+    // the url of the recorded track playing (or waiting for the first click), or null
+    current: () => track.url || track.pending || null,
   };
 })();

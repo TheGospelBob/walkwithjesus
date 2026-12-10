@@ -90,6 +90,17 @@
   });
   select(0, true);
 
+  // ---- Title theme (Bobby's song, 2026-12-10): loops while the title backdrop shows (title, Options, creator),
+  // under the Music slider. Leaving for a level fades it out, unless that level already started its own song.
+  const TITLE_SONG = "data/audio/music/title-theme.mp3?v=1";
+  function titleMusic() {
+    const onTitle = !$("#scene").hidden;
+    if (onTitle && !Sound.current()) { Sound.holdMusic(true); Sound.trackLevel(1); Sound.track(TITLE_SONG); }
+    else if (!onTitle && Sound.current() === TITLE_SONG) { Sound.track(null); Sound.holdMusic(false); }
+  }
+  new MutationObserver(titleMusic).observe($("#scene"), { attributes: true, attributeFilter: ["hidden"] });
+  titleMusic();
+
   // ---- Level 1
   const levelScreen = $("#level-screen");
   const LEVELS = StoryLevels;

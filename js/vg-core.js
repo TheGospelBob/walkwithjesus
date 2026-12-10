@@ -1112,16 +1112,24 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     return false;
   }
   let rescuing = false;
+  // Lift her back to a safe spot. However it goes, input comes back within 1.5 s (Bobby's iPhone froze here).
   async function rescue(p, to) {
     if (rescuing) return; rescuing = true; lock++;
-    await fade(true, 350);
-    // step back from the edge she fell from, so she doesn't tip straight over it again
-    const g = maps[p.map].grid, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
-    let x = to.x, z = to.z;
-    for (const k of [0.9, 0.6, 0.3]) { const cx = to.x + dx / d * k, cz = to.z + dz / d * k; if (Math.abs(g.maxAt(cx, cz, p.r) - to.y) < 0.06) { x = cx; z = cz; break; } }
-    p.x = x; p.z = z; p.y = to.y; p.vx = p.vz = p.vy = 0; p.ground = true; Input.clear();
-    await fade(false, 350); lock = Math.max(0, lock - 1); rescuing = false;
-    flash("Mary climbs back out.", 2.2);
+    let released = false;
+    const release = () => { if (released) return; released = true; lock = Math.max(0, lock - 1); rescuing = false; ui.fade.classList.remove("on"); };
+    const guard = setTimeout(release, 1500);
+    try {
+      await fade(true, 300);
+      // step back from the edge she fell from, so she doesn't tip straight over it again
+      const g = maps[p.map].grid, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
+      let x = to.x, z = to.z;
+      for (const k of [0.9, 0.6, 0.3]) { const cx = to.x + dx / d * k, cz = to.z + dz / d * k; if (Math.abs(g.maxAt(cx, cz, p.r) - to.y) < 0.06) { x = cx; z = cz; break; } }
+      if (p.map === to.map) { p.x = x; p.z = z; p.y = to.y; p.vx = p.vz = p.vy = 0; p.ground = true; }
+      p.stuckLong = 0; p.stuckT = 0;
+      await fade(false, 300);
+      flash("Mary climbs back out.", 2.2);
+    } catch (err) { console.error("rescue", err); perf.err = String(err && err.message || err); }
+    finally { clearTimeout(guard); release(); }
   }
   function controlPlayer(dt) {
     const p = player;
@@ -1151,9 +1159,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     p.openT = (p.openT || 0) + dt;
     if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 160) >= 160) p.safeOpen = { ...p.safe }; }
     // landed after a real drop: if the spot has no way out (a gap between houses), lift her back to where she jumped from
-    if (wasAir && p.ground && p.safe && p.safe.map === p.map && p.safe.y - p.y > 0.6 && reachCount(p, 160) < 160) rescue(p, p.safe);
-    // pushing for a long time without getting anywhere: same rescue
-    if (!lock && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 4.5 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 160) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
+    // (no rescue on landing any more: a normal hop down a terrace must never trigger it)
+    // pushing for a while without getting anywhere, on the ground, in a spot with no way out: lift her back
+    if (!lock && p.ground && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 3 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 400) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
     // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
     if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
     // footsteps
@@ -1206,7 +1214,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
-    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}`;
+    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
     if (lock || perf.lock != null) return;          // cutscenes and the first second after a change don't count
     if (perf.fps < 48) {
       perf.high = 0;
@@ -1260,7 +1268,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     NAV.used = 0;
     if (!running) return;
     raf = requestAnimationFrame(loop);
-    const c0 = performance.now(); loopBody(now); perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
+    const c0 = performance.now();
+    try { loopBody(now); }
+    catch (err) {
+      // one bad frame must never freeze the game: note it (shown in the fps counter), still draw, and let input go
+      if (!perf.err) console.error(err);
+      perf.err = String((err && err.message) || err).slice(0, 80);
+      try { if (perf.el) { perf.el.hidden = false; perf.el.textContent = "⚠ " + perf.err; } renderFrame(); } catch (_) { /* */ }
+    }
+    perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
   }
   function loopBody(now) {
     const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
@@ -1660,7 +1676,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
-    get renderer() { return renderer; }, perf,
+    get renderer() { return renderer; }, perf, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
     mapTouch: {
       open: () => mapOpen,

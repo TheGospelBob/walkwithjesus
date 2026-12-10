@@ -166,7 +166,7 @@ const Sound = (() => {
     apply();
     // fade the music in
     musicBus.gain.setValueAtTime(0, ac.currentTime);
-    musicBus.gain.linearRampToValueAtTime(vol(musicLevel), ac.currentTime + 3);
+    musicBus.gain.linearRampToValueAtTime(vol(musicLevel) * duckK * holdK, ac.currentTime + 3);   // stays silent while a recorded song holds it (title theme)
     nextBar = ac.currentTime + 0.2;
     scheduleMusic(); setInterval(scheduleMusic, 250);
     startWaves(); setTimeout(gull, 4000);

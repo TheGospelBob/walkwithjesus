@@ -365,7 +365,7 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 @keyframes taBird { from { transform: translate(0, 0); } 50% { transform: translate(calc(var(--bx) * .5), -14px); } to { transform: translate(var(--bx), 6px); } }
 @keyframes taFlap { from { transform: rotate(-18deg); } to { transform: rotate(14deg); } }
 .ta-bird::after { animation-direction: alternate-reverse; }
-@media (prefers-reduced-motion: reduce) { #ti-art *, #ti-art *::before, #ti-art *::after { animation: none !important; } }
+/* Reduce Motion keeps the gentle ambient motion (Bobby wants the title alive); only the camera push stops. */
 
 /* Title screen over the art: the logo is in the painting, so the text title and verse card hide;
    the menu is a row of clay tiles along the cobbled path. */
@@ -394,3 +394,25 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 .vg-loading .ld-bar { margin: 14px auto 12px; height: 14px; border-radius: 8px; background: #d8c4a0; box-shadow: inset 0 2px 3px rgba(80, 50, 20, .35); overflow: hidden; }
 .vg-loading .ld-bar i { display: block; height: 100%; width: 8%; border-radius: 8px; background: linear-gradient(180deg, #ffd770, #e8981e); box-shadow: inset 0 -2px 0 rgba(120, 60, 10, .3); transition: width .35s ease; }
 .vg-loading .ld-verse { font: 700 15px/1.4 Nunito, sans-serif; } .vg-loading .ld-ref { margin-top: 4px; font: 900 11px Nunito, sans-serif; color: #9a5a18; letter-spacing: 1px; text-transform: uppercase; }
+
+/* ---- More life on the title (2026-12-10): a slow camera push, breathing figures, smoke, leaves, butterflies */
+#ti-art { animation: taCam 26s ease-in-out infinite alternate; transform-origin: 58% 62%; }
+@keyframes taCam { from { transform: scale(1); } to { transform: scale(1.06) translate(-0.6%, -0.4%); } }
+.ta-figure { transform-origin: 50% 98%; animation: taBreathe var(--d, 4s) ease-in-out infinite; }
+@keyframes taBreathe { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.012, 1.022); } 60% { transform: scale(1.01, 1.018) rotate(.25deg); } }
+.ta-fx { inset: 0; }
+.ta-smoke { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, rgba(252,250,246,.95), rgba(244,238,228,0) 70%);
+  animation: taSmoke linear infinite; opacity: 0; }
+@keyframes taSmoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 12% { opacity: .8; } 100% { transform: translate(var(--sx), -120px) scale(3.4); opacity: 0; } }
+.ta-leaf { position: absolute; width: 10px; height: 6px; border-radius: 0 100% 0 100%; box-shadow: inset 0 -1px 0 rgba(0,0,0,.18); animation: taLeaf linear infinite; opacity: 0; }
+@keyframes taLeaf { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 8% { opacity: 1; }
+  30% { transform: translate(calc(var(--lx) * .3), calc(var(--ly) * .25)) rotate(calc(var(--lr) * .3)); }
+  60% { transform: translate(calc(var(--lx) * .62), calc(var(--ly) * .6)) rotate(calc(var(--lr) * .6)); }
+  92% { opacity: .9; } 100% { transform: translate(var(--lx), var(--ly)) rotate(var(--lr)); opacity: 0; } }
+.ta-fly { position: absolute; width: 10px; height: 8px; animation: taFly ease-in-out infinite; }
+.ta-fly::before, .ta-fly::after { content: ""; position: absolute; top: 0; width: 5px; height: 7px; border-radius: 60% 60% 40% 40%; background: var(--c); box-shadow: 0 0 2px rgba(0,0,0,.25); animation: taWing .18s ease-in-out infinite alternate; }
+.ta-fly::before { left: 0; transform-origin: 100% 60%; } .ta-fly::after { right: 0; transform-origin: 0 60%; animation-direction: alternate-reverse; }
+@keyframes taWing { from { transform: scaleX(1); } to { transform: scaleX(.2); } }
+@keyframes taFly { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(26px, -18px); } 40% { transform: translate(48px, 4px); } 60% { transform: translate(22px, 16px); } 80% { transform: translate(-14px, -8px); } }
+.ta-bird { scale: 1.25; }
+@media (prefers-reduced-motion: reduce) { #ti-art { animation: none !important; } }

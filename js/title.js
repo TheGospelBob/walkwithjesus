@@ -33,9 +33,25 @@
       m.style.cssText = `left:${rnd(10, 95)}%; top:${rnd(35, 95)}%; --mx:${rnd(-40, 40)}px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; transform:scale(${rnd(.6, 1.3)})`;
       motes.appendChild(m);
     }
-    for (let i = 0; i < 3; i++) {                    // a few birds gliding over the hills
+    const fx = $("#ta-fx");
+    for (let i = 0; i < 7; i++) {                    // cooking smoke rising from a courtyard behind the far houses
+      const p = document.createElement("i"); p.className = "ta-smoke"; const dur = rnd(6, 8);
+      p.style.cssText = `left:74.6%; top:31%; animation-duration:${dur}s; animation-delay:${-i * dur / 7}s; --sx:${rnd(14, 34)}px`;
+      fx.appendChild(p);
+    }
+    for (let i = 0; i < 9; i++) {                    // olive leaves drifting down from the trees on the left
+      const l = document.createElement("i"); l.className = "ta-leaf"; const dur = rnd(9, 15);
+      l.style.cssText = `left:${rnd(-2, 30)}%; top:${rnd(30, 60)}%; --lx:${rnd(160, 380)}px; --ly:${rnd(140, 260)}px; --lr:${rnd(300, 900)}deg; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; background:${["#7a9a3a", "#93ad4a", "#a7b85a"][i % 3]}`;
+      fx.appendChild(l);
+    }
+    for (let i = 0; i < 3; i++) {                    // butterflies over the grass
+      const b = document.createElement("i"); b.className = "ta-fly"; const dur = rnd(10, 16);
+      b.style.cssText = `left:${[14, 44, 84][i]}%; top:${[72, 70, 58][i]}%; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; --c:${["#fff6d6", "#ffd66a", "#f8f1ff"][i]}`;
+      fx.appendChild(b);
+    }
+    for (let i = 0; i < 6; i++) {                    // birds gliding over the hills
       const b = document.createElement("i"); b.className = "ta-bird"; const dur = rnd(28, 40);
-      b.style.cssText = `left:-30px; top:${rnd(30, 95)}px; --bx:1020px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur) - i * 3}s; scale:${rnd(.7, 1.1)}`;
+      b.style.cssText = `left:-30px; top:${rnd(20, 110)}px; --bx:1020px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur) - i * 3}s; scale:${rnd(.7, 1.1)}`;
       birds.appendChild(b);
     }
   })();
@@ -115,8 +131,8 @@
   const TITLE_SONG = "data/audio/music/title-theme.mp3?v=2";
   function titleMusic() {
     const onTitle = !$("#scene").hidden;
-    if (onTitle && !Sound.current()) { Sound.holdMusic(true); Sound.trackLevel(1); Sound.track(TITLE_SONG); }
-    else if (!onTitle && Sound.current() === TITLE_SONG) { Sound.track(null); Sound.holdMusic(false); }
+    if (onTitle && !Sound.current()) { Sound.holdMusic(true); Sound.ambience(false); Sound.trackLevel(1); Sound.track(TITLE_SONG); }
+    else if (!onTitle && Sound.current() === TITLE_SONG) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); }
   }
   new MutationObserver(titleMusic).observe($("#scene"), { attributes: true, attributeFilter: ["hidden"] });
   titleMusic();

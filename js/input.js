@@ -150,13 +150,17 @@ const Input = (() => {
     ps: { jump: "✕", act: "□", back: "○", select: "✕", pause: "Options", lb: "L1", rb: "R1", move: "Left stick or D-pad" },
     switch: { jump: "B", act: "Y", back: "A", select: "B", pause: "+", lb: "L", rb: "R", move: "Left stick or D-pad" },
     kbd: { jump: "Space", act: "E", back: "Esc", select: "Enter", pause: "Esc", lb: "PgUp", rb: "PgDn", move: "Arrow keys" },
+    // on-screen touch buttons (js/touch.js draws the same symbols on its buttons)
+    touch: { jump: "⤒", hop: "⤒", act: "✋", back: "✕", select: "Tap", pause: "❚❚", lb: "", rb: "", move: "Thumbstick" },
   };
-  const labels = () => LABELS[device === "pad" ? padType : "kbd"];
+  const labels = () => LABELS[device === "pad" ? padType : device === "touch" ? "touch" : "kbd"];
   function refreshHints() {
     const L = labels(), pad = device === "pad";
-    document.body.dataset.dev = pad ? padType : "kbd";
+    document.body.dataset.dev = pad ? padType : device === "touch" ? "touch" : "kbd";
+    document.body.classList.toggle("touch", device === "touch");
     const help = pad
       ? `${L.move}: move · ${L.jump}: jump (hold for higher) · ${L.act}: talk · ${L.pause}: pause`
+      : device === "touch" ? "Thumbstick: move · ⤒ jump · ✋ talk · ❚❚ pause"
       : "Arrow keys or A/D: move · Space: jump (hold for higher) · E: talk · Esc: pause";
     document.querySelectorAll(".lv-help").forEach((el) => (el.textContent = help));
     document.querySelectorAll("[data-glyph]").forEach((el) => (el.textContent = L[el.dataset.glyph] || ""));
@@ -312,7 +316,7 @@ const Input = (() => {
     const tag = device + padType;
     if (tag !== lastDev) { lastDev = tag; refreshHints(); }
   }
-  window.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) setDevice("mouse"); });
+  window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) { if (device === "touch") device = "kbd"; setDevice("mouse"); } });
   function poll(now) {
     const s = readPad();
     if (!s) { for (const k in padHeld) { if (padHeld[k]) held[k] = false; padHeld[k] = false; } return; }
@@ -340,6 +344,33 @@ const Input = (() => {
     }
   }
   (function loop(t) { poll(t); requestAnimationFrame(loop); })(0);
+
+  // ---- touch (the on-screen thumbstick and buttons in js/touch.js feed these)
+  const tAxis = { x: 0, y: 0 }, tDir = { left: false, right: false, up: false, down: false };
+  const playing = () => gameMode() && !overlayOpen();
+  function touchAxis(x, y) {
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    tAxis.x = x; tAxis.y = y;
+    // directions with hysteresis, like the pad's stick, so levels (held left/right) and the
+    // rhythm game (direction presses) work too
+    const ON = 0.45, OFF = 0.2, d = tDir;
+    const nd = { left: x < (d.left ? -OFF : -ON), right: x > (d.right ? OFF : ON), up: y < (d.up ? -OFF : -ON), down: y > (d.down ? OFF : ON) };
+    for (const k in nd) {
+      if (nd[k] && !d[k] && playing()) queue.add(k);
+      if (d[k] && !nd[k]) held[k] = false;
+      if (nd[k] && playing()) held[k] = true;
+      d[k] = nd[k];
+    }
+  }
+  function touchButton(name, down) {
+    if (down) setDevice("touch");
+    const names = name === "hop" ? ["jump", "hop"] : [name];
+    for (const n of names) {
+      if (down && !held[n]) queue.add(n);
+      if (n in held) held[n] = !!down && playing();
+    }
+  }
+  window.addEventListener("touchstart", () => setDevice("touch"), { capture: true, passive: true });
   setDevice("kbd");
 
   return {
@@ -360,8 +391,10 @@ const Input = (() => {
     // keys if any are held, otherwise the pad's left stick, otherwise its d-pad.
     // the right stick (village map zoom), with its own deadzone
     axis2: () => { if (!pad) return { x: 0, y: 0 }; const m = Math.hypot(analog2.x, analog2.y); return m > 0.25 ? { x: analog2.x, y: analog2.y } : { x: 0, y: 0 }; },
+    touchAxis, touchButton, playing, inGame: () => gameMode(), menuOpen: () => overlayOpen(),
     axis: () => {
       let x = (keyHeld.right ? 1 : 0) - (keyHeld.left ? 1 : 0), y = (keyHeld.down ? 1 : 0) - (keyHeld.up ? 1 : 0);
+      if (!x && !y && (tAxis.x || tAxis.y)) return { x: tAxis.x, y: tAxis.y };
       if (!x && !y && pad) {
         // a second deadzone on top of the stick's own, so a worn stick never walks on its own
         const am = Math.hypot(analog.x, analog.y), DZ = 0.2;

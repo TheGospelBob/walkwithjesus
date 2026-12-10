@@ -265,7 +265,14 @@ const Nazareth = (() => {
     const mesh = animal(kind), e = A.makeEnt({ kind: "animal", mesh, map: o.map || "out", x, z, face: rnd() * 6, r: kind === "chicken" ? 0.16 : kind === "donkey" ? 0.5 : 0.36, name: o.name });
     e.region = region; e.walk = kind === "chicken" ? 1.3 : 0.8; e.wait = rnd() * 3; e.akind = kind; e.noTag = o.noTag; e.seed = rnd() * 10; e.talk = o.talk; e.talkLabel = o.talkLabel;
     e.update = beastUpdate; e.anim = beastAnim; e.baa = 6 + rnd() * 12;
+    unstick(e);
     return e;
+  }
+  // animals never start inside a wall, manger, tree or fence: step to the nearest open spot
+  function unstick(e) {
+    const g = A.maps[e.map].grid, open = (x, z) => { const h = g.at(x, z); return h < 50 && g.maxAt(x, z, e.r) <= h + 0.34 && (!e.noTag || g.tagAt(x, z) !== e.noTag); };
+    if (open(e.x, e.z)) return;
+    for (let r = 0.25; r <= 3; r += 0.25) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r; if (open(x, z)) { A.place(e, e.map, x, z, e.face); return; } }
   }
   function beastUpdate(e, dt) {
     const p = A.player;
@@ -1089,7 +1096,7 @@ const Nazareth = (() => {
     for (let i = 0; i < 3; i++) beast("goat", 6 + rnd() * 4, 41 + rnd() * 8, [5, 39, 10.5, 52]);
     for (let i = 0; i < 6; i++) beast("chicken", 13 + rnd() * 9, 48.5 + rnd() * 3.5, [12.5, 48.2, 23.5, 52.5]);
     for (let i = 0; i < 3; i++) beast("chicken", 44 + rnd() * 3, 33 + rnd() * 2, [42, 31.5, 47, 34.5]);
-    beast("goat", 1.4, 5.0, null, { map: "family", name: "Nanny the goat", talk: ["Meh-eh-eh!"], talkLabel: "Pat" });
+    beast("goat", 1.4, 6.1, null, { map: "family", name: "Nanny the goat", talk: ["Meh-eh-eh!"], talkLabel: "Pat" }).turn = Math.PI;        // in front of the manger, not in it
     beast("donkey", 2.0, 5.5, null, { map: "farm", name: "Donkey", talk: ["Hee-haw!"], talkLabel: "Pat" });
     void hero;
   }

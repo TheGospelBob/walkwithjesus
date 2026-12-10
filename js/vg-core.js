@@ -437,7 +437,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <div class="panel vg-shop" id="vg-shop" hidden><h2 id="vg-shop-h"></h2><p class="sub" id="vg-shop-sub"></p><div id="vg-shop-list"></div><div class="info" id="vg-shop-info"></div><div class="row-btns"><button type="button" class="btn-back" id="vg-shop-close">Done</button></div></div>
 <div class="vg-track" id="vg-track"></div>
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
-<div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2>
+<div class="panel vg-pause" id="vg-pause" hidden><h2>Paused</h2><small class="vg-build" style="position:absolute;right:16px;bottom:10px;opacity:.45;font:600 11px Nunito,sans-serif"></small>
   <button type="button" class="menu-item" id="vg-p-resume">Resume</button>
   <button type="button" class="menu-item" id="vg-p-log">Tasks &amp; badges</button>
   <button type="button" class="menu-item" id="vg-p-items">Items</button>
@@ -1512,6 +1512,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-resume").onclick = closePause;
     $("#vg-p-log").onfocus = $("#vg-p-log").onmouseenter = () => { if (logView !== "log") renderLog(); };
     $("#vg-p-log").onclick = () => { renderLog(); const b = ui.qlog.querySelector("#vg-q-bd button"); if (b) b.focus(); };
+    { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
     $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
     $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };

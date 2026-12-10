@@ -52,7 +52,7 @@ Add a folder `data/audio/<translation id>/<narrator>/` and a matching entry unde
 permission before any audio of them is made.
 
 ## Music
-`music/title-theme.mp3`: "Walk with Jesus" main title theme (new version, 2026-12-10), made by the game's creator. Loops on the title screen. (Cover art and tags removed, audio unchanged.)
+`music/title-theme.mp3`: "Walk with Jesus - Main Menu" (instrumental version of the theme, 2026-12-10), made by the game's creator. Loops on the title screen. (Cover art and tags removed, audio unchanged.)
 `music/morning-in-nazareth.mp3`: "Morning in Nazareth" (3:12 version, 2026-12-09), made by the game's creator with Suno. Used as the village overworld song in every Nazareth chapter.
 (re-encoded to 128 kbps, cover art removed). Commercial use depends on the Suno plan the song
 was made on (paid plans grant ownership of the output; free-plan songs are non-commercial).

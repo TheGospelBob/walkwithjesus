@@ -6,14 +6,18 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb" };
+  // buildings bring a walkable height grid (from Blender) along with the model
+  const HEIGHTS = { marys_house: "data/models/marys_house_height.json" };
   const cache = {}, pending = {};
   function load(name) {
     if (cache[name]) return Promise.resolve(cache[name]);
     if (pending[name]) return pending[name];
     if (typeof GLTFLoader === "undefined" || !FILES[name]) return Promise.reject(new Error("no loader for " + name));
     pending[name] = new Promise((res, rej) => {
-      new GLTFLoader().load(FILES[name] + "?v=" + (window.WWJ_BUILD || ""), (g) => { prep(g); cache[name] = g; res(g); }, undefined, (e) => { delete pending[name]; rej(e); });
+      const v = "?v=" + (window.WWJ_BUILD || "");
+      const hp = HEIGHTS[name] ? fetch(HEIGHTS[name] + v).then((r) => { if (!r.ok) throw new Error(HEIGHTS[name] + " " + r.status); return r.json(); }) : Promise.resolve(null);
+      new GLTFLoader().load(FILES[name] + v, (g) => { hp.then((hj) => { prep(g); g.heights = hj; cache[name] = g; res(g); }, (e) => { delete pending[name]; rej(e); }); }, undefined, (e) => { delete pending[name]; rej(e); });
     });
     return pending[name];
   }
@@ -32,6 +36,7 @@ const Figures = (() => {
     const box = new THREE.Box3().setFromObject(g.scene); g.height = box.max.y - box.min.y || 1.95;
   }
   const ready = (name) => !!cache[name];
+  const get = (name) => cache[name] || null;
 
   // ---- recoloured textures for stand-in villagers and outfits (robe blue -> another dye, the white cloth, grey hair)
   const tints = {};
@@ -189,5 +194,5 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, character, animate, setShadow, hold, creature, animateCreature, FILES };
+  return { load, ready, get, character, animate, setShadow, hold, creature, animateCreature, FILES };
 })();

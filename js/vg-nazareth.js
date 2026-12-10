@@ -329,6 +329,9 @@ const Nazareth = (() => {
     if (e.akind === "chicken" && e.speed < 0.1) m.children[0].rotation.x = Math.max(0, Math.sin(A.t * 3 + e.seed)) * 0.5;
   }
 
+  // the spot just outside Mary's door (her house is placed in vg-world's layout)
+  const maryDoor = () => { const h = NazWorld.L.houses.find((m) => m.id === "mary"); return { x: h.door, z: h.z1 + 0.7 }; };
+
   // ------------------------------------------------------------ pages and notes
   const NOTES = [
     { id: "brow", icon: "cliff", x: 5, z: 42, title: "The brow of the hill", text: "Luke 4:29 says Nazareth was built on a hill, with a steep brow nearby. Years later, angry townspeople would lead Jesus to this edge, but he passed through the midst of them and went his way (Luke 4:30).", tag: "Scripture: Luke 4:16-30" },
@@ -612,7 +615,7 @@ const Nazareth = (() => {
       "The LORD sees kindness done in a small village, child.",
     ] : ["Bread tonight, thanks to you."];
     w.onTalked = () => {
-      if (st.barley === "offer") { st.barley = "grind"; bang.visible = false; api.quest("barley", { title: "Barley for the widow", step: "Grind her barley at the hand mill in your house.", at: { map: "out", x: 15.5, z: 21.6 } }); }
+      if (st.barley === "offer") { st.barley = "grind"; bang.visible = false; api.quest("barley", { title: "Barley for the widow", step: "Grind her barley at the hand mill in your house.", at: { map: "out", ...maryDoor() } }); }
       else if (st.barley === "flour") { st.barley = "done"; api.questDone("barley"); api.badge("helper"); addInv(api, "flour", 1, "The widow's gift: half the flour"); api.quest("bread", { title: "Bread from the oven", step: "Bake the flour at a clay oven. Look for the smoke rising around the village.", at: { map: "out", x: 36.3, z: 33.4 } }); }
     };
     // the mill in Mary's room
@@ -1077,7 +1080,7 @@ const Nazareth = (() => {
   function houseLamps(api) {
     if (lamps) return lamps;
     lamps = [];
-    for (const h of NazWorld.L.houses) { const s = glowSprite(2.2, "255,190,110", 0); s.position.set(h.door + 0.9, (h.base || 0) + 2.1, h.z1 + 0.25); api.maps.out.group.add(s); lamps.push(s); }
+    for (const h of NazWorld.L.houses) { const s = glowSprite(2.2, "255,190,110", 0); s.position.set(h.door + (h.lampDx || 0.9), (h.base || 0) + 2.1, h.z1 + 0.25); api.maps.out.group.add(s); lamps.push(s); }
     api.maps.out.onLight = (name) => lamps.forEach((s) => (s.material.opacity = name === "dusk" ? 0.55 : name === "night" ? 0.9 : 0));
     return lamps;
   }
@@ -1157,10 +1160,11 @@ const Nazareth = (() => {
     return s;
   }
   function maryChapter() {
-    const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
+    const MH = NazWorld.L.houses.find((h) => h.id === "mary"), HOME = { x: MH.door, z: MH.z1 + 0.7 }, slosh = makeSlosh();
+    const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1194,14 +1198,14 @@ const Nazareth = (() => {
         ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
         nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
         if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
-        if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(13.7, 1, 21.65); api.maps.out.group.add(doorJar); }
+        if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }
         doorJar.visible = true;
         // a bouncing marker and a glow so it's clear which jar is Mary's
         if (!st.jarMark) { st.jarMark = textSprite("▼"); st.jarMark.scale.set(0.75, 0.75, 1); api.maps.out.group.add(st.jarMark); st.jarGlow = glowSprite(1.6, "255,220,120", 0.7); api.maps.out.group.add(st.jarGlow); }
         api.quest("main", { title: "Mary's day", main: true, silent: true, step: "Say good morning to your neighbour" });
         const outm = api.maps.out;
         outm.spots = outm.spots.filter((s) => !s.chapter);
-        outm.spots.push({ chapter: true, x: 13.7, z: 21.65, y: 1, r: 1.5, prio: 0.6, label: "Pick up your water jar", when: () => st.stage === "jar", act: () => {
+        outm.spots.push({ chapter: true, x: JAR.x, z: JAR.z, y: MH.base || 0, r: 1.5, prio: 0.6, label: "Pick up your water jar", when: () => st.stage === "jar", act: () => {
           if (api.held) { api.flash("Set down what you're carrying first."); return; }
           // the old jar has a crack: Mary needs a new one from the potter's wife (invented)
           // Bobby: every new day the old jar is cracked, so Mary always buys a new one (only a jar bought today counts)
@@ -1248,7 +1252,7 @@ const Nazareth = (() => {
       update(dt, api) {
         updateFinds(dt, api, ch);
         updateExtras(dt, api); updateCoins(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
-        { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(13.7, 2.35 + Math.sin(api.t * 4) * 0.12, 21.65); st.jarGlow.position.set(13.7, 1.45, 21.65); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
+        { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(JAR.x, 2.35 + Math.sin(api.t * 4) * 0.12, JAR.z); st.jarGlow.position.set(JAR.x, 1.45, JAR.z); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
         if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * (gab.c.glb ? 0.03 : 0.06); }
@@ -1259,7 +1263,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? { x: 13.7, z: 21.6 } : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
@@ -1467,7 +1471,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [
@@ -1507,7 +1511,7 @@ const Nazareth = (() => {
       ...sharedHooks,
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const s = A.state.stage; return { signs: signList(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? { x: 15.5, z: 21.5 } : null, heroColor: "#8a6a44" }; },
+      mapExtra() { const s = A.state.stage; return { signs: signList(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? maryDoor() : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { teardownExtras(A); },

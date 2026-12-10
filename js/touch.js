@@ -149,9 +149,46 @@
     const l = village ? "Hop" : "Jump";
     if (l !== label) { label = l; $(".tc-hop small").textContent = l; }
     root.classList.toggle("no-map", !village);
+    if (m === "play") actionLabel();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // ---- the action button says what it will do: it follows the prompt over what Mary faces
+  const ACTS = [
+    [/^(talk|greet|ask|say|speak)/i, "💬", "Talk"],
+    [/^pick up|^take|^lift|^carry|^gather|^collect/i, "🤲", "Pick up"],
+    [/^set down|^put/i, "⬇️", "Put down"],
+    [/^throw/i, "🫳", "Throw"],
+    [/^(enter|open|go in|go out|leave|exit|step|climb)/i, "🚪", null],
+    [/^read|sign|note/i, "📜", "Read"],
+    [/^(lie down|sleep|rest)/i, "💤", "Sleep"],
+    [/^(buy|shop|trade|sell)/i, "🪙", "Buy"],
+    [/^(wear|put on|change)/i, "👘", "Wear"],
+    [/^(pour|refill|fill|draw|drink)/i, "🏺", null],
+    [/^(bake|grind|spin|knead|weave|milk|feed|pray|give|help|search|look|use|light|play|sweep|pet)/i, "✋", null],
+  ];
+  const btnIcon = $(".tc-act span"), btnText = $(".tc-act small");
+  let lastAct = "";
+  function verb(t) { const w = t.split(/\s+/); return /^(pick|set|lie|go|put)$/i.test(w[0]) && w[1] ? w[0] + " " + w[1] : w[0]; }
+  function actionLabel() {
+    let icon = "✋", text = "Act", dim = true;
+    const promptEl = document.getElementById("vg-prompt"), promptT = document.getElementById("vg-prompt-t");   // made when the village first opens
+    const talking = document.querySelector("#vg-bubble:not([hidden]), #vg-narr:not([hidden]), #vg-note:not([hidden]), #st-dialog:not([hidden])");
+    if (talking) { icon = "▶"; text = "Next"; dim = false; }
+    else if (document.querySelector(".vg-mg")) { icon = "✋"; text = "Act"; dim = false; }
+    else if (promptEl && !promptEl.hidden && promptT && promptT.textContent) {
+      const t = promptT.textContent.trim(); dim = false;
+      const hit = ACTS.find(([re]) => re.test(t));
+      if (hit) { icon = hit[1]; text = hit[2] || verb(t); }
+      else { icon = "🔍"; text = "Look"; }        // a thing's name ("Clay oven"): pressing looks at it
+    }
+    if (text.length > 9) text = verb(text).slice(0, 9);
+    const key = icon + text + dim;
+    if (key === lastAct) return;
+    lastAct = key; btnIcon.textContent = icon; btnText.textContent = text; $(".tc-act").classList.toggle("dim", dim);
+    if (Input.setTouchGlyph) Input.setTouchGlyph("act", icon === "▶" ? "✋" : icon);
+  }
 
   // ---- text that names a key on the title screen
   const hint = document.querySelector("#title-screen .hint-key"), hintHTML = hint ? hint.innerHTML : "";

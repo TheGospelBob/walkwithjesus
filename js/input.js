@@ -391,7 +391,7 @@ const Input = (() => {
     // keys if any are held, otherwise the pad's left stick, otherwise its d-pad.
     // the right stick (village map zoom), with its own deadzone
     axis2: () => { if (!pad) return { x: 0, y: 0 }; const m = Math.hypot(analog2.x, analog2.y); return m > 0.25 ? { x: analog2.x, y: analog2.y } : { x: 0, y: 0 }; },
-    touchAxis, touchButton, playing, inGame: () => gameMode(), menuOpen: () => overlayOpen(),
+    touchAxis, touchButton, playing, setTouchGlyph: (n, g) => { LABELS.touch[n] = g; }, inGame: () => gameMode(), menuOpen: () => overlayOpen(),
     axis: () => {
       let x = (keyHeld.right ? 1 : 0) - (keyHeld.left ? 1 : 0), y = (keyHeld.down ? 1 : 0) - (keyHeld.up ? 1 : 0);
       if (!x && !y && (tAxis.x || tAxis.y)) return { x: tAxis.x, y: tAxis.y };

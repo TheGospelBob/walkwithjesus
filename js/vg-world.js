@@ -344,12 +344,12 @@ const NazWorld = (() => {
       for (const [w, col] of [[2.5, "rgba(255,255,255,.5)"], [1.9, "#fff"]]) { g.strokeStyle = col; g.lineWidth = w * 4; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * 4, z * 4) : g.moveTo(x * 4, z * 4))); g.stroke(); } } }
     const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 }, lanes: { canvas: lc, w: W, d: D } });
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: "#a8a064", roughness: 1 }));
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), VG.hillDetail(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 })));
     far.rotation.x = -Math.PI / 2; far.position.set(W / 2, -0.62, D / 2); far.receiveShadow = true; out.group.add(far);
-    const valley = new THREE.Mesh(new THREE.PlaneGeometry(200, 300), new THREE.MeshStandardMaterial({ color: "#8a9a5a", roughness: 1 }));
+    const valley = new THREE.Mesh(new THREE.PlaneGeometry(200, 300), VG.hillDetail(new THREE.MeshStandardMaterial({ color: "#d8d0b8", roughness: 1 })));
     valley.rotation.x = -Math.PI / 2; valley.position.set(-100, -9, D / 2); out.group.add(valley);
     // terraces with stone retaining walls (their tops share the painted ground)
-    for (const t of L.terraces) b.box("rock", t.x0, -0.6, t.z0, t.x1, t.h, t.z1, { skip: "t", s: 1.6 }), b.box(gmat, t.x0, t.h - 0.01, t.z0, t.x1, t.h, t.z1, { ground: GT, skip: "bnsew" });
+    for (const t of L.terraces) b.box("hill", t.x0, -0.6, t.z0, t.x1, t.h, t.z1, { skip: "t", s: 1.6 }), b.box(gmat, t.x0, t.h - 0.01, t.z0, t.x1, t.h, t.z1, { ground: GT, skip: "bnsew" });
     for (const t of L.terraces) g.rect(t.x0, t.z0, t.x1, t.z1, (x, z, old) => Math.max(old, t.h));
     for (const r of L.ramps) {
       g.ramp(r.x0, r.z0, r.x1, r.z1, r.h0, r.h1, r.axis);
@@ -360,14 +360,14 @@ const NazWorld = (() => {
       }
     }
     // the edges of the world: the hill behind, the brow (a drop to the valley), rocks and trees
-    b.box("rock", 0, -9, 0, 2.5, 0.6, D, { s: 2 }); g.rect(0, 0, 2.5, D, VG.SOLID);
+    b.box("hill", 0, -9, 0, 2.5, 0.6, D, { s: 2 }); g.rect(0, 0, 2.5, D, VG.SOLID);
     lowWall(b, g, 2.6, 29, 3.2, 53, 0.75);
-    b.box("rock", 0, -0.6, 0, W, 3.4, 1.5, { s: 2 }); g.rect(0, 0, W, 1.5, VG.SOLID);
-    b.box("rock", W - 1.5, -0.6, 0, W, 2.0, D, { s: 2 }); g.rect(W - 1.5, 0, W, D, VG.SOLID);
+    b.box("hill", 0, -0.6, 0, W, 3.4, 1.5, { s: 2 }); g.rect(0, 0, W, 1.5, VG.SOLID);
+    b.box("hill", W - 1.5, -0.6, 0, W, 2.0, D, { s: 2 }); g.rect(W - 1.5, 0, W, D, VG.SOLID);
     g.rect(0, D - 0.8, 44.5, D, VG.SOLID); g.rect(51.5, D - 0.8, W, D, VG.SOLID);
     lowWall(b, g, 2.6, 70.5, 44, 71.2, 0.75); lowWall(b, g, 52, 70.5, 93, 71.2, 0.75);
-    for (let i = 0; i < 26; i++) { const x = 1 + rnd() * 2, z = rnd() * D; b.cbox("rock", x, -1, z, 1 + rnd(), 1.2 + rnd(), 1 + rnd(), { ry: rnd() }); }
-    for (let i = 0; i < 30; i++) { const x = rnd() * W, z = 0.5 + rnd(); b.cbox("rock", x, 0, z, 1.2 + rnd(), 3.5 + rnd(), 1, { ry: rnd() * 0.3 }); }
+    for (let i = 0; i < 26; i++) { const x = 1 + rnd() * 2, z = rnd() * D; b.cbox("hill", x, -1, z, 1 + rnd(), 1.2 + rnd(), 1 + rnd(), { ry: rnd() }); }
+    for (let i = 0; i < 30; i++) { const x = rnd() * W, z = 0.5 + rnd(); b.cbox("hill", x, 0, z, 1.2 + rnd(), 3.5 + rnd(), 1, { ry: rnd() * 0.3 }); }
     // the village
     for (const h of L.houses) house(api, out, h);
     shop(api, out);

@@ -36,7 +36,7 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
   border: 2px solid rgba(240, 199, 94, .65); box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
   transition: transform .06s, background .06s;
 }
-#tc .tc-act.dim { opacity: .6; }
+#tc .tc-act.idle { opacity: .6; }
 #tc .tc-act span { font-size: 28px; }
 #tc .tc-btn.on, #tc .tc-sm.on { transform: scale(.9); background: radial-gradient(circle at 40% 30%, rgba(240, 199, 94, .8), rgba(150, 100, 40, .8)); }
 #tc .tc-btn { width: 78px; height: 78px; align-content: center; gap: 0; }
@@ -45,10 +45,11 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
 #tc .tc-act { right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
 #tc .tc-hop { right: calc(env(safe-area-inset-right, 0px) + 104px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); width: 70px; height: 70px; }
 #tc .tc-sm { width: 44px; height: 44px; font: 900 16px/1 Nunito, sans-serif; }
-/* pause and map sit on the right edge above Talk, clear of the coin counter, tracker and minimap */
-#tc .tc-pause { right: calc(env(safe-area-inset-right, 0px) + 39px); bottom: calc(env(safe-area-inset-bottom, 0px) + 246px); }
+/* pause and map sit low, left of Hop: the task cards down the right side can grow tall */
+#tc .tc-pause { right: calc(env(safe-area-inset-right, 0px) + 244px); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
 #tc .tc-pause .pz { width: 14px; height: 16px; border-left: 5px solid #fff3d6; border-right: 5px solid #fff3d6; box-sizing: border-box; }
-#tc .tc-map { right: calc(env(safe-area-inset-right, 0px) + 39px); bottom: calc(env(safe-area-inset-bottom, 0px) + 192px); font-size: 20px; }
+#tc .tc-map { right: calc(env(safe-area-inset-right, 0px) + 190px); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); font-size: 20px; }
+#tc.no-map .tc-pause { right: calc(env(safe-area-inset-right, 0px) + 190px); }
 #tc.no-map .tc-map { display: none; }
 
 /* the village map: pan and pinch go straight to the map, so only its buttons show */

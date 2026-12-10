@@ -186,7 +186,7 @@
     if (text.length > 9) text = verb(text).slice(0, 9);
     const key = icon + text + dim;
     if (key === lastAct) return;
-    lastAct = key; btnIcon.textContent = icon; btnText.textContent = text; $(".tc-act").classList.toggle("dim", dim);
+    lastAct = key; btnIcon.textContent = icon; btnText.textContent = text; $(".tc-act").classList.toggle("idle", dim);   // not "dim": the menus use .dim as a full-screen overlay class
     if (Input.setTouchGlyph) Input.setTouchGlyph("act", icon === "▶" ? "✋" : icon);
   }
 

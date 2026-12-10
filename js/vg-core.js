@@ -433,8 +433,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-row{display:flex;align-items:center;justify-content:space-between;gap:22px;height:86px}.vp-row+.vp-row{border-top:2px solid rgba(120,80,40,.14)}
 .vp-row b{font:900 21px Nunito,sans-serif}.vp-row i{display:block;margin-top:4px;font:700 15px Nunito,sans-serif;font-style:normal;color:#8a6a48}
 .vp-seg{display:flex;gap:11px}.vp-seg .vp-clay{height:56px;padding:0 15px 3px;font-size:19px}.vp-seg .vp-clay::after{content:"";position:absolute;inset:-3px -2px}
-.vg-confirm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:18px 20px;text-align:center}
-.vg-confirm h2{margin:0 0 6px;font:700 22px Cinzel,serif;color:#f0c75e}.vg-confirm p{margin:0 0 12px;color:#e8dcc4}
+.vg-confirm{position:absolute;left:50%;top:50%;z-index:40;transform:translate(-50%,-50%);width:420px;padding:22px 26px 24px;text-align:center;border:0;border-radius:18px;color:#3b2a1c;
+ background:linear-gradient(180deg,#fbf2de,#ecdcbc);box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5),0 0 0 100vmax rgba(20,12,6,.35)}
+.vg-confirm h2{margin:0 0 8px;font:400 28px/1.1 "Lilita One",Nunito,sans-serif;color:#e0901a;-webkit-text-stroke:1.2px #6a3a12;paint-order:stroke fill;text-shadow:0 3px 0 #8a4c0c}
+.vg-confirm p{margin:0 0 18px;font:700 17px/1.35 Nunito,sans-serif;color:#5a4028}
+.vg-confirm .row-btns{display:flex;justify-content:center;gap:16px}
+.vg-confirm .row-btns button{height:61px;min-width:150px;padding:0 22px 3px;border:0;border-radius:12px;cursor:pointer;color:#3b2a1c;font:900 20px Nunito,sans-serif;
+ background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vg-confirm .row-btns #vg-c-yes{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vg-confirm .row-btns button:active{transform:translateY(3px) scale(.97)}
+.vg-confirm .row-btns button:focus{outline:none}body.nav-pad .vg-confirm .row-btns button:focus,.vg-confirm .row-btns button:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
 .vg-chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;padding:18px;display:flex;flex-direction:column;gap:6px}
 .vg-chooser h2{margin:0 0 4px;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-chooser p{margin:0 0 8px;text-align:center;color:#d8c8a8;font-size:14px}
 .vg-map{position:absolute;inset:0;background:rgba(6,4,8,.7)}.vg-map canvas{position:absolute;inset:0;width:100%;height:100%}

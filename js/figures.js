@@ -21,8 +21,10 @@ const Figures = (() => {
     g.scene.traverse((n) => {
       if (!n.isMesh) return;
       const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: 0xffffff });
-      if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
-      n.material = m; n.castShadow = true; n.receiveShadow = true; n.frustumCulled = false;
+      if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
+      n.material = m; n.castShadow = true; n.receiveShadow = true;
+      // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
+      n.geometry.computeBoundingSphere(); const sp = n.geometry.boundingSphere.clone(); sp.radius *= 1.35; n.geometry.userData.cull = sp;
     });
     g.scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g.scene); g.height = box.max.y - box.min.y || 1.95;
@@ -39,22 +41,31 @@ const Figures = (() => {
   function hue2(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }
   function hsl2rgb(h, s, l) { if (!s) return [l, l, l]; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [hue2(p, q, h + 1 / 3), hue2(p, q, h), hue2(p, q, h - 1 / 3)]; }
   const hexHsl = (hex) => { const c = new THREE.Color(hex); return rgb2hsl(c.r, c.g, c.b); };
-  function tintMap(name, map, t) {
-    const key = name + JSON.stringify(t);
+  // Each pixel is sorted by colour into the model's dyed robe (blue), its undyed cloth (veil, scarf, belt, tunic),
+  // or dark hair, and recoloured with its shading kept (brightness relative to that colour's average).
+  const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+  const LB = lum(76, 118, 151), LW = lum(221, 212, 191), LH = lum(72, 44, 30);
+  function tintMap(name, map, t, size) {
+    const key = name + JSON.stringify(t) + size;
     if (tints[key]) return tints[key];
-    const img = map.image, W = Math.min(1024, img.width), H = Math.min(1024, img.height);
+    const img = map.image, W = Math.min(size, img.width), H = Math.min(size, img.height);
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-    const g = cv.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H), px = d.data;
-    const blue = t.blue && hexHsl(t.blue), white = t.white && hexHsl(t.white);
+    const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r * 255, c.g * 255, c.b * 255]; };
+    const blue = t.blue && rgb(t.blue), white = t.white && rgb(t.white);
+    const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     for (let i = 0; i < px.length; i += 4) {
-      const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255; const [h, s, l] = rgb2hsl(r, gg, b);
-      let out = null;
-      if (blue && h > 0.5 && h < 0.7 && s > 0.15) out = hsl2rgb(blue[0], Math.min(1, blue[1] * (0.6 + s)), Math.min(0.92, l * (blue[2] / 0.5) * 0.9));
-      else if (white && s < 0.24 && l > 0.62) out = hsl2rgb(white[0], white[1], Math.min(0.95, l * (0.35 + white[2] * 0.75)));
-      else if (t.hair === "grey" && h > 0.02 && h < 0.12 && s > 0.18 && l < 0.4) out = hsl2rgb(0.1, 0.05, 0.5 + l * 0.9);
-      else if (t.hair === "dark" && h > 0.02 && h < 0.12 && s > 0.18 && l < 0.4) out = hsl2rgb(h, s * 0.8, l * 0.55);
-      if (out) { px[i] = out[0] * 255; px[i + 1] = out[1] * 255; px[i + 2] = out[2] * 255; }
+      const r = px[i], gg = px[i + 1], b = px[i + 2], L = lum(r, gg, b);
+      let w = 0, o = null;
+      if (blue && b > r + 12) { w = cl((b - r - 12) / 22); const k = L / LB; o = [blue[0] * k, blue[1] * k, blue[2] * k]; }
+      else if (white && r > 105) { const ch = (r - b) / r; w = cl((0.27 - ch) / 0.07) * cl((r - 105) / 35); const k = L / LW; o = [white[0] * k, white[1] * k, white[2] * k]; }
+      else if (t.hair && r < 125 && r > b + 10 && (r - b) / r > 0.3) {
+        w = cl((125 - r) / 25);
+        if (t.hair === "grey") { const k = Math.min(1.25, 0.55 + 0.45 * L / LH); o = [176 * k, 170 * k, 162 * k]; }
+        else o = [r * 0.55, gg * 0.55, b * 0.55];
+      }
+      if (o && w > 0) { px[i] = r + (Math.min(255, o[0]) - r) * w; px[i + 1] = gg + (Math.min(255, o[1]) - gg) * w; px[i + 2] = b + (Math.min(255, o[2]) - b) * w; }
     }
     g.putImageData(d, 0, 0);
     // a new texture (Texture.clone would share the image source and repaint the original too)
@@ -65,8 +76,10 @@ const Figures = (() => {
   function character(name, o = {}) {
     const g = cache[name];
     const model = SkeletonUtils.clone(g.scene);
-    if (o.tint && (o.tint.blue || o.tint.white || o.tint.hair)) model.traverse((n) => { if (n.isMesh && n.material.map) n.material = tintMap(name, n.material.map, o.tint); });
-    model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } });
+    // villagers share small recoloured textures; the player's outfits keep full size
+    if (o.tint && (o.tint.blue || o.tint.white || o.tint.hair)) model.traverse((n) => { if (n.isMesh && n.material.map) n.material = tintMap(name, n.material.map, o.tint, o.hero ? 1024 : 512); });
+    const meshes = [];
+    model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = true; if (n.geometry.userData.cull) n.boundingSphere = n.geometry.userData.cull.clone(); meshes.push(n); } });
     const group = new THREE.Group(), rig = new THREE.Group(); group.add(rig); rig.add(model);
     const k = (o.height || 1.6) / g.height; model.scale.setScalar(k);
     // GLTFLoader strips dots from names ("upper_arm.L" becomes "upper_armL"), so keep both spellings
@@ -76,7 +89,7 @@ const Figures = (() => {
     if (walk) { walk.play(); walk.setEffectiveWeight(0); walk.time = Math.random() * 0.8; }
     if (idle) { idle.play(); idle.setEffectiveWeight(1); idle.time = Math.random() * 2; }
     const P = () => new THREE.Object3D();
-    return { glb: true, name, group, rig, model, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0,
+    return { glb: true, name, group, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true,
       head: P(), body: P(), arms: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
   }
 
@@ -93,16 +106,25 @@ const Figures = (() => {
     bone.quaternion.copy(_pq.invert().multiply(_w));
     bone.updateMatrixWorld(true);
   }
+  // shadow casting on or off (far figures skip the shadow pass)
+  function setShadow(c, on) { if (c.shadow === on) return; c.shadow = on; for (const m of c.meshes) m.castShadow = on; }
   function animate(c, s) {
-    const { speed = 0, air = 0, dt = 0.016 } = s, v = speed * 5;
+    const { speed = 0, air = 0, lod = 1 } = s, v = speed * 5;
+    // far figures: the skeleton is updated every lod-th frame (time adds up, so they keep pace)
+    c.acc += s.dt || 0.016;
+    const A = c.arms;
+    if (lod > 1 && !air && !c.kneeling && (++c.tick % lod) && !A[0].rotation.x && !A[1].rotation.x) {
+      for (const p of [A[0], A[1], c.head, c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
+      c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
+      return;
+    }
+    const dt = c.acc; c.acc = 0;
     const target = air ? 0.15 : Math.min(1, v / 1.1);
     c.walkW += (target - c.walkW) * Math.min(1, dt * 9);
     if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8, v / 2.0)); }
     if (c.idle) c.idle.setEffectiveWeight(1 - c.walkW);
     c.mixer.update(dt);
-    c.group.updateMatrixWorld(true);
     // arms thrown up in a hop, unless the game already posed them
-    const A = c.arms;
     if (air && !A[0].rotation.x && !A[1].rotation.x) { A[0].rotation.set(air > 0 ? -2.2 : -1.4, 0, air > 0 ? 0.5 : 0.9); A[1].rotation.set(air > 0 ? -2.2 : -1.4, 0, air > 0 ? -0.5 : -0.9); }
     const B = c.bones;
     turnBone(c, B["upper_arm.L"], A[0].rotation.x, A[0].rotation.z);
@@ -117,7 +139,7 @@ const Figures = (() => {
     c.squash *= Math.pow(0.0005, dt);
     const sq = c.squash; c.rig.scale.set(1 + sq * 0.16, 1 - sq * 0.16, 1 + sq * 0.16);
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
-    c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, dt * 12);
+    c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, character, animate, FILES };
+  return { load, ready, character, animate, setShadow, FILES };
 })();

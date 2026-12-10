@@ -483,6 +483,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     renderer = new THREE.WebGLRenderer({ canvas: ui.gl, antialias: true });
     ui.gl.classList.toggle("painted", !LOOKS.classic); if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic);
     renderer.setPixelRatio(1); renderer.setSize(1280, 720, false);
+    // which graphics chip draws the game (shown in the F3 readout); a software renderer means the browser isn't using the graphics card
+    try { const gl = renderer.getContext(), ex = gl.getExtension("WEBGL_debug_renderer_info"); perf.gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (_) { perf.gpu = "unknown"; }
+    perf.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(perf.gpu);
+    if (perf.software && localStorage.getItem("wwj.quality") == null) perf.level = 4;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -491,7 +495,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     hemi = new THREE.HemisphereLight("#fff4e0", "#8a7458", 1.15); scene.add(hemi);
     amb = new THREE.AmbientLight("#ffffff", 0.0); scene.add(amb);
     sun = new THREE.DirectionalLight("#ffe2b8", 2.4);
-    sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
     const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
@@ -540,7 +544,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   // a clay figure (GLB) when one is named and loaded, else a blocky character
   function makeFigure(e, look) {
-    if (e.fig && typeof Figures !== "undefined" && Figures.ready(e.fig)) return Figures.character(e.fig, { height: Blocky.HEAD_TOP * (e.figH || 1.0), tint: e.tintFor ? e.tintFor(look) : e.tint });
+    if (e.fig && typeof Figures !== "undefined" && Figures.ready(e.fig)) return Figures.character(e.fig, { height: Blocky.HEAD_TOP * (e.figH || 1.0), tint: e.tintFor ? e.tintFor(look) : e.tint, hero: e.kind === "player" });
     return Blocky.character(look);
   }
   function place(e, mapId, x, z, face) {
@@ -1157,30 +1161,74 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     e.mesh.position.set(e.x, e.y, e.z);
     if (e.c && (!e.pose || e.c.glb)) {
       if (!e.pose) e.c.turn = e.mesh.rotation.y + angDiff(e.mesh.rotation.y, e.turn);
-      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground ? 0 : e.vy, dt, t: t + (e.seed || 0) });
+      let lod = 1;
+      if (e.c.glb && e !== player && player) {
+        // clay figures far from Mary: a cheaper skeleton update and no shadow (both scale with quality)
+        const d = Math.hypot(e.x - player.x, e.z - player.z), Q = QUALITY[perf.level];
+        lod = d > Q.animFar ? 3 : d > Q.animFar * 0.6 ? 2 : 1;
+        Figures.setShadow(e.c, d < Q.figShadow);
+      }
+      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
       if (e.carryPose && !e.pose) e.carryPose(e);
     } else if (e.anim) e.anim(e, dt);
   }
-  // ---------------------------------------------------------------- frame rate: an optional readout, and quality that steps down if the machine can't keep up
-  const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, show: false, el: null, frame: 0 };
+  // ---------------------------------------------------------------- frame rate: an optional readout, and quality that adapts to the machine
+  // Each step down costs little to the eye: shadows refresh less often, far figures skip the shadow pass and
+  // animate at a lower rate, then the picture is drawn at a lower resolution (the browser scales it up).
+  // After a long smooth stretch it tries one step up again, and goes back if that step was too slow.
+  const QUALITY = [
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20 },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14 },
+    { scale: 0.85, shadowMap: 2048, shadowEvery: 2, figShadow: 10, animFar: 12 },
+    { scale: 0.72, shadowMap: 1536, shadowEvery: 2, figShadow: 8, animFar: 10 },
+    { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
+    { scale: 0.5, shadowMap: 1024, shadowEvery: 4, figShadow: 5, animFar: 6 },
+  ];
+  const BASE_W = 1280, BASE_H = 720;
+  const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
+  try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !perf.show; } });
   function perfUpdate(dt) {
     perf.frame++;
-    // shadows of moving people refresh every other frame once quality has stepped down
-    if (perf.level >= 1) renderer.shadowMap.needsUpdate = perf.frame % 2 === 0;
+    const Q = QUALITY[perf.level];
+    renderer.shadowMap.needsUpdate = perf.frame % Q.shadowEvery === 0;
     perf.acc += perf.rawDt || dt; perf.n++;
-    if (perf.show && perf.el && perf.frame % 6 === 0) { const a = Input.axis(); perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : ""); }
-    if (perf.acc < 1) return;
+    if (perf.show && perf.el && perf.frame % 6 === 0) {
+      const a = Input.axis(), i = renderer.info.render;
+      perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length} · ${Math.round(BASE_W * Q.scale)}x${Math.round(BASE_H * Q.scale)}\n${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris · cpu ${perf.ms.toFixed(1)} ms\n${perf.gpu.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}${perf.software ? " (SOFTWARE: no graphics card)" : ""}\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : "");
+    }
+    if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !perf.show; }
-    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${3 - perf.level}/3`;
-    if (perf.fps < 50 && !lock) { if (++perf.low >= 3 && perf.level < 3) { perf.low = 0; setQuality(perf.level + 1); } } else perf.low = 0;
+    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}`;
+    if (lock || perf.lock != null) return;          // cutscenes and the first second after a change don't count
+    if (perf.fps < 48) {
+      perf.high = 0;
+      if (++perf.low >= 2 && perf.level < QUALITY.length - 1) {
+        // a step up that turned out too slow is not tried again this session
+        if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
+        setQuality(perf.level + 1);
+      }
+    } else {
+      perf.low = 0;
+      if (perf.fps > 57 && perf.level > 0 && !perf.banned[perf.level - 1]) {
+        if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); perf.tried = perf.level; }
+      } else perf.high = 0;
+    }
   }
   function setQuality(lv) {
-    perf.level = lv;
-    if (lv >= 1) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
-    if (lv >= 2) { sun.shadow.mapSize.set(2048, 2048); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (lv >= 3) { renderer.setSize(1024, 576, false); }
+    perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
+    try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}
+    applyQuality();
+    perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
+  }
+  function applyQuality() {
+    if (!renderer) return;
+    const Q = QUALITY[perf.level];
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
+    if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
@@ -1206,6 +1254,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     NAV.used = 0;
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    const c0 = performance.now(); loopBody(now); perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
+  }
+  function loopBody(now) {
     const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { renderer.render(scene, camera); return; }
@@ -1512,6 +1563,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     initGL();
     chapter = ch; exitCb = cb;
+    applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 3000);   // shaders compile in the first seconds
     ui.screen.hidden = false;
     ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;
     ui.dream.classList.remove("on");
@@ -1528,6 +1580,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-log").onfocus = $("#vg-p-log").onmouseenter = () => { if (logView !== "log") renderLog(); };
     $("#vg-p-log").onclick = () => { renderLog(); const b = ui.qlog.querySelector("#vg-q-bd button"); if (b) b.focus(); };
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
+    if (perf.software && !perf.warned) { perf.warned = true; setTimeout(() => { if (running) toast("⚠️", "Graphics card not in use", "Turn on hardware acceleration in your browser settings"); }, 4000); }
     $("#vg-p-items").onfocus = $("#vg-p-items").onmouseenter = () => { if (logView !== "items") renderItems(); };
     $("#vg-p-items").onclick = () => { renderItems(); const b = ui.qlog.querySelector(".it button"); if (b) b.focus(); };
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
@@ -1595,5 +1648,6 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, Grid, SOLID, mat, textures, groundDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
+    get renderer() { return renderer; }, perf,
   };
 })();

@@ -22,6 +22,8 @@ const Figures = (() => {
       if (!n.isMesh) return;
       const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: old.map || !old.color ? 0xffffff : old.color.clone() });          // untextured props (the staff) keep their colour
       if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
+      // a glowing part (Gabriel's gold halo) keeps its emissive gold and a little metal sheen
+      if (old.emissive && (old.emissive.r + old.emissive.g + old.emissive.b) > 0.01) { m.emissive.copy(old.emissive); m.emissiveIntensity = old.emissiveIntensity || 1; m.emissiveMap = old.emissiveMap || null; m.metalness = old.metalness || 0; m.roughness = Math.min(m.roughness, old.roughness != null ? old.roughness : 0.66); }
       n.material = m; n.castShadow = true; n.receiveShadow = true;
       // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
       n.geometry.computeBoundingSphere(); const sp = n.geometry.boundingSphere.clone(); sp.radius *= 1.35; n.geometry.userData.cull = sp;

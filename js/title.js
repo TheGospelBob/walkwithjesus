@@ -18,7 +18,27 @@
     for (const el of [stage, document.scrollingElement, document.body, ...stage.querySelectorAll(".screen")]) if (el && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; }
   };
   document.addEventListener("scroll", unscroll, true); document.addEventListener("focusin", () => requestAnimationFrame(unscroll)); setInterval(unscroll, 1000);
-  TitleScene.start();
+  // The painted title art replaced the drawn Galilee scene (2026-12-10); TitleScene stays for its verse picker.
+  (function titleArt() {
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const clouds = $("#ta-clouds"), motes = $("#ta-motes"), birds = $("#ta-birds");
+    for (let i = 0; i < 6; i++) {                    // clouds drift right across the sky band, behind the hills
+      const c = document.createElement("img"); c.className = "ta-cloud"; c.src = "data/title/cloud.webp"; c.alt = "";
+      const w = rnd(70, 170), dur = rnd(90, 160);
+      c.style.cssText = `width:${w}px; left:${-w}px; top:${rnd(-6, 78)}px; --dx:${960 + w * 2}px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; opacity:${rnd(.7, .95)}`;
+      clouds.appendChild(c);
+    }
+    for (let i = 0; i < 18; i++) {                   // dust motes in the sunlight
+      const m = document.createElement("i"); m.className = "ta-mote"; const dur = rnd(7, 14);
+      m.style.cssText = `left:${rnd(10, 95)}%; top:${rnd(35, 95)}%; --mx:${rnd(-40, 40)}px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; transform:scale(${rnd(.6, 1.3)})`;
+      motes.appendChild(m);
+    }
+    for (let i = 0; i < 3; i++) {                    // a few birds gliding over the hills
+      const b = document.createElement("i"); b.className = "ta-bird"; const dur = rnd(28, 40);
+      b.style.cssText = `left:-30px; top:${rnd(30, 95)}px; --bx:1020px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur) - i * 3}s; scale:${rnd(.7, 1.1)}`;
+      birds.appendChild(b);
+    }
+  })();
 
   // ---- Controller rumble on key moments, keyed off the game's sound effects
   const RUMBLE_FOR = { chime: "page", heal: "heal", call: "call", rumble: "big", rip: "big", catch: "big", haul: "tap",
@@ -331,8 +351,8 @@
       return;
     }
     if (anyRunning() || Creator.isOpen()) return;
-    if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); select(sel + 1); enabled()[sel].focus(); }
-    else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "s" || e.key === "d") { e.preventDefault(); select(sel + 1); enabled()[sel].focus(); }
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "w" || e.key === "a") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
     else if (e.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); activate(enabled()[sel]); }
   });
 

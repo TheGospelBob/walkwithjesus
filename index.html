@@ -6,7 +6,7 @@
   <title>Walk with Jesus</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=2026-12-10g">
 </head>
 <body>
@@ -15,6 +15,20 @@
       <canvas id="ti-bg" class="st-layer"></canvas>
       <canvas id="ti-gl" class="st-layer" width="960" height="540"></canvas>
       <canvas id="ti-fg" class="st-layer"></canvas>
+      <!-- Title art (Bobby's painting, 2026-12-10), cut into layers so the sky, light and trees can move -->
+      <div id="ti-art">
+        <div class="ta-sky"></div><div class="ta-sun"></div>
+        <div class="ta-clouds" id="ta-clouds"></div>
+        <div class="ta-birds" id="ta-birds"></div>
+        <img class="ta-fg" src="data/title/fg.webp" alt="">
+        <img class="ta-sway" src="data/title/treeHill.webp" alt="" style="left:63.84%;top:26.19%;width:5.51%;--d:5.2s;--a:.9deg">
+        <img class="ta-sway" src="data/title/treeM.webp" alt="" style="left:51.19%;top:30.16%;width:11.16%;--d:6.4s;--a:.7deg">
+        <img class="ta-sway" src="data/title/bushR.webp" alt="" style="left:88.69%;top:38.62%;width:11.31%;--d:7.1s;--a:.6deg;animation-delay:-2s">
+        <img class="ta-sway" src="data/title/treeL.webp" alt="" style="left:0;top:47.88%;width:18.6%;--d:6.8s;--a:.55deg;animation-delay:-3.5s">
+        <div class="ta-glint"></div>
+        <div class="ta-rays"></div><div class="ta-grade"></div>
+        <div class="ta-motes" id="ta-motes"></div>
+      </div>
     </div>
 
     <!-- Title screen -->
@@ -302,7 +316,7 @@
   <script src="js/story.js?v=2026-12-10g"></script>
   <script src="js/levels.js?v=2026-12-10g"></script>
   <script src="js/prologue.js?v=2026-12-10g"></script>
-  <script src="js/vg-core.js?v=2026-12-10g"></script>
+  <script src="js/vg-core.js?v=2026-12-10v"></script>
   <script src="js/vg-world.js?v=2026-12-10g"></script>
   <script src="js/vg-sound.js?v=2026-12-10g"></script>
   <script src="js/vg-nazareth.js?v=2026-12-10g"></script>

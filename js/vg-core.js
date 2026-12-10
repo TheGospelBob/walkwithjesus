@@ -1555,10 +1555,14 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // clay figures load first (a second or two); if they can't, everyone stays blocky
     if (ch.figures && !ch._figs && typeof Figures !== "undefined") {
       ch._figs = true; initGL(); ui.screen.hidden = false; ui.chooser.hidden = true;
-      const ld = document.createElement("div"); ld.className = "vg-loading"; ld.textContent = "Loading Nazareth...";
-      ld.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;background:#120c0a;color:#f6d488;font:800 26px Cinzel,serif;letter-spacing:1px;z-index:40";
+      // loading card in the title art's style (css .vg-loading), with real progress as each figure arrives
+      const ld = document.createElement("div"); ld.className = "vg-loading";
+      ld.innerHTML = `<div class="ld-card"><div class="ld-place">${ch.place || "Nazareth"}</div><div class="ld-sub">Loading the village...</div><div class="ld-bar"><i></i></div>`
+        + `<div class="ld-verse">Can there any good thing come out of Nazareth? Philip saith unto him, Come and see.</div><div class="ld-ref">John 1:46</div></div>`;
       ui.screen.appendChild(ld);
-      Promise.allSettled(ch.figures.map((n) => Figures.load(n))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); ld.remove(); run(ch, cb); });
+      let got = 0; const bar = ld.querySelector(".ld-bar i"), total = ch.figures.length;
+      const tick = () => { got++; bar.style.width = `${8 + 92 * got / total}%`; };
+      Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); setTimeout(() => { ld.remove(); run(ch, cb); }, 250); });
       return;
     }
     initGL();

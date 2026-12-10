@@ -444,6 +444,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="menu-item" id="vg-p-map">Village map</button>
   <button type="button" class="menu-item" id="vg-p-look">Look: Painted</button>
   <button type="button" class="menu-item" id="vg-p-view">Camera: High</button>
+  <button type="button" class="menu-item" id="vg-p-fps">FPS counter: On</button>
   <button type="button" class="menu-item" id="vg-p-stuck">I'm stuck</button>
   <button type="button" class="menu-item" id="vg-p-opts">Options</button>
   <button type="button" class="menu-item" id="vg-p-quit">Quit to title</button>
@@ -705,6 +706,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       ax += uz * w * 0.8; az -= ux * w * 0.8;          // right-hand side
     }
     if (ax || az) { ux += ax; uz += az; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    // a smoothed heading, so nudges from passers-by and waypoint changes turn people gradually instead of flipping them
+    if (e.hx == null || !(e.speed > 0)) { e.hx = ux; e.hz = uz; }
+    else { const k = Math.min(1, dt * 6); e.hx += (ux - e.hx) * k; e.hz += (uz - e.hz) * k; const hl = Math.hypot(e.hx, e.hz); if (hl > 0.2) { ux = e.hx / hl; uz = e.hz / hl; } else { e.hx = ux; e.hz = uz; } }
     const s = Math.min(d0, speed * dt);
     let ok = moveEnt(e, ux * s, uz * s);
     if (!ok) {
@@ -713,7 +717,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       ok = moveEnt(e, -uz * side * s, ux * side * s);
       if (e.stuck > 1.2) { e.side = -side; e.stuck = 0.6; nav.retry++; if (nav.retry < 3 && !nav.fail) { nav.pts = null; nav.tried = false; nav.i = 0; } }
     } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 2);
-    e.turn = Math.atan2(ux, uz); e.speed = ok ? speed : 0;
+    if (ok) e.turn = Math.atan2(ux, uz);
+    e.speed = ok ? speed : 0;
     return false;
   }
   function faceTo(e, x, z) { e.turn = Math.atan2(x - e.x, z - e.z); }
@@ -1187,7 +1192,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const BASE_W = 1280, BASE_H = 720;
   const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
   try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
-  document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !perf.show; } });
+  perf.counter = (() => { try { return localStorage.getItem("wwj.fps") !== "0"; } catch (_) { return true; } })();   // on by default for now (Bobby)
+  document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
   function perfUpdate(dt) {
     perf.frame++;
     const Q = QUALITY[perf.level];
@@ -1199,7 +1205,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
-    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !perf.show; }
+    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}`;
     if (lock || perf.lock != null) return;          // cutscenes and the first second after a change don't count
     if (perf.fps < 48) {
@@ -1587,6 +1593,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const lookLbl = () => ($("#vg-p-look").textContent = "Look: " + (LOOKS.classic ? "Classic" : "Painted"));
     lookLbl(); $("#vg-p-look").onclick = () => { setLookMode(LOOKS.classic); lookLbl(); };
     const viewLbl = () => ($("#vg-p-view").textContent = "Camera: " + VIEWS[VIEW.k].label);
+    const fpsLbl = () => ($("#vg-p-fps").textContent = "FPS counter: " + (perf.counter ? "On" : "Off"));
+    fpsLbl(); $("#vg-p-fps").onclick = () => { perf.counter = !perf.counter; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); fpsLbl(); };
     viewLbl(); $("#vg-p-view").onclick = () => { const ks = Object.keys(VIEWS); setView(ks[(ks.indexOf(VIEW.k) + 1) % ks.length]); viewLbl(); };
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };

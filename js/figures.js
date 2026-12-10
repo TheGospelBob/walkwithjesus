@@ -89,14 +89,19 @@ const Figures = (() => {
     if (walk) { walk.play(); walk.setEffectiveWeight(0); walk.time = Math.random() * 0.8; }
     if (idle) { idle.play(); idle.setEffectiveWeight(1); idle.time = Math.random() * 2; }
     const P = () => new THREE.Object3D();
-    return { glb: true, name, group, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true,
+    return { glb: true, name, group, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true, touched: [],
       head: P(), body: P(), arms: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
   }
 
   // rotate a bone about the figure's own axes (x: left, y: up, z: forward), on top of the animated pose
   const _pq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Quaternion();
+  // The mixer only writes a bone when its animated value changed since the last frame, so a pose added on
+  // top would pile up frame after frame (arms and legs spinning). Each turned bone remembers its clean
+  // animated rotation, and gets it back before the next mixer update.
   function turnBone(c, bone, rx, rz, ry = 0) {
     if (!bone || (!rx && !rz && !ry)) return;
+    const u = bone.userData;
+    if (!u.turned) { (u.q0 || (u.q0 = new THREE.Quaternion())).copy(bone.quaternion); u.turned = true; c.touched.push(bone); }
     c.group.getWorldQuaternion(_gq); bone.parent.getWorldQuaternion(_pq);
     _e.set(rx, ry, rz, "ZXY"); _r.setFromEuler(_e);
     // world rotation = G * R * G^-1, applied to the bone's world orientation
@@ -119,6 +124,8 @@ const Figures = (() => {
       return;
     }
     const dt = c.acc; c.acc = 0;
+    for (const b of c.touched) { b.quaternion.copy(b.userData.q0); b.userData.turned = false; }
+    c.touched.length = 0;
     const target = air ? 0.15 : Math.min(1, v / 1.1);
     c.walkW += (target - c.walkW) * Math.min(1, dt * 9);
     if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8, v / 2.0)); }

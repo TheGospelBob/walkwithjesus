@@ -215,6 +215,7 @@ const Nazareth = (() => {
   function figFor(o) {
     const L = o.look; if (!L) return null;
     // children: Mary's clay figure, smaller, in their own colours; boys in a plain head cloth (until child models exist)
+    if (o.shep) return { fig: "shepherd" };          // Bobby's clay shepherd boy (striped mantle, shoulder pouch); his staff is a separate prop
     if (o.scale && o.scale < 0.7) {
       // Bobby's clay village boy (child-sized model, his own proportions); o.boy.tint dyes his linen tunic or darkens his hair
       if (o.boy) return { fig: "boy", tint: o.boy.tint };
@@ -235,6 +236,7 @@ const Nazareth = (() => {
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
+    if (o.shep && e.c.glb) Figures.hold(e.c, "staff", "hand.R", [0, 0.06, 0.02], [Math.PI, 0, 0]);
     return e;
   }
   function carry(e, what) {
@@ -1090,7 +1092,7 @@ const Nazareth = (() => {
     person({ name: "Shopper", look: vlook("villager1", 8), x: 66, z: 45.6, greet: GREET, route: [[66, 45.6, 4, "chat", 0], [61, 45.6, 3, "chat", 0], [56.5, 51.8, 2], [70, 51.8, 2]] });
     // around the village
     person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, child."], talk: ["On the sabbath we gather here and hear the Law and the Prophets read aloud.", "I have heard the words of Isaiah read in this place since I was a boy."] });
-    person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Hello!"], talk: ["I count them every evening. If even one is missing, I go out and look until I find it.", "Don't let them out the gate! They'll eat the farmer's wheat."] });
+    person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, shep: true, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Hello!"], talk: ["I count them every evening. If even one is missing, I go out and look until I find it.", "Don't let them out the gate! They'll eat the farmer's wheat."] });
     person({ name: "Farmer", look: vlook("villager1", 6), x: 11.4, z: 36.9, face: Math.PI, act: "work", talk: ["We toss the threshed grain into the wind. The chaff blows away and the good grain falls back.", "A good wind is worth more than a strong back, my father used to say."] });
     person({ name: "Vine dresser", look: vlook("villager1", 9), x: 48, z: 29, walk: 1.4, greet: ["Off to the vines!"], route: [[48, 19, 0], [53.2, 18.8, 0], [53.2, 14.8, 0], [52, 13.9, 6, "work", Math.PI], [53.2, 14.8, 0], [53.2, 18.8, 0], [48, 19, 0], [48, 30, 0], [44.5, 34.5, 4, "chat", 2.4]] });
     person({ name: "Vine dresser", look: vlook("villager4", 3), x: 48, z: 26, walk: 1.4, wait0: 5, route: [[48, 19, 0], [53.2, 18.8, 0], [53.2, 14.8, 0], [55, 13.9, 6, "work", Math.PI], [53.2, 14.8, 0], [53.2, 18.8, 0], [48, 19, 0], [48, 30, 0], [45.6, 33.5, 4, "chat", -0.8]] });
@@ -1147,7 +1149,7 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1450,7 +1452,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [
@@ -1500,7 +1502,7 @@ const Nazareth = (() => {
       const add = (e) => (dusk.push(e), e);
       add(person({ name: "Farmer", look: vlook("villager1", 6), x: 16.2, z: 49.6, face: Math.PI / 2, act: "chat", talk: ["Go on home, Joseph. My wife says you work too hard.", "Thank you again for the door!"] }));
       add(person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: 51.3, z: 39.4, face: -1.2, act: "draw", greet: ["Good evening, Joseph."], talk: ["Water for the evening meal. Last trip of the day, thank goodness."] }));
-      add(person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Good night!"], talk: ["All here! I counted twice. Good night, Joseph!"] }));
+      add(person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, shep: true, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Good night!"], talk: ["All here! I counted twice. Good night, Joseph!"] }));
       add(person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, Joseph."], talk: ["You look troubled, son. Sleep on it. Things look different in the morning."] }));
       add(person({ name: "Villager", look: vlook("villager1", 2), x: 48, z: 30, walk: 1.4, greet: ["Good night, Joseph.", "Shalom."], route: [[48, 30, 0], [48, 46, 0], [48, 55, 0], [44, 62, 3], [48, 55, 0], [48, 46, 0]] }));
       add(person({ name: "Villager", look: vlook("villager2", 6), x: 41, z: 38, walk: 1.3, carry: "jar", greet: ["Shalom, Joseph."], route: [[41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 6], [33, 38.3, 0], [41, 38, 0], [49.9, 36.4, 3, "draw"]] }));

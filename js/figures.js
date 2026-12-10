@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb" };
   const cache = {}, pending = {};
   function load(name) {
     if (cache[name]) return Promise.resolve(cache[name]);
@@ -20,7 +20,7 @@ const Figures = (() => {
   function prep(g) {
     g.scene.traverse((n) => {
       if (!n.isMesh) return;
-      const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: 0xffffff });
+      const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: old.map || !old.color ? 0xffffff : old.color.clone() });          // untextured props (the staff) keep their colour
       if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
       n.material = m; n.castShadow = true; n.receiveShadow = true;
       // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
@@ -93,6 +93,14 @@ const Figures = (() => {
       head: P(), body: P(), arms: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
   }
 
+  // a held prop (the shepherd's staff) fixed to one of a figure's bones, in the model's own units
+  function hold(c, prop, boneName, pos, rot) {
+    const bone = c.bones[boneName] || c.bones[boneName.replace(/\.([LR])$/, "$1")], g = cache[prop];
+    if (!bone || !g) return null;
+    const m = g.scene.clone(true); m.position.set(...pos); m.rotation.set(...rot);
+    m.traverse((n) => { if (n.isMesh) { n.castShadow = c.shadow; c.meshes.push(n); } });
+    bone.add(m); return m;
+  }
   // rotate a bone about the figure's own axes (x: left, y: up, z: forward), on top of the animated pose
   const _pq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Quaternion();
   // The mixer only writes a bone when its animated value changed since the last frame, so a pose added on
@@ -148,5 +156,5 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, character, animate, setShadow, FILES };
+  return { load, ready, character, animate, setShadow, hold, FILES };
 })();

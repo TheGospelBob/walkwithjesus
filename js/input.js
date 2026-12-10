@@ -151,7 +151,7 @@ const Input = (() => {
     switch: { jump: "B", act: "Y", back: "A", select: "B", pause: "+", lb: "L", rb: "R", move: "Left stick or D-pad" },
     kbd: { jump: "Space", act: "E", back: "Esc", select: "Enter", pause: "Esc", lb: "PgUp", rb: "PgDn", move: "Arrow keys" },
     // on-screen touch buttons (js/touch.js draws the same symbols on its buttons)
-    touch: { jump: "⤒", hop: "⤒", act: "✋", back: "✕", select: "Tap", pause: "❚❚", lb: "", rb: "", move: "Thumbstick" },
+    touch: { jump: "⤒", hop: "⤒", act: "✋", back: "✕", select: "Tap", pause: "Ⅱ", lb: "", rb: "", move: "Thumbstick" },
   };
   const labels = () => LABELS[device === "pad" ? padType : device === "touch" ? "touch" : "kbd"];
   function refreshHints() {
@@ -160,7 +160,7 @@ const Input = (() => {
     document.body.classList.toggle("touch", device === "touch");
     const help = pad
       ? `${L.move}: move · ${L.jump}: jump (hold for higher) · ${L.act}: talk · ${L.pause}: pause`
-      : device === "touch" ? "Thumbstick: move · ⤒ jump · ✋ talk · ❚❚ pause"
+      : device === "touch" ? "Thumbstick: move · ⤒ jump · ✋ talk · Ⅱ pause"
       : "Arrow keys or A/D: move · Space: jump (hold for higher) · E: talk · Esc: pause";
     document.querySelectorAll(".lv-help").forEach((el) => (el.textContent = help));
     document.querySelectorAll("[data-glyph]").forEach((el) => (el.textContent = L[el.dataset.glyph] || ""));
@@ -366,7 +366,7 @@ const Input = (() => {
     if (down) setDevice("touch");
     const names = name === "hop" ? ["jump", "hop"] : [name];
     for (const n of names) {
-      if (down && !held[n]) queue.add(n);
+      if (down) queue.add(n);                // every touch-down counts, even if a lift was missed
       if (n in held) held[n] = !!down && playing();
     }
   }

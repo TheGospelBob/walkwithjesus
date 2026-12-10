@@ -43,8 +43,10 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
 #tc .tc-act { right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
 #tc .tc-hop { right: calc(env(safe-area-inset-right, 0px) + 104px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); width: 70px; height: 70px; }
 #tc .tc-sm { width: 44px; height: 44px; font: 900 16px/1 Nunito, sans-serif; }
-#tc .tc-pause { right: calc(env(safe-area-inset-right, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 10px); letter-spacing: -2px; }
-#tc .tc-map { left: calc(env(safe-area-inset-left, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 10px); font-size: 20px; }
+/* pause and map sit on the right edge above Talk, clear of the coin counter, tracker and minimap */
+#tc .tc-pause { right: calc(env(safe-area-inset-right, 0px) + 39px); bottom: calc(env(safe-area-inset-bottom, 0px) + 246px); }
+#tc .tc-pause .pz { width: 14px; height: 16px; border-left: 5px solid #fff3d6; border-right: 5px solid #fff3d6; box-sizing: border-box; }
+#tc .tc-map { right: calc(env(safe-area-inset-right, 0px) + 39px); bottom: calc(env(safe-area-inset-bottom, 0px) + 192px); font-size: 20px; }
 #tc.no-map .tc-map { display: none; }
 
 /* the village map: pan and pinch go straight to the map, so only its buttons show */

@@ -24,7 +24,7 @@
     <div class="tc-btn tc-act" data-b="act"><span>✋</span><small>Talk</small></div>
     <div class="tc-btn tc-hop" data-b="hop"><span>⤒</span><small>Hop</small></div>
     <div class="tc-sm tc-map" data-b="map" aria-label="Map">🗺️</div>
-    <div class="tc-sm tc-pause" data-b="pause" aria-label="Pause">❚❚</div>
+    <div class="tc-sm tc-pause" data-b="pause" aria-label="Pause"><i class="pz"></i></div>
     <div class="tc-mapbar">
       <div class="tc-sm" data-b="zin" aria-label="Zoom in">＋</div>
       <div class="tc-sm" data-b="zout" aria-label="Zoom out">－</div>
@@ -62,8 +62,7 @@
   function restStick() { stick.classList.remove("live"); stick.style.left = ""; stick.style.top = ""; knob.style.transform = ""; }
   $(".tc-left").addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (sId !== null) return;
-    sId = e.pointerId; sT = performance.now(); sMoved = 0;
+    sId = e.pointerId;               // a new thumb always takes the stick over (a lost lift can never freeze it) sT = performance.now(); sMoved = 0;
     try { e.target.setPointerCapture(sId); } catch (_) { /* */ }
     // the base appears under the thumb, kept fully on screen
     sx = Math.max(R + 8, Math.min(window.innerWidth / 2 - R, e.clientX));
@@ -92,9 +91,22 @@
   $(".tc-left").addEventListener("pointermove", move);
   $(".tc-left").addEventListener("pointerup", endStick);
   $(".tc-left").addEventListener("pointercancel", endStick);
-  $(".tc-right").addEventListener("pointerdown", (e) => { e.preventDefault(); Input.touchButton("act", true); });
+  $(".tc-left").addEventListener("lostpointercapture", (e) => { if (e.pointerId === sId) { sId = null; Input.touchAxis(0, 0); restStick(); } });
+  $(".tc-right").addEventListener("pointerdown", (e) => { e.preventDefault(); try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* */ } Input.touchButton("act", true); });
   $(".tc-right").addEventListener("pointerup", () => Input.touchButton("act", false));
   $(".tc-right").addEventListener("pointercancel", () => Input.touchButton("act", false));
+
+  // Safety net: when no finger is left on the glass, everything lets go (iOS can drop a pointerup)
+  function releaseAll() {
+    if (sId !== null) { sId = null; restStick(); }
+    Input.touchAxis(0, 0);
+    root.querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
+    for (const n of ["act", "hop", "map", "pause", "zin", "zout", "padx", "pady"]) Input.touchButton(n, false);
+  }
+  const allUp = (e) => { if (!e.touches || e.touches.length === 0) releaseAll(); };
+  window.addEventListener("touchend", allUp, { capture: true, passive: true });
+  window.addEventListener("touchcancel", allUp, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", releaseAll); window.addEventListener("blur", releaseAll);
 
   // ---- the village map: drag to pan, pinch to zoom; a tap on the corner minimap opens it
   const pts = new Map(); let pinch = 0;

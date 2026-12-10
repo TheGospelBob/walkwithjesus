@@ -85,3 +85,5 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
 #tc-a2hs .sh { display: inline-block; width: 11px; height: 13px; border: 2px solid #f6d488; border-top: none; border-radius: 0 0 2px 2px; position: relative; vertical-align: -2px; margin: 0 1px; }
 #tc-a2hs .sh::before { content: ""; position: absolute; left: 50%; top: -7px; width: 2px; height: 11px; margin-left: -1px; background: #f6d488; }
 #tc-a2hs button { align-self: flex-end; font: 900 14px Nunito, sans-serif; color: #2a2018; background: #f6d488; border: 0; border-radius: 10px; padding: 6px 14px; }
+/* the title's sound button lives top right, so the full-screen tip sits bottom left, over the trees */
+#tc-a2hs { right: auto; top: auto; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }

@@ -7,11 +7,42 @@
 
   // ---- Fit the 960x540 stage to the window
   const stage = $("#stage");
+  // The title and Options (opened from the title) fill the whole window: the stage grows to the
+  // window's shape (still 540 units tall on a wide phone) and the painting covers it.
+  // Everything else keeps the fixed 16:9 frame.
+  const ART_RATIO = 1672 / 941;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+    "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+  document.body.appendChild(probe);
+  function fullMode() {
+    const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
+    return vis("scene") && (vis("title-screen") || vis("options-screen"));
+  }
   function fit() {
-    const s = Math.min(window.innerWidth / 960, window.innerHeight / 540);
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const s = Math.min(vw / 960, vh / 540);
+    const full = fullMode();
+    const W = full ? Math.max(960, vw / s) : 960, H = full ? Math.max(540, vh / s) : 540;
+    stage.style.width = W + "px"; stage.style.height = H + "px";
+    stage.style.margin = `${-H / 2}px 0 0 ${-W / 2}px`;
     stage.style.transform = `scale(${s})`;
+    stage.classList.toggle("full", full);
+    const cs = getComputedStyle(probe), px = (k) => (parseFloat(cs[k]) || 0) / s + "px";
+    stage.style.setProperty("--st", full ? px("paddingTop") : "0px");
+    stage.style.setProperty("--sr", full ? px("paddingRight") : "0px");
+    stage.style.setProperty("--sb", full ? px("paddingBottom") : "0px");
+    stage.style.setProperty("--sl", full ? px("paddingLeft") : "0px");
+    // the painting covers the stage, keeping the logo and the figures in view
+    const art = document.getElementById("ti-art");
+    if (art) {
+      const aw = Math.max(W, H * ART_RATIO), ah = aw / ART_RATIO;
+      art.style.cssText += `;inset:auto;left:${(W - aw) / 2}px;top:${(H - ah) * 0.12}px;width:${aw}px;height:${ah}px`;
+    }
   }
   window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", () => setTimeout(fit, 200));
+  new MutationObserver(fit).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
   fit();
   // Safety net for older browsers without overflow:clip: never let the stage or page sit scrolled
   const unscroll = () => {
@@ -247,8 +278,21 @@
     if (fromGame !== true) optionsBack = null;
     title.hidden = true; options.hidden = false;
     renderOptions();
-    ($('.tr[aria-checked="true"]') || $(".tr")).focus();
+    showTab($('.op-tab[aria-selected="true"]').dataset.tab, true);
   }
+  // ---- Options tabs: Sound, Bible, Play (tap them, or LB / RB on a pad, PgUp / PgDn on a keyboard)
+  const tabs = [...document.querySelectorAll(".op-tab")];
+  function showTab(id, focus) {
+    tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+    document.querySelectorAll(".op-pane").forEach((p) => (p.hidden = p.id !== id));
+    if (focus) tabs.find((t) => t.dataset.tab === id).focus();
+  }
+  tabs.forEach((t) => t.addEventListener("click", () => { if (t.getAttribute("aria-selected") !== "true") Sound.sfx("move"); showTab(t.dataset.tab); }));
+  $(".options-panel").addEventListener("tabpage", (e) => {
+    const i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+    const next = tabs[(i + e.detail + tabs.length) % tabs.length];
+    Sound.sfx("move"); showTab(next.dataset.tab, true);
+  });
   function closeOptions() {
     Sound.sfx("back");
     Narration.stop();
@@ -330,6 +374,7 @@
     for (const k of ["music", "sfx", "env"]) {
       $(`#opt-${k}`).value = Settings.get(k);
       $(`#out-${k}`).textContent = Settings.get(k);
+      $(`#opt-${k}`).style.setProperty("--v", Settings.get(k) * 10 + "%");
     }
     document.querySelectorAll(".pills").forEach((group) => {
       const v = Settings.get(group.dataset.setting);
@@ -343,8 +388,10 @@
   for (const k of ["music", "sfx", "env"]) {
     $(`#opt-${k}`).addEventListener("input", (e) => {
       Settings.set(k, Number(e.target.value));
+      Settings.set("muted", "off");     // moving a slider means they want to hear it
       applyVolumes();
       $(`#out-${k}`).textContent = e.target.value;
+      e.target.style.setProperty("--v", e.target.value * 10 + "%");
     });
   }
   document.querySelectorAll(".pills").forEach((group) => {
@@ -380,11 +427,22 @@
 
   // ---- Sound starts on the first click or key press (browsers block autoplay)
   function applyVolumes() {
-    Sound.setMusic(Settings.get("music"));
-    Sound.setSfx(Settings.get("sfx"));
-    Sound.setEnv(Settings.get("env"));
+    const m = Settings.get("muted") === "on" ? 0 : 1;
+    Sound.setMusic(Settings.get("music") * m);
+    Sound.setSfx(Settings.get("sfx") * m);
+    Sound.setEnv(Settings.get("env") * m);
+    const b = $("#ti-sound");
+    if (b) { b.setAttribute("aria-pressed", String(!m)); b.setAttribute("aria-label", m ? "Sound on: tap to mute" : "Sound off: tap to turn on"); }
   }
   applyVolumes();
+  // the round sound button on the title: its first tap also starts the sound (see unlock below)
+  let soundStarted = 0;
+  $("#ti-sound").addEventListener("click", () => {
+    const off = Settings.get("muted") === "on";
+    if (!off && performance.now() - soundStarted < 1500) return;   // this tap just started the sound: keep it on
+    Settings.set("muted", off ? "off" : "on"); applyVolumes();
+    if (off) Sound.sfx("select");
+  });
   // iPhone/iPad Safari only lets sound start on a finished tap (pointerup/touchend), not on pointerdown,
   // and a gamepad button never counts. So listen for all of them and keep listening until sound is running.
   // audioSession "playback" lets the game be heard even when the iPhone's silent switch is on (Safari 17+).
@@ -392,8 +450,8 @@
   const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
   const unlock = () => {
     Sound.unlock();
-    const h = $("#hint-sound"); if (h) h.remove();
     if (Sound.running && !Sound.running()) return;   // still suspended (e.g. pointerdown on iOS): try again on the next event
+    soundStarted = performance.now();
     UNLOCK_EVENTS.forEach((ev) => window.removeEventListener(ev, unlock, true));
   };
   UNLOCK_EVENTS.forEach((ev) => window.addEventListener(ev, unlock, true));

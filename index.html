@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026-12-10ag">
-  <link rel="stylesheet" href="css/touch.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-10tm">
+  <link rel="stylesheet" href="css/touch.css?v=4">
 </head>
 <body>
   <div id="stage">
@@ -53,10 +53,14 @@
       </header>
 
       <nav class="panel menu" aria-label="Main menu">
-        <button type="button" class="menu-item" data-action="start">Start Game</button>
-        <button type="button" class="menu-item" data-action="continue">Continue <span class="note">No save yet</span></button>
-        <button type="button" class="menu-item" data-action="options">Options</button>
+        <button type="button" class="menu-item" data-action="start"><span class="ico play" aria-hidden="true"></span>Start Game</button>
+        <button type="button" class="menu-item" data-action="continue"><span class="ico book" aria-hidden="true"></span>Continue <span class="note">No save yet</span></button>
+        <button type="button" class="menu-item" data-action="options"><span class="ico gear" aria-hidden="true"></span>Options</button>
       </nav>
+      <button type="button" class="clay-round ti-sound" id="ti-sound" aria-label="Sound on" aria-pressed="false">
+        <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#3b2a1c" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      </button>
 
       <aside class="panel verse-panel" aria-live="polite">
         <div class="ref" id="title-ref">Matthew 4:19</div>
@@ -65,38 +69,61 @@
 
       <div class="panel hint">
         <div class="hint-key">Press <span data-glyph="select">Enter</span></div>
-        <div class="hint-sub" id="hint-sound">Click for sound</div>
         <div class="hint-sub">v0.2 · <span id="hint-abbr">KJV</span></div>
       </div>
     </section>
 
-    <!-- Options screen -->
+    <!-- Options screen: a wooden sign, a round Back button and three tabs that each fit on a phone -->
     <section id="options-screen" class="screen" aria-label="Options" hidden>
       <div class="dim"></div>
-      <div class="panel options-panel">
-        <div class="options-head">
-          <h2>Options</h2>
-          <span class="reading">Reading in <span id="reading-name">King James Version</span></span>
+      <div class="panel options-panel" data-nav="rows">
+        <div class="op-bar">
+          <button type="button" class="clay-round" id="opt-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="#3b2a1c" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <h2 class="op-sign">Options</h2>
+          <div class="op-tabs" role="tablist" aria-label="Options sections">
+            <button type="button" class="op-tab" role="tab" data-tab="op-sound" aria-selected="true">Sound</button>
+            <button type="button" class="op-tab" role="tab" data-tab="op-bible" aria-selected="false">Bible</button>
+            <button type="button" class="op-tab" role="tab" data-tab="op-play" aria-selected="false">Play</button>
+          </div>
         </div>
-        <div class="options-cols">
-          <section aria-labelledby="tr-label">
-            <h3 id="tr-label">Bible translation</h3>
-            <div id="tr-list" class="tr-list" role="radiogroup" aria-labelledby="tr-label"></div>
-          </section>
-          <section aria-labelledby="st-label">
-            <h3 id="st-label">Sound and text</h3>
+        <div class="op-card">
+          <section class="op-pane" id="op-sound" role="tabpanel" aria-label="Sound">
             <div class="row">
               <label for="opt-music">Music</label>
-              <div class="ctrl"><input id="opt-music" type="range" min="0" max="10"><output for="opt-music" id="out-music"></output></div>
+              <div class="ctrl slide"><input id="opt-music" type="range" min="0" max="10"><output for="opt-music" id="out-music"></output></div>
             </div>
             <div class="row">
               <label for="opt-sfx">Sound effects</label>
-              <div class="ctrl"><input id="opt-sfx" type="range" min="0" max="10"><output for="opt-sfx" id="out-sfx"></output></div>
+              <div class="ctrl slide"><input id="opt-sfx" type="range" min="0" max="10"><output for="opt-sfx" id="out-sfx"></output></div>
             </div>
             <div class="row">
               <label for="opt-env">Ambience</label>
-              <div class="ctrl"><input id="opt-env" type="range" min="0" max="10"><output for="opt-env" id="out-env"></output></div>
+              <div class="ctrl slide"><input id="opt-env" type="range" min="0" max="10"><output for="opt-env" id="out-env"></output></div>
             </div>
+            <div class="row">
+              <div class="lbl"><label for="opt-narrator">Narrator</label><i>Reads the verses aloud</i></div>
+              <div class="ctrl"><select id="opt-narrator"></select><button type="button" class="pill" id="opt-preview" aria-label="Hear this narrator">&#9654;</button></div>
+            </div>
+          </section>
+          <section class="op-pane" id="op-bible" role="tabpanel" aria-label="Bible" hidden>
+            <div id="tr-list" class="tr-list" role="radiogroup" aria-label="Bible translation"></div>
+            <div class="row">
+              <span class="label" id="refs-label">Verse references</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="refs-label" data-setting="verseRefs">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="label" id="auto-label">Read chapters aloud</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="auto-label" data-setting="autoRead">
+                <button type="button" class="pill" data-value="on">Auto</button>
+                <button type="button" class="pill" data-value="off">On request</button>
+              </div>
+            </div>
+            <span class="reading" hidden>Reading in <span id="reading-name">King James Version</span></span>
+          </section>
+          <section class="op-pane" id="op-play" role="tabpanel" aria-label="Play" hidden>
             <div class="row">
               <span class="label" id="speed-label">Text speed</span>
               <div class="ctrl pills" role="radiogroup" aria-labelledby="speed-label" data-setting="textSpeed">
@@ -106,42 +133,21 @@
               </div>
             </div>
             <div class="row">
-              <span class="label" id="refs-label">Verse references</span>
-              <div class="ctrl pills" role="radiogroup" aria-labelledby="refs-label" data-setting="verseRefs">
-                <button type="button" class="pill" data-value="on">On</button>
-                <button type="button" class="pill" data-value="off">Off</button>
-              </div>
-            </div>
-            <div class="row">
-              <span class="label" id="rumble-label">Controller vibration</span>
-              <div class="ctrl pills" role="radiogroup" aria-labelledby="rumble-label" data-setting="rumble">
-                <button type="button" class="pill" data-value="on">On</button>
-                <button type="button" class="pill" data-value="off">Off</button>
-              </div>
-            </div>
-            <div class="row">
-              <label for="opt-narrator">Narrator</label>
-              <div class="ctrl"><select id="opt-narrator"></select><button type="button" class="pill" id="opt-preview" aria-label="Hear this narrator">&#9654;</button></div>
-            </div>
-            <div class="row">
-              <span class="label" id="auto-label">Read chapters aloud</span>
-              <div class="ctrl pills" role="radiogroup" aria-labelledby="auto-label" data-setting="autoRead">
-                <button type="button" class="pill" data-value="on">Auto</button>
-                <button type="button" class="pill" data-value="off">On request</button>
-              </div>
-            </div>
-            <div class="row">
               <span class="label" id="voice-label">Speak Scripture in play</span>
               <div class="ctrl pills" role="radiogroup" aria-labelledby="voice-label" data-setting="voiceLines">
                 <button type="button" class="pill" data-value="on">On</button>
                 <button type="button" class="pill" data-value="off">Off</button>
               </div>
             </div>
+            <div class="row">
+              <div class="lbl"><span class="label" id="rumble-label">Vibration</span><i>Controller rumble</i></div>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="rumble-label" data-setting="rumble">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="op-foot"><button type="button" class="pill" id="opt-reset">Reset to defaults</button></div>
           </section>
-        </div>
-        <div class="options-foot">
-          <button type="button" class="btn-back" id="opt-back">Back</button>
-          <button type="button" class="pill" id="opt-reset">Reset to defaults</button>
         </div>
       </div>
     </section>
@@ -311,7 +317,7 @@
   <script src="js/bible.js?v=2026-12-10ag"></script>
   <script src="js/settings.js?v=2026-12-10ag"></script>
   <script src="js/narration.js?v=2026-12-10ag"></script>
-  <script src="js/input.js?v=2026-12-10ag"></script>
+  <script src="js/input.js?v=2026-12-10tm"></script>
   <script src="js/touch.js?v=3"></script>
   <script src="js/audio.js?v=2026-12-10ag"></script>
   <script src="js/vendor/GLTFLoader.js?v=2026-12-10ag"></script>
@@ -334,6 +340,6 @@
   <script src="js/vg-world.js?v=2026-12-10ag"></script>
   <script src="js/vg-sound.js?v=2026-12-10ag"></script>
   <script src="js/vg-nazareth.js?v=2026-12-10ag"></script>
-  <script src="js/title.js?v=2026-12-10ag"></script>
+  <script src="js/title.js?v=2026-12-10tm"></script>
 </body>
 </html>

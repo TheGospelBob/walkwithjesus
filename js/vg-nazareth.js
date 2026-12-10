@@ -1330,6 +1330,7 @@ const Nazareth = (() => {
       if (st.stage !== "carry") { api.flash("The household jar is full, thanks to you."); return; }
       if (st.empty || slosh.pct() < 6) { api.flash("Your jar is empty. Go back to the well."); return; }
       api.lock(true); api.faceTo(p, 2.2, 5.7); p.face = p.turn;
+      try {
       const pct = slosh.pct(); Sound.sfx("splash"); pouring = 1.4; refilling = true;
       const from = slosh.level;
       await api.tween(1400, (u) => { slosh.level = from * (1 - u); });
@@ -1338,7 +1339,8 @@ const Nazareth = (() => {
       if (pct >= 90) api.badge("steady");
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
       Sound.sfx("chime"); st.stage = "home"; st.waterDone = true; api.goal("");
-      await api.wait(2200);
+      } finally { refilling = false; api.lock(false); }          // Bobby: Mary froze here (the lock was never let go)
+      await api.wait(1200);
       api.flash("The household jar is full. Now for the rest of the day's work.", 4);
       dayCheck(api, true);
     }
@@ -1347,7 +1349,7 @@ const Nazareth = (() => {
     function chores(api) {
       const st = api.state, qs = api.quests(), done = (id) => !!qs.find((q) => q.id === id && q.done);
       return [
-        { id: "water", name: "water", ok: !!st.waterDone, hint: "Fetch water for the house" },
+        { id: "water", name: "water", ok: !!st.waterDone, hint: ({ start: "Say good morning to your neighbour", jar: "Pick up your water jar by the door", buy: "Earn prutah for a new water jar", fetch: "Fetch water at the village well", carry: carrying && slosh.pct() < 6 ? "Refill your jar at the well" : "Carry the water home to the big jar" })[st.stage] || "Fetch water for the house" },
         { id: "bread", name: "bread", ok: done("bread"), hint: st.barley === "offer" ? "Help the widow by the south lane" : st.barley === "grind" ? "Grind the widow's barley at home" : st.barley === "flour" ? "Bring the widow her flour" : "Bake bread at a clay oven" },
         { id: "wool", name: "wool", ok: done("wool"), hint: inv("yarn") > 0 ? "Give the yarn to the weaver" : inv("wool") > 0 ? "Spin the wool at the weaver's house" : st.woolGiven ? "Spin the wool at the weaver's house" : done("bread") ? "Take a loaf to the shepherd boy" : "Wool for the weaver (the shepherd boy trades wool for bread)" },
         { id: "kid", name: "the lost kid", ok: st.kid === "done", hint: st.kid === "offer" ? "Ask the shepherd boy in the pasture what's wrong" : "Bring the lost kid back to the pasture" },
@@ -1356,7 +1358,7 @@ const Nazareth = (() => {
     let dayT = 0;
     function dayTick(dt, api) {
       const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
-      if (st.waterDone && !["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);
+      if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
       if (st.stage === "road") {
         const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
@@ -1373,7 +1375,8 @@ const Nazareth = (() => {
       }
       if (left.length) {
         const step = `Today's chores: ${n} of 4 done. Next: ${left[0].hint}${left.length > 1 ? ` (also: ${left.slice(1).map((c) => c.name).join(", ")})` : ""}.`;
-        if (st.dayStep !== step) { st.dayStep = step; api.quest("main", { step, at: null }); api.goal(`Chores: ${n} of 4 · ${left[0].hint}`); }
+        // while Mary saves up for a jar, buyStep keeps the main task and goal in step with her coins
+        if (st.dayStep !== step && st.stage !== "buy") { st.dayStep = step; api.quest("main", { step, at: null }); api.goal(`Chores: ${n} of 4 · ${left[0].hint}`); }
         return;
       }
       // every chore done: evening falls

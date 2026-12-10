@@ -1144,7 +1144,7 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1215,8 +1215,10 @@ const Nazareth = (() => {
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
         home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" ? "Pour the water" : "The household jar"), act: () => pour(api) });
         // Gabriel waits, unseen
-        gab = A.makeEnt({ kind: "npc", map: "mary", look: { ...LOOK.gabriel }, name: "Gabriel", x: 5.4, z: 3.9, face: Math.PI / 2 + 0.5, scale: 0.86 });
-        gab.fly = true; gab.ghost = true; gab.mesh.visible = false; P.wings(gab.c); gab.glow = glowSprite(4.5, "255,236,180", 0); gab.glow.position.set(0, 1.6, -0.3); gab.mesh.add(gab.glow);
+        // Bobby's clay Gabriel (his own clips: a hovering Idle with wing beats). Wings, halo and staff are tradition, not Luke 1.
+        // figH 1.06: the model is 2.07 tall with the halo, so his body matches the villagers' height. Blocky stand-in if it didn't load.
+        gab = A.makeEnt({ kind: "npc", map: "mary", look: { ...LOOK.gabriel }, name: "Gabriel", x: 4.6, z: 3.95, face: Math.PI / 2 + 0.5, scale: 0.86, fig: "gabriel", figH: 1.06 });
+        gab.fly = true; gab.ghost = true; gab.mesh.visible = false; if (!gab.c.glb) P.wings(gab.c); gab.glow = glowSprite(4.5, "255,236,180", 0); gab.glow.position.set(0, 1.6, -0.3); gab.mesh.add(gab.glow);
         gab.update = (e) => { e.speed = 0; };
         // intro
         api.goal("");
@@ -1232,7 +1234,7 @@ const Nazareth = (() => {
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(13.7, 2.35 + Math.sin(api.t * 4) * 0.12, 21.65); st.jarGlow.position.set(13.7, 1.45, 21.65); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
-        if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * 0.06; gab.c.rig.children.forEach(() => {}); }
+        if (gab && gab.mesh.visible) { gab.y = gab.hy + Math.sin(api.t * 1.6) * (gab.c.glb ? 0.03 : 0.06); }
       },
       onLand(v, api) { if (carrying && !refilling) slosh.land(v * 3.6); },
       onMap(m) { if (dropData) dropData.length = 0; if (drops && A) { A.scene().add(drops); } },
@@ -1371,7 +1373,8 @@ const Nazareth = (() => {
       st.stage = "angel";
       // the room fills with light, and the angel comes in unto her (Luke 1:28)
       const room = api.maps.mary;
-      await api.walkTo(p, 3.6, 5.0, 2.2);
+      // he stands clear of the loom (his wings span about 1.6 m)
+      await api.walkTo(p, 3.4, 5.3, 2.2);
       p.speed = 0; api.faceTo(p, gab.x, gab.z); p.face = p.turn;
       room.lamp.color.set("#fff2c8");
       gab.mesh.visible = true; gab.hy = 3.2; gab.y = 3.2; Sound.sfx("heal"); api.camZoom(0.88);

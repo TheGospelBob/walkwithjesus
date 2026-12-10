@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb" };
   const cache = {}, pending = {};
   function load(name) {
     if (cache[name]) return Promise.resolve(cache[name]);

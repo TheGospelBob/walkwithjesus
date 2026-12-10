@@ -672,7 +672,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       for (let q = Math.min(pts.length - 1, idx + 24); q > idx; q--) if (navClear(e, ax, az, pts[q][0], pts[q][1])) { far = q; break; }
       out.push(pts[far]); ax = pts[far][0]; az = pts[far][1]; idx = far + 1;
     }
-    return out;
+    return out.length ? out : [[tx, tz]];          // start and goal in the same cell: just head for the target
   }
   // Walk an NPC toward a point, around walls, signs, wells and people. Returns true when there.
   function steer(e, tx, tz, dt, speed = 1.6) {
@@ -686,7 +686,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       else if (NAV.used < NAV.budget) { NAV.used++; nav.tried = true; nav.pts = findPath(e, tx, tz); if (!nav.pts) { nav.fail = true; nav.pts = [[tx, tz]]; } }
     }
     let wx = tx, wz = tz;
+    if (nav.pts && !nav.pts.length) nav.pts = [[tx, tz]];
     if (nav.pts) {
+      if (nav.i >= nav.pts.length) nav.i = nav.pts.length - 1;
       while (nav.i < nav.pts.length - 1 && Math.hypot(nav.pts[nav.i][0] - e.x, nav.pts[nav.i][1] - e.z) < 0.3) nav.i++;
       [wx, wz] = nav.pts[nav.i];
       // the plan ended short of a target nobody can stand on (inside a wall): close enough
@@ -1294,8 +1296,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // people and animals
     for (const e of ents) {
       if (e === player || e.map !== cur.id) continue;
-      if (e.update) e.update(e, dt);
-      if (!e.fly) gravity(e, dt);
+      // one person's routine going wrong must not stop the rest of the village
+      try { if (e.update) e.update(e, dt); if (!e.fly) gravity(e, dt); }
+      catch (err) { if (!perf.err) console.error(e.name, err); perf.err = `${e.name || "someone"}: ${String((err && err.message) || err).slice(0, 70)}`; e.nav = null; }
     }
     // people far off-screen aren't drawn (or shadowed); they keep walking their routines
     for (const e of ents) {

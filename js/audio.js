@@ -228,6 +228,7 @@ const Sound = (() => {
 
   return {
     unlock,
+    running: () => !!ac && ac.state === "running",
     sfx: (name) => { if (ac && SFX[name]) SFX[name](); },
     setMusic: (l) => { musicLevel = l; apply(); },
     setSfx: (l) => { sfxLevel = l; apply(); },

@@ -363,14 +363,18 @@
     Sound.setEnv(Settings.get("env"));
   }
   applyVolumes();
+  // iPhone/iPad Safari only lets sound start on a finished tap (pointerup/touchend), not on pointerdown,
+  // and a gamepad button never counts. So listen for all of them and keep listening until sound is running.
+  // audioSession "playback" lets the game be heard even when the iPhone's silent switch is on (Safari 17+).
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) {}
+  const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
   const unlock = () => {
     Sound.unlock();
     const h = $("#hint-sound"); if (h) h.remove();
-    window.removeEventListener("pointerdown", unlock, true);
-    window.removeEventListener("keydown", unlock, true);
+    if (Sound.running && !Sound.running()) return;   // still suspended (e.g. pointerdown on iOS): try again on the next event
+    UNLOCK_EVENTS.forEach((ev) => window.removeEventListener(ev, unlock, true));
   };
-  window.addEventListener("pointerdown", unlock, true);
-  window.addEventListener("keydown", unlock, true);
+  UNLOCK_EVENTS.forEach((ev) => window.addEventListener(ev, unlock, true));
 
   // ---- Load Scripture
   Bible.load()

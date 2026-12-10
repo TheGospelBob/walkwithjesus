@@ -98,7 +98,7 @@ const NazWorld = (() => {
     const g = cv.getContext("2d"), P = (v) => v * PX;
     g.fillStyle = "#a8b862"; g.fillRect(0, 0, cv.width, cv.height);
     const blob = (x, z, r, col) => { const gr = g.createRadialGradient(P(x), P(z), 0, P(x), P(z), P(r)); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(P(x - r), P(z - r), P(2 * r), P(2 * r)); };
-    for (let i = 0; i < 420; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, rnd() < 0.62 ? "rgba(132,172,82,.45)" : "rgba(214,188,132,.42)");
+    for (let i = 0; i < 420; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, rnd() < 0.52 ? "rgba(132,172,82,.45)" : "rgba(214,188,132,.46)");
     // terraces a little greener; the pasture lush
     for (const t of L.terraces) { g.fillStyle = "rgba(118,164,72,.3)"; g.fillRect(P(t.x0), P(t.z0), P(t.x1 - t.x0), P(t.z1 - t.z0)); }
     const pa = L.pasture; g.fillStyle = "rgba(100,160,64,.48)"; g.fillRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0));
@@ -118,6 +118,19 @@ const NazWorld = (() => {
     for (const p of L.paths) stroke(p, 3.2, "rgba(196,166,116,.55)");
     for (const p of L.paths) stroke(p, 2.2, "#dcc092");
     for (const p of L.paths) for (let i = 0; i < 40; i++) { const k = (rnd() * (p.length - 1)) | 0, u = rnd(); const x = p[k][0] + (p[k + 1][0] - p[k][0]) * u + (rnd() - 0.5) * 1.6, z = p[k][1] + (p[k + 1][1] - p[k][1]) * u + (rnd() - 0.5) * 1.6; g.fillStyle = "rgba(160,130,90,.5)"; g.fillRect(P(x), P(z), 4, 3); }
+    // cobbled lanes (Bobby's overworld concept): rounded stones laid across each path, set in packed earth
+    { const COB = ["#cdb48a", "#d9c39c", "#c2a67e", "#e3cfaa", "#bea07a"];
+      for (const p of L.paths) for (let k = 0; k < p.length - 1; k++) {
+        const [ax, az] = p[k], [bx, bz] = p[k + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz, nz = ux;
+        for (let d = 0; d < len; d += 0.44) for (let o = -0.88; o <= 0.9; o += 0.44) {
+          if (rnd() < 0.12) continue;
+          const j = (Math.round(d / 0.44) % 2) * 0.22, x = ax + ux * d + nx * (o + j) + (rnd() - 0.5) * 0.08, z = az + uz * d + nz * (o + j) + (rnd() - 0.5) * 0.08;
+          const w = 0.34 + rnd() * 0.08, h = 0.3 + rnd() * 0.08;
+          g.fillStyle = "rgba(120,92,60,.32)"; VG.roundRect(g, P(x - w / 2) - 1, P(z - h / 2) - 1, P(w) + 2, P(h) + 2, P(0.12)); g.fill();
+          g.fillStyle = COB[(rnd() * COB.length) | 0]; VG.roundRect(g, P(x - w / 2), P(z - h / 2), P(w), P(h), P(0.11)); g.fill();
+          g.fillStyle = "rgba(255,246,222,.28)"; g.fillRect(P(x - w / 2) + 2, P(z - h / 2) + 2, P(w * 0.5), 2);
+        }
+      } }
     // the plaza: packed earth with cobbles around the well
     const pl = L.plaza;
     let gr = g.createRadialGradient(P(pl.x), P(pl.z), P(1), P(pl.x), P(pl.z), P(pl.r)); gr.addColorStop(0, "#d8c4a0"); gr.addColorStop(0.85, "#dcc296"); gr.addColorStop(1, "rgba(220,194,150,0)");

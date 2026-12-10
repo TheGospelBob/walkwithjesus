@@ -218,6 +218,7 @@ const Nazareth = (() => {
     if (o.scale && o.scale < 0.7) {
       // Bobby's clay village boy (child-sized model, his own proportions); o.boy.tint dyes his linen tunic or darkens his hair
       if (o.boy) return { fig: "boy", tint: o.boy.tint };
+      if (o.girl) return { fig: "girl", tint: o.girl.tint };          // Bobby's clay village girl (madder-red dress, linen headcloth)
       const boy = /boy/i.test(o.name || "") || L.sashStyle === "belt";
       return { fig: "mary", tint: { blue: L.robe || (boy ? "#b08050" : "#c87a5a"), white: boy ? "#d6c4a0" : "#efe4cc" } };
     }
@@ -1095,7 +1096,7 @@ const Nazareth = (() => {
     person({ name: "Vine dresser", look: vlook("villager4", 3), x: 48, z: 26, walk: 1.4, wait0: 5, route: [[48, 19, 0], [53.2, 18.8, 0], [53.2, 14.8, 0], [55, 13.9, 6, "work", Math.PI], [53.2, 14.8, 0], [53.2, 18.8, 0], [48, 19, 0], [48, 30, 0], [45.6, 33.5, 4, "chat", -0.8]] });
     const ring = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push([48 + Math.cos(a) * 4.2, 38 + Math.sin(a) * 4.2, i === 3 ? 1.2 : 0]); }
     person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#d8a050" }, boy: { tint: { white: "#e2c48e" } }, x: 52.2, z: 38, scale: 0.58, walk: 3.0, route: ring, greet: ["Race you!", "Ha ha!", "Can't catch me!"], talk: ["We're playing chase! You're too slow, Mary, you've got a jar!"] });
-    person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#8ab0c8" }, boy: { tint: { hair: "dark" } }, x: 48, z: 42.2, scale: 0.54, walk: 2.9, route: ring.slice(2).concat(ring.slice(0, 2)), greet: ["Wait for me!", "Ha ha!"] });
+    person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#8ab0c8" }, girl: {}, x: 48, z: 42.2, scale: 0.54, walk: 2.9, route: ring.slice(2).concat(ring.slice(0, 2)), greet: ["Wait for me!", "Ha ha!"] });
     person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
     person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["My grandfather planted those olive trees. Olive trees outlive us all."] });
     person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", talk: ["He says that about every tree in Nazareth."] });
@@ -1146,7 +1147,7 @@ const Nazareth = (() => {
     const HOME = { x: 15.5, z: 21.5 }, slosh = makeSlosh();
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1449,7 +1450,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

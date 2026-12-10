@@ -338,7 +338,11 @@ const NazWorld = (() => {
     out.title = null;
     // ground: the painted texture on a big slab, and the land beyond the village
     const gtex = new THREE.CanvasTexture(paintGround()); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
-    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 } });
+    // a soft mask of the lanes (4 px a metre): the stone floor texture is laid along them in the 3D view
+    const lc = document.createElement("canvas"); lc.width = W * 4; lc.height = D * 4;
+    { const g = lc.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, lc.width, lc.height); g.lineCap = g.lineJoin = "round";
+      for (const [w, col] of [[2.5, "rgba(255,255,255,.5)"], [1.9, "#fff"]]) { g.strokeStyle = col; g.lineWidth = w * 4; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * 4, z * 4) : g.moveTo(x * 4, z * 4))); g.stroke(); } } }
+    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 }, lanes: { canvas: lc, w: W, d: D } });
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
     const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: "#a8a064", roughness: 1 }));
     far.rotation.x = -Math.PI / 2; far.position.set(W / 2, -0.62, D / 2); far.receiveShadow = true; out.group.add(far);

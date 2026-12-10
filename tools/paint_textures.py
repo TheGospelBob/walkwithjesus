@@ -46,12 +46,13 @@ stones(pts,0.62,1.0,hexc('#f2dcb0'),hexc('#d8b07a'),hexc('#9a6c44'),hexc('#6a442
 stones(pts,0.62,1.0,hexc('#e2c49a'),hexc('#c49a68'),hexc('#8a5e3a'),hexc('#5a3820'),0.010,0.11,D+'rock.jpg',2)
 # flagstones: irregular rounded slabs
 pts=np.array([[(i+0.5+rng.uniform(-.3,.3))/5,(j+0.5+rng.uniform(-.3,.3))/5] for i in range(5) for j in range(5)])%1
-stones(pts,1,1,hexc('#f2e2c0'),hexc('#dcc49a'),hexc('#a88a62'),hexc('#8a6e4c'),0.008,0.07,D+'plaza.jpg',3)
+# plaza.jpg is now Bobby's own stone floor tile (2026-12-10), so this script no longer writes it
+#stones(pts,1,1,hexc('#f2e2c0'),hexc('#dcc49a'),hexc('#a88a62'),hexc('#8a6e4c'),0.008,0.07,D+'plaza.jpg',3)
 # ground "grain" for the toy look: big soft painted patches, not photo noise (128 = no change)
 g=0.5+ np.clip(lowfreq(5,11)-0.45,0,1)*0.45 + (lowfreq(14,12)-0.5)*0.12
 Image.fromarray(np.clip(g*255,0,255).astype(np.uint8)).save(D+'grass.jpg',quality=88)
 d=0.5+(lowfreq(6,13)-0.5)*0.30+(lowfreq(60,14)-0.5)*0.12
 Image.fromarray(np.clip(d*255,0,255).astype(np.uint8)).save(D+'ground.jpg',quality=88)
 sheet=Image.new('RGB',(S*3//2*2,S*3//2),'white')
-for i,n in enumerate(['stone','rock','plaza']):
+for i,n in enumerate(['stone','rock']):
   Image.open(D+n+'.jpg').resize((384,384)).save('/home/user/test/toy_%s.png'%n)

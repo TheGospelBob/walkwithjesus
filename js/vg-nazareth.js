@@ -1140,7 +1140,7 @@ const Nazareth = (() => {
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
       id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder"],
-      hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary", tintFor: (l) => ({ blue: l.robe !== LOOK.mary.robe ? l.robe : null, white: l.shawl !== LOOK.mary.shawl ? l.shawl : null }) },
+      hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
       pages: [

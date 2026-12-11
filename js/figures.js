@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb" };
   // buildings bring a walkable height grid (from Blender) along with the model
   const HEIGHTS = { marys_house: "data/models/marys_house_height.json" };
   const cache = {}, pending = {};

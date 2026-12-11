@@ -65,6 +65,14 @@ const Nazareth = (() => {
   }
   function signpost(n) {
     const g = new THREE.Group(), wood = VG.mat("wood"), woodD = VG.mat("woodD");
+    const fm = typeof Figures !== "undefined" && Figures.propMesh("signpost", 1.75);
+    if (fm) {
+      // Bobby's clay signpost, with the painted place-name board laid on its planks (board: 0.64 of its height wide, 0.64-0.91 up, front at 0.06)
+      g.add(fm);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.4), new THREE.MeshStandardMaterial({ map: signBoard(n), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+      face.position.set(0, 1.36, 0.125); face.castShadow = false; face.receiveShadow = true; g.add(face);
+      return g;
+    }
     const bx = (w, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = true; k.receiveShadow = true; g.add(k); return k; };
     bx(0.16, 1.55, 0.16, -0.65, 0.775, 0, woodD); bx(0.16, 1.55, 0.16, 0.65, 0.775, 0, woodD);
     bx(0.24, 0.12, 0.24, -0.65, 1.6, 0, wood); bx(0.24, 0.12, 0.24, 0.65, 1.6, 0, wood);
@@ -118,10 +126,10 @@ const Nazareth = (() => {
     return g;
   }
   // a clay water jar for the head (Blocky tenths inside a group in world units)
-  function headJar() {
+  function headJar(kind = "pot") {
     const g = new THREE.Group(), B = Blocky.box;
-    const fm = typeof Figures !== "undefined" && Figures.propMesh("pot", 4.6 * Blocky.V);          // Bobby's terracotta pot (same size as the old block jar)
-    if (fm) { g.add(fm); g.userData.water = B(g, -0.8, 4.05, -0.8, 0.8, 4.15, 0.8, "#8ec4e6", false); return g; }
+    const fm = typeof Figures !== "undefined" && Figures.propMesh(kind, 4.6 * Blocky.V);          // Bobby's terracotta pot, or Mary's cracked one (same size as the old block jar)
+    if (fm) { g.add(fm); g.userData.model = fm; g.userData.kind = kind; g.userData.water = B(g, -0.5, 4.18, -0.5, 0.5, 4.26, 0.5, "#8ec4e6", false); return g; }
     B(g, -1.9, 0, -1.9, 1.9, 3.4, 1.9, "#b8704a"); B(g, -1.1, 3.4, -1.1, 1.1, 4.4, 1.1, "#a8603a");
     B(g, -2.0, 1.5, -2.0, 2.0, 2.0, 2.0, "#8a4a2a"); B(g, -1.35, 4.2, -1.35, 1.35, 4.6, 1.35, "#c88058");
     g.userData.water = B(g, -0.95, 4.4, -0.95, 0.95, 4.5, 0.95, "#8ec4e6", false);
@@ -724,8 +732,8 @@ const Nazareth = (() => {
   const REJECTS = [[26, 42.3], [27.2, 42.6], [25.8, 43.7], [27.1, 43.9], [26.2, 45], [27.4, 45.2]];
   let rejectN = 0;
   function crackedPotMesh() {
-    // Bobby's cracked pot and grey kiln jar, taking turns along the potter's reject pile
-    const nm = rejectN++ % 2 ? "pot_cracked" : "kiln_jar", fm = typeof Figures !== "undefined" && Figures.propMesh(nm, nm === "kiln_jar" ? 0.78 : 0.66);
+    // Bobby's cracked grey kiln jars: the potter's apprentice's reject pile
+    const fm = typeof Figures !== "undefined" && Figures.propMesh("kiln_jar", 0.74 + (rejectN++ % 3) * 0.04);
     if (fm) { const w = new THREE.Group(); fm.rotation.y = rnd() * 6.28; w.add(fm); return w; }
     const g = potMesh(0.95, "#9a8a78");
     const crack = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: "#2a1e18" })); crack.position.set(0.05, 0.28, 0.205); crack.rotation.z = 0.35; g.add(crack);
@@ -1175,8 +1183,15 @@ const Nazareth = (() => {
   let doorJar = null;
   function crackJar(j) {
     if (!j || j.userData.cracked) return; j.userData.cracked = true;
+    if (j.userData.kind === "pot_cracked") return;          // Bobby's cracked pot already shows its cracks
     const m = new THREE.MeshBasicMaterial({ color: "#2a1e18" });
     for (const [x, y, r, h] of [[0.04, 0.22, 0.35, 0.3], [-0.05, 0.32, -0.5, 0.18], [0.1, 0.12, 0.9, 0.12]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.025, h, 0.02), m); c.position.set(x, y, 0.2); c.rotation.z = r; j.add(c); }
+  }
+  // the bought jar: Bobby's whole terracotta pot in place of the cracked one
+  function newJar(j) {
+    if (!j || !j.userData.model) return;
+    const fm = Figures.propMesh("pot", 4.6 * Blocky.V); if (!fm) return;
+    j.remove(j.userData.model); j.add(fm); j.userData.model = fm; j.userData.kind = "pot"; j.userData.cracked = false;
   }
   // "earn coins, then buy a jar": keeps the tracker and goal in step with Mary's purse
   function buyStep(api, first) {
@@ -1199,7 +1214,7 @@ const Nazareth = (() => {
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1215,11 +1230,12 @@ const Nazareth = (() => {
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
         st.onJarBought = () => {
+          newJar(jar); newJar(doorJar);
           if (st.stage === "buy") { doorJar.visible = true; jar.visible = true; st.stage = "fetch"; Sound.sfx("chime"); api.quest("main", { step: "Fetch water at the village well", at: null }); api.goal("Fetch water at the village well"); api.flash("Your new jar! The well is just west of the market.", 3.5); }
           else api.flash("A new water jar. It will be waiting by your door.", 3);
         };
         // the jar on Mary's head (empty to start)
-        jar = headJar(); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
+        jar = headJar(st.jarBought ? "pot" : "pot_cracked"); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
         api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
         hudCv = api.ui.jar.querySelector("canvas"); api.ui.jar.hidden = true; slosh.reset(0); carrying = false; hudDrops = [];
         makeDrops(api);
@@ -1233,7 +1249,7 @@ const Nazareth = (() => {
         ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Sweep, sweep, and the wind blows it all back!", "Is that water I see? Well done. Mind the steps."]);
         nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
         if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
-        if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }
+        if (!doorJar) { doorJar = headJar(st.jarBought ? "pot" : "pot_cracked"); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }
         doorJar.visible = true;
         // the jar is solid: Mary walks around it, not through it (Bobby's report, 2026-12-10)
         api.addSolid({ id: "doorJar", map: "out", x: JAR.x, z: JAR.z, r: 0.32, on: () => !!(doorJar && doorJar.visible && doorJar.parent) });
@@ -1508,7 +1524,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

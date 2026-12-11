@@ -1366,7 +1366,21 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
     { scale: 0.5, shadowMap: 1024, shadowEvery: 4, figShadow: 5, animFar: 6 },
   ];
-  const BASE_W = 1280, BASE_H = 720;
+  // Options > Graphics: "Detail" pins a level (or Auto adapts), "Resolution" sets the size the levels scale from
+  const FIXED = { high: 0, medium: 2, low: 4 };
+  const gset = (k) => (typeof Settings !== "undefined" && Settings.get(k)) || "auto";
+  const touchy = () => matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600;
+  let BASE_W = 1280, BASE_H = 720;
+  function baseSize() {
+    let r = gset("resolution");
+    if (r === "auto") r = touchy() ? "720" : "1080";
+    if (r === "screen") {
+      const c = ui.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.min(3200, Math.max(1280, Math.round((c.clientWidth || 1280) * dpr)));
+      BASE_W = w; BASE_H = Math.round(w * 9 / 16);
+    } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
+    else { BASE_W = 1280; BASE_H = 720; }
+  }
   const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
   try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
   perf.counter = (() => { try { return localStorage.getItem("wwj.fps") !== "0"; } catch (_) { return true; } })();   // on by default for now (Bobby)
@@ -1385,7 +1399,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
-    if (lock || perf.lock != null) return;          // cutscenes and the first second after a change don't count
+    if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
     if (perf.fps < 48) {
       perf.high = 0;
       if (++perf.low >= 2 && perf.level < QUALITY.length - 1) {
@@ -1403,6 +1417,14 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0 } : {});
   // Options > Report a problem opened from inside the village gets a picture of the game too
   if (window.Report && Report.snapper) Report.snapper(() => { if (!running || !renderer) return null; renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); });
+  window.addEventListener("wwj:setting", (e) => {
+    const k = e.detail && e.detail.k;
+    if (k !== "graphics" && k !== "resolution" && k !== "*") return;
+    perf.banned = {}; perf.tried = 0;
+    if (k !== "resolution" && gset("graphics") === "auto") perf.level = 0;          // Auto starts from the top again and steps down if needed
+    applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1500);
+  });
+  window.addEventListener("resize", () => { if (gset("resolution") === "screen") applyQuality(); });
   function setQuality(lv) {
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
     try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}
@@ -1411,6 +1433,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   function applyQuality() {
     if (!renderer) return;
+    const g = gset("graphics"); if (g in FIXED) perf.level = FIXED[g];
+    baseSize();
     const Q = QUALITY[perf.level];
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }

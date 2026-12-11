@@ -1,7 +1,7 @@
 // Player settings, saved in the browser. The translation choice is kept by Bible (js/bible.js).
 const Settings = (() => {
   const KEY = "wwj.settings";
-  const DEFAULTS = { music: 5, sfx: 5, env: 7, textSpeed: "normal", verseRefs: "on", autoRead: "off", rumble: "on", voiceLines: "on", reports: "on" };   // narrator choice: "narrator.<translation>"
+  const DEFAULTS = { music: 5, sfx: 5, env: 7, textSpeed: "normal", verseRefs: "on", autoRead: "off", rumble: "on", voiceLines: "on", reports: "on", graphics: "auto", resolution: "auto" };   // narrator choice: "narrator.<translation>"
   const VERSION = 2; // bump to reset saved volumes when the defaults change
   let values = { ...DEFAULTS };
   try {
@@ -15,8 +15,8 @@ const Settings = (() => {
   }
   return {
     get: (k) => values[k],
-    set(k, v) { values[k] = v; save(); },
-    reset() { values = { ...DEFAULTS, v: VERSION }; save(); },
+    set(k, v) { values[k] = v; save(); try { window.dispatchEvent(new CustomEvent("wwj:setting", { detail: { k, v } })); } catch (e) { /* old browser */ } },
+    reset() { values = { ...DEFAULTS, v: VERSION }; save(); try { window.dispatchEvent(new CustomEvent("wwj:setting", { detail: { k: "*" } })); } catch (e) { /* old browser */ } },
     defaults: DEFAULTS,
   };
 })();

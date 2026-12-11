@@ -236,8 +236,33 @@ const Nazareth = (() => {
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
+    if (o.broom) broom(e);
     if (o.shep && e.c.glb) Figures.hold(e.c, "staff", "hand.R", [0, 0.06, 0.02], [Math.PI, 0, 0]);
     return e;
+  }
+  // A broom of twigs bound to a stick (Bobby, 2026-12-11: villagers should be busy at real tasks).
+  // It hangs from the hands in front of the body; while sweeping it swishes side to side along the ground
+  // and kicks up a little dust; while walking it's held upright.
+  function broom(e) {
+    const H = Blocky.HEAD_TOP, piv = new THREE.Group(); piv.rotation.order = "YXZ";
+    const wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.045 * H, 0.54 * H, 0.045 * H), wood); stick.position.y = -0.27 * H;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26 * H, 0.17 * H, 0.08 * H), twig); head.position.y = -0.6 * H;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.1 * H, 0.03 * H, 0.08 * H), wood); tie.position.y = -0.52 * H;
+    for (const m of [stick, head, tie]) { m.castShadow = true; piv.add(m); }
+    piv.position.set(0, 0.5 * H, 0.17 * H); e.c.rig.add(piv); e.broom = piv;
+    const dust = new THREE.Mesh(new THREE.SphereGeometry(0.06 * H, 8, 6), new THREE.MeshBasicMaterial({ color: "#d8c4a0", transparent: true, opacity: 0, depthWrite: false }));
+    dust.position.set(0, 0.05 * H, 0.55 * H); e.c.rig.add(dust); e.dust = dust;
+  }
+  function broomPose(e, sweeping, t) {
+    const b = e.broom; if (!b) return;
+    if (sweeping) {
+      const sw = Math.sin(t * 4);
+      b.rotation.set(-0.7, sw * 0.55, 0); b.position.y = 0.55 * Blocky.HEAD_TOP;
+      // a puff at each end of the stroke
+      const ph = Math.abs(Math.cos(t * 4)); e.dust.material.opacity = Math.max(0, 0.5 - ph * 0.9) * 0.9;
+      const k = 1 + (1 - ph) * 1.5; e.dust.scale.set(k, k * 0.6, k); e.dust.position.x = sw * 0.32 * Blocky.HEAD_TOP;
+    } else { b.rotation.set(-0.08, 0, 0.1); b.position.y = 0.7 * Blocky.HEAD_TOP; e.dust.material.opacity = 0; }
   }
   function carry(e, what) {
     const m = what === "jar" ? headJar() : headBasket(what === "figs" ? "#b8343a" : "#8aa84a");
@@ -272,12 +297,13 @@ const Nazareth = (() => {
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
+    if (e.broom) { broomPose(e, act === "sweep", t); if (!act) { c.arms[0].rotation.x = c.arms[1].rotation.x = -0.75; return; } }
     if (!act) return;
     if (act === "chat") { const k = Math.floor(t / 2.6) % 2 === 0; if (k) c.arms[1].rotation.x = -0.6 - Math.sin(t * 5) * 0.35; c.head.rotation.x = Math.sin(t * 1.3) * 0.05; }
     else if (act === "work") { c.arms[0].rotation.x = -1.5 + Math.sin(t * 8) * 0.7; c.arms[1].rotation.x = -1.0; c.head.rotation.x = 0.25; }
     else if (act === "draw") { c.arms[0].rotation.x = c.arms[1].rotation.x = -1.3 + Math.sin(t * 2.5) * 0.25; }
     else if (act === "grind") { const s = Math.sin(t * 4) * 0.35; c.arms[0].rotation.x = -1.1 + s; c.arms[1].rotation.x = -1.1 + s; c.head.rotation.x = 0.3; }
-    else if (act === "sweep") { c.arms[0].rotation.x = -0.9; c.arms[1].rotation.x = -0.9; c.arms[0].rotation.z = 0.4 + Math.sin(t * 4) * 0.4; c.arms[1].rotation.z = -0.1 + Math.sin(t * 4) * 0.4; c.head.rotation.x = 0.25; }
+    else if (act === "sweep") { const sw = Math.sin(t * 4); c.arms[0].rotation.x = -0.85 - sw * 0.12; c.arms[1].rotation.x = -0.85 + sw * 0.12; c.arms[0].rotation.z = 0.1 + sw * 0.25; c.arms[1].rotation.z = -0.1 + sw * 0.25; c.head.rotation.x = 0.3; if (c.body) c.body.rotation.y = sw * 0.12; }
     else if (act === "sell") { if (Math.sin(t * 1.4) > 0.55) { c.arms[1].rotation.x = -2.5; c.arms[1].rotation.z = -0.4 + Math.sin(t * 9) * 0.2; } }
     else if (act === "weave") { c.arms[0].rotation.x = -1.4 + Math.sin(t * 3) * 0.2; c.arms[1].rotation.x = -1.4 - Math.sin(t * 3) * 0.2; c.arms[0].rotation.z = 0.2 + Math.sin(t * 1.5) * 0.5; }
     else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }
@@ -1113,11 +1139,12 @@ const Nazareth = (() => {
     const ring = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push([48 + Math.cos(a) * 4.2, 38 + Math.sin(a) * 4.2, i === 3 ? 1.2 : 0]); }
     person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#d8a050" }, boy: { tint: { white: "#e2c48e" } }, x: 52.2, z: 38, scale: 0.58, walk: 3.0, route: ring, greet: ["Race you!", "Ha ha!", "Can't catch me!"], talk: ["We're playing chase! You're too slow, Mary, you've got a jar!"] });
     person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#8ab0c8" }, girl: {}, x: 48, z: 42.2, scale: 0.54, walk: 2.9, route: ring.slice(2).concat(ring.slice(0, 2)), greet: ["Wait for me!", "Ha ha!"] });
-    person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
+    person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", broom: true, greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
     person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["My grandfather planted those olive trees. Olive trees outlive us all."] });
     person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", talk: ["He says that about every tree in Nazareth."] });
     person({ name: "Basket carrier", look: vlook("villager2", 9), x: 52, z: 40.5, carry: "figs", walk: 1.3, greet: GREET, route: [[60, 45.6, 3], [52.5, 40.5, 0], [41, 38.4, 0], [27.5, 38.4, 0], [17.5, 40.6, 0], [17.4, 49.2, 4], [17.5, 40.6, 0], [27.5, 38.4, 0], [41, 38.4, 0], [52.5, 40.5, 0]], talk: ["Figs for the farmer's family. They traded me a sack of barley."] });
-    person({ name: "Neighbour", look: vlook("villager2", 1), x: 21.5, z: 21.4, face: 0.4, act: "grind", greet: ["Good morning, Mary!"], talk: ["Morning, Mary! Grain doesn't grind itself.", "Your mother asked me to remind you: the big jar is nearly empty."] });
+    person({ name: "Neighbour", look: vlook("villager2", 1), x: 21.5, z: 21.4, face: 0.4, act: "sweep", broom: true, walk: 0.8,
+      route: [[21.5, 21.4, 7, "sweep", 0.4], [22.4, 21.9, 6, "sweep", 1.4], [21.0, 22.3, 6, "sweep", -0.8]], greet: ["Good morning, Mary!"], talk: ["Morning, Mary! This dust gets everywhere.", "Your mother asked me to remind you: the big jar is nearly empty."] });
     // indoors
     person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Clay from the valley, water from the well, and patience. That's a jar.", "Something blew off my shelf and fell behind the new jars. Have a look if you like."] });
     person({ map: "weaver", name: "Weaver", look: vlook("villager2", 5), x: 2.2, z: 4.55, face: Math.PI, act: "weave", talk: ["Two looms, one daughter. She weaves faster than I do now."] });
@@ -1195,7 +1222,7 @@ const Nazareth = (() => {
           "Good morning, Mary! You're up early.",
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
           "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
-        ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Grain doesn't grind itself!", "Is that water I see? Well done. Mind the steps."]);
+        ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Sweep, sweep, and the wind blows it all back!", "Is that water I see? Well done. Mind the steps."]);
         nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
         if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
         if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }

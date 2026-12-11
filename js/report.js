@@ -86,7 +86,7 @@ const Report = (() => {
 
   // ---- Report a problem (the pause menu and Options)
   const KINDS = [["stuck", "I'm stuck"], ["graphics", "Looks wrong"], ["slow", "Slow or choppy"], ["controls", "Controls"], ["sound", "Sound"], ["words", "Words or verses"], ["other", "Something else"]];
-  let ui = null, snapFn = null, shot = null, kind = null, back = null, withShot = true;
+  let ui = null, snapFn = null, shotErr = null, shot = null, kind = null, back = null, withShot = true;
   function build_() {
     if (ui) return ui;
     const st = document.createElement("style");
@@ -143,7 +143,8 @@ const Report = (() => {
     o = o || {};
     build_();
     back = o.onClose || null; kind = null; withShot = true; shot = null;
-    try { shot = o.snap ? o.snap() : null; } catch (_) { shot = null; }
+    shotErr = null;
+    try { shot = o.snap ? o.snap() : (snapFn ? snapFn() : null); if (o.snap || snapFn) { if (!shot) shotErr = "empty"; else if (shot.length < 2000) { shotErr = "blank"; } } } catch (e) { shot = null; shotErr = "error: " + String((e && e.message) || e).slice(0, 60); }
     if (shot) shrink(shot).then((s) => { shot = s; ui.img.src = s; });
     ui.shotRow.hidden = !shot; ui.img.removeAttribute("src"); ui.img.style.opacity = 1; ui.shotBtn.classList.add("on"); ui.shotBtn.textContent = "Send this picture";
     ui.note.value = ""; ui.d.querySelectorAll("#wr-kinds button").forEach((x) => x.classList.remove("on"));
@@ -184,6 +185,9 @@ const Report = (() => {
         if (withShot && shot) hint.attachments = [{ filename: "screenshot.jpg", data: bytes(shot), contentType: "image/jpeg" }];
         Sentry.withScope((scope) => {
           scope.setTag("report", kind || "unsorted");
+          // feedback skips beforeSend, so the game details (map, fps, quality, input) go on here
+          scope.setContext("game", gameContext());
+          scope.setTag("shot", !withShot ? "declined" : shot ? "yes" : (shotErr || "none"));
           Sentry.captureFeedback({ message: `[${label}] ${note || "(no note)"}`, source: "pause-menu" }, hint);
         });
         ok = await Sentry.flush(4000);
@@ -196,6 +200,6 @@ const Report = (() => {
   }
 
   if (!dnt) init();          // Options can turn automatic reports on and off without a reload (beforeSend checks)
-  return { init, error, message, fps, open, close, isOpen, provide: (f) => providers.push(f), dnt, autoOn };
+  return { init, error, message, fps, open, close, isOpen, provide: (f) => providers.push(f), snapper: (f) => (snapFn = f), dnt, autoOn };
 })();
 window.Report = Report;

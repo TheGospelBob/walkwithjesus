@@ -681,11 +681,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function gravity(e, dt) {
     const g = maps[e.map].grid, under = g.maxAt(e.x, e.z, e.r * 0.55);
     const ground = under > 50 ? e.y : under;
+    // walking down stairs or a slope: a small drop under someone on the ground is a step down, not a fall
+    // (a fall for one frame flashed the arms-up jump pose on every stair, Bobby's report 2026-12-11)
+    if (e.ground && e.vy <= 0 && e.y > ground + 0.01 && e.y - ground <= STEP + 0.05) { e.y = Math.max(ground, lerp(e.y, ground, Math.min(1, dt * 22)) - 3 * dt); e.airT = 0; return; }
     if (e.y > ground + 0.01 || e.vy > 0) {
       e.vy -= 22 * dt; e.y += e.vy * dt;
-      if (e.y <= ground) { const v = e.vy; e.y = ground; e.vy = 0; if (!e.ground) { e.ground = true; if (e.onLand) e.onLand(-v); if (e.c) e.c.squash = Math.min(1, -v * 0.08); } }
+      e.airT = (e.airT || 0) + dt;
+      if (e.y <= ground) { e.airT = 0; const v = e.vy; e.y = ground; e.vy = 0; if (!e.ground) { e.ground = true; if (e.onLand) e.onLand(-v); if (e.c) e.c.squash = Math.min(1, -v * 0.08); } }
       else e.ground = false;
-    } else { e.y = lerp(e.y, ground, Math.min(1, dt * 18)); e.ground = true; }
+    } else { e.y = lerp(e.y, ground, Math.min(1, dt * 18)); e.ground = true; e.airT = 0; }
   }
   // ---------------------------------------------------------------- navigation: villagers and animals plan a path on the height grid
   // A cell is open if a person of radius r fits there (nothing within r rises more than a step above its floor).
@@ -1179,22 +1183,32 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function camGoal() {
     const c = cur.cam || {};
     const V = VIEWS[VIEW.k] || VIEWS.high, off = cur.interior ? V.in : V.out;
+    // A calm camera (Bobby's report, 2026-12-10: the view swinging with every step made him queasy).
+    // No look-ahead: the camera rests while she moves inside a small box around the screen centre,
+    // and only follows once she walks out of it, so turning or stepping about leaves the view still.
     let tx = player.x, tz = player.z;
-    if (!cur.interior) { tx += Math.sin(player.face) * Math.min(1, player.speed / 4) * 1.4; tz += Math.cos(player.face) * Math.min(1, player.speed / 4) * 1.0; }
+    if (!snapNext) {
+      const dx = cur.interior ? 0.6 : 1.5, dz = cur.interior ? 0.4 : 0.9;
+      tx = clamp(camFocus.x, player.x - dx, player.x + dx); tz = clamp(camFocus.z, player.z - dz, player.z + dz);
+    }
+    camFocus.x = tx; camFocus.z = tz;
     const b = cur.camBounds || cur.bounds;
     if (b) { tx = clamp(tx, b.x0, b.x1); tz = clamp(tz, b.z0, b.z1); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
     return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
-  function snapCam() { const g = camGoal(); camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  const camFocus = { x: 0, z: 0 }; let snapNext = false;
+  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   function camUpdate(dt) {
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
-    const g = camGoal(), k = Math.min(1, dt * 4.5);
-    camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, k); camT.z = lerp(camT.z, g.tz, k);
+    // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
+    const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
+    camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, ky); camT.z = lerp(camT.z, g.tz, k);
     camera.position.set(camT.x, camT.y + g.oy, camT.z + g.oz); camera.lookAt(camT);
     // the sun follows the view so shadows stay sharp where you are
     // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
+    if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
     const d = sun.userData.dir || [-14, 22, 10];
     const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
     const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
@@ -1314,7 +1328,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
         lod = d > Q.animFar ? 3 : d > Q.animFar * 0.6 ? 2 : 1;
         Figures.setShadow(e.c, d < Q.figShadow);
       }
-      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
+      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground || (e.vy <= 0 && (e.airT || 0) < 0.12) ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
       if (e.carryPose && !e.pose) e.carryPose(e);
     } else if (e.anim) e.anim(e, dt);
   }
@@ -1365,6 +1379,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
   }
   if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0 } : {});
+  // Options > Report a problem opened from inside the village gets a picture of the game too
+  if (window.Report && Report.snapper) Report.snapper(() => { if (!running || !renderer) return null; renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); });
   function setQuality(lv) {
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
     try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}

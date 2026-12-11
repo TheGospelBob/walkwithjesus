@@ -409,9 +409,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-clay.vp-gold,.vp-clay.on,.vp-tab[aria-selected=true]{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
 .vp-clay:not(.on):not(.vp-gold):not([aria-selected=true]):hover{background:linear-gradient(180deg,#fff6e4,#f0dcb6)}
 .vp-clay:focus{outline:none}body.nav-pad .vp-clay:focus,.vp-clay:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
-.vp-rail{width:232px;flex:none;display:flex;flex-direction:column;gap:13px}
+.vp-rail{width:232px;flex:none;display:flex;flex-direction:column;gap:9px;min-height:0;max-height:100%}
 .vp-sign{height:61px;flex:none;margin:0;border-radius:11px;display:flex;align-items:center;justify-content:center;font:400 32px/1 "Lilita One",Nunito,sans-serif;color:#fff2d0;letter-spacing:.5px;text-shadow:0 3px 0 #5a3418;background:repeating-linear-gradient(90deg,transparent 0 16%,rgba(0,0,0,.07) 16% 16.5%),linear-gradient(180deg,#b77a45,#8d5730);box-shadow:inset 0 3px 0 rgba(255,220,170,.35),inset 0 -5px 0 rgba(0,0,0,.3),0 4px 9px rgba(0,0,0,.35);border:4px solid #7b7166}
-.vp-rail .vp-clay{height:61px;flex:none;text-align:left;padding:0 10px 3px 50px;font-size:19px;white-space:nowrap}
+.vp-rail .vp-clay{height:auto;flex:1 1 0;min-height:36px;max-height:61px;text-align:left;padding:0 10px 3px 50px;font-size:19px;white-space:nowrap}
 .vp-ico{position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-13px}.vp-ico svg{display:block;width:100%;height:100%}
 .vp-quit{color:#8a3a22!important}
 .vg-pause .vg-build{margin-top:auto;font:700 11px Nunito,sans-serif;color:rgba(255,247,228,.7);text-shadow:0 1px 2px rgba(0,0,0,.6)}
@@ -1245,7 +1245,20 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
       if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) {
         f.shown = f.k;
-        for (const m of f.meshes) { m.material.transparent = f.k < 0.99; m.material.opacity = f.k; m.material.depthWrite = f.k > 0.99; m.castShadow = true; }
+        // A see-through house draws a depth-only copy first, so only its front surface shows. Without it a big model
+        // like Mary's house turned into a jumble of unsorted see-through triangles (Bobby's report, 2026-12-11).
+        const fading = f.k < 0.99;
+        for (const m of f.meshes) {
+          const mt = m.material;
+          if (fading && !m.userData.prepass) {
+            const pm = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true }));
+            pm.renderOrder = 1; pm.castShadow = false; pm.receiveShadow = false; pm.matrixAutoUpdate = false; m.add(pm); m.userData.prepass = pm;
+          }
+          if (m.userData.prepass) m.userData.prepass.visible = fading;
+          m.renderOrder = fading ? 2 : 0;
+          if (mt.transparent !== fading) { mt.transparent = fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
+          mt.opacity = f.k; mt.depthWrite = !fading; mt.depthFunc = THREE.LessEqualDepth; m.castShadow = true;
+        }
       }
     }
   }

@@ -255,8 +255,24 @@ const VG = (() => {
     }
     // a centred box: position x,z at its base, size w,h,d
     function cbox(k, x, y, z, w, h, d, o) { box(k, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, o); }
+    // model props (Figures.prop: pots, jars), drawn as one instanced mesh per part at build time
+    const props = new Map();
+    function prop(name, x, y, z, h, ry = 0) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry]); }
+    function buildProps(parent, out) {
+      const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+      for (const [name, list] of props) {
+        const P = typeof Figures !== "undefined" && Figures.prop(name); if (!P) continue;
+        for (const p of P) {
+          const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
+          list.forEach(([x, y, z, h, ry], i) => { T.compose(V.set(x, y, z), Q.setFromAxisAngle(Y, ry), Sc.set(h, h, h)); M.multiplyMatrices(T, p.matrix); im.setMatrixAt(i, M); });
+          im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); parent.add(im); out.push(im);
+        }
+      }
+      props.clear();
+    }
     function build(parent, o = {}) {
       const out = [];
+      buildProps(parent, out);
       for (const [k, st] of sets) {
         if (!st.idx.length) continue;
         const g = new THREE.BufferGeometry();
@@ -272,7 +288,7 @@ const VG = (() => {
       sets.clear();
       return out;
     }
-    return { box, cbox, build };
+    return { box, cbox, prop, build };
   }
 
   // ---------------------------------------------------------------- height grid (shared by everyone who walks)

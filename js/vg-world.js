@@ -245,7 +245,10 @@ const NazWorld = (() => {
     out.treeSets = sets;
   }
   // fig leaves: the olive's grey-green turned a deeper, fresher green (trunk and soil untouched)
+  // clay jars: Bobby's terracotta pot when it has loaded (turned by a hash of its place, so rows don't look stamped), else blocks
+  const hasPot = () => typeof Figures !== "undefined" && Figures.ready("pot");
   function jar(b, x, y, z, s = 1, k = "clay") {
+    if (hasPot()) { b.prop("pot", x, y, z, 0.68 * s, ((x * 12.9898 + z * 78.233) * 43758.5453) % 6.283); return; }
     b.cbox(k, x, y, z, 0.42 * s, 0.5 * s, 0.42 * s); b.cbox(k, x, y + 0.5 * s, z, 0.24 * s, 0.14 * s, 0.24 * s); b.cbox("clayL", x, y + 0.62 * s, z, 0.3 * s, 0.05 * s, 0.3 * s);
   }
   function basket(b, x, y, z, goods) {
@@ -607,7 +610,7 @@ const NazWorld = (() => {
     },
     mat(m, x, z, y, col = "clothR") { m.b.box("straw", x - 0.6, y, z - 1.0, x + 0.6, y + 0.06, z + 1.0); m.b.box(col, x - 0.5, y + 0.06, z - 0.2, x + 0.5, y + 0.12, z + 0.9); },
     jar(m, x, z, y = 0, s = 1) { jar(m.b, x, y, z, s); m.grid.rect(x - 0.25 * s, z - 0.25 * s, x + 0.25 * s, z + 0.25 * s, VG.SOLID); },
-    bigJar(m, x, z) { const b = m.b; b.cbox("clay", x, 0, z, 0.8, 1.0, 0.8); b.cbox("clay", x, 1.0, z, 0.5, 0.2, 0.5); b.cbox("clayL", x, 1.2, z, 0.62, 0.08, 0.62); m.grid.rect(x - 0.45, z - 0.45, x + 0.45, z + 0.45, VG.SOLID); },
+    bigJar(m, x, z) { const b = m.b; if (hasPot()) b.prop("pot", x, 0, z, 1.28, x * 2.1); else { b.cbox("clay", x, 0, z, 0.8, 1.0, 0.8); b.cbox("clay", x, 1.0, z, 0.5, 0.2, 0.5); b.cbox("clayL", x, 1.2, z, 0.62, 0.08, 0.62); } m.grid.rect(x - 0.45, z - 0.45, x + 0.45, z + 0.45, VG.SOLID); },
     chest(m, x, z, y = 0) { m.b.box("wood", x - 0.5, y, z - 0.3, x + 0.5, y + 0.55, z + 0.3); m.b.box("woodD", x - 0.52, y + 0.5, z - 0.32, x + 0.52, y + 0.6, z + 0.32); m.grid.rect(x - 0.55, z - 0.35, x + 0.55, z + 0.35, VG.SOLID); },
     shelf(m, x, y, n = 3) { m.b.box("wood", x - 0.9, y, 0.01, x + 0.9, y + 0.08, 0.35); for (let i = 0; i < n; i++) jar(m.b, x - 0.6 + i * 0.6, y + 0.08, 0.18, 0.55, i % 2 ? "clayL" : "clay"); },
     table(m, x, z, y = 0) { m.b.box("wood", x - 0.7, y + 0.35, z - 0.45, x + 0.7, y + 0.45, z + 0.45); m.b.box("woodD", x - 0.6, y, z - 0.35, x + 0.6, y + 0.35, z + 0.35); m.b.cbox("bread", x - 0.2, y + 0.45, z, 0.3, 0.08, 0.3); m.b.cbox("clay", x + 0.3, y + 0.45, z, 0.2, 0.18, 0.2); m.grid.rect(x - 0.75, z - 0.5, x + 0.75, z + 0.5, VG.SOLID); },

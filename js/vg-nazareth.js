@@ -120,6 +120,8 @@ const Nazareth = (() => {
   // a clay water jar for the head (Blocky tenths inside a group in world units)
   function headJar() {
     const g = new THREE.Group(), B = Blocky.box;
+    const fm = typeof Figures !== "undefined" && Figures.propMesh("pot", 4.6 * Blocky.V);          // Bobby's terracotta pot (same size as the old block jar)
+    if (fm) { g.add(fm); g.userData.water = B(g, -0.8, 4.05, -0.8, 0.8, 4.15, 0.8, "#8ec4e6", false); return g; }
     B(g, -1.9, 0, -1.9, 1.9, 3.4, 1.9, "#b8704a"); B(g, -1.1, 3.4, -1.1, 1.1, 4.4, 1.1, "#a8603a");
     B(g, -2.0, 1.5, -2.0, 2.0, 2.0, 2.0, "#8a4a2a"); B(g, -1.35, 4.2, -1.35, 1.35, 4.6, 1.35, "#c88058");
     g.userData.water = B(g, -0.95, 4.4, -0.95, 0.95, 4.5, 0.95, "#8ec4e6", false);
@@ -379,6 +381,8 @@ const Nazareth = (() => {
   // ------------------------------------------------------------ things to pick up, throw and break (invented fun, not from Scripture)
   const POT_C = ["#b8704a", "#c88a5a", "#a8603a"];
   function potMesh(sz, col) {
+    const fm = typeof Figures !== "undefined" && Figures.propMesh("pot", 0.68 * sz, col);
+    if (fm) { const w = new THREE.Group(); fm.rotation.y = rnd() * 6.28; w.add(fm); return w; }
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }), m2 = new THREE.MeshStandardMaterial({ color: "#8a4a2a", roughness: 0.9 });
     const bx = (w, h, d, y, mat) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w * sz, h * sz, d * sz), mat); k.position.y = y * sz; g.add(k); return k; };
     bx(0.42, 0.5, 0.42, 0.25, m); bx(0.44, 0.06, 0.44, 0.22, m2); bx(0.24, 0.14, 0.24, 0.57, m); bx(0.3, 0.05, 0.3, 0.66, m);
@@ -718,7 +722,11 @@ const Nazareth = (() => {
 
   // ------------------------------------------------------------ the potter's yard: cracked rejects smashed into grit for new clay (invented, true to the craft)
   const REJECTS = [[26, 42.3], [27.2, 42.6], [25.8, 43.7], [27.1, 43.9], [26.2, 45], [27.4, 45.2]];
+  let rejectN = 0;
   function crackedPotMesh() {
+    // Bobby's cracked pot and grey kiln jar, taking turns along the potter's reject pile
+    const nm = rejectN++ % 2 ? "pot_cracked" : "kiln_jar", fm = typeof Figures !== "undefined" && Figures.propMesh(nm, nm === "kiln_jar" ? 0.78 : 0.66);
+    if (fm) { const w = new THREE.Group(); fm.rotation.y = rnd() * 6.28; w.add(fm); return w; }
     const g = potMesh(0.95, "#9a8a78");
     const crack = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: "#2a1e18" })); crack.position.set(0.05, 0.28, 0.205); crack.rotation.z = 0.35; g.add(crack);
     const c2 = crack.clone(); c2.position.set(-0.07, 0.36, 0.205); c2.rotation.z = -0.5; c2.scale.y = 0.6; g.add(c2);
@@ -1191,7 +1199,7 @@ const Nazareth = (() => {
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1500,7 +1508,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

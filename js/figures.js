@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb" };
   // buildings bring a walkable height grid (from Blender) along with the model
   const HEIGHTS = { marys_house: "data/models/marys_house_height.json" };
   const cache = {}, pending = {};
@@ -34,6 +34,28 @@ const Figures = (() => {
     });
     g.scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g.scene); g.height = box.max.y - box.min.y || 1.95;
+  }
+  // A static prop (pots, jars): its meshes with a matrix that stands it on y = 0, centred, 1 unit tall.
+  const parts = {};
+  function prop(name) {
+    if (parts[name] || !cache[name]) return parts[name] || null;
+    const sc = cache[name].scene, box = new THREE.Box3().setFromObject(sc), c = box.getCenter(new THREE.Vector3()), h = box.max.y - box.min.y || 1;
+    const norm = new THREE.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z));
+    const out = []; sc.traverse((n) => { if (n.isMesh) out.push({ geometry: n.geometry, material: n.material, matrix: norm.clone().multiply(n.matrixWorld) }); });
+    out.aspect = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / h;          // width / height
+    return (parts[name] = out);
+  }
+  // one prop as its own Group (for things that move or break); tint is an optional colour wash over the texture
+  const tintMats = {};
+  function propMesh(name, height, tint) {
+    const P = prop(name); if (!P) return null;
+    const g = new THREE.Group();
+    for (const p of P) {
+      let m = p.material;
+      if (tint) { const k = name + tint; m = tintMats[k] || (tintMats[k] = (() => { const t = p.material.clone(); t.color = new THREE.Color(0xffffff).lerp(new THREE.Color(tint), 0.35); return t; })()); }
+      const k = new THREE.Mesh(p.geometry, m); k.matrixAutoUpdate = false; k.matrix.copy(p.matrix); k.castShadow = true; k.receiveShadow = true; g.add(k);
+    }
+    g.scale.setScalar(height); return g;
   }
   const ready = (name) => !!cache[name];
   const get = (name) => cache[name] || null;
@@ -194,5 +216,5 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, get, character, animate, setShadow, hold, creature, animateCreature, FILES };
+  return { load, ready, get, prop, propMesh, character, animate, setShadow, hold, creature, animateCreature, FILES };
 })();

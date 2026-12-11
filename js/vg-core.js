@@ -184,13 +184,15 @@ const VG = (() => {
     phTex(); if (o.plaza) DETAIL.uPlaza.value.set(o.plaza.x, o.plaza.z, o.plaza.r);
     // o.lanes = { canvas, w, d }: white where a cobbled lane runs (world 0..w, 0..d); Bobby's stone floor is laid there too
     if (o.lanes) { const t = new THREE.CanvasTexture(o.lanes.canvas); t.colorSpace = THREE.NoColorSpace; t.flipY = false; DETAIL.uLanes.value = t; DETAIL.uLaneSize.value.set(o.lanes.w, o.lanes.d); }
+    // grass or dirt is decided from a blurrier sample of the painted ground, so patches don't flicker
+    // between turf and dirt as the camera moves (Bobby's report, 2026-12-11)
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001)); float green = smoothstep(0.52, 0.4, dc.b / dc.g) * smoothstep(0.7, 0.84, dc.g / dc.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); vec3 dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); vec3 tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); vec3 dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); vec3 tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
     };
-    m.customProgramCacheKey = () => "vgground3";
+    m.customProgramCacheKey = () => "vgground4";
     return m;
   }
   function mat(key) {
@@ -665,7 +667,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (dz && can(e.x, e.z + dz)) { e.z += dz; moved = true; }
     return moved;
   }
+  // fixed round things that block people but aren't props (Mary's door jar, a basket...): { map, x, z, r, on() }
+  const solids = [];
+  function addSolid(o) { const i = o.id ? solids.findIndex((x) => x.id === o.id) : -1; if (i >= 0) solids[i] = o; else solids.push(o); return o; }
   function blockedByOthers(e, x, z) {
+    for (const o of solids) {
+      if (o.map !== e.map || e.ghost || (o.on && !o.on())) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+    }
     for (const o of props) {
       if (o.map !== e.map || o.state !== "rest" || e.ghost) continue;
       const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
@@ -1726,7 +1736,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
-    addProp, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     end: (o) => showEnd(o),
     stop: (reason) => stop(reason),
@@ -1768,7 +1778,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
-    clearProps(); ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
+    clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
     if (ch.world) ch.world(api);                                        // builds the maps once
     player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3, fig: ch.hero.fig, tintFor: ch.hero.tintFor });
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };

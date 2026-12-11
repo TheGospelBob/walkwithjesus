@@ -318,11 +318,12 @@ const NazWorld = (() => {
     // roof clutter: a mat of drying figs or flax, jars, a basket
     const rb = (z0 + z1) / 2;
     if (rnd() < 0.7) b.box("straw", x0 + 0.8, top + 0.03, rb - 0.6, x0 + 2.2, top + 0.06, rb + 0.6);
-    jar(b, x1 - 0.8, top, z0 + 0.8, 0.9);
-    if (rnd() < 0.5) basket(b, x1 - 0.9, top, z1 - 0.9, "fruitG");
+    // pots and baskets are solid: nobody walks through them or balances on top (Bobby's reports, 2026-12-10/11)
+    jar(b, x1 - 0.8, top, z0 + 0.8, 0.9); grid.solid(x1 - 1.05, z0 + 0.55, x1 - 0.55, z0 + 1.05);
+    if (rnd() < 0.5) { basket(b, x1 - 0.9, top, z1 - 0.9, "fruitG"); grid.solid(x1 - 1.2, z1 - 1.2, x1 - 0.6, z1 - 0.6); }
     // pots by the door and a vine
-    jar(b, dx + 1.15, y0, z1 + 0.5, 1.1); if (rnd() < 0.6) jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL");
-    out.grid.rect(dx + 0.85, z1 + 0.25, dx + 1.45, z1 + 0.8, y0 + 0.75);
+    jar(b, dx + 1.15, y0, z1 + 0.5, 1.1); out.grid.rect(dx + 0.85, z1 + 0.2, dx + 1.45, z1 + 0.8, VG.SOLID);
+    if (rnd() < 0.6) { jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL"); out.grid.rect(dx - 1.35, z1 + 0.25, dx - 1.05, z1 + 0.65, VG.SOLID); }
     if (h.vine) { for (let i = 0; i < 7; i++) b.cbox(i % 2 ? "leafF" : "leaf", x1 - 0.4 - i * 0.35, y0 + 1.6 + Math.sin(i) * 0.5 + i * 0.12, z1 + 0.06, 0.5, 0.45, 0.12); }
     if (h.porch) {
       for (let x = x0 + 1; x <= x1 - 1; x += 2) { b.cbox("plasterW", x, y0, z1 + 1.1, 0.4, 2.6, 0.4); grid.solid(x - 0.25, z1 + 0.85, x + 0.25, z1 + 1.35); }
@@ -398,7 +399,7 @@ const NazWorld = (() => {
     const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.mat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
     g.circle(x, z, 1.35, VG.SOLID);
     jar(b, x + 1.9, 0, z - 0.9, 1.0); jar(b, x - 1.8, 0, z + 1.2, 0.9, "clayL"); b.build(out.group);
-    g.rect(x + 1.6, z - 1.2, x + 2.2, z - 0.6, 0.75); g.rect(x - 2.1, z + 0.9, x - 1.5, z + 1.5, 0.75);
+    g.rect(x + 1.6, z - 1.2, x + 2.2, z - 0.6, VG.SOLID); g.rect(x - 2.1, z + 0.9, x - 1.5, z + 1.5, VG.SOLID);
     return { rope, bucket };
   }
 
@@ -520,7 +521,7 @@ const NazWorld = (() => {
     lowWall(b, g, 27, 28.3, 27.5, 21.5, 0.6);
     // clutter: jars, baskets, carts, firewood, laundry
     // (jars here are props you can pick up and break: see L.pots, placed by the chapter)
-    [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { const gy = Math.max(0, g.maxAt(x, z, 0.32)); basket(b, x, gy, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, gy + 0.65); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
+    [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { const gy = Math.max(0, g.maxAt(x, z, 0.32)); basket(b, x, gy, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
     // a cart by the south road
     b.box("wood", 53, 0.6, 58, 55.6, 0.8, 59.4); b.box("wood", 53, 0.8, 58, 55.6, 1.1, 58.1); b.box("wood", 53, 0.8, 59.3, 55.6, 1.1, 59.4);
     for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8);

@@ -1200,6 +1200,8 @@ const Nazareth = (() => {
         if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
         if (!doorJar) { doorJar = headJar(); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }
         doorJar.visible = true;
+        // the jar is solid: Mary walks around it, not through it (Bobby's report, 2026-12-10)
+        api.addSolid({ id: "doorJar", map: "out", x: JAR.x, z: JAR.z, r: 0.32, on: () => !!(doorJar && doorJar.visible && doorJar.parent) });
         // a bouncing marker and a glow so it's clear which jar is Mary's
         if (!st.jarMark) { st.jarMark = textSprite("▼"); st.jarMark.scale.set(0.75, 0.75, 1); api.maps.out.group.add(st.jarMark); st.jarGlow = glowSprite(1.6, "255,220,120", 0.7); api.maps.out.group.add(st.jarGlow); }
         api.quest("main", { title: "Mary's day", main: true, silent: true, step: "Say good morning to your neighbour" });

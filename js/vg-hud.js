@@ -69,22 +69,22 @@ const VGHud = (() => {
     $(".ic", popEl).textContent = p.icon; $("small", popEl).textContent = p.small; $("b", popEl).textContent = p.text; $("em", popEl).textContent = p.step;
     popEl.classList.toggle("done", p.done); popEl.hidden = false;
     const bar = $(".bar i", popEl);
-    const r = popEl.getBoundingClientRect(), b = btn.getBoundingClientRect(), stage = document.getElementById("stage").getBoundingClientRect();
-    const k = stage.width / 960;                                   // screen px per stage px
-    const dx = (b.left + b.width / 2 - (r.left + r.width / 2)) / k, dy = (b.top + b.height / 2 - (r.top + r.height / 2)) / k;
     const drop = [{ transform: "translate(-50%, -140px)", opacity: 0 }, { transform: "translate(-50%, 0)", opacity: 1 }];
     const a1 = popEl.animate(drop, { duration: 450, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "forwards" });
     bar.animate([{ width: "0%" }, { width: "100%" }], { duration: 2100, delay: 450, fill: "forwards" });
     setTimeout(() => {
-      const fly = p.done
-        ? [{ transform: "translate(-50%, 0)", opacity: 1 }, { transform: "translate(-50%, -40px) scale(.9)", opacity: 0 }]
-        : [{ transform: "translate(-50%, 0) scale(1)", opacity: 1 },
+      // measured now, after the drop has landed (measuring before it, 140 px higher, sent it past the button)
+      const r = popEl.getBoundingClientRect(), b = btn.getBoundingClientRect(), stage = document.getElementById("stage").getBoundingClientRect();
+      const k = stage.width / 960;                                   // screen px per stage px
+      const dx = (b.left + b.width / 2 - (r.left + r.width / 2)) / k, dy = (b.top + b.height / 2 - (r.top + r.height / 2)) / k;
+      // new and finished tasks both fly into the 📜 task button (Bobby, 2026-12-10)
+      const fly = [{ transform: "translate(-50%, 0) scale(1)", opacity: 1 },
           { transform: `translate(calc(-50% + ${dx * 0.5}px), ${dy * 0.5 - 30}px) scale(.55)`, opacity: 0.9, offset: 0.5 },
           { transform: `translate(calc(-50% + ${dx}px), ${dy}px) scale(.1)`, opacity: 0.5 }];
-      const a2 = popEl.animate(fly, { duration: p.done ? 500 : 800, easing: "cubic-bezier(.5,0,.4,1)", fill: "forwards" });
+      const a2 = popEl.animate(fly, { duration: 800, easing: "cubic-bezier(.5,0,.4,1)", fill: "forwards" });
       a2.onfinish = () => {
         popEl.hidden = true; a1.cancel(); a2.cancel();
-        if (!p.done) { btn.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); sparkle(); Sound.sfx("chime"); }
+        btn.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); sparkle(); Sound.sfx("chime");
         refresh(); setTimeout(nextPop, 250);
       };
     }, 2550);

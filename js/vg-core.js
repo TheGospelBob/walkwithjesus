@@ -489,6 +489,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 #village-screen:has(.vg-narr:not([hidden])) .vg-track,#village-screen:has(#vg-pause:not([hidden])) .vg-track,#village-screen:has(.vg-map:not([hidden])) .vg-track{opacity:0}
 #village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
 .vg-help{display:none;position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
+.vg-keys{position:absolute;left:12px;bottom:12px;z-index:11;padding:7px 11px 7px;border-radius:14px;background:linear-gradient(180deg,rgba(251,242,222,.96),rgba(236,220,188,.96));color:#3b2a1c;box-shadow:inset 0 -4px 0 rgba(120,80,40,.22),0 6px 16px rgba(0,0,0,.4);pointer-events:none;transition:opacity .35s,transform .35s;font:800 11px/1.15 Nunito,sans-serif}
+.vg-keys.off{opacity:0;transform:translateY(12px)}
+.vg-keys h4{margin:0 0 4px;font:400 14px/1 "Lilita One",Nunito,sans-serif;color:#c87a14;letter-spacing:.3px}
+.vg-keys table{border-collapse:collapse}.vg-keys td{padding:1px 0;vertical-align:middle}.vg-keys td:first-child{padding-right:10px;white-space:nowrap;text-align:right}
+.vg-keys kbd{display:inline-block;min-width:17px;height:17px;margin:0 1px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:linear-gradient(180deg,#fffaf0,#e8d6b4);box-shadow:inset 0 -3px 0 rgba(120,80,40,.3),0 1px 2px rgba(0,0,0,.3);font:900 10px/17px Nunito,sans-serif;text-align:center;color:#3b2a1c}
+.vg-keys .or{color:#9a7a58;font-weight:700;margin:0 3px}.vg-keys .ft{margin-top:4px;font:700 10px Nunito,sans-serif;color:#8a6a48}
+#village-screen:has(.vg-narr:not([hidden])) .vg-keys,#village-screen:has(.vg-map:not([hidden])) .vg-keys,#village-screen:has(#vg-bubble:not([hidden])) .vg-keys{opacity:0}
 `;
     document.head.appendChild(st);
     const s = document.createElement("section");
@@ -502,6 +509,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <canvas class="vg-mini" id="vg-mini" width="300" height="220"></canvas>
 <div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i>◉</i><b id="vg-coins">0</b></span></div>
 <div class="vg-help" id="vg-help"></div>
+<div class="vg-keys off" id="vg-keys" aria-live="polite"></div>
 <div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
 <div class="vg-bubble" id="vg-bubble" hidden><div class="n"><span id="vg-b-name"></span><em id="vg-b-ref"></em></div><div id="vg-b-text"></div><div class="more">▼</div></div>
 <div class="vg-jar" id="vg-jar" hidden><canvas width="116" height="140"></canvas><b>100%</b></div>
@@ -519,6 +527,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
   <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
   <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
+  <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
   <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
   <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
   <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
@@ -542,7 +551,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#stage").appendChild(s);
     const q = (id) => s.querySelector("#" + id);
     ui = {
-      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), track: q("vg-track"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
+      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), keys: q("vg-keys"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), track: q("vg-track"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
       prompt: q("vg-prompt"), promptK: q("vg-prompt-k"), promptT: q("vg-prompt-t"),
       bubble: q("vg-bubble"), bName: q("vg-b-name"), bRef: q("vg-b-ref"), bText: q("vg-b-text"),
       jar: q("vg-jar"), flash: q("vg-flash"), narr: q("vg-narr"), nRef: q("vg-n-ref"), nWho: q("vg-n-who"), nText: q("vg-n-text"),
@@ -1482,6 +1491,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (cur.update) cur.update(dt, api);
     propsUpdate(dt);
     toastUpdate(dt);
+    keysUpdate(dt);
     drawMiniMap(dt);
     // exits from rooms
     if (cur.exits && !lock) for (const ex of cur.exits) if (player.x > ex.x0 && player.x < ex.x1 && player.z > ex.z0 && player.z < ex.z1 && (!ex.when || ex.when())) { exitRoom(ex.to); break; }
@@ -1784,6 +1794,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     ui.screen.hidden = false;
     ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;
     ui.dream.classList.remove("on");
+    keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
     paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
@@ -1798,6 +1809,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
+    $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
     seg("vg-p-look", (v) => setLookMode(v === "painted"));
     seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
@@ -1819,6 +1831,44 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     running = true; last = 0; t = 0; Input.clear();
     raf = requestAnimationFrame(loop);
   }
+  // ---------------------------------------------------------------- controls card (Bobby's report, 2026-12-10: no built-in guide)
+  // Pops up bottom-left the first few times the village starts, again from Pause > Controls, and with H or F1 any time.
+  // It follows the last thing used: keyboard and mouse, or the controller's own button names. Touch has its own buttons.
+  let keysT = 0, keysShown = false;
+  function keysHtml() {
+    const K = (...a) => a.map((k) => `<kbd>${k}</kbd>`).join(""), or = '<span class="or">or</span>';
+    const dev = Input.device();
+    if (dev === "pad") {
+      const g = (n) => K(Input.padGlyph(n));
+      return `<h4>Controls</h4><table>
+<tr><td>Left stick ${or} D-pad</td><td>Walk</td></tr><tr><td>${g("jump")}</td><td>Jump</td></tr>
+<tr><td>${g("act")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${g("lb")}</td><td>Tasks</td></tr>
+<tr><td>${K("View")}</td><td>Village map</td></tr><tr><td>${g("pause")}</td><td>Pause menu</td></tr><tr><td>Right stick</td><td>Scroll long text</td></tr></table>`;
+    }
+    return `<h4>Controls</h4><table>
+<tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump</td></tr>
+<tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
+<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
+<tr><td>Mouse</td><td>Click the 📜 tasks and menu buttons</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
+  }
+  function showKeys(secs) {
+    if (!ui || !ui.keys || Input.device() === "touch") return;
+    ui.keys.innerHTML = keysHtml(); ui.keys.classList.remove("off"); keysT = secs;
+  }
+  function hideKeys() { if (ui && ui.keys) ui.keys.classList.add("off"); keysT = 0; }
+  function keysUpdate(dt) {
+    if (!keysShown && !lock && player) {
+      keysShown = true;
+      let n = 0; try { n = +(localStorage.getItem("wwj.keysSeen") || 0); localStorage.setItem("wwj.keysSeen", String(n + 1)); } catch (_) {}
+      if (n < 3) showKeys(16);
+    }
+    if (keysT > 0) { keysT -= dt; if (keysT <= 0) hideKeys(); }
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!running || paused || mapOpen || e.repeat || !(e.key === "h" || e.key === "H" || e.key === "F1")) return;
+    if (Input.menuOpen && Input.menuOpen()) return;
+    e.preventDefault(); if (keysT > 0) hideKeys(); else showKeys(30);
+  });
   function helpText() {
     const pad = Input.device() === "pad";
     return pad ? `${Input.padGlyph("act")} talk / enter · ${Input.padGlyph("jump")} hop · View: map · Start: pause` : "E talk / enter · Space hop · M map · Esc pause";
@@ -1830,7 +1880,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (document.querySelector("#options-screen:not([hidden])")) return;
     closePause();
   }
-  function onDev() { if (ui) ui.help.textContent = helpText(); }
+  function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
     if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); if (Sound.trackLevel) Sound.trackLevel(1); }

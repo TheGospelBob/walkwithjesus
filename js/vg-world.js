@@ -85,7 +85,7 @@ const NazWorld = (() => {
   // olive and fig trees (no palms: olives, figs and vines suit these hills)
   (function plant() {
     const T = L.trees, add = (x, z, k = "olive", s = 1) => T.push({ x, z, k, s });
-    for (let x = 6; x <= 29; x += 3.6) for (let z = 56; z <= 68; z += 3.4) { if (x < 10 && z > 63) continue; add(x + (rnd() - 0.5) * 1.2, z + (rnd() - 0.5) * 1.0, "olive", 0.9 + rnd() * 0.3); }
+    for (let x = 6.5; x <= 29; x += 5.0) for (let z = 56.4; z <= 68; z += 4.4) { if (x < 10 && z > 63) continue; add(x + (rnd() - 0.5) * 1.2, z + (rnd() - 0.5) * 1.0, "olive", 0.9 + rnd() * 0.3); }   // spaced for the full-size clay olives
     add(9.5, 67.2, "olive", 1.15);                              // the dark corner of the grove (a page hides behind it)
     [[7.4, 13.2], [6.6, 26.2], [24, 25], [44, 26.5], [27, 33], [37, 37], [54, 36.5], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
       [24, 44], [34, 53], [45, 57], [63, 53], [52, 25], [69, 25], [56, 14.5], [80, 14], [83, 20], [86, 52], [30, 64]].forEach(([x, z], i) => add(x, z, i % 3 === 1 ? "fig" : "olive", 0.85 + rnd() * 0.3));
@@ -168,6 +168,73 @@ const NazWorld = (() => {
       b.cbox("leafO", x, 1.95 * s, z, 1.1 * s, 0.55 * s, 1.0 * s, { ry: rnd() });
     }
     grid.solid(x - 0.35, z - 0.35, x + 0.35, z + 0.35);
+  }
+  // Bobby's clay olive tree (tree.glb, a Tripo model cut to 7.5k triangles) for every olive and fig: one instanced
+  // draw per kind. Each tree gets its own height, spread, turn, slight lean and shade from its spot, so no two
+  // match. Figs use the same tree with deeper, fresher green leaves. Only trees near Mary are drawn (like the people).
+  function modelTrees(out, g) {
+    const geoOf = (name) => {
+      const gl = Figures.get(name); if (!gl) return null; let src = null;
+      gl.scene.updateMatrixWorld(true); gl.scene.traverse((n) => { if (n.isMesh && !src) src = n; });
+      const geo = src.geometry.clone().applyMatrix4(src.matrixWorld); geo.computeBoundingBox();
+      const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+      return { geo, mat: src.material, H: bb.max.y - bb.min.y };
+    };
+    const hi = geoOf("tree"), lo = geoOf("tree_lo") || hi, H = hi.H;
+    const hash = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    const sets = [];
+    for (const kind of ["olive", "fig"]) {
+      const list = L.trees.filter((t) => (kind === "fig") === (t.k === "fig")); if (!list.length) continue;
+      const m = hi.mat.clone(); if (kind === "fig" && m.map) m.map = figLeaves(m.map); VG.seeThrough(m);
+      // the detailed tree is drawn; a 2.8k-triangle copy casts its shadow (layer 2 = the sun's shadow pass only),
+      // and stands in for the drawn one too at the lower quality levels
+      const im = new THREE.InstancedMesh(hi.geo, m, list.length), sh = new THREE.InstancedMesh(lo.geo, m, list.length);
+      im.castShadow = false; im.receiveShadow = true; sh.castShadow = true; sh.receiveShadow = true; im.frustumCulled = sh.frustumCulled = false;
+      sh.layers.set(2);
+      const mats = list.map((t) => {
+        const r1 = hash(t.x, t.z, 1), r2 = hash(t.x, t.z, 2), r3 = hash(t.x, t.z, 3), r4 = hash(t.x, t.z, 4);
+        const y = Math.max(0, g.at(t.x, t.z)), h = 3.1 * t.s * (0.9 + r1 * 0.22) * (kind === "fig" ? 0.9 : 1), k = h / H;
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((r3 - 0.5) * 0.08, r2 * Math.PI * 2, (r4 - 0.5) * 0.08));
+        const mtx = new THREE.Matrix4().compose(new THREE.Vector3(t.x, y - 0.03, t.z), q, new THREE.Vector3(k * (0.92 + r3 * 0.2), k, k * (0.92 + r4 * 0.2)));
+        const c = 0.9 + r1 * 0.14; return { t, mtx, col: new THREE.Color(c, c * (0.98 + r2 * 0.05), c * 0.97) };
+      });
+      im.count = sh.count = 0; out.group.add(im, sh); sets.push({ im, sh, mats });
+    }
+    for (const t of L.trees) g.solid(t.x - 0.35, t.z - 0.35, t.x + 0.35, t.z + 0.35);
+    // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
+    // re-picked when she has moved a few steps or the quality level changes
+    let lx = 1e9, lz = 1e9, lq = -1;
+    const pick = (px, pz, low) => {
+      lx = px; lz = pz;
+      for (const s of sets) {
+        let n = 0;
+        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
+        for (const m of [s.im, s.sh]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+        s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
+      }
+    };
+    pick(L.W / 2, L.D / 2, false);
+    const prev = out.update;
+    out.update = (dt, A) => {
+      if (prev) prev(dt, A);
+      const p = A.player, q = VG.perf ? VG.perf.level : 0;
+      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 3); }
+    };
+    out.treeSets = sets;
+  }
+  // fig leaves: the olive's grey-green turned a deeper, fresher green (trunk and soil untouched)
+  function figLeaves(map) {
+    const img = map.image, W = Math.min(512, img.width), Hh = Math.min(512, img.height);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = Hh;
+    const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(img, 0, 0, W, Hh);
+    const d = c.getImageData(0, 0, W, Hh), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], gg = px[i + 1], b = px[i + 2];
+      if (gg > r + 4 && gg >= b) { const L0 = (r + gg + b) / 3, w = Math.min(1, (gg - r - 4) / 14); px[i] = r + (L0 * 0.62 - r) * w; px[i + 1] = gg + (L0 * 1.12 - gg) * w; px[i + 2] = b + (L0 * 0.5 - b) * w; }
+    }
+    c.putImageData(d, 0, 0);
+    const tex = new THREE.CanvasTexture(cv); tex.flipY = map.flipY; tex.wrapS = map.wrapS; tex.wrapT = map.wrapT; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return tex;
   }
   function jar(b, x, y, z, s = 1, k = "clay") {
     b.cbox(k, x, y, z, 0.42 * s, 0.5 * s, 0.42 * s); b.cbox(k, x, y + 0.5 * s, z, 0.24 * s, 0.14 * s, 0.24 * s); b.cbox("clayL", x, y + 0.62 * s, z, 0.3 * s, 0.05 * s, 0.3 * s);
@@ -422,7 +489,7 @@ const NazWorld = (() => {
     shop(api, out);
     out.wellParts = well(api, out);
     for (const s of L.stalls) stall(b, g, s);
-    for (const t of L.trees) tree(b, g, t);
+    if (typeof Figures !== "undefined" && Figures.ready("tree")) modelTrees(out, g); else for (const t of L.trees) tree(b, g, t);
     out.occluders = L.trees.map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)
     const pa = L.pasture;

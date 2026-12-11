@@ -107,7 +107,7 @@ const VG = (() => {
   function seeThrough(m) {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\n" + TOY_VERT_DECL).replace("#include <begin_vertex>", "#include <begin_vertex>\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n" + TOY_VERT);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\n" + TOY_VERT_DECL).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvVgW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n" + TOY_VERT);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TOY_FRAG_DECL).replace("#include <color_fragment>", "#include <color_fragment>\n" + TOY_FRAG);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       for (int i = 0; i < 2; i++) {
@@ -584,7 +584,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
     const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
     scene.add(sun); scene.add(sun.target);
   }
 
@@ -1827,7 +1827,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, textures, groundDetail, hillDetail, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

@@ -93,6 +93,10 @@ const NazWorld = (() => {
     for (let x = 54; x <= 82; x += 4.5) add(x + rnd(), 11 + rnd() * 2, x % 9 < 4 ? "fig" : "olive", 0.8);
     [[90, 6], [92, 14], [91, 22], [94, 50], [4, 8], [6, 4], [92, 66], [93, 58], [2, 50]].forEach(([x, z]) => add(x, z, "olive", 1.1));
   })();
+  // the hillside behind the back wall (Blender: structures/nazareth_backdrop): its olives, and the rocks along the wall's foot
+  const BACK_TREES = [[86.79,-19.91,7.33,0.915],[31.75,-22.32,6.68,1.095],[-10.71,-13.85,5.21,0.876],[0.73,-33.62,9.32,1.017],[46.07,-9.17,3.45,1.118],[58.18,-27.08,7.66,0.992],[36.61,-15.05,4.97,0.963],[33.71,-3.89,1.55,1.07],[55.12,-23.55,6.78,0.894],[23.63,-6.41,2.0,1.101],[98.24,-34.62,9.27,1.158],[59.41,-32.14,9.67,0.96],[95.39,-8.36,2.62,1.098],[45.88,-30.62,9.36,0.922],[37.86,-8.63,3.06,0.948],[108.91,-27.61,7.04,0.92],[51.23,-27.04,8.17,0.907],[23.81,-20.63,6.44,1.087],[71.35,-34.48,11.98,1.03],[92.31,-22.28,7.2,0.97],[99.11,-7.41,2.42,0.869],[67.57,-7.18,2.74,0.943],[12.67,-8.48,2.56,0.961],[-14.01,-18.31,6.67,1.085],[24.52,-4.38,1.59,0.939],[22.17,-19.6,6.06,1.145],[51.25,-21.5,6.24,1.102],[-1.44,-5.51,1.95,1.101],[41.46,-23.51,7.19,1.047],[50.2,-15.85,5.3,0.911],[87.98,-26.88,8.93,0.915],[-4.24,-18.83,6.52,1.07],[106.43,-35.64,8.19,0.94],[78.54,-18.26,6.77,1.147],[4.33,-25.48,7.28,1.032],[32.75,-34.04,11.57,0.98],[20.36,-8.75,2.38,0.927]];          // x, z, ground height, size
+  const BACK_ROCKS = [[-1.0,2.12,0.56],[0.74,1.82,0.84],[3.04,2.26,0.78],[4.79,2.1,0.48],[6.81,2.09,0.73],[8.87,2.02,0.99],[10.77,2.26,0.82],[12.96,2.27,0.57],[16.21,2.12,0.67],[18.05,1.85,0.76],[21.36,2.25,0.87],[23.35,2.21,0.67],[26.46,2.63,0.71],[29.63,2.13,1.33],[32.66,2.25,0.85],[35.75,2.65,0.85],[38.15,1.89,0.68],[40.98,2.52,1.13],[43.43,2.43,0.56],[46.29,1.94,0.66],[49.32,1.77,0.51],[51.15,1.79,0.67],[53.77,1.76,0.89],[56.55,1.88,1.34],[59.44,1.72,1.5],[62.0,1.79,0.63],[64.23,2.15,1.1],[66.71,2.64,1.42],[68.62,2.56,1.4],[71.15,2.01,0.91],[73.64,2.48,0.51],[75.76,2.18,0.81],[78.37,1.85,1.05],[80.34,2.18,0.98],[82.3,2.09,0.61],[85.65,1.9,0.57],[88.13,2.16,0.5],[91.45,2.23,0.61],[93.83,2.22,0.95],[95.78,2.57,0.8],[2.6,2.3,0.32],[3.5,2.9,0.24],[48.5,2.4,0.3],[92.8,2.5,0.32],[93.6,3.1,0.25]];          // x, z, radius
+  for (const [x, z, y, s] of BACK_TREES) L.trees.push({ x, z, y, s, k: "olive", bg: true });
 
   // ------------------------------------------------------------ painted ground (also the map screen)
   let groundCanvas = null;
@@ -211,14 +215,14 @@ const NazWorld = (() => {
         const r1 = hash(t.x, t.z, 1), r2 = hash(t.x, t.z, 2), r3 = hash(t.x, t.z, 3), r4 = hash(t.x, t.z, 4), r5 = hash(t.x, t.z, 5);
         // each tree its own build: from tall and narrow to low and wide, with a slight lean, all in the same green
         const tall = 0.84 + r5 * 0.36, wide = 1 / Math.sqrt(tall);
-        const y = Math.max(0, g.at(t.x, t.z)), h = 3.1 * t.s * (0.92 + r1 * 0.16) * tall * (kind === "fig" ? 0.9 : 1), k = h / H, kw = k * wide / tall;
+        const y = t.bg ? t.y : Math.max(0, g.at(t.x, t.z)), h = 3.1 * t.s * (0.92 + r1 * 0.16) * tall * (kind === "fig" ? 0.9 : 1), k = h / H, kw = k * wide / tall;
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((r3 - 0.5) * 0.1, r2 * Math.PI * 2, (r4 - 0.5) * 0.1));
         const mtx = new THREE.Matrix4().compose(new THREE.Vector3(t.x, y - 0.028 * h, t.z), q, new THREE.Vector3(kw * (0.94 + r3 * 0.14), k, kw * (0.94 + r4 * 0.14)));
         const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c) };
       });
       im.count = sh.count = 0; out.group.add(im, sh); sets.push({ im, sh, mats });
     }
-    for (const t of L.trees) g.solid(t.x - 0.35, t.z - 0.35, t.x + 0.35, t.z + 0.35);
+    for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.35, t.z - 0.35, t.x + 0.35, t.z + 0.35);
     // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
     // re-picked when she has moved a few steps or the quality level changes
     let lx = 1e9, lz = 1e9, lq = -1;
@@ -484,19 +488,28 @@ const NazWorld = (() => {
     // the edges of the world: the hill behind, the brow (a drop to the valley), rocks and trees
     b.box("hill", 0, -9, 0, 2.5, 0.6, D, { s: 2 }); g.rect(0, 0, 2.5, D, VG.SOLID);
     lowWall(b, g, 2.6, 29, 3.2, 53, 0.75);
-    b.box("hill", 0, -0.6, 0, W, 3.4, 1.5, { s: 2 }); g.rect(0, 0, W, 1.5, VG.SOLID);
+    const back = typeof Figures !== "undefined" && Figures.ready("backdrop") ? Figures.get("backdrop") : null;
+    if (back) {
+      // the rocky hillside: a tiled cliff wall, an olive hillside rising behind it and a hazy range beyond (no steps, nothing to climb)
+      const s = back.scene.clone(true);
+      s.traverse((n) => { if (n.isMesh) { n.receiveShadow = true; n.castShadow = /rock_wall|boulder/.test(n.name); n.material = n.material.clone(); n.material.roughness = 0.9; VG.seeThrough(n.material); } });
+      out.group.add(s);
+      out.bounds.z0 = 4.5;          // let the camera come close enough to the wall to see the hillside over it
+      for (const [x, z, r] of BACK_ROCKS) g.solid(x - r * 0.7, z - r * 0.7, x + r * 0.7, z + r * 0.7);
+    } else b.box("hill", 0, -0.6, 0, W, 3.4, 1.5, { s: 2 });
+    g.rect(0, 0, W, 1.5, VG.SOLID);
     b.box("hill", W - 1.5, -0.6, 0, W, 2.0, D, { s: 2 }); g.rect(W - 1.5, 0, W, D, VG.SOLID);
     g.rect(0, D - 0.8, 44.5, D, VG.SOLID); g.rect(51.5, D - 0.8, W, D, VG.SOLID);
     lowWall(b, g, 2.6, 70.5, 44, 71.2, 0.75); lowWall(b, g, 52, 70.5, 93, 71.2, 0.75);
     for (let i = 0; i < 26; i++) { const x = 1 + rnd() * 2, z = rnd() * D; b.cbox("hill", x, -1, z, 1 + rnd(), 1.2 + rnd(), 1 + rnd(), { ry: rnd() }); }
-    for (let i = 0; i < 30; i++) { const x = rnd() * W, z = 0.5 + rnd(); b.cbox("hill", x, 0, z, 1.2 + rnd(), 3.5 + rnd(), 1, { ry: rnd() * 0.3 }); }
+    for (let i = 0; i < 30; i++) { const x = rnd() * W, z = 0.5 + rnd(), w = 1.2 + rnd(), h = 3.5 + rnd(), ry = rnd() * 0.3; if (!back) b.cbox("hill", x, 0, z, w, h, 1, { ry }); }          // rnd() is still drawn so the rest of the village keeps its layout
     // the village
     for (const h of L.houses) house(api, out, h);
     shop(api, out);
     out.wellParts = well(api, out);
     for (const s of L.stalls) stall(b, g, s);
-    if (typeof Figures !== "undefined" && Figures.ready("tree")) modelTrees(out, g); else for (const t of L.trees) tree(b, g, t);
-    out.occluders = L.trees.map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
+    if (typeof Figures !== "undefined" && Figures.ready("tree")) modelTrees(out, g); else for (const t of L.trees) if (!t.bg) tree(b, g, t);
+    out.occluders = L.trees.filter((t) => !t.bg).map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)
     const pa = L.pasture;
     fence(b, g, pa.x0, pa.z0, pa.x1, pa.z0); fence(b, g, pa.x0, pa.z1, pa.x1, pa.z1);
@@ -755,7 +768,7 @@ const NazWorld = (() => {
     const wg = g.createRadialGradient(wx - 4, wz - 4, 2, wx, wz, R * 0.6); wg.addColorStop(0, "#7ac0e0"); wg.addColorStop(1, "#2a6a98"); g.fillStyle = wg; g.beginPath(); g.arc(wx, wz, R * 0.6, 0, 7); g.fill();
     g.fillStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.ellipse(wx - 5, wz - 5, 5, 2.5, -0.5, 0, 7); g.fill();
     // trees: blob canopies with an ink rim, a lit side and a soft shadow (drawn north to south so they overlap well)
-    for (const t of [...L.trees].sort((a, b) => a.z - b.z)) {
+    for (const t of L.trees.filter((t) => !t.bg).sort((a, b) => a.z - b.z)) {
       const x = P(t.x), y = P(t.z), s = P(1.3 * t.s), fig = t.k === "fig";
       const lobes = []; const n = 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t.x; lobes.push([x + Math.cos(a) * s * 0.45, y - s * 0.3 + Math.sin(a) * s * 0.38, s * (0.5 + r() * 0.12)]); }
       lobes.push([x, y - s * 0.35, s * 0.55]);

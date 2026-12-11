@@ -14,6 +14,12 @@ for j in range(d["ny"]):
         if not inb(X(i), Z(j)) and v > 2.3: H[j][i] = 0.0; n += 1
         elif v < 0.15: H[j][i] = 0.0
         else: H[j][i] = round(v, 2)
+# low courtyard props from the 2026-12-11 remodel (water jars by the door, the hand mill and its grain basket):
+# raised to wall height so people walk around them instead of stepping up onto them. (x, z, radius) in model units.
+PROPS = [(-2.85, 0.55, 0.55), (-2.25, 0.8, 0.45), (-5.55, 3.6, 0.85), (-4.1, 3.9, 0.6)]
+for j in range(d["ny"]):
+    for i in range(d["nx"]):
+        if any((X(i) - px) ** 2 + (Z(j) - pz) ** 2 <= pr * pr for px, pz, pr in PROPS): H[j][i] = max(H[j][i], 1.5)
 d["heights"] = H
 d["block"] = block
 # the stairs run up the block's right side from the courtyard (front) to a landing at the back, then onto the roof

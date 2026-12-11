@@ -107,7 +107,8 @@ const Input = (() => {
       const ax = (i) => (axisOk(gp, i) ? gp.axes[i] || 0 : 0);
       const [lx, ly] = stick(ax(0), ax(1));
       const [rx, ry] = gp.mapping === "standard" ? stick(ax(2), ax(3)) : [0, 0];
-      const x = Math.abs(lx) > Math.abs(rx) ? lx : rx, y = Math.abs(ly) > Math.abs(ry) ? ly : ry;
+      // menus move with the left stick and d-pad; the right stick is kept for scrolling long text (Bobby, 2026-12-11)
+      const x = lx, y = ly;
       // some pads report the d-pad as a hat axis (axes[9]) instead of buttons 12-15
       const hat = gp.mapping !== "standard" && gp.axes.length > 9 ? gp.axes[9] : 2;
       const hatDir = hat > 1.1 || hat < -1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };

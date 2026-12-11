@@ -349,8 +349,8 @@ body[data-dev=kbd] .vg-prompt b{width:auto;min-width:22px;padding:0 5px;border-r
 body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg-prompt b[data-k="✕"]{color:#8ab4f8}body[data-dev=ps] .vg-prompt b[data-k="○"]{color:#ff6a6a}
 .vg-prompt[hidden],.vg-bubble[hidden],.vg-narr[hidden],.vg-note[hidden],.vg-end[hidden],.vg-map[hidden],.vg-jar[hidden],.vg-pause[hidden],.vg-confirm[hidden],.vg-chooser[hidden]{display:none}
 .vg-bubble{position:absolute;transform:translate(-50%,-100%);max-width:380px;min-width:150px;padding:9px 14px 10px;border-radius:16px;background:#fbf4e4;color:#2a2018;
-  font:600 15.5px/1.35 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
-.vg-bubble::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fbf4e4}
+  font:600 15.5px/1.35 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;box-sizing:border-box;max-width:min(380px,92%);overflow-wrap:break-word}
+.vg-bubble::after{content:"";position:absolute;left:calc(50% + var(--tail, 0px));bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fbf4e4}
 .vg-bubble .n{display:flex;justify-content:space-between;gap:10px;font:800 12px Nunito,sans-serif;letter-spacing:.5px;color:#9a5a2a;text-transform:uppercase;margin-bottom:2px}
 .vg-bubble .n em{font-style:normal;color:#5a6a9a;text-transform:none}
 .vg-bubble.scripture{background:#fff8e2;border:2px solid #e8c060}.vg-bubble.small{min-width:0;padding:5px 10px;font-size:13px}
@@ -899,8 +899,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
   function bubbleAt(el, e, extra = 0.25) {
-    const p = toScreen(e.x, headY(e) + extra, e.z);
-    el.style.left = clamp(p.x, 120, 840) + "px"; el.style.top = Math.max(70, p.y) + "px";
+    // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
+    const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
+    const x = clamp(p.x, m + w / 2, 960 - m - w / 2), y = clamp(p.y, m + h, 540 - m);
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
   // little ambient bubbles ("Shalom!") that pop over people without stopping anyone
   const pops = [];
@@ -1440,10 +1443,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
   }
+  // The right stick scrolls whatever long panel is showing in the pause menu (an item's text, the task log)
+  function padScroll(dt) {
+    const a = Input.axis2 ? Input.axis2() : { y: 0 }; if (!a.y) return;
+    const els = [...ui.screen.querySelectorAll(".vg-pause *, .vg-qlog *, #vg-pause *")].filter((el) => el.offsetParent !== null && el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
+    for (const el of els) el.scrollTop += a.y * 700 * dt;
+  }
   function loopBody(now) {
     const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
-    if (paused) { renderer.render(scene, camera); return; }
+    if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;
     if (mapOpen) { mapUpdate(dt); return; }
     if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map")) closeNote(); }

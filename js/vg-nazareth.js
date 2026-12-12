@@ -1047,56 +1047,7 @@ const Nazareth = (() => {
   }
   let lastStuck = 0;
 
-  // ---- spinning wool on a drop spindle: keep it turning at an even speed (Proverbs 31:19)
-  async function spin(api) {
-    const p = api.player; api.lock(true);
-    const ov = overlay(api, "Spinning wool into yarn");
-    let speed = 0.3, prog = 0, lastA = null, t = 0, rot = 0, warn = "";
-    const LO = 0.4, HI = 0.78;
-    while (prog < 1) {
-      const dt = (await api.frame()) || 1 / 30; if (!VG.isRunning()) { ov.close(); return false; }
-      t += dt;
-      const a = Input.axis();
-      if (Math.hypot(a.x, a.y) > 0.5) { const an = Math.atan2(a.y, a.x); if (lastA != null) { let d = an - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2.2) speed += Math.abs(d) * 0.075; } lastA = an; } else lastA = null;
-      if (Input.pressed("act")) speed += 0.1;
-      speed = VG.clamp(speed - dt * (0.12 + speed * 0.22), 0, 1.15); rot += speed * dt * 24;
-      if (speed >= LO && speed <= HI) { prog += dt / 10; warn = ""; }
-      else if (speed > HI) { prog = Math.max(0, prog - dt / 28); warn = "Too fast! The yarn is kinking. Ease off."; }
-      else { prog = Math.max(0, prog - dt / 40); warn = speed < 0.18 ? "The spindle is slowing. Give it a twist!" : "A little faster..."; }
-      ov.help(warn || `Keep the spindle in the green: rotate the stick or tap ${KEY("act")}`);
-      if (Math.random() < dt * speed * 6) Sound.sfx("step");
-      drawSpindle(ov, speed, prog, LO, HI, rot, t);
-    }
-    ov.help("A skein of even, strong yarn!"); Sound.sfx("chime"); await api.wait(1200);
-    ov.close(); api.lock(false); return true;
-  }
-  function drawSpindle(ov, speed, prog, LO, HI, rot, t) {
-    const g = ov.g, W = ov.W, H = ov.H, cx = 250;
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#4a3a2e"); bg.addColorStop(1, "#2a1e18"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // the distaff with a cloud of wool, held up on the left
-    g.fillStyle = "#7a5a3a"; g.save(); g.translate(120, 250); g.rotate(-0.35); g.fillRect(-4, -230, 8, 230); g.restore();
-    const fluff = 1 - prog * 0.75;
-    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#f4efe4" : "#e6dccb"; g.beginPath(); g.arc(52 + (i % 3) * 18 + Math.sin(i) * 4, 34 + ((i / 3) | 0) * 16, (16 + (i % 2) * 5) * fluff + 4, 0, 7); g.fill(); }
-    // the thread down to the spindle, wobbling when uneven
-    const wob = speed < LO ? (LO - speed) * 40 : speed > HI ? Math.sin(t * 30) * (speed - HI) * 30 : 0;
-    g.strokeStyle = "#efe6d4"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(80, 60); g.quadraticCurveTo(cx - 40 + wob, 90, cx, 120); g.stroke();
-    if (speed > HI) { for (let i = 0; i < 4; i++) { g.strokeStyle = "#efe6d4"; g.beginPath(); g.arc(cx - 70 + i * 18, 95 + Math.sin(i * 2) * 4, 4, 0, 7); g.stroke(); } }
-    // the spindle: shaft, the cop of yarn growing on it, the whorl turning
-    g.fillStyle = "#8a6440"; g.fillRect(cx - 3, 120, 6, 130);
-    const cop = 6 + prog * 22; g.fillStyle = "#efe6d4"; g.beginPath(); g.ellipse(cx, 160, cop, 30 + prog * 8, 0, 0, 7); g.fill();
-    g.strokeStyle = "rgba(160,140,110,.6)"; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const y = 136 + i * 9 + ((rot * 3) % 9); g.beginPath(); g.moveTo(cx - cop + 2, y); g.lineTo(cx + cop - 2, y + 4); g.stroke(); }
-    g.fillStyle = "#b8704a"; g.beginPath(); g.ellipse(cx, 222, 34, 9, 0, 0, 7); g.fill(); g.fillStyle = "#8a4a2a"; g.fillRect(cx - 34, 222, 68, 7);
-    for (let i = 0; i < 4; i++) { const a = rot + i * Math.PI / 2, x = Math.cos(a) * 30; if (Math.sin(a) > 0) { g.fillStyle = "#5a2a14"; g.fillRect(cx + x - 3, 219, 6, 8); } }
-    // the speed gauge
-    const gx = 440, gy = 30, gh = 210; g.fillStyle = "#1a120e"; g.fillRect(gx - 3, gy - 3, 36, gh + 6);
-    g.fillStyle = "#6a2a20"; g.fillRect(gx, gy, 30, gh * (1 - HI / 1.15));
-    g.fillStyle = "#3a8a3a"; g.fillRect(gx, gy + gh * (1 - HI / 1.15), 30, gh * (HI - LO) / 1.15);
-    g.fillStyle = "#5a4a2a"; g.fillRect(gx, gy + gh * (1 - LO / 1.15), 30, gh * LO / 1.15);
-    const py = gy + gh * (1 - Math.min(1.15, speed) / 1.15); g.fillStyle = "#fff"; g.fillRect(gx - 8, py - 2, 46, 4);
-    g.fillStyle = "#f6d488"; g.font = "700 12px Nunito,sans-serif"; g.textAlign = "center"; g.fillText("speed", gx + 15, gy + gh + 22);
-    // progress
-    g.fillStyle = "#1a120e"; g.fillRect(330, 250, 90, 12); g.fillStyle = "#f0d080"; g.fillRect(330, 250, 90 * prog, 12); g.fillStyle = "#f6d488"; g.fillText("yarn", 375, 244);
-  }
+  // ---- spinning wool: the Fleece to Yarn mini game lives in js/vg-spin.js (Bobby's pick, 2026-12-12)
 
   // ---- wiring the item loop into Mary's morning
   function economySetup(api, hooks) {
@@ -1139,7 +1090,8 @@ const Nazareth = (() => {
       }
       wr.spots.push({ econ: true, x: 3.9, z: 1.7, y: 0.5, r: 1.5, prio: 0.4, label: () => (inv("wool") > 0 ? "Spin the wool" : "Spindle and distaff"), act: async () => {
         if (inv("wool") <= 0) { api.flash("A drop spindle and a distaff. “She layeth her hands to the spindle, and her hands hold the distaff” (Proverbs 31:19).", 5); return; }
-        const ok = await spin(api); if (!ok) return;
+        const res = await VGSpin.play(api); if (!res) return;
+        if (res.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3);
         addInv(api, "wool", -1, null); addInv(api, "yarn", 1, "Spun on the weaver's spindle"); api.badge("spinner");
         api.quest("wool", { title: "Wool for the weaver", step: "Give the yarn to the weaver.", at: { map: "weaver", x: 2.2, z: 4.55 } });
       } });
@@ -1148,7 +1100,7 @@ const Nazareth = (() => {
         const t0 = w.talk, o0 = w.onTalked;
         w.talk = (e) => {
           if (inv("yarn") > 0) { st.weaverTrade = true; return owned("shawl") ? ["You spun this? Even and strong, not a lump in it!", "Here, three prutah for it. My daughter will weave it into a belt."] : ["You spun this? Even and strong, not a lump in it!", "A fair trade, then: this shawl, dyed red with madder root. It will suit you, Mary."]; }
-          if (inv("wool") > 0) return ["Fresh wool! Use my spindle by the window, child. Keep it turning evenly, or the yarn goes lumpy."];
+          if (inv("wool") > 0) return ["Fresh wool! Pick the burrs out first, child, then use my spindle by the window. Keep it turning evenly, and pinch out the lumps."];
           return typeof t0 === "function" ? t0(e) : t0;
         };
         w.onTalked = (e) => {

@@ -1763,6 +1763,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
+    // a mini-game with its own little 3D room (js/vg-spin.js) is drawn instead of the village while it runs
+    if (api.stageScene) { renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
     if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
     const o = chapter && chapter.hole ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);

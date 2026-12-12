@@ -1,0 +1,66 @@
+/* Village HUD (js/vg-hud.js), Bobby's pick 2026-12-10: no minimap or task cards, a 📜 task button and drawer,
+   a pop-up that flies into the button, and the counters in one clay pill. Stage pixels (960 x 540). */
+body.vh-on #village-screen .vg-mini, body.vh-on #village-screen .vg-track, body.vh-on #village-screen .vg-goal { display: none !important; }
+body.vh-on #village-screen .vg-area { left: 26px; }
+body.vh-on #village-screen .vg-count {
+  right: 86px; top: 17px; gap: 14px; padding: 6px 16px; border-radius: 999px; text-shadow: none; color: #4a2e1a; font-weight: 900;
+  background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .3);
+}
+body.vh-on #village-screen .vg-count i { color: #b07a1e; }
+.vh[hidden] { display: none; }
+.vh-btn {
+  position: absolute; right: 18px; top: 10px; width: 56px; height: 56px; border-radius: 50%; padding: 0; cursor: pointer; z-index: 12;
+  display: grid; place-items: center; font-size: 27px; touch-action: none;
+  background: radial-gradient(circle at 40% 30%, #fbf1dc, #e6cf9e); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .35);
+}
+.vh-btn .ic { pointer-events: none; }
+.vh-badge {
+  position: absolute; right: -5px; top: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; pointer-events: none;
+  background: #c8382e; color: #fff; font: 900 13px/18px Nunito, sans-serif; border: 2px solid #fff3d6; text-align: center;
+}
+.vh-badge[hidden] { display: none; }
+.vh-spark { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: #ffe9a0; box-shadow: 0 0 8px #ffd060; pointer-events: none; }
+.vh-drawer {
+  position: absolute; right: 18px; top: 76px; width: 330px; max-height: 330px; overflow: auto; padding: 10px 12px 8px; z-index: 12; transform-origin: 92% 0;
+  background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; border-radius: 16px; box-shadow: 0 3px 0 #8a5e36, 0 8px 20px rgba(0, 0, 0, .4);
+  color: #4a2e1a; animation: vhOpen .22s ease-out;
+}
+.vh-drawer[hidden] { display: none; }
+@keyframes vhOpen { from { transform: scale(.3, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+.vh-drawer h4 { margin: 0 0 6px; display: flex; justify-content: space-between; font: 900 12px Nunito, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: #a0661e; }
+.vh-drawer .vh-hint { letter-spacing: .5px; text-transform: none; font-weight: 800; opacity: .8; }
+.vh-t { display: flex; width: 100%; gap: 9px; align-items: flex-start; text-align: left; padding: 8px 8px; margin: 0; border: 0; border-top: 1px solid rgba(160, 102, 30, .25); background: none; color: inherit; font: 800 15px/1.25 Nunito, sans-serif; cursor: pointer; border-radius: 0; }
+.vh-t:first-child { border-top: 0; }
+.vh-t.on { background: rgba(240, 199, 94, .38); border-radius: 10px; border-top-color: transparent; }
+.vh-t.none { font-weight: 700; color: #6a4a2a; cursor: default; }
+.vh-t i { font-style: normal; color: #b07a1e; font-size: 13px; margin-top: 2px; }
+.vh-t span { flex: 1; } .vh-t b { display: block; } .vh-t small { display: block; font: 700 13px/1.3 Nunito, sans-serif; color: #6a4a2a; }
+.vh-t small:empty { display: none; }
+.vh-t .new { flex: none; font-style: normal; padding: 1px 7px; border-radius: 7px; background: #c8382e; color: #fff; font: 900 11px/18px Nunito, sans-serif; letter-spacing: .5px; }
+.vh-pop {
+  position: absolute; left: 50%; top: 78px; transform: translate(-50%, -140px); z-index: 13; pointer-events: none;
+  display: flex; align-items: center; gap: 12px; padding: 11px 22px 14px 14px; max-width: 460px; white-space: nowrap;
+  background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; border-radius: 16px; box-shadow: 0 3px 0 #8a5e36, 0 8px 20px rgba(0, 0, 0, .4); color: #4a2e1a;
+}
+.vh-pop[hidden] { display: none; }
+.vh-pop .ic { font-size: 32px; line-height: 1; }
+.vh-pop small { display: block; font: 900 11.5px Nunito, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: #a0661e; }
+.vh-pop b { display: block; font: 900 19px/1.2 Nunito, sans-serif; }
+.vh-pop em { display: block; font: 700 13.5px/1.3 Nunito, sans-serif; font-style: normal; color: #6a4a2a; white-space: normal; max-width: 380px; }
+.vh-pop em:empty { display: none; }
+.vh-pop .bar { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, .12); overflow: hidden; }
+.vh-pop .bar i { display: block; height: 100%; width: 0; background: #d89a1e; }
+.vh-pop.done .bar i { background: #5aa84a; }
+#village-screen:has(#vg-pause:not([hidden])) .vh, #village-screen:has(.vg-map:not([hidden])) .vh, #village-screen:has(.vg-end:not([hidden])) .vh { opacity: 0; pointer-events: none; }
+body.vh-open #tc .tc-right { display: none; }
+
+/* "Now guiding" chip: which task the ground chevrons lead to, shown for a few seconds when it changes (2026-12-12) */
+.vh-now { position: absolute; right: 18px; top: 74px; z-index: 12; max-width: 300px; padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; text-align: right;
+  background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .3); color: #4a2e1a; animation: vhNow .35s ease-out; }
+.vh-now[hidden] { display: none; }
+.vh-now small { display: block; font: 900 10px Nunito, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #a0661e; }
+.vh-now b { display: block; font: 900 15px/1.2 Nunito, sans-serif; }
+.vh-now span { display: block; font: 700 12.5px/1.25 Nunito, sans-serif; color: #6a4a2a; }
+.vh-now span:empty { display: none; }
+body.vh-open .vh-now { display: none; }
+@keyframes vhNow { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

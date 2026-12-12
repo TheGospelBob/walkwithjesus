@@ -1,0 +1,2120 @@
+// Village engine: a three-quarter, top-down explorable world (our own take on the classic
+// toy-like adventure feel Bobby asked for on 2026-12-09). Free analog movement, a steep
+// perspective camera that follows, tilt-shift blur, enterable homes that float in a dark
+// room view, people with routines, talk bubbles above heads, and strict grounded collision:
+// everything walks on one height grid, so nobody passes through walls, trees or each other.
+//
+//   const W = VG.world();                 // the shared scene, maps and helpers
+//   VG.run(chapter, exitCb)               // play a chapter (see js/vg-nazareth.js)
+//
+// Coordinates: x east, z south (toward the camera), y up. One unit is about half a person.
+const VG = (() => {
+  const $ = (s) => document.querySelector(s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const rnd = (() => { let s = 1234567; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+
+  // ---------------------------------------------------------------- textures
+  function canvasTex(w, h, paint, repeat = true) {
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const g = cv.getContext("2d"); paint(g, w, h);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+  function speckle(g, w, h, n, cols, size = 2) {
+    for (let i = 0; i < n; i++) { g.fillStyle = cols[(rnd() * cols.length) | 0]; const s = size * (0.5 + rnd()); g.fillRect(rnd() * w, rnd() * h, s, s); }
+  }
+  function blocks(g, w, h, rows, base, light, dark, mortar, jitter = 0.25) {
+    g.fillStyle = mortar; g.fillRect(0, 0, w, h);
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = r % 2 ? -rh * 0.9 : 0;
+      while (x < w) {
+        const bw = rh * (1.2 + rnd() * 1.1);
+        const c = rnd(); g.fillStyle = c < 0.33 ? light : c < 0.66 ? base : dark;
+        const pad = 2.2;
+        roundRect(g, x + pad, r * rh + pad, bw - pad * 2, rh - pad * 2, rh * 0.28); g.fill();
+        // soft top highlight and bottom shade, so each stone looks pressed from clay
+        g.fillStyle = "rgba(255,255,255,.10)"; g.fillRect(x + pad + 2, r * rh + pad + 1, bw - pad * 2 - 4, 3);
+        g.fillStyle = "rgba(0,0,0,.10)"; g.fillRect(x + pad + 2, r * rh + rh - pad - 4, bw - pad * 2 - 4, 3);
+        x += bw;
+      }
+    }
+    if (jitter) speckle(g, w, h, w * h * 0.004, ["rgba(0,0,0,.08)", "rgba(255,255,255,.08)"], 2);
+  }
+  function roundRect(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  let TEX = null;
+  function textures() {
+    if (TEX) return TEX;
+    TEX = {
+      plaster: canvasTex(256, 256, (g, w, h) => {
+        g.fillStyle = "#e8d8bc"; g.fillRect(0, 0, w, h);
+        // faint stone courses under the lime wash
+        g.globalAlpha = 0.35; blocks(g, w, h, 6, "#e2d0b0", "#eee0c6", "#d6c2a0", "#cdb592", 0); g.globalAlpha = 1;
+        speckle(g, w, h, 900, ["rgba(120,90,60,.10)", "rgba(255,255,255,.18)", "rgba(160,120,80,.08)"], 3);
+      }),
+      stone: canvasTex(256, 256, (g, w, h) => blocks(g, w, h, 5, "#b8a486", "#cbb898", "#9f8b6e", "#7f6d55")),
+      rock: canvasTex(256, 256, (g, w, h) => blocks(g, w, h, 3, "#a89478", "#bca88a", "#8a7860", "#6a5a48")),
+      cobble: canvasTex(256, 256, (g, w, h) => blocks(g, w, h, 6, "#c9b596", "#d9c7a8", "#b29e80", "#9a8466")),
+      wood: canvasTex(128, 128, (g, w, h) => {
+        for (let i = 0; i < 8; i++) { g.fillStyle = ["#8a5e38", "#94663e", "#7e5432"][i % 3]; g.fillRect(0, i * 16, w, 16); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, i * 16, w, 1.5); }
+        speckle(g, w, h, 300, ["rgba(60,30,10,.25)", "rgba(255,220,170,.12)"], 2);
+      }),
+      roof: canvasTex(256, 256, (g, w, h) => {
+        g.fillStyle = "#cfa77c"; g.fillRect(0, 0, w, h);
+        speckle(g, w, h, 1400, ["rgba(120,80,50,.16)", "rgba(255,230,200,.16)"], 3);
+        g.strokeStyle = "rgba(110,70,40,.35)"; g.lineWidth = 1.5;
+        for (let i = 0; i < 9; i++) { g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 50; y += (rnd() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
+      }),
+      floor: canvasTex(256, 256, (g, w, h) => {
+        g.fillStyle = "#b08a62"; g.fillRect(0, 0, w, h);
+        speckle(g, w, h, 1800, ["rgba(80,50,30,.18)", "rgba(240,210,170,.14)"], 3);
+      }),
+      flags: canvasTex(256, 256, (g, w, h) => blocks(g, w, h, 4, "#bfa682", "#cdb692", "#a89070", "#8a7356")),
+      thatch: canvasTex(128, 128, (g, w, h) => {
+        g.fillStyle = "#b48a50"; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 260; i++) { g.strokeStyle = rnd() < 0.5 ? "rgba(90,60,20,.35)" : "rgba(240,210,140,.35)"; g.beginPath(); const x = rnd() * w, y = rnd() * h; g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y + 14); g.stroke(); }
+      }),
+    };
+    return TEX;
+  }
+
+  // ---------------------------------------------------------------- materials
+  const MATS = {};
+  // See-through circle: anything between the camera and Mary (a tree crown, a roof, a wall top) opens a soft hole around her.
+  // A second hole can follow someone else (the lost kid). Only fragments above the person's waist and nearer the camera are cut.
+  const HOLE = { uVgHole: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uVgY: { value: new THREE.Vector4(-99, -99, -99, -99) } };
+  // Painted look: every box face darkens softly toward its edges and catches light along its top edge, so blocks read
+  // as rounded, hand-made toys. Faces carry their own size in the "bev" attribute (Builder, Blocky.mergeParts).
+  const TOY_VERT_DECL = "attribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;";
+  const TOY_VERT = "vBev = bev; vBevNy = normal.y;";
+  const TOY_FRAG_DECL = "uniform float uToy;\nvarying vec4 vBev;\nvarying float vBevNy;";
+  const TOY_FRAG = `if (uToy > 0.5 && vBev.z > 0.0 && vBev.w > 0.0) {
+    float bw = min(0.09, 0.3 * min(vBev.z, vBev.w));
+    float dEdge = min(min(vBev.x, vBev.z - vBev.x), min(vBev.y, vBev.w - vBev.y));
+    float eIn = smoothstep(0.0, bw, dEdge);
+    diffuseColor.rgb *= mix(0.78, 1.0, eIn);
+    float topLit = (1.0 - abs(vBevNy)) * smoothstep(bw * 2.4, bw * 0.7, vBev.w - vBev.y) * eIn;
+    diffuseColor.rgb += (vec3(1.0) - diffuseColor.rgb) * topLit * 0.22;
+  }`;
+  function seeThrough(m) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\n" + TOY_VERT_DECL).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvVgW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n" + TOY_VERT);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TOY_FRAG_DECL).replace("#include <color_fragment>", "#include <color_fragment>\n" + TOY_FRAG);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      for (int i = 0; i < 2; i++) {
+        vec4 h = uVgHole[i]; vec2 yz = i == 0 ? uVgY.xy : uVgY.zw;
+        if (h.z > 0.0 && vVgW.y > yz.x && vVgW.z > yz.y && gl_FragCoord.z < h.w) {
+          float r = length(gl_FragCoord.xy - h.xy) / h.z;
+          if (r < 1.0) { vec2 c = mod(floor(gl_FragCoord.xy / 2.0), 2.0); float d = (c.x * 2.0 + c.y + 0.5) / 4.0; if (r < 0.62 || d > smoothstep(0.62, 1.0, r)) discard; }
+        }
+      }`);
+    };
+    m.customProgramCacheKey = () => "vgsee3";
+  }
+  const _hv = new THREE.Vector3(), _bs = new THREE.Vector2();
+  function setHole(i, x, y, z) {
+    const h = HOLE.uVgHole.value[i];
+    if (x == null) { h.z = 0; return; }
+    renderer.getDrawingBufferSize(_bs);
+    _hv.set(x, y + 0.9, z).project(camera);
+    h.set((_hv.x * 0.5 + 0.5) * _bs.x, (_hv.y * 0.5 + 0.5) * _bs.y, 82 * _bs.x / 1280, _hv.z * 0.5 + 0.5 - 0.0005);
+    // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
+    if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
+  }
+  // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
+  // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
+  // "Classic" (the pause toggle) goes back to the first canvas textures.
+  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look2") !== "painted"; } catch (e) { return true; } })() };   // Classic is the default (Bobby, 2026-12-12)
+  const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
+  // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
+  const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
+  const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
+  const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
+  // Bobby's village textures (2026-12-12, galilee_blocky_clay_pack/textures: limewash mudbrick, packed clay and straw roof,
+  // rough timber, packed earth floor, fieldstone drystack): photo-scale tiles, so they repeat less often than the old painted ones
+  // (plaster tiles every 3.3 m, stone walls (s 1.2) every 3.4 m, roof and floor every 2.9 m, wood every 2 m)
+  const PH_REP = { plaster: 0.6, stone: 0.35, roof: 0.7, floor: 0.7 };
+  let PHT = null;
+  function phTex() {
+    if (PHT) return PHT;
+    const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
+    for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble", "hill"]) {
+      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
+    }
+    DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf; DETAIL.uDirt.value = PHT.dirt; DETAIL.uCobble.value = PHT.cobble;
+    return PHT;
+  }
+  function paintMat(m) {
+    const k = m.userData.key, P = LOOKS.classic ? null : phTex();
+    if (PH_KEYS[k] && m.userData.base) m.map = P ? P[PH_KEYS[k]] : m.userData.base;
+    if (MULT_KEYS[k]) { m.map = P ? P[MULT_KEYS[k]] : null; m.color.copy(m.userData.baseColor); if (P) m.color.multiplyScalar(1.12); }
+    m.needsUpdate = true;
+  }
+  function applyLook() { for (const k in MATS) paintMat(MATS[k]); TOYU.uToy.value = LOOKS.classic ? 0 : 1; if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic); if (ui && ui.gl) ui.gl.classList.toggle("painted", !LOOKS.classic); }
+  // camera angle: high (steep, see the most ground), medium (classic three-quarter) or low (close, see faces)
+  const VIEWS = {
+    high: { label: "High", out: { y: 21, z: 15.5 }, in: { y: 13.5, z: 9.8 } },
+    medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
+    low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
+  };
+  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
+  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
+  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
+  // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
+  // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
+  // the land beyond the village: Bobby's rocky hillside, two copies (one turned) blended by a slow noise so its big rocks don't line up
+  function hillDetail(m) {
+    phTex();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uHill = { value: PHT.hill }; sh.uniforms.uNoise = DETAIL.uDetail2;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHlW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvHlW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHlW;\nuniform sampler2D uHill;\nuniform sampler2D uNoise;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nvec2 hw = vec2(vHlW.x, -vHlW.z); float hb = smoothstep(0.4, 0.6, texture2D(uNoise, vHlW.xz / 37.0).r); diffuseColor.rgb *= mix(texture2D(uHill, hw / 7.0).rgb, texture2D(uHill, mat2(0.8, -0.6, 0.6, 0.8) * hw / 6.1 + vec2(0.3, 0.6)).rgb, hb);");
+    };
+    m.customProgramCacheKey = () => "hill";
+    return m;
+  }
+  function groundDetail(m, o = {}) {
+    phTex(); if (o.plaza) DETAIL.uPlaza.value.set(o.plaza.x, o.plaza.z, o.plaza.r);
+    // o.lanes = { canvas, w, d }: white where a cobbled lane runs (world 0..w, 0..d); Bobby's stone floor is laid there too
+    if (o.lanes) { const t = new THREE.CanvasTexture(o.lanes.canvas); t.colorSpace = THREE.NoColorSpace; t.flipY = false; DETAIL.uLanes.value = t; DETAIL.uLaneSize.value.set(o.lanes.w, o.lanes.d); }
+    // grass or dirt is decided from a blurrier sample of the painted ground, so patches don't flicker
+    // between turf and dirt as the camera moves (Bobby's report, 2026-12-11)
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); vec3 dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); vec3 tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
+    };
+    m.customProgramCacheKey = () => "vgground4";
+    return m;
+  }
+  // Bobby's clay asset pack (galilee_blocky_clay_pack/textures): woven textiles, metals and rope, as 512 px tiles in data/tex/clay.
+  // rx, ry: tiles per texture-coordinate unit (box faces map 2 world units to one unit, so 2 = a tile every metre).
+  const CLAY = {};
+  function clayTex(name, rx = 1, ry = rx) {
+    const k = name + "@" + rx + "," + ry;
+    if (!CLAY[k]) {
+      const t = new THREE.TextureLoader().load(`data/tex/clay/${name}.jpg?v=${window.WWJ_BUILD || ""}`);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; CLAY[k] = t;
+    }
+    return CLAY[k];
+  }
+  function mat(key) {
+    if (MATS[key]) return MATS[key];
+    const T = textures();
+    const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...o });
+    const defs = {
+      plaster: () => std({ map: T.plaster, color: "#fff8ec" }), plasterW: () => std({ map: T.plaster, color: "#fff0dc" }),
+      plasterR: () => std({ map: T.plaster, color: "#f4c9a4" }),
+      stone: () => std({ map: T.stone }), rock: () => std({ map: T.rock }), hill: () => std({ map: T.rock }), cobble: () => std({ map: T.cobble }),
+      wood: () => std({ map: T.wood }), woodD: () => std({ map: T.wood, color: "#a08070" }),
+      roof: () => std({ map: T.roof }), floor: () => std({ map: T.floor }), flags: () => std({ map: T.flags }),
+      thatch: () => std({ map: T.thatch }),
+      // cloth: awnings, market cloth, rugs, bedding and looms in Bobby's textiles (yellow, red, blue and white kept as their colours)
+      dark: () => std({ color: "#2a1c16" }), cloth: () => std({ map: clayTex("shawl_ochresand", 1.6) }), clothR: () => std({ map: clayTex("shawl_terracottastripes", 1.6) }),
+      clothB: () => std({ map: clayTex("shawl_slatestriped", 1.6) }), clothW: () => std({ map: clayTex("textile_unbleachedlinen", 1.6) }),
+      iron: () => std({ map: clayTex("iron"), metalness: 0.55, roughness: 0.5 }), bronze: () => std({ map: clayTex("bronze"), metalness: 0.6, roughness: 0.4 }),
+      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
+      leaf: () => std({ color: "#7d9a52" }), leafO: () => std({ color: "#8fa070" }), leafD: () => std({ color: "#5f7e3e" }), leafF: () => std({ color: "#6c9446" }),
+      bark: () => std({ color: "#6a5040" }), wool: () => std({ map: clayTex("textile_coarsewool", 1.6) }), black: () => std({ color: "#1c1a1a" }),
+      straw: () => std({ color: "#d8b86a" }), soil: () => std({ color: "#7a5a3c" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
+      bread: () => std({ color: "#c88a4a" }), water: () => std({ color: "#5a9ac8", roughness: 0.2, emissive: "#16384e", emissiveIntensity: 0.4 }),
+      glow: () => new THREE.MeshBasicMaterial({ color: "#ffd890" }), windowLit: () => new THREE.MeshBasicMaterial({ color: "#2a1c16" }),
+      grassTuft: () => std({ color: "#8aa858" }), flowerW: () => std({ color: "#f4f0e0" }), flowerY: () => std({ color: "#f0c840" }),
+    };
+    MATS[key] = (defs[key] || (() => std({ color: key })))();
+    MATS[key].userData.key = key;
+    if (MATS[key].map) MATS[key].userData.base = MATS[key].map;
+    if (MATS[key].color) MATS[key].userData.baseColor = MATS[key].color.clone();
+    if (PH_KEYS[key] || MULT_KEYS[key]) paintMat(MATS[key]);
+    if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
+    return MATS[key];
+  }
+
+  // ---------------------------------------------------------------- merged box builder (world-unit UVs)
+  // Each box adds 6 faces. Horizontal faces map texture by x,z; walls by their run and y. 1 texture tile = S units.
+  function Builder() {
+    const sets = new Map();          // material key -> {pos, nrm, uv, idx}
+    function set(k) { if (!sets.has(k)) sets.set(k, { pos: [], nrm: [], uv: [], bev: [], idx: [], ground: null }); return sets.get(k); }
+    const S = 2.0;
+    // bev: each vertex's place on its face in world units (u, v) and the face size (w, h), for the painted look's soft rounded edges
+    const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    function quad(st, p, n, uv, flat) {
+      const b = st.pos.length / 3, W = flat ? 0 : dist3(p[0], p[1]), H = flat ? 0 : dist3(p[1], p[2]);
+      const C = [[0, 0], [W, 0], [W, H], [0, H]];
+      for (let i = 0; i < 4; i++) { st.pos.push(...p[i]); st.nrm.push(...n); st.uv.push(...uv[i]); st.bev.push(C[i][0], C[i][1], W, H); }
+      st.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
+    function box(k, x0, y0, z0, x1, y1, z1, o = {}) {
+      const st = set(k), s = o.s || S, gt = o.ground;   // ground: [X0, Z0, W, H] maps the top face onto the big ground texture
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
+      const P = (x, y, z) => { if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
+      const N = (x, y, z) => (ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]);
+      const skip = o.skip || "";
+      const tu = (x, z) => (gt ? [(x - gt[0]) / gt[2], 1 - (z - gt[1]) / gt[3]] : [x / s, -z / s]);
+      if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)], !!gt || o.flat);
+      if (!skip.includes("b")) quad(st, [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], N(0, -1, 0), [[x0 / s, z0 / s], [x1 / s, z0 / s], [x1 / s, z1 / s], [x0 / s, z1 / s]]);
+      if (!skip.includes("s")) quad(st, [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], N(0, 0, 1), [[x0 / s, y0 / s], [x1 / s, y0 / s], [x1 / s, y1 / s], [x0 / s, y1 / s]]);
+      if (!skip.includes("n")) quad(st, [P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0)], N(0, 0, -1), [[-x1 / s, y0 / s], [-x0 / s, y0 / s], [-x0 / s, y1 / s], [-x1 / s, y1 / s]]);
+      if (!skip.includes("e")) quad(st, [P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1)], N(1, 0, 0), [[-z1 / s, y0 / s], [-z0 / s, y0 / s], [-z0 / s, y1 / s], [-z1 / s, y1 / s]]);
+      if (!skip.includes("w")) quad(st, [P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], N(-1, 0, 0), [[z0 / s, y0 / s], [z1 / s, y0 / s], [z1 / s, y1 / s], [z0 / s, y1 / s]]);
+    }
+    // a centred box: position x,z at its base, size w,h,d
+    function cbox(k, x, y, z, w, h, d, o) { box(k, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, o); }
+    // model props (Figures.prop: pots, jars), drawn as one instanced mesh per part at build time
+    const props = new Map();
+    function prop(name, x, y, z, h, ry = 0) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry]); }
+    function buildProps(parent, out) {
+      const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+      for (const [name, list] of props) {
+        const P = typeof Figures !== "undefined" && Figures.prop(name); if (!P) continue;
+        for (const p of P) {
+          const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
+          list.forEach(([x, y, z, h, ry], i) => { T.compose(V.set(x, y, z), Q.setFromAxisAngle(Y, ry), Sc.set(h, h, h)); M.multiplyMatrices(T, p.matrix); im.setMatrixAt(i, M); });
+          im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); parent.add(im); out.push(im);
+        }
+      }
+      props.clear();
+    }
+    function build(parent, o = {}) {
+      const out = [];
+      buildProps(parent, out);
+      for (const [k, st] of sets) {
+        if (!st.idx.length) continue;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(st.pos, 3));
+        g.setAttribute("normal", new THREE.Float32BufferAttribute(st.nrm, 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(st.uv, 2));
+        g.setAttribute("bev", new THREE.Float32BufferAttribute(st.bev, 4));
+        g.setIndex(st.idx); g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, typeof k === "string" ? (o.own ? mat(k).clone() : mat(k)) : k);
+        m.castShadow = o.cast !== false; m.receiveShadow = true;
+        parent.add(m); out.push(m);
+      }
+      sets.clear();
+      return out;
+    }
+    return { box, cbox, prop, build };
+  }
+
+  // ---------------------------------------------------------------- height grid (shared by everyone who walks)
+  // top[i] is the standing height of the cell. SOLID marks trunks, posts and walls nobody can stand on.
+  const SOLID = 99;
+  function Grid(x0, z0, w, d, cell = 0.5) {
+    const W = Math.ceil(w / cell), D = Math.ceil(d / cell);
+    const top = new Float32Array(W * D);
+    const tag = new Uint8Array(W * D);          // 1 water, 2 indoor floor ...
+    const idx = (x, z) => { const i = Math.floor((x - x0) / cell), j = Math.floor((z - z0) / cell); return i < 0 || j < 0 || i >= W || j >= D ? -1 : j * W + i; };
+    function rect(ax, az, bx, bz, h, t) {
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - x0) / cell + 1e-6)), i1 = Math.min(W - 1, Math.ceil((Math.max(ax, bx) - x0) / cell - 1e-6) - 1);
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - z0) / cell + 1e-6)), j1 = Math.min(D - 1, Math.ceil((Math.max(az, bz) - z0) / cell - 1e-6) - 1);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const k = j * W + i;
+        top[k] = typeof h === "function" ? h(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell, top[k]) : h;
+        if (t != null) tag[k] = t;
+      }
+    }
+    const solid = (ax, az, bx, bz) => rect(ax, az, bx, bz, SOLID);
+    // a ramp (stairs) rising from h0 to h1 along "x" or "z"
+    // Cells store a stepped height, but at() reads the exact slope on ramp cells, so feet glide up stairs
+    const ramps = [];
+    function rampH(r, x, z) { return r.axis === "x" ? lerp(r.h0, r.h1, clamp((x - r.ax) / (r.bx - r.ax), 0, 1)) : lerp(r.h0, r.h1, clamp((z - r.az) / (r.bz - r.az), 0, 1)); }
+    function ramp(ax, az, bx, bz, h0, h1, axis) {
+      const r = { ax, az, bx, bz, h0, h1, axis, x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) }; ramps.push(r);
+      rect(ax, az, bx, bz, (x, z) => rampH(r, x, z), 3);
+    }
+    function circle(cx, cz, r, h) { rect(cx - r, cz - r, cx + r, cz + r, (x, z, old) => (Math.hypot(x - cx, z - cz) <= r ? h : old)); }
+    const at = (x, z) => {
+      const k = idx(x, z); if (k < 0) return SOLID;
+      if (tag[k] === 3) for (const r of ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) { const v = rampH(r, x, z); if (Math.abs(v - top[k]) < 0.6) return v; }
+      return top[k];
+    };
+    const tagAt = (x, z) => { const k = idx(x, z); return k < 0 ? 0 : tag[k]; };
+    const OFF = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
+    function maxAt(x, z, r) { let m = -1e9; for (const [a, b] of OFF) m = Math.max(m, at(x + a * r, z + b * r)); return m; }
+    return { rect, solid, ramp, circle, at, tagAt, maxAt, x0, z0, w, d, cell, W, D, top };
+  }
+
+  // ---------------------------------------------------------------- UI (built once)
+  let ui = null;
+  function buildUI() {
+    if (ui) return ui;
+    const st = document.createElement("style");
+    st.textContent = `
+#village-screen{background:#06050a;overflow:hidden}
+#village-screen canvas.vg-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#village-screen canvas.vg-gl.painted{filter:saturate(1.22) contrast(1.03) brightness(1.03)}
+.vg-tilt{position:absolute;left:0;right:0;pointer-events:none;-webkit-backdrop-filter:blur(1.8px);backdrop-filter:blur(1.8px)}
+.vg-tilt.t{top:0;height:24%;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+.vg-tilt.b{bottom:0;height:18%;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
+.vg-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(30,16,8,.38) 100%)}
+.vg-vig.in{background:radial-gradient(ellipse at 50% 55%,transparent 38%,rgba(4,3,8,.82) 92%)}
+.vg-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s ease}
+.vg-fade.on{opacity:1}
+.vg-area{position:absolute;left:184px;top:18px;pointer-events:none;color:#fff8e6;font:700 26px/1.1 Cinzel,serif;letter-spacing:1px;
+  text-shadow:0 2px 0 rgba(60,30,10,.7),0 0 18px rgba(0,0,0,.45);opacity:0;transition:opacity .6s}
+#village-screen:has(.vg-fps:not([hidden])) .vg-area{top:46px}.vg-area.show{opacity:1}.vg-area small{display:block;font:700 13px Nunito,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f3dca8;margin-top:3px}
+.vg-goal{position:absolute;left:28px;bottom:20px;pointer-events:none;color:#fff3d6;font:700 15px Nunito,sans-serif;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6);max-width:480px}
+.vg-goal::before{content:"◆ ";color:#f0c75e}
+.vg-mini{position:absolute;left:16px;top:14px;width:150px;height:110px;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));transition:opacity .25s}
+.vg-mini[hidden]{display:none}
+#village-screen:has(.vg-narr:not([hidden])) .vg-mini,#village-screen:has(.vg-map:not([hidden])) .vg-mini,#village-screen:has(.vg-end:not([hidden])) .vg-mini{opacity:0}
+.vg-count{position:absolute;right:24px;top:20px;display:flex;gap:16px;pointer-events:none;font:700 17px Nunito,sans-serif;color:#fff3d6;text-shadow:0 1px 3px #000}
+.vg-count span{display:flex;align-items:center;gap:6px}.vg-count i{font-style:normal;color:#f0c75e;font-size:19px}
+.vg-count span.bump{animation:vgbump .5s}@keyframes vgbump{40%{transform:scale(1.35)}}
+.vg-prompt{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:15px;
+  background:rgba(24,18,22,.72);color:#fff3d6;font:700 13px Nunito,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);animation:vgpin .18s ease-out}
+@keyframes vgpin{from{opacity:0;transform:translate(-50%,-80%) scale(.9)}}
+.vg-prompt b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4650,#1c1a20 70%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.5);color:#fff;font:900 12px Nunito,sans-serif}
+.vg-prompt b[data-k=A]{color:#6fd36a}.vg-prompt b[data-k=B]{color:#ff6a5e}.vg-prompt b[data-k=X]{color:#5aa8ff}.vg-prompt b[data-k=Y]{color:#ffd24a}
+body[data-dev=kbd] .vg-prompt b{width:auto;min-width:22px;padding:0 5px;border-radius:5px;background:#f3e6c8;color:#2a2018;box-shadow:0 2px 0 #9a8a6a}
+body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg-prompt b[data-k="✕"]{color:#8ab4f8}body[data-dev=ps] .vg-prompt b[data-k="○"]{color:#ff6a6a}
+.vg-prompt[hidden],.vg-bubble[hidden],.vg-narr[hidden],.vg-note[hidden],.vg-end[hidden],.vg-map[hidden],.vg-jar[hidden],.vg-pause[hidden],.vg-confirm[hidden],.vg-chooser[hidden]{display:none}
+.vg-bubble{position:absolute;transform:translate(-50%,-100%);max-width:380px;min-width:150px;padding:9px 14px 10px;border-radius:16px;background:#fbf4e4;color:#2a2018;
+  font:600 15.5px/1.35 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;box-sizing:border-box;max-width:min(380px,92%);overflow-wrap:break-word}
+.vg-bubble::after{content:"";position:absolute;left:calc(50% + var(--tail, 0px));bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fbf4e4}
+.vg-bubble .n{display:flex;justify-content:space-between;gap:10px;font:800 12px Nunito,sans-serif;letter-spacing:.5px;color:#9a5a2a;text-transform:uppercase;margin-bottom:2px}
+.vg-bubble .n em{font-style:normal;color:#5a6a9a;text-transform:none}
+.vg-bubble.scripture{background:#fff8e2;border:2px solid #e8c060}.vg-bubble.small{min-width:0;padding:5px 10px;font-size:13px}
+.vg-bubble .more{position:absolute;right:10px;bottom:4px;font-size:10px;color:#b07a3a;animation:vgBob .8s infinite alternate}
+@keyframes vgBob{from{transform:translateY(0)}to{transform:translateY(3px)}}
+.vg-narr{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:600px;max-width:calc(100% - 300px);box-sizing:border-box;padding:12px 20px 14px;border-radius:16px;background:#fff8e2;
+  border:2px solid #e8c060;color:#2a2018;font:600 16.5px/1.42 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);overflow-wrap:break-word}
+.vg-narr .r{font:800 12px Nunito,sans-serif;color:#9a5a2a;letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px;display:flex;justify-content:space-between;gap:10px}
+.vg-narr .r em{font:800 12px Nunito,sans-serif;color:#5a6a9a;font-style:normal;text-transform:none}
+.vg-narr .more{position:absolute;right:12px;bottom:5px;font-size:10px;color:#b07a3a;animation:vgBob .8s infinite alternate}
+#village-screen:has(#vg-bubble:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash),#village-screen:has(.vg-narr:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash){opacity:0!important;pointer-events:none;transition:opacity .2s}
+#village-screen:has(.vg-hour) .vg-flash{opacity:0}
+.vg-hour{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:40;pointer-events:none;text-align:center;font-family:Nunito,system-ui,sans-serif;opacity:0}
+.vg-hour .hb{position:relative;display:inline-block;padding:7px 34px 8px;color:#fff8e6;background:linear-gradient(#7a5232,#5a3a22);border-radius:6px;box-shadow:0 3px 0 #3e2614,0 8px 18px rgba(40,20,5,.35)}
+.vg-hour .hb::before,.vg-hour .hb::after{content:"";position:absolute;top:6px;bottom:-6px;width:20px;background:#4a2e1a;z-index:-1}
+.vg-hour .hb::before{left:-12px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}
+.vg-hour .hb::after{right:-12px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
+.vg-hour .hk{font-weight:800;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:#f3d79a;line-height:1.1}
+.vg-hour .ht{font-family:"Cinzel",Georgia,serif;font-weight:700;font-size:21px;line-height:1.15;letter-spacing:.5px}
+.vg-hour .hs{margin-top:5px;font-weight:800;font-size:12.5px;color:#fff3d6;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.35)}
+.vg-note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:22px 28px;border-radius:12px;background:#f4e8cc;color:#3a2a1a;
+  box-shadow:0 10px 40px rgba(0,0,0,.6);font:600 16px/1.5 Nunito,sans-serif;border:3px solid #8a6a3a}
+.vg-note h3{margin:0 0 8px;font:700 22px Cinzel,serif;color:#7a4a1a}.vg-note .k{font:800 12px Nunito,sans-serif;letter-spacing:2px;color:#a07a4a;text-transform:uppercase}
+.vg-note .tag{margin-top:10px;font-size:13px;color:#8a6a4a}.vg-note .cl{margin-top:12px;text-align:right;font:800 13px Nunito,sans-serif;color:#7a5a3a}
+.vg-flash{position:absolute;left:50%;top:84px;max-width:430px;text-align:center;transform:translateX(-50%);padding:8px 18px;border-radius:20px;background:rgba(24,18,22,.86);color:#fff3d6;
+  font:700 15px Nunito,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
+.vg-flash.on{opacity:1}
+.vg-jar{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.vg-jar canvas{width:58px;height:70px}.vg-jar b{font:700 11px system-ui,sans-serif;color:#f6ecd4;background:rgba(24,16,14,.72);padding:2px 6px;border-radius:8px}
+.vg-jar.low b{color:#ffb08a}
+.vg-end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:600px;max-height:470px;padding:20px 26px;border-radius:14px;background:rgba(24,18,22,.96);
+  border:1px solid rgba(240,199,94,.5);color:#fbf1dc;display:flex;flex-direction:column;gap:8px}
+.vg-end h2{margin:0;font:700 28px Cinzel,serif;color:#f0c75e;text-align:center}.vg-end .sub{text-align:center;color:#d8c8a8;margin:0}
+.vg-end .pages{overflow:auto;max-height:230px;padding-right:6px;font:600 15px/1.45 Nunito,sans-serif}
+.vg-end .pages p{margin:0 0 8px}.vg-end .pages b{color:#f0c75e;font:700 13px Cinzel,serif}.vg-end .pages .miss{color:#8a7a6a;font-style:italic}
+.vg-end .row-btns{display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+.vg-toast{position:absolute;left:50%;top:124px;transform:translate(-50%,-12px);display:flex;align-items:center;gap:12px;padding:9px 18px 9px 12px;border-radius:14px;background:linear-gradient(#5a3820,#3e2614);border:2px solid #f0c75e;color:#fff3d6;font:700 15px Nunito,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;max-width:430px}
+.vg-toast.on{opacity:1;transform:translate(-50%,0)}.vg-toast .ic{font-size:28px;line-height:1}.vg-toast small{display:block;font:600 12px Nunito,sans-serif;color:#f0c75e;text-transform:uppercase;letter-spacing:1px}
+.vg-meter{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:340px;padding:10px 16px 12px;border-radius:14px;background:rgba(22,16,20,.9);border:2px solid rgba(240,199,94,.6);color:#fff3d6;text-align:center;font:700 15px Nunito,sans-serif;pointer-events:none}
+.vg-meter[hidden],.vg-qlog[hidden]{display:none}.vg-meter .bar{margin-top:7px;height:14px;border-radius:7px;background:#2a1e18;border:2px solid #8d7a52;overflow:hidden}.vg-meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d8b060,#f6e0a0)}
+.vg-qlog{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:360px;max-height:510px;overflow:hidden;padding:10px 14px;font:600 12.5px/1.3 Nunito,sans-serif;color:#fff3d6;text-align:left}
+.vg-qlog h3{margin:0 0 2px;font:700 18px Cinzel,serif;color:#f0c75e;text-align:left}.vg-qlog h4{margin:7px 0 3px;font:700 11.5px Nunito,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#f0c75e}
+.vg-qlog .q{padding:2px 0 3px;border-bottom:1px solid rgba(240,199,94,.16)}.vg-qlog .q b{display:block;color:#fff8e6}.vg-qlog .q span{color:#e8d8b8}.vg-qlog .q.done{opacity:.55}.vg-qlog .q.done b::after{content:"  ✓";color:#7ad07a}
+.vg-qlog .q.main b::before{content:"★ ";color:#f0c75e}
+.vg-qlog .col{display:grid;grid-template-columns:1fr 46px 90px;gap:4px 8px;align-items:center;font:700 12px Nunito,sans-serif}.vg-qlog .col i{display:block;height:7px;border-radius:4px;background:#2a1e18;overflow:hidden}.vg-qlog .col i em{display:block;height:100%;background:linear-gradient(90deg,#c8a050,#f6e0a0)}
+.vg-qlog .col .n{text-align:right;color:#f0c75e}
+.vg-qlog .bd{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.vg-qlog .bd button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:8px;background:rgba(0,0,0,.25);font:700 10px/1.15 Nunito,sans-serif;text-align:center;cursor:default;border:2px solid transparent}
+.vg-qlog .bd button i{font-style:normal;font-size:20px}.vg-qlog .bd button em{display:none}.vg-qlog .bd button.no{opacity:.5}.vg-qlog .bd button.no i{filter:grayscale(1)}
+.vg-qlog .bd button:focus,.vg-qlog .bd button:hover{border-color:#f0c75e;opacity:1;outline:none}
+.vg-qlog .it{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.vg-qlog .it button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:9px;background:rgba(0,0,0,.25);border:2px solid transparent;font-size:22px;cursor:default}
+.vg-qlog .it button.no{opacity:.35;filter:grayscale(1)}.vg-qlog .it button:focus,.vg-qlog .it button:hover{border-color:#f0c75e;opacity:1;outline:none}.vg-qlog .it button small{font:800 10px Nunito,sans-serif;color:#f0c75e}
+.vg-qlog .idesc{margin-top:8px;min-height:200px;font:600 12.5px/1.4 Nunito,sans-serif;color:#fff3d6}.vg-qlog .idesc h5{margin:0 0 4px;font:700 15px Cinzel,serif;color:#f0c75e}.vg-qlog .idesc p{margin:0 0 6px}.vg-qlog .idesc .era{color:#e8d8b8}
+.vg-qlog .idesc blockquote{margin:6px 0 0;padding:6px 9px;border-left:3px solid #f0c75e;background:rgba(0,0,0,.22);border-radius:0 8px 8px 0;font:italic 600 12.5px/1.4 Georgia,serif;color:#fbf1dc}.vg-qlog .idesc blockquote cite{display:block;margin-top:3px;font:700 11px Nunito,sans-serif;font-style:normal;color:#f0c75e}
+.vg-qlog .sel{margin-top:6px;min-height:34px;font:600 12.5px/1.35 Nunito,sans-serif;color:#fff3d6;background:rgba(0,0,0,.22);border-radius:8px;padding:6px 8px}.vg-qlog .sel b{color:#f0c75e}
+.vg-shop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;padding:16px 18px;color:#fff3d6;font:600 14px Nunito,sans-serif}.vg-shop[hidden]{display:none}
+.vg-shop h2{margin:0;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-shop .sub{margin:2px 0 10px;text-align:center;color:#e8d8b8}
+.vg-shop #vg-shop-list{display:flex;flex-direction:column;gap:5px}.vg-shop #vg-shop-list button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;cursor:pointer}
+.vg-shop #vg-shop-list button:focus,.vg-shop #vg-shop-list button:hover{border-color:#f0c75e}.vg-shop #vg-shop-list button i{font-style:normal;font-size:22px;width:28px;text-align:center}.vg-shop #vg-shop-list button b{flex:1}.vg-shop #vg-shop-list button em{font-style:normal;color:#f0c75e}
+.vg-shop #vg-shop-list button.own{opacity:.55}.vg-shop #vg-shop-list button.own em{color:#7ad07a}.vg-shop .info{min-height:38px;margin:9px 0 6px;font:600 12.5px/1.35 Nunito,sans-serif;color:#e8d8b8}.vg-shop .row-btns{display:flex;justify-content:center}
+.vg-pause{position:absolute;inset:0;z-index:20;display:flex;gap:26px;padding:22px 32px 26px;color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15}
+.vp-dim{position:absolute;inset:0;background:rgba(30,18,8,.34);-webkit-backdrop-filter:blur(4px) brightness(.8);backdrop-filter:blur(4px) brightness(.8)}
+.vp-rail,.vp-main{position:relative}.vp-main[hidden]{display:none!important}
+.vp-clay{position:relative;border:0;cursor:pointer;color:#3b2a1c;font:900 20px/1 Nunito,sans-serif;border-radius:12px;background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);transition:transform .08s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vp-clay:active{transform:translateY(3px) scale(.97)}
+.vp-clay.vp-gold,.vp-clay.on,.vp-tab[aria-selected=true]{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vp-clay:not(.on):not(.vp-gold):not([aria-selected=true]):hover{background:linear-gradient(180deg,#fff6e4,#f0dcb6)}
+.vp-clay:focus{outline:none}body.nav-pad .vp-clay:focus,.vp-clay:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
+.vp-rail{width:232px;flex:none;display:flex;flex-direction:column;gap:9px;min-height:0;max-height:100%}
+.vp-sign{height:61px;flex:none;margin:0;border-radius:11px;display:flex;align-items:center;justify-content:center;font:400 32px/1 "Lilita One",Nunito,sans-serif;color:#fff2d0;letter-spacing:.5px;text-shadow:0 3px 0 #5a3418;background:repeating-linear-gradient(90deg,transparent 0 16%,rgba(0,0,0,.07) 16% 16.5%),linear-gradient(180deg,#b77a45,#8d5730);box-shadow:inset 0 3px 0 rgba(255,220,170,.35),inset 0 -5px 0 rgba(0,0,0,.3),0 4px 9px rgba(0,0,0,.35);border:4px solid #7b7166}
+.vp-rail .vp-clay{height:auto;flex:1 1 0;min-height:36px;max-height:61px;text-align:left;padding:0 10px 3px 50px;font-size:19px;white-space:nowrap}
+.vp-ico{position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-13px}.vp-ico svg{display:block;width:100%;height:100%}
+.vp-quit{color:#8a3a22!important}
+.vg-pause .vg-build{margin-top:auto;font:700 11px Nunito,sans-serif;color:rgba(255,247,228,.7);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.vp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.vp-tabs{display:flex;gap:11px;flex:none}.vp-tab{flex:1;height:61px;padding:0 8px 3px;font-size:20px}
+.vp-card{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:15px;padding:18px 22px;background:linear-gradient(180deg,rgba(251,242,222,.97),rgba(236,220,188,.97));box-shadow:inset 0 -6px 0 rgba(120,80,40,.22),0 6px 13px rgba(0,0,0,.4)}
+.vp-pane{display:none}.vp-pane.on{display:block}
+.vp-card h4{margin:0 0 9px;font:900 15px/1 Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b0701c}
+.vp-jr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:22px}
+.vp-jr .q{display:flex;gap:11px;align-items:flex-start;padding:11px 12px;margin-bottom:9px;border-radius:11px;background:rgba(255,255,255,.45);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12)}
+.vp-jr .q::before{content:"";flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:#d8c4a0}
+.vp-jr .q.main::before{content:"★";width:30px;height:30px;margin-top:0;display:grid;place-items:center;background:linear-gradient(180deg,#ffdd7a,#f0a828);color:#6a3a08;font-size:17px}
+.vp-jr .q b{display:block;font:900 19px/1.15 Nunito,sans-serif}.vp-jr .q span{display:block;margin-top:3px;font:700 16px/1.25 Nunito,sans-serif;color:#5a4028}.vp-jr .q span:empty{display:none}
+.vp-jr .q.done{opacity:.6}.vp-jr .q.done b::after{content:"  ✓";color:#4a8a2a}
+.vp-jr .q.empty{background:none;box-shadow:none;padding:2px 0}.vp-jr .q.empty::before{display:none}.vp-jr .q.empty span{margin:0}
+.vp-jr #vg-q-list h4:not(:first-child){margin-top:18px}
+.vp-jr .col{display:grid;grid-template-columns:minmax(0,1fr) 50px 48px;align-items:center;column-gap:11px}
+.vp-jr .col>*{height:45px;display:flex;align-items:center;border-top:2px solid rgba(120,80,40,.12)}.vp-jr .col>:nth-child(-n+3){border-top:0}
+.vp-jr .col .lb{font:800 16px Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:45px}
+.vp-jr .col .n{justify-content:flex-end;font:900 16px Nunito,sans-serif;color:#8a5a18}
+.vp-jr .col i{display:block;height:12px;border-radius:12px;background:#d8c4a0;box-shadow:inset 0 2px 3px rgba(80,50,20,.3);overflow:hidden;margin:auto 0;width:100%;align-self:center;border-top:0}
+.vp-jr .col i em{display:block;height:100%;border-radius:12px;background:linear-gradient(180deg,#ffd770,#e8981e)}
+.vp-gw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px}
+.vp-grid{display:grid;grid-template-columns:repeat(4,66px);grid-auto-rows:66px;gap:13px;align-content:start;padding:4px}
+.vp-grid .vp-clay{padding:0;font-size:30px;display:grid;place-items:center;border-radius:14px}
+.vp-grid .vp-clay.no{filter:grayscale(1);opacity:.5}.vp-grid .vp-clay.sel{box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 0 0 4px #f0a828,0 5px 11px rgba(40,20,5,.4)}
+.vp-grid .vp-clay small{position:absolute;right:5px;bottom:6px;font:900 12px Nunito,sans-serif;background:#3b2a1c;color:#ffe2a0;border-radius:7px;padding:1px 5px}
+.vp-info{padding:15px;border-radius:12px;background:rgba(255,255,255,.45);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12);align-self:start;font:700 15px/1.35 Nunito,sans-serif;color:#5a4028}
+.vp-info .big{font-size:36px;line-height:1}.vp-info h5{margin:8px 0 0;font:900 20px/1.15 Nunito,sans-serif;color:#3b2a1c}.vp-info p{margin:6px 0 0}
+.vp-info .tag{display:inline-block;margin-top:9px;font:900 12px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#8a6a48;border-radius:6px;padding:3px 8px}.vp-info .tag.got{background:#5a9a3a}
+.vp-info .count{margin-top:10px;font:800 14px Nunito,sans-serif;color:#8a6a48}.vp-info .era{color:#8a6a48;font-size:13.5px}
+.vp-info blockquote{margin:9px 0 0;padding:8px 11px;border-left:4px solid #f0a828;background:rgba(255,255,255,.5);border-radius:0 9px 9px 0;font:italic 600 14px/1.4 Georgia,serif;color:#3b2a1c}.vp-info blockquote cite{display:block;margin-top:4px;font:800 12px Nunito,sans-serif;font-style:normal;color:#9a5a18}
+.vp-row{display:flex;align-items:center;justify-content:space-between;gap:22px;height:86px}.vp-row+.vp-row{border-top:2px solid rgba(120,80,40,.14)}
+.vp-row b{font:900 21px Nunito,sans-serif}.vp-row i{display:block;margin-top:4px;font:700 15px Nunito,sans-serif;font-style:normal;color:#8a6a48}
+.vp-seg{display:flex;gap:11px}.vp-seg .vp-clay{height:56px;padding:0 15px 3px;font-size:19px}.vp-seg .vp-clay::after{content:"";position:absolute;inset:-3px -2px}
+.vg-confirm{position:absolute;left:50%;top:50%;z-index:40;transform:translate(-50%,-50%);width:420px;padding:22px 26px 24px;text-align:center;border:0;border-radius:18px;color:#3b2a1c;
+ background:linear-gradient(180deg,#fbf2de,#ecdcbc);box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5),0 0 0 100vmax rgba(20,12,6,.35)}
+.vg-confirm h2{margin:0 0 8px;font:400 28px/1.1 "Lilita One",Nunito,sans-serif;color:#e0901a;-webkit-text-stroke:1.2px #6a3a12;paint-order:stroke fill;text-shadow:0 3px 0 #8a4c0c}
+.vg-confirm p{margin:0 0 18px;font:700 17px/1.35 Nunito,sans-serif;color:#5a4028}
+.vg-confirm .row-btns{display:flex;justify-content:center;gap:16px}
+.vg-confirm .row-btns button{height:61px;min-width:150px;padding:0 22px 3px;border:0;border-radius:12px;cursor:pointer;color:#3b2a1c;font:900 20px Nunito,sans-serif;
+ background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vg-confirm .row-btns #vg-c-yes{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vg-confirm .row-btns button:active{transform:translateY(3px) scale(.97)}
+.vg-confirm .row-btns button:focus{outline:none}body.nav-pad .vg-confirm .row-btns button:focus,.vg-confirm .row-btns button:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
+.vg-chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.vg-chooser h2{margin:0 0 4px;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-chooser p{margin:0 0 8px;text-align:center;color:#d8c8a8;font-size:14px}
+.vg-map{position:absolute;inset:0;background:rgba(6,4,8,.7)}.vg-map canvas{position:absolute;inset:0;width:100%;height:100%}
+.vg-zzz{position:absolute;transform:translate(-50%,-100%);font:800 22px Nunito,sans-serif;color:#e8e4ff;text-shadow:0 0 10px #8a8aff;pointer-events:none;animation:vgZ 2.2s ease-out forwards}
+@keyframes vgZ{from{opacity:0;transform:translate(-50%,-60%) scale(.6)}20%{opacity:1}to{opacity:0;transform:translate(-10%,-260%) scale(1.3)}}
+.vg-dream{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 50% 40%,rgba(255,244,210,.0) 20%,rgba(60,50,140,.55) 70%,rgba(10,8,40,.92) 100%)}
+.vg-dream.on{opacity:1}
+.vg-tc{position:absolute;inset:0;z-index:40;pointer-events:auto;overflow:hidden}
+.vg-tc .tc-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(58,36,20,.94) 0%,rgba(20,12,6,.95) 75%)}
+.vg-tc .tc-iris{position:absolute;left:50%;top:50%;width:0;height:0;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1200px rgba(26,16,8,.95),inset 0 0 36px 26px rgba(26,16,8,.95);opacity:0}
+.vg-tc .tc-rib{position:absolute;left:50%;top:50%;width:690px;height:192px;margin:-96px 0 0 -345px;transform:scaleX(0)}
+.vg-tc .tc-rib svg.tc-band{position:absolute;inset:0;width:100%;height:100%}
+.vg-tc .tc-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.vg-tc .tc-kick{font:800 14px Nunito,sans-serif;letter-spacing:.4em;color:#8a5a2a;opacity:0;padding-left:.4em}
+.vg-tc h2{margin:0;font:700 42px/1.05 Cinzel,serif;color:#3a2210;text-shadow:0 2px 0 rgba(255,255,255,.6);white-space:nowrap}
+.vg-tc h2 span{display:inline-block;opacity:0}
+.vg-tc .tc-sub{font:600 13px Nunito,sans-serif;color:#6a4a2a;opacity:0}
+.vg-result{position:absolute;left:50%;top:130px;transform:translateX(-50%);text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:vgRise .6s ease-out}
+.vg-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.vg-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
+@keyframes vgRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+#village-screen:has(.vg-narr:not([hidden])) .vg-help,#village-screen:has(.vg-narr:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-help,#village-screen:has(#vg-bubble:not([hidden])) .vg-jar{opacity:0}
+.vg-help,.vg-goal,.vg-jar{transition:opacity .2s}
+#village-screen:has(#vg-pause:not([hidden])) .vg-toast,#village-screen:has(#vg-pause:not([hidden])) .vg-flash,#village-screen:has(#vg-pause:not([hidden])) .vg-bubble.small,#village-screen:has(#vg-pause:not([hidden])) .vg-mini{opacity:0}
+.vg-mini,.vg-count{z-index:2}
+.vg-track{position:absolute;right:20px;top:50px;width:250px;display:flex;flex-direction:column;gap:5px;pointer-events:none;transition:opacity .25s}
+.vg-track div{padding:5px 10px 6px;border-radius:9px;background:rgba(22,16,20,.62);border-left:3px solid #f0c75e;color:#fff3d6;font:700 12.5px/1.25 Nunito,sans-serif;text-shadow:0 1px 2px #000;transition:opacity .5s,transform .5s}
+.vg-track div.main{border-left-color:#f6e0a0}.vg-track div b{display:block;font-size:13px}.vg-track div span{font-weight:600;color:#e8d8b8;font-size:11.5px}
+.vg-track div.done{border-left-color:#7ad07a}.vg-track div.done b::before{content:"✓ ";color:#7ad07a}.vg-track div.done b{text-decoration:line-through;text-decoration-color:rgba(122,208,122,.8)}.vg-track div.gone{opacity:0;transform:translateX(20px)}
+#village-screen:has(.vg-map:not([hidden])) .vg-count,#village-screen:has(.vg-map:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-area,#village-screen:has(.vg-map:not([hidden])) .vg-prompt,#village-screen:has(.vg-map:not([hidden])) .vg-toast,#village-screen:has(.vg-map:not([hidden])) .vg-flash,#village-screen:has(.vg-map:not([hidden])) .vg-meter,#village-screen:has(.vg-map:not([hidden])) .vg-bubble,#village-screen:has(.vg-map:not([hidden])) .vg-jar{opacity:0!important}
+#village-screen:has(.vg-narr:not([hidden])) .vg-track,#village-screen:has(#vg-pause:not([hidden])) .vg-track,#village-screen:has(.vg-map:not([hidden])) .vg-track{opacity:0}
+#village-screen:has(#vg-shop:not([hidden])) .vg-toast{top:14px}
+.vg-help{display:none;position:absolute;right:22px;bottom:18px;color:rgba(255,243,214,.8);font:700 12px Nunito,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
+.vg-keys{position:absolute;left:12px;bottom:12px;z-index:11;padding:7px 11px 7px;border-radius:14px;background:linear-gradient(180deg,rgba(251,242,222,.96),rgba(236,220,188,.96));color:#3b2a1c;box-shadow:inset 0 -4px 0 rgba(120,80,40,.22),0 6px 16px rgba(0,0,0,.4);pointer-events:none;transition:opacity .35s,transform .35s;font:800 11px/1.15 Nunito,sans-serif}
+.vg-keys.off{opacity:0;transform:translateY(12px)}
+.vg-keys h4{margin:0 0 4px;font:400 14px/1 "Lilita One",Nunito,sans-serif;color:#c87a14;letter-spacing:.3px}
+.vg-keys table{border-collapse:collapse}.vg-keys td{padding:1px 0;vertical-align:middle}.vg-keys td:first-child{padding-right:10px;white-space:nowrap;text-align:right}
+.vg-keys kbd{display:inline-block;min-width:17px;height:17px;margin:0 1px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:linear-gradient(180deg,#fffaf0,#e8d6b4);box-shadow:inset 0 -3px 0 rgba(120,80,40,.3),0 1px 2px rgba(0,0,0,.3);font:900 10px/17px Nunito,sans-serif;text-align:center;color:#3b2a1c}
+.vg-keys .or{color:#9a7a58;font-weight:700;margin:0 3px}.vg-keys .ft{margin-top:4px;font:700 10px Nunito,sans-serif;color:#8a6a48}
+#village-screen:has(.vg-narr:not([hidden])) .vg-keys,#village-screen:has(.vg-map:not([hidden])) .vg-keys,#village-screen:has(#vg-bubble:not([hidden])) .vg-keys{opacity:0}
+`;
+    document.head.appendChild(st);
+    const s = document.createElement("section");
+    s.id = "village-screen"; s.className = "screen"; s.hidden = true; s.setAttribute("aria-label", "Village");
+    s.innerHTML = `
+<canvas class="vg-gl" id="vg-gl" width="1280" height="720"></canvas>
+<div class="vg-vig" id="vg-vig"></div>
+<div class="vg-dream" id="vg-dream"></div>
+<div class="vg-area" id="vg-area"></div>
+<div class="vg-goal" id="vg-goal"></div>
+<canvas class="vg-mini" id="vg-mini" width="300" height="220"></canvas>
+<div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i>◉</i><b id="vg-coins">0</b></span></div>
+<div class="vg-help" id="vg-help"></div>
+<div class="vg-keys off" id="vg-keys" aria-live="polite"></div>
+<div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
+<div class="vg-bubble" id="vg-bubble" hidden><div class="n"><span id="vg-b-name"></span><em id="vg-b-ref"></em></div><div id="vg-b-text"></div><div class="more">▼</div></div>
+<div class="vg-jar" id="vg-jar" hidden><canvas width="116" height="140"></canvas><b>100%</b></div>
+<div class="vg-flash" id="vg-flash"></div>
+<div class="vg-narr" id="vg-narr" hidden><div class="r"><span id="vg-n-ref"></span><em id="vg-n-who"></em></div><div id="vg-n-text"></div><div class="more">▼</div></div>
+<div class="vg-note" id="vg-note" hidden><div class="k">Nazareth note</div><h3 id="vg-note-h"></h3><div id="vg-note-p"></div><div class="tag" id="vg-note-tag"></div><div class="cl" id="vg-note-cl"></div></div>
+<div class="vg-map" id="vg-map" hidden><canvas width="1920" height="1080"></canvas></div>
+<div class="vg-fade" id="vg-fade"></div>
+<div class="panel vg-end" id="vg-end" hidden><h2 id="vg-end-h"></h2><p class="sub" id="vg-end-sub"></p><div class="pages" id="vg-end-pages" data-scroll tabindex="-1"></div><div class="row-btns" id="vg-end-btns"></div></div>
+<div class="vg-toast" id="vg-toast"><span class="ic"></span><span><small></small><b></b></span></div>
+<div class="panel vg-shop" id="vg-shop" hidden><h2 id="vg-shop-h"></h2><p class="sub" id="vg-shop-sub"></p><div id="vg-shop-list"></div><div class="info" id="vg-shop-info"></div><div class="row-btns"><button type="button" class="btn-back" id="vg-shop-close">Done</button></div></div>
+<div class="vg-track" id="vg-track"></div>
+<div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
+<div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
+  <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
+  <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
+  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
+  <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
+  <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
+  <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
+  <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
+  <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
+  <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
+  <small class="vg-build"></small></div>
+  <div class="vp-main" id="vg-qlog"><div class="vp-tabs" role="tablist">
+    <button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="vw">View</button></div>
+    <div class="vp-card">
+      <div class="vp-pane" data-pane="jr"><div class="vp-jr"><div id="vg-q-list"></div><div id="vg-q-col"></div></div></div>
+      <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
+      <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
+      <div class="vp-pane" data-pane="vw">
+        <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
+        <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
+        <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
+      </div>
+    </div></div></div>
+<div class="panel vg-confirm" id="vg-confirm" data-linear hidden><h2 id="vg-c-h"></h2><p id="vg-c-p"></p><div class="row-btns">
+  <button type="button" class="btn-back" id="vg-c-no">Stay</button><button type="button" class="pill" id="vg-c-yes">Leave</button></div></div>
+<div class="panel vg-chooser" id="vg-chooser" hidden><h2>Nazareth</h2><p>A test of the new explorable village. Pick a chapter.</p><div id="vg-ch-list" style="display:flex;flex-direction:column;gap:4px"></div></div>`;
+    $("#stage").appendChild(s);
+    const q = (id) => s.querySelector("#" + id);
+    ui = {
+      screen: s, gl: q("vg-gl"), vig: q("vg-vig"), dream: q("vg-dream"), area: q("vg-area"), goal: q("vg-goal"), pages: q("vg-pages"), notes: q("vg-notes"), help: q("vg-help"), keys: q("vg-keys"), mini: q("vg-mini"), toast: q("vg-toast"), coins: q("vg-coins"), track: q("vg-track"), shop: q("vg-shop"), meterEl: q("vg-meter"), qlog: q("vg-qlog"),
+      prompt: q("vg-prompt"), promptK: q("vg-prompt-k"), promptT: q("vg-prompt-t"),
+      bubble: q("vg-bubble"), bName: q("vg-b-name"), bRef: q("vg-b-ref"), bText: q("vg-b-text"),
+      jar: q("vg-jar"), flash: q("vg-flash"), narr: q("vg-narr"), nRef: q("vg-n-ref"), nWho: q("vg-n-who"), nText: q("vg-n-text"),
+      note: q("vg-note"), noteH: q("vg-note-h"), noteP: q("vg-note-p"), noteTag: q("vg-note-tag"), noteCl: q("vg-note-cl"),
+      map: q("vg-map"), fade: q("vg-fade"), end: q("vg-end"), endH: q("vg-end-h"), endSub: q("vg-end-sub"), endPages: q("vg-end-pages"), endBtns: q("vg-end-btns"),
+      pause: q("vg-pause"), confirm: q("vg-confirm"), chooser: q("vg-chooser"), chList: q("vg-ch-list"),
+    };
+    return ui;
+  }
+
+  // ---------------------------------------------------------------- the engine state
+  let renderer = null, scene = null, camera = null, sun = null, hemi = null, amb = null;
+  const maps = {};               // id -> map
+  let cur = null;                // current map
+  let chapter = null, exitCb = null, running = false, paused = false;
+  let player = null;             // entity
+  const ents = [];               // all walkers (npcs, animals), per map
+  let t = 0, last = 0, raf = 0;
+  let lock = 0;                  // >0: the player can't move (cutscene)
+  let camT = new THREE.Vector3(), camPos = new THREE.Vector3(), camZoom = 1, camZoomTarget = 1;
+  const state = {};              // chapter flags
+
+  function initGL() {
+    if (renderer) return;
+    buildUI();
+    renderer = new THREE.WebGLRenderer({ canvas: ui.gl, antialias: true });
+    ui.gl.classList.toggle("painted", !LOOKS.classic); if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic);
+    renderer.setPixelRatio(1); renderer.setSize(1280, 720, false);
+    // which graphics chip draws the game (shown in the F3 readout); a software renderer means the browser isn't using the graphics card
+    try { const gl = renderer.getContext(), ex = gl.getExtension("WEBGL_debug_renderer_info"); perf.gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (_) { perf.gpu = "unknown"; }
+    perf.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(perf.gpu);
+    if (perf.software && localStorage.getItem("wwj.quality") == null) perf.level = 4;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(30, 16 / 9, 1, 160);
+    hemi = new THREE.HemisphereLight("#fff4e0", "#8a7458", 1.15); scene.add(hemi);
+    amb = new THREE.AmbientLight("#ffffff", 0.0); scene.add(amb);
+    sun = new THREE.DirectionalLight("#ffe2b8", 2.4);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
+    const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
+    scene.add(sun); scene.add(sun.target);
+  }
+
+  // ---------------------------------------------------------------- lighting presets
+  const LIGHT = {
+    morning: { sky: "#fff0d8", ground: "#7a6448", hemi: 0.85, sun: "#ffd49c", sunI: 3.0, dir: [-14, 22, 10], bg: "#c8b498", fog: "#e8d4b4", exp: 1.0 },
+    day: { sky: "#fff6e8", ground: "#8a7a5a", hemi: 0.9, sun: "#fff0d8", sunI: 3.0, dir: [-8, 26, 12], bg: "#c8b498", fog: "#e8dcc4", exp: 1.05 },
+    afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
+    dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
+    noon: { sky: "#fffaf0", ground: "#8a7a5a", hemi: 0.95, sun: "#fff6e6", sunI: 3.1, dir: [-2, 28, 9], bg: "#cbb89c", fog: "#ece0ca", exp: 1.06 },
+    night: { sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
+    interior: { sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
+    interiorNight: { sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
+  };
+  let lightNow = "morning";
+  // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
+  // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
+  let blend = null;
+  function snapLight() {
+    return { sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemi: hemi.intensity, sun: sun.color.clone(), sunI: sun.intensity,
+      dir: (sun.userData.dir || [-14, 22, 10]).slice(), bg: scene.background && scene.background.isColor ? scene.background.clone() : new THREE.Color("#c8b498"),
+      fog: scene.fog ? scene.fog.color.clone() : null, exp: renderer.toneMappingExposure };
+  }
+  function fadeLight(name, secs = 8) {
+    const L = LIGHT[name]; if (!L) return;
+    if (name === lightNow && !blend) return;
+    blend = { from: snapLight(), to: L, name, t: 0, dur: secs, half: false }; lightNow = name;
+    if (L.fog && !scene.fog) scene.fog = new THREE.Fog(blend.from.bg.clone(), 48, 95);
+  }
+  const _lc = new THREE.Color();
+  function lightUpdate(dt) {
+    const b = blend; if (!b) return;
+    b.t += dt; const x = Math.min(1, b.t / b.dur), k = x * x * (3 - 2 * x), F = b.from, T = b.to;
+    hemi.color.lerpColors(F.sky, _lc.set(T.sky), k); hemi.groundColor.lerpColors(F.ground, _lc.set(T.ground), k); hemi.intensity = F.hemi + (T.hemi - F.hemi) * k;
+    sun.color.lerpColors(F.sun, _lc.set(T.sun), k); sun.intensity = F.sunI + (T.sunI - F.sunI) * k;
+    sun.userData.dir = F.dir.map((v, i) => v + (T.dir[i] - v) * k);
+    if (scene.background && scene.background.isColor) scene.background.lerpColors(F.bg, _lc.set(T.bg), k);
+    if (scene.fog && T.fog) scene.fog.color.lerpColors(F.fog || F.bg, _lc.set(T.fog), k);
+    renderer.toneMappingExposure = F.exp + (T.exp - F.exp) * k;
+    if (!b.half && x >= 0.5) { b.half = true; for (const m of Object.values(maps)) if (m.onLight) m.onLight(b.name); }
+    if (x >= 1) { blend = null; if (!T.fog) scene.fog = null; }
+  }
+  // a small ribbon that names the hour (kicker / title / sub), waiting until nobody is talking
+  const hourQ = [];
+  function hourCard(o) { hourQ.push(o); }
+  function hourUpdate() {
+    if (!hourQ.length || talkQ || lock || noteOpen || mapOpen || ui.screen.querySelector(".vg-hour") || (typeof VGHud !== "undefined" && VGHud.popping)) return;
+    const o = hourQ.shift(), el = document.createElement("div"); el.className = "vg-hour";
+    el.innerHTML = `<div class="hb"><div class="hk"></div><div class="ht"></div></div><div class="hs"></div>`;
+    el.querySelector(".hk").textContent = o.kicker || ""; el.querySelector(".ht").textContent = o.title || ""; el.querySelector(".hs").textContent = o.sub || "";
+    ui.screen.insertBefore(el, ui.fade);
+    try { Sound.sfx("chime"); } catch (e) {}
+    const done = () => el.remove();
+    if (!el.animate) { el.style.opacity = 1; setTimeout(done, 3800); return; }
+    const a = el.animate([{ opacity: 0, transform: "translateX(-50%) translateY(-14px) scaleX(.6)", easing: "cubic-bezier(.2,.9,.25,1)" }, { opacity: 1, transform: "translateX(-50%)", offset: 0.12 },
+      { opacity: 1, transform: "translateX(-50%)", offset: 0.86, easing: "ease-in" }, { opacity: 0, transform: "translateX(-50%) translateY(-8px)" }], { duration: o.ms || 4200, fill: "both" });
+    a.finished.then(done, done); setTimeout(done, (o.ms || 4200) + 800);
+  }
+  function applyLight(name) {
+    const L = LIGHT[name] || LIGHT.morning; lightNow = name; blend = null;
+    hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
+    sun.color.set(L.sun); sun.intensity = L.sunI; sun.userData.dir = L.dir;
+    scene.background = new THREE.Color(L.bg);
+    scene.fog = L.fog ? new THREE.Fog(L.fog, 48, 95) : null;
+    renderer.toneMappingExposure = L.exp;
+    for (const m of Object.values(maps)) if (m.onLight) m.onLight(name);
+  }
+
+  // ---------------------------------------------------------------- maps
+  // A map: { id, group, grid, bounds, interior, cam, doors, spots, areas, light }
+  function addMap(m) {
+    m.group = m.group || new THREE.Group(); m.group.visible = false; scene.add(m.group);
+    m.doors = m.doors || []; m.spots = m.spots || []; m.areas = m.areas || []; m.fades = m.fades || [];
+    maps[m.id] = m; return m;
+  }
+
+  // a still of the world seen from above (the storybook map is drawn from it, so the map always matches the village).
+  // o: { x0, z0, w, d, px: pixels a metre, tilt: radians from straight down (the camera leans back to the south so house
+  // fronts show), show: the group to draw (every other map group is hidden), hide: meshes to hide }. Returns a canvas
+  // w*px by d*px, ground x/z mapped linearly onto it.
+  function snapTop(o) {
+    initGL();
+    const px = o.px || 20, tilt = o.tilt == null ? 0.4 : o.tilt, Wp = Math.round(o.w * px), Hp = Math.round(o.d * px);
+    const cx = o.x0 + o.w / 2, cz = o.z0 + o.d / 2, ct = Math.cos(tilt), dist = 160;
+    const cam = new THREE.OrthographicCamera(-o.w / 2, o.w / 2, o.d * ct / 2, -o.d * ct / 2, 1, 400);
+    cam.position.set(cx, dist * ct, cz + dist * Math.sin(tilt)); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld();
+    // hide every other map and whatever the caller asks (people), push the fog away, light the whole village for shadows
+    const vis = Object.values(maps).map((m) => [m.group, m.group.visible]); for (const m of Object.values(maps)) m.group.visible = m.group === o.show;
+    const hid = (o.hide || []).filter((n) => n && n.visible); for (const n of hid) n.visible = false;
+    const f = scene.fog, fog = f && { near: f.near, far: f.far, density: f.density }; if (f) { if (f.isFogExp2) f.density = 0; else { f.near = 1e4; f.far = 2e4; } }
+    const sc = sun.shadow.camera, box = [sc.left, sc.right, sc.top, sc.bottom, sc.far], sp = sun.position.clone(), st = sun.target.position.clone();
+    const dir = sun.userData.dir || [-14, 22, 10], k = 3;
+    sc.left = -o.w * 0.62; sc.right = o.w * 0.62; sc.top = o.d * 0.75; sc.bottom = -o.d * 0.75; sc.far = 260; sc.updateProjectionMatrix();
+    sun.target.position.set(cx, 0, cz); sun.position.set(cx + dir[0] * k, dir[1] * k, cz + dir[2] * k); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+    setHole(0); setHole(1);
+    const old = renderer.getSize(new THREE.Vector2()), sm = renderer.shadowMap.autoUpdate;
+    renderer.setSize(Wp, Hp, false); renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = true;
+    renderer.render(scene, cam);
+    const cv = document.createElement("canvas"); cv.width = Wp; cv.height = Hp; cv.getContext("2d").drawImage(renderer.domElement, 0, 0, Wp, Hp);
+    // put everything back
+    renderer.setSize(old.x, old.y, false); renderer.shadowMap.autoUpdate = sm; renderer.shadowMap.needsUpdate = true;
+    [sc.left, sc.right, sc.top, sc.bottom, sc.far] = box; sc.updateProjectionMatrix(); sun.position.copy(sp); sun.target.position.copy(st);
+    if (f) { if (f.isFogExp2) f.density = fog.density; else { f.near = fog.near; f.far = fog.far; } }
+    for (const n of hid) n.visible = true; for (const [g, v] of vis) g.visible = v;
+    return cv;
+  }
+
+  // ---------------------------------------------------------------- walkers
+  // An entity walks on its map's grid. kind: "player" | "npc" | "animal"
+  function makeEnt(o) {
+    const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
+    if (e.look) { e.c = makeFigure(e, e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
+    e.turn = e.face;
+    if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
+    if (e.map) place(e, e.map, e.x, e.z, e.face);
+    ents.push(e);
+    return e;
+  }
+  // a clay figure (GLB) when one is named and loaded, else a blocky character
+  function makeFigure(e, look) {
+    if (e.fig && typeof Figures !== "undefined" && Figures.ready(e.fig)) return Figures.character(e.fig, { height: Blocky.HEAD_TOP * (e.figH || 1.0), tint: e.tintFor ? e.tintFor(look) : e.tint, hero: e.kind === "player" });
+    return Blocky.character(look);
+  }
+  function place(e, mapId, x, z, face) {
+    const m = maps[mapId]; e.map = mapId; e.x = x; e.z = z; if (face != null) { e.face = face; e.turn = face; }
+    e.y = m.grid.maxAt(x, z, e.r * 0.6); if (e.y > 50) e.y = 0; e.vy = 0;
+    if (e.mesh) { m.group.add(e.mesh); e.mesh.position.set(x, e.y, z); e.mesh.rotation.y = e.turn; }
+  }
+  // swap a character's look (an outfit), keeping position; extra things on the old rig move across
+  function setLook(e, look) {
+    const old = e.mesh, oldRig = e.c && e.c.rig, base = oldRig && oldRig.userData.baseKids;
+    e.look = look; e.c = makeFigure(e, look); e.mesh = e.c.group; e.mesh.scale.copy(old.scale);
+    e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    if (oldRig && base) for (const k of [...oldRig.children]) if (!base.includes(k)) e.c.rig.add(k);
+    e.c.rig.userData.baseKids = [...e.c.rig.children];
+    if (old.parent) old.parent.add(e.mesh); if (old.parent) old.parent.remove(old);
+    e.mesh.position.copy(old.position); e.mesh.rotation.y = old.rotation.y; e.c.turn = e.mesh.rotation.y;
+  }
+  function removeEnt(e) { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); }
+  const STEP = 0.34;
+  // Move by (dx, dz) with sliding. Returns true if it moved at all.
+  function moveEnt(e, dx, dz) {
+    const g = maps[e.map].grid;
+    const can = (x, z) => {
+      const top = g.maxAt(x, z, e.r);
+      if (top > e.y + STEP) return false;
+      if (e.kind !== "player" && top < e.y - STEP) return false;      // people and animals don't step off ledges
+      if (e.noTag && g.tagAt(x, z) === e.noTag) return false;
+      return !blockedByOthers(e, x, z);
+    };
+    let moved = false;
+    if (dx && can(e.x + dx, e.z)) { e.x += dx; moved = true; }
+    if (dz && can(e.x, e.z + dz)) { e.z += dz; moved = true; }
+    return moved;
+  }
+  // fixed round things that block people but aren't props (Mary's door jar, a basket...): { map, x, z, r, on() }
+  const solids = [];
+  function addSolid(o) { const i = o.id ? solids.findIndex((x) => x.id === o.id) : -1; if (i >= 0) solids[i] = o; else solids.push(o); return o; }
+  function blockedByOthers(e, x, z) {
+    for (const o of solids) {
+      if (o.map !== e.map || e.ghost || (o.on && !o.on())) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+    }
+    for (const o of props) {
+      if (o.map !== e.map || o.state !== "rest" || e.ghost) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+    }
+    for (const o of ents) {
+      if (o === e || o.map !== e.map || o.ghost || e.ghost || !o.mesh || !o.mesh.visible) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;    // only block moves that get closer
+    }
+    return false;
+  }
+  function gravity(e, dt) {
+    const g = maps[e.map].grid, under = g.maxAt(e.x, e.z, e.r * 0.55);
+    const ground = under > 50 ? e.y : under;
+    // walking down stairs or a slope: a small drop under someone on the ground is a step down, not a fall
+    // (a fall for one frame flashed the arms-up jump pose on every stair, Bobby's report 2026-12-11)
+    if (e.ground && e.vy <= 0 && e.y > ground + 0.01 && e.y - ground <= STEP + 0.05) { e.y = Math.max(ground, lerp(e.y, ground, Math.min(1, dt * 22)) - 3 * dt); e.airT = 0; return; }
+    if (e.y > ground + 0.01 || e.vy > 0) {
+      e.vy -= 22 * dt; e.y += e.vy * dt;
+      e.airT = (e.airT || 0) + dt;
+      if (e.y <= ground) { e.airT = 0; const v = e.vy; e.y = ground; e.vy = 0; if (!e.ground) { e.ground = true; if (e.onLand) e.onLand(-v); if (e.c) e.c.squash = Math.min(1, -v * 0.08); } }
+      else e.ground = false;
+    } else { e.y = lerp(e.y, ground, Math.min(1, dt * 18)); e.ground = true; e.airT = 0; }
+  }
+  // ---------------------------------------------------------------- navigation: villagers and animals plan a path on the height grid
+  // A cell is open if a person of radius r fits there (nothing within r rises more than a step above its floor).
+  // Moving between cells must stay within a step up AND down (people don't jump off ledges). Paths are smoothed by line of sight.
+  const NAV = { budget: 1, used: 0 };
+  function navOpen(g, e, i, j) {
+    const cx = g.x0 + (i + 0.5) * g.cell, cz = g.z0 + (j + 0.5) * g.cell, h = g.at(cx, cz);
+    if (h > 50) return null;
+    if (e.noTag && g.tagAt(cx, cz) === e.noTag) return null;
+    if (g.maxAt(cx, cz, e.r + 0.04) > h + STEP) return null;
+    return h;
+  }
+  // can e walk in a straight line from (ax,az) to (bx,bz)? samples every 0.2
+  function navClear(e, ax, az, bx, bz) {
+    const g = maps[e.map].grid, d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.2));
+    let y = g.maxAt(ax, az, e.r * 0.55); if (y > 50) return false;
+    for (let k = 1; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, top = g.maxAt(x, z, e.r);
+      if (top > y + STEP || top < y - STEP) return false;
+      if (e.noTag && g.tagAt(x, z) === e.noTag) return false;
+      y = g.maxAt(x, z, e.r * 0.55);
+    }
+    return true;
+  }
+  function findPath(e, tx, tz) {
+    const g = maps[e.map].grid, W = g.W, D = g.D, cs = g.cell;
+    const ci = (x) => Math.floor((x - g.x0) / cs), cj = (z) => Math.floor((z - g.z0) / cs);
+    let si = ci(e.x), sj = cj(e.z), gi = ci(tx), gj = cj(tz);
+    if (si < 0 || sj < 0 || si >= W || sj >= D || gi < 0 || gj < 0 || gi >= W || gj >= D) return null;
+    // goal blocked (a target inside a wall): use the nearest open cell within 1.5 m
+    if (navOpen(g, e, gi, gj) == null) {
+      let best = null, bd = 1e9;
+      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = gi + di, j = gj + dj; if (i < 0 || j < 0 || i >= W || j >= D) continue; if (navOpen(g, e, i, j) != null && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [i, j]; } }
+      if (!best) return null; [gi, gj] = best;
+    }
+    const N = W * D, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hs = new Float32Array(N), closed = new Uint8Array(N), hcache = new Float32Array(N).fill(NaN);
+    const hAt = (i, j) => { const k = j * W + i; if (Number.isNaN(hcache[k])) { const v = navOpen(g, e, i, j); hcache[k] = v == null ? 1e9 : v; } return hcache[k]; };
+    const heap = [], push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    const hEst = (i, j) => { const dx = Math.abs(i - gi), dz = Math.abs(j - gj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    const s = sj * W + si, goal = gj * W + gi;
+    // start may sit in a tight spot (leaning on a wall): treat it as open at the current height
+    hcache[s] = Math.min(hAt(si, sj), e.y);
+    gs[s] = 0; push(s, hEst(si, sj));
+    const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    let n = 0, found = false;
+    while (heap.length && n < 9000) {
+      const [, k] = pop(); if (closed[k]) continue; closed[k] = 1; n++;
+      if (k === goal) { found = true; break; }
+      const i = k % W, j = (k / W) | 0, h0 = hcache[k];
+      for (const [di, dj, c] of DIRS) {
+        const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= W || b >= D) continue;
+        const kk = b * W + a; if (closed[kk]) continue;
+        const h1 = hAt(a, b); if (h1 > 1e8 || Math.abs(h1 - h0) > STEP) continue;
+        if (di && dj && (hAt(i + di, j) > 1e8 || hAt(i, j + dj) > 1e8)) continue;     // no cutting corners
+        const ng = gs[k] + c + Math.abs(h1 - h0) * 2;
+        if (ng < gs[kk]) { gs[kk] = ng; from[kk] = k; push(kk, ng + hEst(a, b)); }
+      }
+    }
+    if (!found) return null;
+    let pts = [], k = goal;
+    while (k !== -1 && k !== s) { pts.push([g.x0 + (k % W + 0.5) * cs, g.z0 + (((k / W) | 0) + 0.5) * cs]); k = from[k]; }
+    pts.reverse();
+    if (pts.length) pts[pts.length - 1] = navClear(e, pts[pts.length - 1][0], pts[pts.length - 1][1], tx, tz) ? [tx, tz] : pts[pts.length - 1];
+    // string-pull: skip waypoints we can see past
+    const out = []; let ax = e.x, az = e.z, idx = 0;
+    while (idx < pts.length) {
+      let far = idx;
+      for (let q = Math.min(pts.length - 1, idx + 24); q > idx; q--) if (navClear(e, ax, az, pts[q][0], pts[q][1])) { far = q; break; }
+      out.push(pts[far]); ax = pts[far][0]; az = pts[far][1]; idx = far + 1;
+    }
+    return out.length ? out : [[tx, tz]];          // start and goal in the same cell: just head for the target
+  }
+  // Walk an NPC toward a point, around walls, signs, wells and people. Returns true when there.
+  function steer(e, tx, tz, dt, speed = 1.6) {
+    const d0 = Math.hypot(tx - e.x, tz - e.z);
+    if (d0 < 0.18) { e.speed = 0; e.nav = null; return true; }
+    let nav = e.nav;
+    if (!nav || Math.hypot(nav.tx - tx, nav.tz - tz) > 0.3 || nav.map !== e.map) nav = e.nav = { tx, tz, map: e.map, pts: null, i: 0, tried: false, retry: 0 };
+    // plan only when the straight line is blocked; a few plans per frame at most
+    if (!nav.pts && !nav.tried) {
+      if (navClear(e, e.x, e.z, tx, tz)) { nav.pts = [[tx, tz]]; nav.tried = true; }
+      else if (NAV.used < NAV.budget) { NAV.used++; nav.tried = true; nav.pts = findPath(e, tx, tz); if (!nav.pts) { nav.fail = true; nav.pts = [[tx, tz]]; } }
+    }
+    let wx = tx, wz = tz;
+    if (nav.pts && !nav.pts.length) nav.pts = [[tx, tz]];
+    if (nav.pts) {
+      if (nav.i >= nav.pts.length) nav.i = nav.pts.length - 1;
+      while (nav.i < nav.pts.length - 1 && Math.hypot(nav.pts[nav.i][0] - e.x, nav.pts[nav.i][1] - e.z) < 0.3) nav.i++;
+      [wx, wz] = nav.pts[nav.i];
+      // the plan ended short of a target nobody can stand on (inside a wall): close enough
+      if (nav.i === nav.pts.length - 1 && (wx !== tx || wz !== tz) && Math.hypot(wx - e.x, wz - e.z) < 0.25) { e.speed = 0; e.nav = null; return true; }
+    }
+    const dx = wx - e.x, dz = wz - e.z, d = Math.max(1e-4, Math.hypot(dx, dz));
+    let ux = dx / d, uz = dz / d;
+    // personal space: lean away from people close ahead, keeping to the right when meeting someone
+    let ax = 0, az = 0;
+    for (const o of ents) {
+      if (o === e || o.map !== e.map || o.ghost || !o.mesh || !o.mesh.visible) continue;
+      const ox = o.x - e.x, oz = o.z - e.z, od = Math.hypot(ox, oz), room = e.r + o.r + 0.55;
+      if (od > room || od < 1e-4) continue;
+      const ahead = (ox * ux + oz * uz) / od; if (ahead < -0.2) continue;
+      const w = (1 - od / room) * (0.6 + ahead);
+      ax -= ox / od * w; az -= oz / od * w;
+      ax += uz * w * 0.8; az -= ux * w * 0.8;          // right-hand side
+    }
+    if (ax || az) { ux += ax; uz += az; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
+    // a smoothed heading, so nudges from passers-by and waypoint changes turn people gradually instead of flipping them
+    if (e.hx == null || !(e.speed > 0)) { e.hx = ux; e.hz = uz; }
+    else { const k = Math.min(1, dt * 6); e.hx += (ux - e.hx) * k; e.hz += (uz - e.hz) * k; const hl = Math.hypot(e.hx, e.hz); if (hl > 0.2) { ux = e.hx / hl; uz = e.hz / hl; } else { e.hx = ux; e.hz = uz; } }
+    const s = Math.min(d0, speed * dt);
+    let ok = moveEnt(e, ux * s, uz * s);
+    if (!ok) {
+      e.stuck = (e.stuck || 0) + dt;
+      const side = e.side || (e.side = 1);
+      ok = moveEnt(e, -uz * side * s, ux * side * s);
+      if (e.stuck > 1.2) { e.side = -side; e.stuck = 0.6; nav.retry++; if (nav.retry < 3 && !nav.fail) { nav.pts = null; nav.tried = false; nav.i = 0; } }
+    } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 2);
+    if (ok) e.turn = Math.atan2(ux, uz);
+    e.speed = ok ? speed : 0;
+    return false;
+  }
+  function faceTo(e, x, z) { e.turn = Math.atan2(x - e.x, z - e.z); }
+  function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+
+  // ---------------------------------------------------------------- dialogue: bubbles above heads, narration box at the bottom
+  let talkQ = null;             // { lines, i, done, who }
+  let typeT = 0, typeFull = "", typeShown = 0;
+  function verseText(ref) { try { return Bible.verse(ref); } catch (e) { return ""; } }
+  function voice(l) {
+    try {
+      if (typeof Narration === "undefined") return;
+      Narration.stop();
+      if (!l || !l.ref || l.text || Settings.get("voiceLines") === "off") return;
+      Narration.verse(Bible.current().id, l.ref);
+    } catch (e) { /* narration is optional */ }
+  }
+  // lines: [{ who, text } | { who, ref } | { ref } (narration) | { do: fn }]; speaker: entity for the bubble
+  function say(lines, done, opt = {}) {
+    if (typeof lines === "string") lines = [{ text: lines }];
+    talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate };
+    try { if (typeof Narration !== "undefined" && Narration.prefetch) { const id = Bible.current().id; for (const l of lines) if (l && l.ref && !l.text) Narration.prefetch(id, l.ref); } } catch (e) { /* optional */ }
+    lock++; nextLine();
+  }
+  function nextLine() {
+    const q = talkQ; if (!q) return;
+    q.i++;
+    while (q.i < q.lines.length && q.lines[q.i].do && !q.lines[q.i].text && !q.lines[q.i].ref) { q.lines[q.i].do(); q.i++; }
+    if (q.i >= q.lines.length) {
+      ui.bubble.hidden = true; ui.narr.hidden = true; talkQ = null; lock = Math.max(0, lock - 1);
+      try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
+      Input.clear();
+      if (q.done) q.done();
+      return;
+    }
+    const l = q.lines[q.i];
+    if (l.do) l.do();
+    const text = l.text || (l.ref ? verseText(l.ref) : "");
+    const sp = l.who && (q.speakers[l.who] || findByName(l.who));
+    q.cur = { l, sp };
+    typeFull = text; typeShown = 0; typeT = 0;
+    if (sp && !q.narrate && !l.box) {
+      ui.narr.hidden = true; ui.bubble.hidden = false;
+      ui.bubble.classList.toggle("scripture", !!l.ref);
+      ui.bName.textContent = l.who; ui.bRef.textContent = l.ref || "";
+      ui.bText.textContent = "";
+    } else {
+      ui.bubble.hidden = true; ui.narr.hidden = false;
+      ui.nRef.textContent = l.ref || ""; ui.nWho.textContent = l.who || "";
+      ui.nText.textContent = "";
+    }
+    voice(l);
+    // a villager (or Mary) speaking: one soft hum for the line instead of typing blips; Scripture stays silent
+    const who = !l.ref && sp && sp.x != null ? sp : null;
+    hummed = !!(who && typeof VGSound !== "undefined" && VGSound.on);
+    if (hummed) VGSound.say(who, { pitch: VGSound.pitchFor(who), n: Math.min(4, 1 + Math.floor(typeFull.split(" ").length / 6)), ask: /\?\W*$/.test(typeFull) }, true);
+    else Sound.sfx("talk");
+  }
+  let hummed = false;
+  function talkUpdate(dt) {
+    const q = talkQ; if (!q) return;
+    const speed = { slow: 30, normal: 55, fast: 110 }[(typeof Settings !== "undefined" && Settings.get("textSpeed")) || "normal"] || 55;
+    if (typeShown < typeFull.length) {
+      typeT += dt * speed; const n = Math.min(typeFull.length, Math.floor(typeT));
+      if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0 && !hummed) Sound.sfx("talk"); }
+    }
+    if (q.cur && q.cur.sp && !ui.bubble.hidden) bubbleAt(ui.bubble, q.cur.sp, 0.35);
+    if (Input.pressed("act") || Input.pressed("hop")) {
+      if (typeShown < typeFull.length) { typeShown = typeFull.length; typeT = 1e9; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull; }
+      else nextLine();
+    }
+  }
+  function findByName(n) { return n === "player" || (player && n === player.name) ? player : ents.find((e) => e.name === n && e.map === (player && player.map)); }
+  const v3 = new THREE.Vector3();
+  function toScreen(x, y, z) {
+    v3.set(x, y, z).project(camera);
+    const W = (ui && ui.screen.offsetWidth) || 960, H = (ui && ui.screen.offsetHeight) || 540;
+    return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
+  }
+  function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
+  function bubbleAt(el, e, extra = 0.25) {
+    // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
+    const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
+    const SW = ui.screen.offsetWidth || 960, SH = ui.screen.offsetHeight || 540;
+    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
+  }
+  // little ambient bubbles ("Shalom!") that pop over people without stopping anyone
+  const pops = [];
+  function pop(e, text, secs = 2.2) {
+    if (talkQ || pops.some((p) => p.e === e)) return;
+    const el = document.createElement("div"); el.className = "vg-bubble small"; el.textContent = text;
+    ui.screen.insertBefore(el, ui.fade); pops.push({ e, el, t: secs });
+    if (typeof VGSound !== "undefined" && e !== player && e.kind === "npc") VGSound.say(e, { pitch: VGSound.pitchFor(e), n: 1 + (text.length > 10 ? 1 : 0) });
+  }
+  function popsUpdate(dt) {
+    for (const p of pops) { p.t -= dt; if (talkQ && p.t > 0.25) p.t = 0.25;          // a greeting gets out of the way once a conversation starts
+      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
+    for (const p of pops.filter((q) => q.dead)) { p.el.remove(); pops.splice(pops.indexOf(p), 1); }
+  }
+
+  let flashT = 0;
+  // Chapter title card (Bobby's pick, "A: Storybook ribbon"): the scene waits behind a warm dark veil, a parchment
+  // ribbon unrolls, the title's letters drop in one by one, an olive sprig draws itself, then the ribbon rolls up and
+  // the veil opens like an iris onto the village. Any key, click or tap hurries it along. Resolves when the scene shows.
+  function titleCard(o = {}) {
+    const el = document.createElement("div"); el.className = "vg-tc";
+    el.innerHTML = `<div class="tc-veil"></div><div class="tc-iris"></div><div class="tc-rib"><svg class="tc-band" viewBox="0 0 900 250" aria-hidden="true"><path d="M60 40 L840 40 L870 125 L840 210 L60 210 L30 125 Z" fill="#5a3a22"/><path d="M70 50 L830 50 L856 125 L830 200 L70 200 L44 125 Z" fill="#f4e4c0"/><path d="M70 50 L830 50 L856 125 L830 200 L70 200 L44 125 Z" fill="none" stroke="#c89a58" stroke-width="3" stroke-dasharray="2 8"/></svg>
+      <div class="tc-in"><div class="tc-kick"></div><h2></h2><svg class="tc-sprig" width="280" height="26" viewBox="0 0 360 34" aria-hidden="true"><path d="M10 17 C90 4 150 30 180 17 C210 4 270 30 350 17" fill="none" stroke="#6a8a3a" stroke-width="3" stroke-linecap="round" stroke-dasharray="420" stroke-dashoffset="420"/></svg><div class="tc-sub"></div></div></div>`;
+    el.querySelector(".tc-kick").textContent = o.kicker || "";
+    el.querySelector(".tc-sub").textContent = o.sub || "";
+    const h = el.querySelector("h2"), letters = [];
+    for (const ch of o.title || "") { const sp = document.createElement("span"); if (ch === " ") sp.style.width = "0.32em"; else { sp.textContent = ch; letters.push(sp); } h.append(sp); }
+    ui.screen.insertBefore(el, ui.fade);
+    const anims = [], A = (node, kf, opt) => { if (node.animate) anims.push(node.animate(kf, { fill: "both", ...opt })); };
+    el._anims = anims;
+    const rib = el.querySelector(".tc-rib"), veil = el.querySelector(".tc-veil"), sprig = el.querySelector(".tc-sprig path");
+    // keyframe easings (an easing on the whole animation would bend the hold times too)
+    const IN = "cubic-bezier(.2,.9,.25,1)", OUT = "ease-in";
+    const fadeIO = [{ opacity: 0, offset: 0, easing: "ease-out" }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.85, easing: OUT }, { opacity: 0, offset: 1 }];
+    A(rib, [{ transform: "scaleX(0)", easing: IN }, { transform: "scaleX(1)", offset: 0.2 }, { transform: "scaleX(1)", offset: 0.84, easing: OUT }, { transform: "scaleX(0)" }], { duration: 3800, delay: 200 });
+    letters.forEach((sp, i) => A(sp, [{ opacity: 0, transform: "translateY(-36px) rotate(-8deg)", easing: "cubic-bezier(.3,1.5,.5,1)" }, { opacity: 1, transform: "none", offset: 0.17 }, { opacity: 1, transform: "none", offset: 0.88, easing: OUT }, { opacity: 0, transform: "translateY(8px)" }], { duration: 2900 - i * 55, delay: 700 + i * 55 }));
+    A(el.querySelector(".tc-kick"), fadeIO, { duration: 2300, delay: 1200 });
+    A(el.querySelector(".tc-sub"), fadeIO, { duration: 2100, delay: 1400 });
+    A(sprig, [{ strokeDashoffset: 420, easing: "ease-in-out" }, { strokeDashoffset: 0, offset: 0.45 }, { strokeDashoffset: 0, offset: 0.85, easing: OUT }, { strokeDashoffset: 420 }], { duration: 1900, delay: 1600 });
+    // the veil gives way to an iris that opens from the middle onto the village
+    A(veil, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 3900 });
+    const iris = el.querySelector(".tc-iris");
+    A(iris, [{ width: "0px", height: "0px", opacity: 1, easing: "cubic-bezier(.5,0,.75,.4)" }, { width: "1400px", height: "1400px", opacity: 1 }], { duration: 1200, delay: 3900 });
+    setTimeout(() => { try { Sound.sfx("chime"); } catch (e) {} }, 350);
+    lock++;
+    return new Promise((res) => {
+      let over = false;
+      const end = () => { if (over) return; over = true; lock = Math.max(0, lock - 1); el.remove(); document.removeEventListener("keydown", hurry, true); res(); };
+      // a press plays the rest quickly (the veil still opens, so the change is never a jump cut)
+      const hurry = () => { for (const a of anims) a.playbackRate = 4; };
+      document.addEventListener("keydown", hurry, true); el.addEventListener("pointerdown", hurry);
+      const last = anims[anims.length - 1];
+      if (last && last.finished) last.finished.then(end, end); else setTimeout(end, 5000);
+      setTimeout(end, o.maxMs || 9000);          // never left on screen
+    });
+  }
+  function flash(msg, secs = 3) { ui.flash.textContent = msg; ui.flash.classList.add("on"); flashT = secs; }
+  function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
+  let areaT = 0, areaName = "";
+  function areaBanner(name, sub) {
+    if (name === areaName && areaT > -6) return;
+    areaName = name; areaT = 3.4; if (chapter && chapter.onArea) chapter.onArea(name, api);
+    ui.area.innerHTML = ""; ui.area.append(document.createTextNode(name));
+    if (sub) { const s = document.createElement("small"); s.textContent = sub; ui.area.append(s); }
+    ui.area.classList.add("show");
+  }
+  function result(title, sub, stars) {
+    const el = document.createElement("div"); el.className = "vg-result";
+    el.innerHTML = `<b></b>${stars != null ? `<div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<span></span>`;
+    el.querySelector("b").textContent = title; el.querySelector("span").textContent = sub;
+    ui.screen.insertBefore(el, ui.fade); setTimeout(() => el.remove(), 4000);
+  }
+  function fade(on, ms = 450) { ui.fade.style.transitionDuration = ms + "ms"; ui.fade.classList.toggle("on", on); return new Promise((r) => setTimeout(r, ms + 30)); }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---------------------------------------------------------------- props: things you can pick up, carry, throw and break
+  // addProp({ map, x, z, mesh, r, kind, breakable, respawn, name, owner }) -> prop
+  const props = []; let held = null; const shardList = [];
+  let shardGeo = null; const shardMats = {};
+  function addProp(o) {
+    const pr = { r: 0.3, y: 0, vx: 0, vy: 0, vz: 0, state: "rest", kind: "pot", breakable: true, respawn: 45, ...o };
+    pr.home = { map: pr.map, x: pr.x, z: pr.z };
+    const m = maps[pr.map]; pr.y = Math.max(0, m.grid.maxAt(pr.x, pr.z, 0.05)); if (pr.y > 50) pr.y = 0;
+    pr.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    m.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z);
+    props.push(pr); return pr;
+  }
+  function clearProps() { for (const pr of props) if (pr.mesh.parent) pr.mesh.parent.remove(pr.mesh); props.length = 0; held = null; for (const sh of shardList) sh.mesh.parent && sh.mesh.parent.remove(sh.mesh); shardList.length = 0; }
+  function pickUp(pr) {
+    const why = chapter.canPickUp ? chapter.canPickUp(pr) : true;
+    if (why !== true) { flash(why || "Your hands are full."); Sound.sfx("denied"); return; }
+    held = pr; pr.state = "held"; Sound.sfx("haul"); if (player.c) player.c.squash = 0.3;
+    if (chapter.onPickUp) chapter.onPickUp(pr, api);
+  }
+  function throwHeld(soft) {
+    const pr = held; if (!pr) return;
+    const fx = Math.sin(player.face), fz = Math.cos(player.face), sp = 7.5;
+    if (soft) {          // set it down just in front, if there's floor there
+      const g = maps[pr.map].grid, x = player.x + fx * (player.r + pr.r + 0.15), z = player.z + fz * (player.r + pr.r + 0.15), top = g.maxAt(x, z, pr.r);
+      if (top > 50 || Math.abs(top - player.y) > 0.4 || ents.some((e) => e !== player && e.map === pr.map && Math.hypot(e.x - x, e.z - z) < e.r + pr.r)) { flash("No room to set it down here."); return; }
+      held = null; pr.x = x; pr.z = z; pr.y = top; pr.state = "rest"; pr.mesh.position.set(x, top, z); Sound.sfx("thud"); return;
+    }
+    held = null;
+    pr.state = "fly"; pr.vx = fx * sp + player.vx * 0.5; pr.vz = fz * sp + player.vz * 0.5; pr.vy = 4.2; pr.spin = 7;
+    pr.thrower = player; Sound.sfx("jump");
+    if (player.c) player.c.squash = -0.25;
+  }
+  function breakProp(pr) {
+    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash"); Input.rumble && Input.rumble("page");
+    if (!shardGeo) shardGeo = new THREE.BoxGeometry(1, 1, 1);
+    const col = pr.color || "#b8704a";
+    const mat = shardMats[col] || (shardMats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }));
+    const g = maps[pr.map].group;
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Mesh(shardGeo, mat), s = 0.06 + rnd() * 0.09; m.scale.set(s, s * 0.5, s * (0.8 + rnd()));
+      m.position.set(pr.x, pr.y + 0.3, pr.z); m.castShadow = true; g.add(m);
+      const a = rnd() * 6.28, v = 1.5 + rnd() * 2.5;
+      shardList.push({ mesh: m, map: pr.map, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2 + rnd() * 3, t: 2.5 + rnd(), spin: (rnd() - 0.5) * 14 });
+    }
+    if (chapter.onPropBreak) chapter.onPropBreak(pr, api);
+    if (pr.respawn) pr.back = pr.respawn;
+  }
+  function propsUpdate(dt) {
+    // the carried one rides over the player's head
+    if (held) {
+      if (held.map !== cur.id) { held.map = cur.id; cur.group.add(held.mesh); }
+      held.x = player.x; held.z = player.z; held.y = headY(player) + 0.05;
+      held.mesh.position.set(held.x, held.y, held.z); held.mesh.rotation.y = player.mesh.rotation.y;
+      if (player.c && !player.pose) { player.c.arms[0].rotation.x = player.c.arms[1].rotation.x = -2.9; player.c.arms[0].rotation.z = 0.25; player.c.arms[1].rotation.z = -0.25; }
+    }
+    for (const pr of props) {
+      if (pr.state === "gone") {
+        if (pr.back != null && (pr.back -= dt) <= 0) {          // a fresh one turns up where it stood
+          const h = pr.home, hm = maps[h.map]; pr.back = null; pr.map = h.map; pr.x = h.x; pr.z = h.z; pr.y = Math.max(0, hm.grid.maxAt(h.x, h.z, 0.05)); if (pr.y > 50) pr.y = 0;
+          hm.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z); pr.mesh.rotation.set(0, 0, 0); pr.mesh.visible = true; pr.state = "rest";
+        }
+        continue;
+      }
+      if (pr.state !== "fly" || pr.map !== cur.id) continue;
+      const g = maps[pr.map].grid;
+      pr.vy -= 22 * dt; const nx = pr.x + pr.vx * dt, nz = pr.z + pr.vz * dt, ny = pr.y + pr.vy * dt;
+      let hit = null;
+      const top = g.maxAt(nx, nz, 0.12);
+      if (top > ny + 0.05) hit = top > 50 || top > pr.y + 0.2 ? "wall" : "ground";
+      // people and animals
+      if (!hit) for (const e of ents) {
+        if (e === pr.thrower || e.map !== pr.map || !e.mesh || !e.mesh.visible || e.ghost) continue;
+        if (Math.hypot(e.x - nx, e.z - nz) < e.r + pr.r && ny < headY(e) + 0.3 && ny > e.y - 0.1) { hit = e; break; }
+      }
+      if (!hit) { pr.x = nx; pr.z = nz; pr.y = ny; pr.mesh.position.set(nx, ny, nz); pr.mesh.rotation.x += (pr.spin || 0) * dt; continue; }
+      if (hit !== "ground" && hit !== "wall") { hit.vy = Math.max(hit.vy || 0, 2.5); hit.ground = false; if (chapter.onPropHit) chapter.onPropHit(pr, hit, api); }
+      const hard = Math.hypot(pr.vx, pr.vy, pr.vz);
+      if (pr.breakable && hard > 5.2) { breakProp(pr); continue; }
+      // a stone (or a gentle drop) bounces once and settles
+      if (hit === "ground" && Math.abs(pr.vy) > 3) { pr.vy = -pr.vy * 0.3; pr.vx *= 0.5; pr.vz *= 0.5; Sound.sfx("thud"); continue; }
+      if (hit === "wall") { pr.vx = -pr.vx * 0.3; pr.vz = -pr.vz * 0.3; Sound.sfx("thud"); continue; }
+      const gy = g.maxAt(pr.x, pr.z, 0.12); pr.y = gy > 50 ? pr.y : gy; pr.state = "rest"; pr.vx = pr.vz = pr.vy = 0; pr.mesh.rotation.set(0, pr.mesh.rotation.y, 0); pr.mesh.position.set(pr.x, pr.y, pr.z);
+      // never come to rest inside a person
+      for (const e of ents) if (e.map === pr.map && Math.hypot(e.x - pr.x, e.z - pr.z) < e.r + pr.r) { const a = Math.atan2(pr.x - e.x, pr.z - e.z) || 0; pr.x = e.x + Math.sin(a) * (e.r + pr.r + 0.05); pr.z = e.z + Math.cos(a) * (e.r + pr.r + 0.05); pr.mesh.position.set(pr.x, pr.y, pr.z); }
+    }
+    for (let i = shardList.length - 1; i >= 0; i--) {
+      const sh = shardList[i]; sh.t -= dt;
+      if (sh.t <= 0) { sh.mesh.parent && sh.mesh.parent.remove(sh.mesh); shardList.splice(i, 1); continue; }
+      const m = sh.mesh, g = maps[sh.map].grid;
+      if (sh.vy !== 0 || m.position.y > 0) {
+        sh.vy -= 22 * dt; m.position.x += sh.vx * dt; m.position.z += sh.vz * dt; m.position.y += sh.vy * dt; m.rotation.x += sh.spin * dt; m.rotation.z += sh.spin * 0.7 * dt;
+        const gy = g.maxAt(m.position.x, m.position.z, 0.02), floor = gy > 50 ? 0 : gy;
+        if (m.position.y < floor + 0.02) { m.position.y = floor + 0.02; if (Math.abs(sh.vy) > 1.5) { sh.vy = -sh.vy * 0.25; sh.vx *= 0.4; sh.vz *= 0.4; } else { sh.vy = 0; sh.vx = sh.vz = 0; sh.spin = 0; } }
+      }
+      if (sh.t < 0.6) m.scale.multiplyScalar(Math.max(0.0, 1 - dt * 3));
+    }
+  }
+
+  // ---------------------------------------------------------------- interaction: doors, spots, people
+  let focus = null;              // what X would do right now
+  function findFocus() {
+    if (!player || lock) return null;
+    const fx = Math.sin(player.face), fz = Math.cos(player.face);
+    let best = null, bestD = 1e9;
+    const consider = (o, x, z, r, label, fn, prio = 0) => {
+      const dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz);
+      if (d > r) return;
+      const facing = d < 0.5 ? 1 : (dx * fx + dz * fz) / d;
+      if (facing < 0.2) return;
+      const score = d - facing * 0.6 - prio;
+      if (score < bestD) { bestD = score; best = { o, x, z, label, fn }; }
+    };
+    for (const e of ents) {
+      if (e.map !== cur.id || !e.talk || e === player || (e.mesh && !e.mesh.visible)) continue;
+      if (Math.abs(e.y - player.y) > 1) continue;
+      consider(e, e.x, e.z, 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
+    }
+    for (const d of cur.doors) if (!d.hidden && (!d.when || d.when()) && Math.abs(player.y - (d.y || 0)) < 1.5) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
+    if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }
+    else {
+      // while carrying: X throws (talking still works if someone is right there)
+      // standing still sets it down gently; on the move it's thrown
+      if (!best && held.noDrop) best = null;
+      else if (!best) { const still = player.speed < 0.6; best = { o: { y: player.y, py: 2.6 }, x: player.x, z: player.z, label: still ? "Set down" : "Throw", fn: () => throwHeld(still) }; }
+    }
+    for (const s of cur.spots) if (!s.gone && (!s.when || s.when()) && Math.abs((s.y || 0) - player.y) < 1.2) consider(s, s.x, s.z, s.r || 1.4, typeof s.label === "function" ? s.label() : s.label, () => s.act(s), s.prio || 0);
+    return best;
+  }
+  function talkTo(e) {
+    const lines = typeof e.talk === "function" ? e.talk(e) : e.talk;
+    if (!lines) return;
+    e.talking = true; faceTo(e, player.x, player.z); faceTo(player, e.x, e.z); player.face = player.turn;
+    const arr = (Array.isArray(lines) ? lines : [lines]).map((l) => (typeof l === "string" ? { who: e.name, text: l } : { who: e.name, ...l }));
+    let pick = arr;
+    if (e.cycle) { const i = (e.ti = (e.ti || 0)) % arr.length; e.ti++; pick = [arr[i]]; }
+    say(pick, () => { e.talking = false; if (e.onTalked) e.onTalked(e); if (chapter.onTalk) chapter.onTalk(e, api); }, { speakers: { [e.name]: e, [player.name]: player } });
+  }
+
+  // Doors: walk up, the door swings open, the hero steps through, fade, the room floats in the dark.
+  async function enterDoor(d) {
+    if (d.locked) { const msg = typeof d.locked === "function" ? d.locked() : d.locked; if (msg) { flash(msg); Sound.sfx("denied"); return; } }
+    if (d.onTry && d.onTry(d) === false) return;
+    lock++;
+    const p = player, nx = Math.sin(d.face), nz = Math.cos(d.face);            // the way through the door
+    // step to the doorstep, facing the door
+    const sx = d.x - nx * 0.9, sz = d.z - nz * 0.9;
+    await walkTo(p, sx, sz, 2.6);
+    p.turn = p.face = d.face; p.speed = 0;
+    await wait(120);
+    if (d.door) { Sound.sfx("door"); await tween(380, (u) => (d.door.rotation.y = d.openSign * u * 1.9)); }
+    // walk into the doorway (ghost: the door frame is solid on the grid)
+    p.ghost = true;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 520) { const dt = await frame(); p.x += nx * 2.2 * dt; p.z += nz * 2.2 * dt; p.speed = 2.2; p.turn = d.face; }
+    await fade(true, 380);
+    p.ghost = false; p.speed = 0;
+    if (d.door) d.door.rotation.y = 0;
+    if (d.to) {
+      gotoMap(d.to.map, d.to.x, d.to.z, d.to.face);
+      camZoom = 1.35;                                  // start wide and push in
+      if (d.onEnter) d.onEnter(d);
+    }
+    await fade(false, 420);
+    // a step into the room
+    if (d.to) { const fx = Math.sin(d.to.face), fz = Math.cos(d.to.face), t1 = performance.now(); while (performance.now() - t1 < 300) { const dt = await frame(); moveEnt(p, fx * 2 * dt, fz * 2 * dt); p.speed = 2; } p.speed = 0; }
+    lock = Math.max(0, lock - 1);
+    Input.clear();
+  }
+  // Leaving a room: stepping onto its exit sends you back out the door you came in.
+  async function exitRoom(ex) {
+    lock++;
+    await fade(true, 380);
+    gotoMap(ex.map, ex.x, ex.z, ex.face);
+    camZoom = 0.9;
+    const door = ex.door;
+    if (door) door.rotation.y = door.userData.openSign * 1.9;
+    await fade(false, 380);
+    const fx = Math.sin(ex.face), fz = Math.cos(ex.face);
+    const t1 = performance.now(); while (performance.now() - t1 < 340) { const dt = await frame(); moveEnt(player, fx * 2.2 * dt, fz * 2.2 * dt); player.speed = 2.2; player.turn = ex.face; }
+    player.speed = 0;
+    if (door) { Sound.sfx("door"); tween(320, (u) => (door.rotation.y = door.userData.openSign * (1 - u) * 1.9)); }
+    lock = Math.max(0, lock - 1);
+    if (ex.onExit) ex.onExit();
+    Input.clear();
+  }
+  function autoWalk(e, x, z, speed, dt = 1 / 60) {
+    const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < 0.01) return;
+    const s = Math.min(d, speed * dt); e.ghost = true; e.x += dx / d * s; e.z += dz / d * s; e.ghost = false;
+    e.turn = e.face = Math.atan2(dx, dz); e.speed = speed;
+  }
+  // walk someone to a point in real time (cutscenes), giving up after a few seconds
+  async function walkTo(e, x, z, speed = 2.2, maxMs = 4000) {
+    const t0 = performance.now();
+    while (Math.hypot(e.x - x, e.z - z) > 0.1 && performance.now() - t0 < maxMs) { const dt = await frame(); autoWalk(e, x, z, speed, dt); }
+    e.speed = 0;
+  }
+  let frameWaiters = [];
+  const frame = () => new Promise((r) => frameWaiters.push(r));
+  function tween(ms, fn) { return new Promise((r) => { const t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / ms); fn(u * u * (3 - 2 * u)); if (u < 1) frameWaiters.push(step); else r(); }; step(); }); }
+
+  function gotoMap(id, x, z, face) {
+    if (cur) cur.group.visible = false;
+    for (const p of pops) p.t = 0;
+    cur = maps[id]; cur.group.visible = true;
+    place(player, id, x, z, face);
+    for (const e of ents) if (e.mesh && e.map !== id && e.mesh.parent === cur.group) e.mesh.parent.remove(e.mesh);
+    ui.vig.classList.toggle("in", !!cur.interior);
+    applyLight(cur.interior ? (cur.lightName ? cur.lightName() : (isNight() ? "interiorNight" : "interior")) : (chapter.light ? chapter.light() : "morning"));
+    snapCam();
+    if (cur.title) areaBanner(cur.title, cur.sub);
+    if (chapter.onMap) chapter.onMap(cur);
+  }
+  function isNight() { const l = chapter && chapter.light ? chapter.light() : "morning"; return l === "night" || l === "dusk"; }
+
+  // ---------------------------------------------------------------- camera
+  function camGoal() {
+    const c = cur.cam || {};
+    const V = VIEWS[VIEW.k] || VIEWS.high, off = cur.interior ? V.in : V.out;
+    // A calm camera (Bobby's report, 2026-12-10: the view swinging with every step made him queasy).
+    // No look-ahead: the camera rests while she moves inside a small box around the screen centre,
+    // and only follows once she walks out of it, so turning or stepping about leaves the view still.
+    let tx = player.x, tz = player.z;
+    if (!snapNext) {
+      const dx = cur.interior ? 0.6 : 1.5, dz = cur.interior ? 0.4 : 0.9;
+      tx = clamp(camFocus.x, player.x - dx, player.x + dx); tz = clamp(camFocus.z, player.z - dz, player.z + dz);
+    }
+    camFocus.x = tx; camFocus.z = tz;
+    const b = cur.camBounds || cur.bounds;
+    // the closer views see less ground, so they may go nearer the edges or Mary walks off screen (Bobby, 2026-12-12)
+    const m = cur.interior ? 0 : VIEW.k === "low" ? 4.5 : VIEW.k === "medium" ? 2 : 0;
+    if (b) { tx = clamp(tx, b.x0 - m, b.x1 + m); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
+    if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
+    return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
+  }
+  const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+  const camFocus = { x: 0, z: 0 }; let snapNext = false;
+  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
+  let cine = null;
+  function camUpdate(dt) {
+    camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
+    if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
+    else {
+    // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
+    const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
+    camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, ky); camT.z = lerp(camT.z, g.tz, k);
+    camera.position.set(camT.x, camT.y + g.oy, camT.z + g.oz); camera.lookAt(camT);
+    }
+    // the sun follows the view so shadows stay sharp where you are
+    // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
+    if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
+    { const sc = sun.shadow.camera, B = cur.interior ? [36, 32] : VIEW.k === "low" ? [24, 22] : VIEW.k === "medium" ? [30, 27] : [36, 32];
+      if ((sc.right !== B[0] || sc.top !== B[1])) { sc.left = -B[0]; sc.right = B[0]; sc.top = B[1]; sc.bottom = -B[1]; sc.updateProjectionMatrix(); } }
+    const d = sun.userData.dir || [-14, 22, 10];
+    const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
+    const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+    const a = Math.round((camT.x * right.x + camT.z * right.z) / tex) * tex, bb = Math.round((camT.x * up.x + camT.z * up.z) / tex) * tex, c = camT.x * fwd.x + camT.z * fwd.z;
+    SV.p.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, bb).addScaledVector(fwd, c);
+    sun.target.position.copy(SV.p); sun.position.set(SV.p.x + d[0], SV.p.y + d[1], SV.p.z + d[2]);
+  }
+  // houses between the camera and the hero turn see-through
+  function fadeUpdate(dt) {
+    for (const f of cur.fades) {
+      const hide = player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
+      f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
+      if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) {
+        f.shown = f.k;
+        // A see-through house draws a depth-only copy first, so only its front surface shows. Without it a big model
+        // like Mary's house turned into a jumble of unsorted see-through triangles (Bobby's report, 2026-12-11).
+        const fading = f.k < 0.99;
+        for (const m of f.meshes) {
+          const mt = m.material;
+          if (fading && !m.userData.prepass) {
+            const pm = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true }));
+            pm.renderOrder = 1; pm.castShadow = false; pm.receiveShadow = false; pm.matrixAutoUpdate = false; m.add(pm); m.userData.prepass = pm;
+          }
+          if (m.userData.prepass) m.userData.prepass.visible = fading;
+          m.renderOrder = fading ? 2 : 0;
+          if (mt.transparent !== fading) { mt.transparent = fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
+          mt.opacity = f.k; mt.depthWrite = !fading; mt.depthFunc = THREE.LessEqualDepth; m.castShadow = true;
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- player control
+  // ---- never trapped: squeezed between walls, or dropped into a pocket with no way out
+  // How much open ground can she reach from here by walking, stepping and hopping (dropping down is always fine)?
+  function reachCount(e, cap) {
+    const g = maps[e.map].grid, R = e.r, HOP = 1.15, W = g.W, D = g.D, c = g.cell;
+    const si = Math.floor((e.x - g.x0) / c), sj = Math.floor((e.z - g.z0) / c);
+    if (si < 0 || sj < 0 || si >= W || sj >= D) return cap;
+    const seen = new Set([sj * W + si]), q = [[si, sj, e.y]];
+    while (q.length && seen.size < cap) {
+      const [i, j, h] = q.pop();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + a, nj = j + b, k = nj * W + ni;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= D || seen.has(k)) continue;
+        const x = g.x0 + (ni + 0.5) * c, z = g.z0 + (nj + 0.5) * c, pass = g.maxAt(x, z, R * 0.8);
+        if (pass > 50 || pass > h + HOP) continue;
+        seen.add(k); q.push([ni, nj, pass]);
+      }
+    }
+    return seen.size;
+  }
+  // Walls overlapping her body (a hop that ended in a narrow slot): slide to the nearest spot she fits.
+  function unwedge(p) {
+    const g = maps[p.map].grid;
+    if (g.maxAt(p.x, p.z, p.r) <= p.y + STEP) return false;
+    for (let rad = 0.1; rad <= 1.6; rad += 0.1) for (let a = 0; a < 16; a++) {
+      const x = p.x + Math.cos(a / 16 * Math.PI * 2) * rad, z = p.z + Math.sin(a / 16 * Math.PI * 2) * rad, top = g.maxAt(x, z, p.r);
+      if (top <= p.y + STEP && top > p.y - 3) { p.x = x; p.z = z; return true; }
+    }
+    return false;
+  }
+  let rescuing = false;
+  // Lift her back to a safe spot. However it goes, input comes back within 1.5 s (Bobby's iPhone froze here).
+  async function rescue(p, to) {
+    if (rescuing) return; rescuing = true; lock++;
+    let released = false;
+    const release = () => { if (released) return; released = true; lock = Math.max(0, lock - 1); rescuing = false; ui.fade.classList.remove("on"); };
+    const guard = setTimeout(release, 1500);
+    try {
+      await fade(true, 300);
+      // step back from the edge she fell from, so she doesn't tip straight over it again
+      const g = maps[p.map].grid, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
+      let x = to.x, z = to.z;
+      for (const k of [0.9, 0.6, 0.3]) { const cx = to.x + dx / d * k, cz = to.z + dz / d * k; if (Math.abs(g.maxAt(cx, cz, p.r) - to.y) < 0.06) { x = cx; z = cz; break; } }
+      if (p.map === to.map) { p.x = x; p.z = z; p.y = to.y; p.vx = p.vz = p.vy = 0; p.ground = true; }
+      p.stuckLong = 0; p.stuckT = 0;
+      await fade(false, 300);
+      flash("Mary climbs back out.", 2.2);
+    } catch (err) { console.error("rescue", err); if (window.Report) Report.error(err, { where: "rescue" }); perf.err = String(err && err.message || err); }
+    finally { clearTimeout(guard); release(); }
+  }
+  function controlPlayer(dt) {
+    const p = player;
+    let ax = 0, az = 0;
+    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
+    const mag = Math.min(1, Math.hypot(ax, az));
+    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1);
+    const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * mag * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * mag * max : 0;
+    const acc = mag > 0.05 ? 16 : 22;
+    p.vx += clamp(tvx - p.vx, -acc * dt, acc * dt); p.vz += clamp(tvz - p.vz, -acc * dt, acc * dt);
+    if (!p.ground) { p.vx = lerp(p.vx, tvx, dt * 3); p.vz = lerp(p.vz, tvz, dt * 3); }
+    const bx = p.x, bz = p.z;
+    moveEnt(p, p.vx * dt, p.vz * dt);
+    const rvx = (p.x - bx) / Math.max(dt, 1e-4), rvz = (p.z - bz) / Math.max(dt, 1e-4);
+    if (Math.abs(rvx) < Math.abs(p.vx) * 0.3) p.vx *= 0.6;
+    if (Math.abs(rvz) < Math.abs(p.vz) * 0.3) p.vz *= 0.6;
+    p.speed = Math.hypot(rvx, rvz);
+    if (mag > 0.15) { p.face = Math.atan2(ax, az); p.turn = p.face; }
+    // A: a little hop (over low walls and onto ledges)
+    if (!lock && !paused && Input.pressed("hop") && p.ground) { p.vy = 6.4; p.ground = false; Sound.sfx("jump"); if (p.c) p.c.squash = -0.4; }
+    if (lock && !api.mgInput) Input.pressed("hop");          // a mini-game may read the hop button itself
+    Input.pressed("jump");
+    const wasAir = !p.ground;
+    { const g = maps[p.map].grid; if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely
+    gravity(p, dt);
+    if (p.ground) unwedge(p);
+    p.openT = (p.openT || 0) + dt;
+    if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 160) >= 160) p.safeOpen = { ...p.safe }; }
+    // landed after a real drop: if the spot has no way out (a gap between houses), lift her back to where she jumped from
+    // (no rescue on landing any more: a normal hop down a terrace must never trigger it)
+    // pushing for a while without getting anywhere, on the ground, in a spot with no way out: lift her back
+    if (!lock && p.ground && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 3 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 400) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
+    // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
+    if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
+    // footsteps
+    if (p.ground && p.speed > 1) { p.stepT = (p.stepT || 0) + dt * p.speed; if (p.stepT > 1.5) { p.stepT = 0; Sound.sfx("step"); } }
+  }
+
+  // ---------------------------------------------------------------- per frame
+  function animateEnt(e, dt) {
+    if (!e.mesh || e.pose === 2) return;          // pose 2: a cutscene moves the mesh by hand
+    e.mesh.position.set(e.x, e.y, e.z);
+    if (e.c && (!e.pose || e.c.glb)) {
+      if (!e.pose) e.c.turn = e.mesh.rotation.y + angDiff(e.mesh.rotation.y, e.turn);
+      let lod = 1;
+      if (e.c.glb && e !== player && player) {
+        // clay figures far from Mary: a cheaper skeleton update and no shadow (both scale with quality)
+        const d = Math.hypot(e.x - player.x, e.z - player.z), Q = QUALITY[perf.level];
+        lod = d > Q.animFar ? 3 : d > Q.animFar * 0.6 ? 2 : 1;
+        Figures.setShadow(e.c, d < Q.figShadow);
+      }
+      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground || (e.vy <= 0 && (e.airT || 0) < 0.12) ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
+      if (e.carryPose && !e.pose) e.carryPose(e);
+    } else if (e.anim) e.anim(e, dt);
+  }
+  // ---------------------------------------------------------------- frame rate: an optional readout, and quality that adapts to the machine
+  // Each step down costs little to the eye: shadows refresh less often, far figures skip the shadow pass and
+  // animate at a lower rate, then the picture is drawn at a lower resolution (the browser scales it up).
+  // After a long smooth stretch it tries one step up again, and goes back if that step was too slow.
+  const QUALITY = [
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20 },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14 },
+    { scale: 0.85, shadowMap: 2048, shadowEvery: 2, figShadow: 10, animFar: 12 },
+    { scale: 0.72, shadowMap: 1536, shadowEvery: 2, figShadow: 8, animFar: 10 },
+    { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
+    { scale: 0.5, shadowMap: 1024, shadowEvery: 4, figShadow: 5, animFar: 6 },
+  ];
+  // Options > Graphics: "Detail" pins a level (or Auto adapts), "Resolution" sets the size the levels scale from
+  const FIXED = { high: 0, medium: 2, low: 4 };
+  const gset = (k) => (typeof Settings !== "undefined" && Settings.get(k)) || "auto";
+  const touchy = () => matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600;
+  let BASE_W = 1280, BASE_H = 720;
+  function baseSize() {
+    let r = gset("resolution");
+    if (r === "auto") r = touchy() ? "720" : "1080";
+    if (r === "screen") {
+      const c = ui.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.min(3200, Math.max(1280, Math.round((c.clientWidth || 1280) * dpr)));
+      BASE_W = w; BASE_H = Math.round(w * 9 / 16);
+    } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
+    else { BASE_W = 1280; BASE_H = 720; }
+  }
+  const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
+  try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
+  perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
+  document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
+  function perfUpdate(dt) {
+    perf.frame++;
+    const Q = QUALITY[perf.level];
+    renderer.shadowMap.needsUpdate = perf.frame % Q.shadowEvery === 0;
+    perf.acc += perf.rawDt || dt; perf.n++;
+    if (perf.show && perf.el && perf.frame % 6 === 0) {
+      const a = Input.axis(), i = renderer.info.render;
+      perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length} · ${Math.round(BASE_W * Q.scale)}x${Math.round(BASE_H * Q.scale)}\n${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris · cpu ${perf.ms.toFixed(1)} ms\n${perf.gpu.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}${perf.software ? " (SOFTWARE: no graphics card)" : ""}\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : "");
+    }
+    if (perf.acc < 0.5) return;
+    perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
+    if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
+    if (!perf.el) { perf.el = document.createElement("div"); perf.el.className = "vg-fps"; perf.el.style.cssText = "position:absolute;left:calc(env(safe-area-inset-left, 0px) + 8px);top:calc(env(safe-area-inset-top, 0px) + 8px);font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
+    if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
+    if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
+    if (perf.fps < 48) {
+      perf.high = 0;
+      if (++perf.low >= 3 && perf.level < QUALITY.length - 1) {
+        // a step up that turned out too slow is not tried again this session
+        if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
+        setQuality(perf.level + 1);
+      }
+    } else {
+      perf.low = 0;
+      if (perf.fps > 57 && perf.level > 0 && !perf.banned[perf.level - 1]) {
+        if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); perf.tried = perf.level; }
+      } else perf.high = 0;
+    }
+  }
+  if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0 } : {});
+  // Options > Report a problem opened from inside the village gets a picture of the game too
+  if (window.Report && Report.snapper) Report.snapper(() => { if (!running || !renderer) return null; renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); });
+  window.addEventListener("wwj:setting", (e) => {
+    const k = e.detail && e.detail.k;
+    if (k !== "graphics" && k !== "resolution" && k !== "*") return;
+    perf.banned = {}; perf.tried = 0;
+    if (k !== "resolution" && gset("graphics") === "auto") perf.level = 0;          // Auto starts from the top again and steps down if needed
+    applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1500);
+  });
+  window.addEventListener("resize", () => { if (gset("resolution") === "screen") applyQuality(); });
+  function setQuality(lv) {
+    perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
+    try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}
+    applyQuality();
+    perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
+  }
+  function applyQuality() {
+    if (!renderer) return;
+    const g = gset("graphics"); if (g in FIXED) perf.level = FIXED[g];
+    baseSize();
+    const Q = QUALITY[perf.level];
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
+    if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
+  }
+  // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
+  let ghostMat = null;
+  function renderFrame() {
+    if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole ? chapter.hole(api) : null;
+    if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
+    renderer.render(scene, camera);
+    if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
+    if (!player || !player.mesh || !player.mesh.visible || !cur.occluders) return;
+    // only when a tree crown stands between her and the camera (the camera looks from the south, above)
+    if (!cur.occluders.some((o) => Math.abs(o.x - player.x) < o.r && player.z - o.z > -0.4 && player.z - o.z < o.r + 1.6)) return;
+    if (!ghostMat) ghostMat = new THREE.MeshBasicMaterial({ color: "#fff2c8", transparent: true, opacity: 0.38, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
+    const tagged = player.mesh.userData.ghost1;
+    if (!tagged) { player.mesh.traverse((n) => n.layers.enable(1)); player.mesh.userData.ghost1 = true; }
+    if (held && !held.mesh.userData.ghost1) { held.mesh.traverse((n) => n.layers.enable(1)); held.mesh.userData.ghost1 = true; }
+    const bg = scene.background, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate;
+    scene.background = null; scene.overrideMaterial = ghostMat; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; camera.layers.set(1);
+    renderer.render(scene, camera);
+    camera.layers.set(0); scene.overrideMaterial = null; scene.background = bg; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa; renderer.shadowMap.needsUpdate = nu && false;
+  }
+  function loop(now) {
+    NAV.used = 0;
+    if (!running) return;
+    raf = requestAnimationFrame(loop);
+    const c0 = performance.now();
+    try { loopBody(now); }
+    catch (err) {
+      // one bad frame must never freeze the game: note it (shown in the fps counter), still draw, and let input go
+      if (!perf.err) console.error(err);
+      if (window.Report) Report.error(err, { where: "frame" });
+      perf.err = String((err && err.message) || err).slice(0, 80);
+      try { if (perf.el) { perf.el.hidden = false; perf.el.textContent = "⚠ " + perf.err; } renderFrame(); } catch (_) { /* */ }
+    }
+    perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
+  }
+  // The right stick scrolls whatever long panel is showing in the pause menu (an item's text, the task log)
+  function padScroll(dt) {
+    const a = Input.axis2 ? Input.axis2() : { y: 0 }; if (!a.y) return;
+    const els = [...ui.screen.querySelectorAll(".vg-pause *, .vg-qlog *, #vg-pause *")].filter((el) => el.offsetParent !== null && el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
+    for (const el of els) el.scrollTop += a.y * 700 * dt;
+  }
+  function loopBody(now) {
+    const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
+    const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
+    if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
+    t += dt;
+    if (mapOpen) { mapUpdate(dt); return; }
+    if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map")) closeNote(); }
+    else if (talkQ) talkUpdate(dt);
+    else if (!lock) {
+      if (Input.pressed("pause")) { openPause(); return; }
+      if (Input.pressed("map")) { openMap(); return; }
+    } else { Input.pressed("pause"); Input.pressed("map"); }
+    controlPlayer(dt);
+    // people and animals
+    for (const e of ents) {
+      if (e === player || e.map !== cur.id) continue;
+      // one person's routine going wrong must not stop the rest of the village
+      try { if (e.update) e.update(e, dt); if (!e.fly) gravity(e, dt); }
+      catch (err) { if (!perf.err) console.error(e.name, err); if (window.Report) Report.error(err, { where: "walker", who: e.name || "?" }); perf.err = `${e.name || "someone"}: ${String((err && err.message) || err).slice(0, 70)}`; e.nav = null; }
+    }
+    // people far off-screen aren't drawn (or shadowed); they keep walking their routines
+    for (const e of ents) {
+      if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
+      const ref = cine || player;          // under a scripted camera, people near the shot are drawn
+      const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
+      if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; }
+      else if (!far && e._culled) { e.mesh.visible = true; e._culled = false; }
+    }
+    for (const e of ents) if (e.map === cur.id && !e._culled) animateEnt(e, dt);
+    perfUpdate(dt);
+    if (chapter.update) chapter.update(dt, api);
+    if (cur.update) cur.update(dt, api);
+    propsUpdate(dt);
+    toastUpdate(dt);
+    lightUpdate(dt); hourUpdate();
+    keysUpdate(dt);
+    drawMiniMap(dt);
+    // exits from rooms
+    if (cur.exits && !lock) for (const ex of cur.exits) if (player.x > ex.x0 && player.x < ex.x1 && player.z > ex.z0 && player.z < ex.z1 && (!ex.when || ex.when())) { exitRoom(ex.to); break; }
+    // areas
+    if (!cur.interior && !lock) for (const a of cur.areas) if (player.x > a.x0 && player.x < a.x1 && player.z > a.z0 && player.z < a.z1) { if (areaName !== a.name) areaBanner(a.name, a.sub); break; }
+    if (areaT > -10) { areaT -= dt; if (areaT <= 0) ui.area.classList.remove("show"); }
+    if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.flash.classList.remove("on"); }
+    // what X does here
+    focus = talkQ || noteOpen ? null : findFocus();
+    if (focus && !lock) {
+      ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
+      const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
+      const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
+      if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }
+    } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock) Input.pressed("act"); }
+    popsUpdate(dt);
+    camUpdate(dt);
+    fadeUpdate(dt);
+    renderFrame();
+  }
+
+  // ---------------------------------------------------------------- notes (Nazareth facts you can find)
+  let noteOpen = null;
+  function showNote(n, onClose) {
+    noteOpen = { n, onClose }; lock++;
+    ui.noteH.textContent = n.title; ui.noteP.textContent = n.text; ui.noteTag.textContent = n.tag || "";
+    ui.noteCl.textContent = `${Input.glyph("act")}  Close`;
+    ui.note.hidden = false; Sound.sfx("chime"); Input.clear();
+  }
+  function closeNote() { const o = noteOpen; noteOpen = null; ui.note.hidden = true; lock = Math.max(0, lock - 1); Input.clear(); if (o && o.onClose) o.onClose(); }
+
+  // ---------------------------------------------------------------- pause and map
+  function openPause() {
+    paused = true; ui.pause.hidden = false; ui.qlog.hidden = false; Sound.sfx("select");
+    renderLog(); renderItems(); renderView(); pauseTab(pauseTabId || "jr");
+    setTimeout(() => $("#vg-p-resume").focus(), 30);
+  }
+  function closePause() { paused = false; ui.pause.hidden = true; ui.qlog.hidden = true; Input.clear(); }
+  // ---------------------------------------------------------------- tasks (quests), badges, the meter, toasts
+  const quests = [];
+  function quest(id, o = {}) {
+    let q = quests.find((x) => x.id === id);
+    // the task you just started, or just moved on, becomes the one the guide points to (Bobby, 2026-12-12:
+    // picking up the lost kid still pointed him at the neighbour)
+    const lead = () => { if (typeof VGHud !== "undefined" && VGHud.follow && !q.done && !o.silent) VGHud.follow(q.id); };
+    if (!q) { q = { id, title: id, step: "", done: false, at: null, ...o }; quests.push(q); if (!o.silent) toast("📜", "New task", q.title); Sound.sfx("chime"); lead(); }
+    else { const moved = (o.step != null && o.step !== q.step) || (o.at && JSON.stringify(o.at) !== JSON.stringify(q.at)); Object.assign(q, o); if (moved && !q.main) lead(); }
+    return q;
+  }
+  const doneShow = {};          // finished tasks stay ticked on the tracker for a few seconds
+  function renderTrack() {
+    if (!ui || !ui.track) return;
+    const now = performance.now(), list = quests.filter((q) => (!q.done && !q.hideTrack) || (q.done && doneShow[q.id] && now - doneShow[q.id] < 5000));
+    list.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
+    ui.track.innerHTML = "";
+    for (const q of list.slice(0, 4)) {
+      const d = document.createElement("div"), age = q.done ? now - doneShow[q.id] : 0;
+      d.className = (q.main ? "main " : "") + (q.done ? "done" : "") + (age > 4300 ? " gone" : "");
+      d.innerHTML = "<b></b><span></span>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "Complete!" : q.step || ""; ui.track.appendChild(d);
+    }
+  }
+  setInterval(() => { if (running) renderTrack(); }, 400);
+  function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; doneShow[id] = performance.now(); if (chapter.onQuestDone) setTimeout(() => chapter.onQuestDone(q, api), 50); toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
+  // Map pins for every active task with a place (Bobby, 2026-12-12: show where a task needs you on the map).
+  // A task inside a house is pinned on that house's door. The task the guide follows is marked "on".
+  function questMarks() {
+    const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, out = maps.out;
+    const ex = chapter && chapter.mapExtra && !questMarks.busy ? (questMarks.busy = true, (() => { try { return chapter.mapExtra(); } finally { questMarks.busy = false; } })()) : null;
+    const res = [];
+    for (const q of quests) {
+      if (q.done) continue;
+      let at = q.at; if (q.main && ex && ex.goalAt) at = { map: "out", ...ex.goalAt };
+      if (!at) continue;
+      if (at.map && at.map !== "out") { const d = out && (out.doors || []).find((o) => o.to && o.to.map === at.map); if (!d) continue; at = { x: d.x, z: d.z }; }
+      res.push({ x: at.x, z: at.z, color: q.main ? "#f0c040" : "#e88a3a", label: q.title, on: q.id === fid, main: !!q.main });
+    }
+    return res;
+  }
+  const toastQ = []; let toastT = 0;
+  function toast(icon, small, text) { if (typeof VGHud !== "undefined" && VGHud.toast(icon, small, text)) return; toastQ.push([icon, small, text]); }   // task pop-ups belong to js/vg-hud.js
+  function toastUpdate(dt) {
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0.35) ui.toast.classList.remove("on"); return; }
+    const n = toastQ.shift(); if (!n) return;
+    ui.toast.querySelector(".ic").textContent = n[0]; ui.toast.querySelector("small").textContent = n[1]; ui.toast.querySelector("b").textContent = n[2];
+    ui.toast.classList.add("on"); toastT = 3.2;
+  }
+  function meter(label, v) {
+    if (label == null) { ui.meterEl.hidden = true; return; }
+    ui.meterEl.hidden = false; ui.meterEl.querySelector(".l").textContent = label; ui.meterEl.querySelector("i").style.width = Math.round(clamp(v, 0, 1) * 100) + "%";
+  }
+  function vload() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || {}; } catch (e) { return {}; } }
+  function vsave(fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
+  function hasBadge(id) { return (vload().badges || []).includes(id); }
+  function badge(id) {
+    if (hasBadge(id)) return false;
+    const b = (chapter.badges || []).find((x) => x.id === id) || { id, title: id, icon: "🏅" };
+    vsave((v) => { v.badges = v.badges || []; if (!v.badges.includes(id)) v.badges.push(id); });
+    toast(b.icon || "🏅", "Badge earned", b.title); Input.rumble && Input.rumble("page");
+    if (b.coins !== 0) setTimeout(() => addCoins(b.coins || 2, "Badge reward"), 600);
+    if (chapter.onBadge) setTimeout(() => chapter.onBadge(b, api), 80);
+    return true;
+  }
+  function coins() { return vload().coins || 0; }
+  function addCoins(n, why) {
+    let c = 0; vsave((v) => { v.coins = Math.max(0, (v.coins || 0) + n); c = v.coins; if (n > 0) v.coinsEver = (v.coinsEver || 0) + n; });
+    ui.coins.textContent = c;
+    const box = ui.coins.parentElement; box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
+    if (why) toast("◉", n > 0 ? `+${n} prutah` : `${n} prutah`, why);
+    Sound.sfx(n > 0 ? "catch" : "back");
+    return c;
+  }
+  // a small shop: { title, sub, items: [{ id, icon, name, desc, price, owned }], buy(item) -> true if bought }
+  function shop(o) {
+    lock++; const list = ui.shop.querySelector("#vg-shop-list"), info = ui.shop.querySelector("#vg-shop-info");
+    ui.shop.querySelector("#vg-shop-h").textContent = o.title;
+    const draw = () => {
+      ui.shop.querySelector("#vg-shop-sub").textContent = `${o.sub || ""}  You have ${coins()} prutah.`;
+      list.innerHTML = "";
+      for (const it of o.items) {
+        const b = document.createElement("button"), own = it.owned && it.owned(); b.type = "button"; b.className = own ? "own" : "";
+        b.innerHTML = "<i></i><b></b><em></em>"; b.querySelector("i").textContent = it.icon; b.querySelector("b").textContent = it.name; b.querySelector("em").textContent = own ? "Owned" : `${it.price} ◉`;
+        b.onfocus = b.onmouseenter = () => { info.textContent = it.desc; };
+        b.onclick = () => {
+          if (it.owned && it.owned()) { info.textContent = "You already have this."; return; }
+          if (coins() < it.price) { info.textContent = `You need ${it.price - coins()} more prutah. The potter pays for smashing his cracked rejects.`; Sound.sfx("denied"); return; }
+          addCoins(-it.price, null); if (o.buy(it) !== false) { toast(it.icon, "Bought", it.name); Sound.sfx("chime"); } draw(); setTimeout(() => (list.children[o.items.indexOf(it)] || list.firstChild).focus(), 10);
+        };
+        list.appendChild(b);
+      }
+    };
+    draw(); info.textContent = o.hint || "Pick something to see what it is.";
+    ui.shop.hidden = false; setTimeout(() => list.firstChild && list.firstChild.focus(), 40);
+    const close = () => { ui.shop.hidden = true; lock = Math.max(0, lock - 1); Input.clear(); document.removeEventListener("keydown", esc); if (o.done) o.done(); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", esc);
+    ui.shop.querySelector("#vg-shop-close").onclick = close;
+  }
+  // the pause menu's tabs: Journal, Badges, Items, View (tap them, or LB / RB, PgUp / PgDn)
+  let pauseTabId = "jr";
+  function pauseTab(id, focus) {
+    pauseTabId = id;
+    ui.pause.querySelectorAll(".vp-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+    ui.pause.querySelectorAll(".vp-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === id));
+    if (focus) ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).focus();
+  }
+  // a grid of clay tiles with a details card beside it (badges and items)
+  function tileGrid(grid, info, list, has, render, first) {
+    grid.innerHTML = "";
+    const pick = (b, it) => { grid.querySelectorAll(".vp-clay").forEach((x) => x.classList.toggle("sel", x === b)); render(it, info); };
+    list.forEach((it, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay" + (has(it) ? "" : " no"); b.textContent = it.icon;
+      if (it.count != null && has(it)) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
+      b.setAttribute("aria-label", it.name || it.title);
+      b.onfocus = b.onmouseenter = () => pick(b, it);
+      b.onclick = () => { if (it.have && it.use) { it.use(); Sound.sfx("select"); } pick(b, it); };
+      grid.appendChild(b); if (i === first) pick(b, it);
+    });
+  }
+  function renderItems() {
+    const items = chapter.items ? chapter.items(api) : [];
+    const grid = ui.qlog.querySelector("#vg-q-it"), desc = ui.qlog.querySelector("#vg-q-idesc");
+    if (!items.length) { grid.innerHTML = ""; desc.textContent = "Nothing here yet."; return; }
+    tileGrid(grid, desc, items, (it) => it.have, (it, el) => {
+      el.innerHTML = '<div class="big"></div><h5></h5><p class="what"></p><p class="era"></p><span class="tag"></span>';
+      el.querySelector(".big").textContent = it.icon;
+      el.querySelector("h5").textContent = it.name + (it.have && it.count != null ? ` (${it.count})` : "");
+      el.querySelector(".what").textContent = it.have ? it.desc : "Where to find it: " + it.hint;
+      el.querySelector(".era").textContent = (it.era || "") + (it.have && it.useLabel ? `  (${Input.glyph("act") || "Tap"}: ${it.useLabel()})` : "");
+      const tg = el.querySelector(".tag"); tg.textContent = it.have ? "Found" : "Not found yet"; tg.classList.toggle("got", !!it.have);
+      if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); el.insertBefore(q, tg); }
+    }, Math.max(0, items.findIndex((it) => it.have)));
+  }
+  function renderView() {
+    const set = (id, v) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    set("vg-p-look", LOOKS.classic ? "classic" : "painted"); set("vg-p-view", VIEW.k); set("vg-p-fps", perf.counter ? "on" : "off");
+  }
+  function renderLog() {
+    const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
+    const main = quests.filter((q) => q.main), side = quests.filter((q) => !q.main);
+    const sec = (title, list, empty) => {
+      const h = document.createElement("h4"); h.textContent = title; ql.appendChild(h);
+      if (!list.length) { const d = document.createElement("div"); d.className = "q empty"; d.innerHTML = "<span></span>"; d.firstChild.textContent = empty; ql.appendChild(d); }
+      for (const q of [...list].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : "") + (q.main ? " main" : ""); d.innerHTML = "<div><b></b><span></span></div>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
+    };
+    sec("Main story", main, "—");
+    sec("Side tasks", side, "Look for villagers with a ! over their head.");
+    // collections with progress bars
+    const col = ui.qlog.querySelector("#vg-q-col"); col.innerHTML = "";
+    const items = chapter.collections ? chapter.collections(api) : [];
+    if (items.length) {
+      const h = document.createElement("h4"); h.textContent = "Collections"; col.appendChild(h);
+      const g = document.createElement("div"); g.className = "col"; col.appendChild(g);
+      for (const it of items) { const a = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), em = document.createElement("em"); a.className = "lb"; a.textContent = it.label; a.title = it.label; b.className = "n"; b.textContent = `${it.n} / ${it.of}`; em.style.width = Math.round(100 * Math.min(1, it.n / Math.max(1, it.of))) + "%"; i.appendChild(em); g.append(a, b, i); }
+    }
+    // badges: their own tab
+    const got = vload().badges || [], all = chapter.badges || [];
+    const n = all.filter((b) => got.includes(b.id)).length;
+    const bd = ui.qlog.querySelector("#vg-q-bd"), sel = ui.qlog.querySelector("#vg-q-sel");
+    if (!all.length) { bd.innerHTML = ""; sel.textContent = "No badges in this chapter."; return; }
+    tileGrid(bd, sel, all, (b) => got.includes(b.id), (b, el) => {
+      const has = got.includes(b.id);
+      el.innerHTML = '<div class="big"></div><h5></h5><p></p><span class="tag"></span><div class="count"></div>';
+      el.querySelector(".big").textContent = b.icon; el.querySelector("h5").textContent = b.title;
+      el.querySelector("p").textContent = (has ? "" : "How to earn it: ") + b.desc;
+      const tg = el.querySelector(".tag"); tg.textContent = has ? "Earned" : "Not earned yet"; tg.classList.toggle("got", has);
+      el.querySelector(".count").textContent = `${n} of ${all.length} badges earned` + (n === all.length ? ". You found them all!" : "");
+    }, Math.max(0, all.findIndex((b) => !got.includes(b.id))));
+  }
+
+  function confirm(h, p, yes) {
+    ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
+    ui.confirm.hidden = false; ui.qlog.hidden = true; $("#vg-c-no").focus();
+    $("#vg-c-no").onclick = () => { ui.confirm.hidden = true; if (paused) ui.qlog.hidden = false; $("#vg-p-quit").focus(); };
+    $("#vg-c-yes").onclick = () => { ui.confirm.hidden = true; yes(); };
+  }
+  let mapOpen = false;
+  function openMap() {
+    if (!chapter.drawMap) return;
+    mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
+    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; ui.map.addEventListener("wheel", (e) => { if (mapOpen) { e.preventDefault(); const v = mapView; if (v.zt < 1.05 && e.deltaY < 0) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * (e.deltaY < 0 ? 1.18 : 1 / 1.18), 1, 4.2); } }, { passive: false }); }
+    const at = cur.interior && cur.outside ? cur.outside : player; mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = at.x; mapView.cz = mapView.tz = at.z;
+    mapT = 0; drawMapNow();
+  }
+  // map zoom: 1x shows the whole village; closer views glide in, pan with the left stick or arrows,
+  // zoom smoothly with the right stick (up = in), RB/LB, A, +/- or the mouse wheel
+  const ZSTOPS = [1, 1.8, 3, 4.2], mapView = { zoom: 1, zt: 1, cx: 48, cz: 36, tx: 48, tz: 36 };
+  function mapFocus(x, z) { mapView.tx = x; mapView.tz = z; }
+  function mapZoom(dir) {
+    const z = mapView.zt;
+    if (dir > 0) { const nx = ZSTOPS.find((s) => s > z + 0.05); if (!nx) { mapView.zt = 1; Sound.sfx("back"); return; } if (z < 1.05) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } mapView.zt = nx; }
+    else { const pv = [...ZSTOPS].reverse().find((s) => s < z - 0.05); if (!pv) return; mapView.zt = pv; }
+    Sound.sfx("select");
+  }
+  let mapT = 0, miniT = 0;
+  // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
+  function drawMiniMap(dt) {
+    if (!chapter.drawMini) { ui.mini.hidden = true; return; }
+    ui.mini.hidden = false;
+    const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
+    chapter.drawMini(ui.mini.getContext("2d"), ui.mini.width, ui.mini.height, { x: at.x, z: at.z, face: at.face, t, inside: cur.interior ? cur.title : null });
+  }
+  function drawMapNow() {
+    const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
+    const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
+    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
+  }
+  function mapUpdate(dt) {
+    mapT += dt;
+    const v = mapView, at = cur.interior && cur.outside ? cur.outside : player;
+    if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
+    if (Input.pressed("zout")) mapZoom(-1);
+    if (Input.pressed("padx")) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(at.x, at.z); Sound.sfx("select"); }
+    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; const on = questMarks().find((m) => m.on && !m.main); if (on) ex.goalAt = on; if (ex.goalAt) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
+    const r = Input.axis2();
+    if (r.y) { if (v.zt < 1.05 && r.y < 0) mapFocus(v.cx > 1 && v.zoom > 1.05 ? v.cx : at.x, v.zoom > 1.05 ? v.cz : at.z); v.zt = clamp(v.zt * Math.pow(2.6, -r.y * dt), 1, 4.2); }
+    if (v.zt > 1.02) {
+      const a = Input.axis(), sp = 28 / v.zoom;
+      v.tx += a.x * sp * dt; v.tz += a.y * sp * dt;
+    }
+    const hw = 48 / v.zt, hd = 36 / v.zt;          // keep the view inside the village (96 x 72)
+    v.tx = clamp(v.tx, hw, 96 - hw); v.tz = clamp(v.tz, hd, 72 - hd);
+    const k = Math.min(1, dt * 7);
+    v.zoom += (v.zt - v.zoom) * k; if (Math.abs(v.zt - v.zoom) < 0.002) v.zoom = v.zt;
+    v.cx += (v.tx - v.cx) * k; v.cz += (v.tz - v.cz) * k;
+    drawMapNow();
+    const close = Input.pressed("map") || Input.pressed("pause") || Input.pressed("back") || (Input.pressed("act") && Input.device() !== "pad");
+    if (close) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
+  }
+
+
+  // ---------------------------------------------------------------- run / stop
+  const api = {
+    get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
+    say, flash, goal, areaBanner, titleCard, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
+    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
+    lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
+    locked: () => lock > 0,
+    coins, addCoins, shop, setLook,
+    quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
+    canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
+    addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    camZoom: (z) => (camZoomTarget = z),
+    cine: (o) => { cine = o || null; if (!o) snapCam(); },
+    end: (o) => showEnd(o),
+    stop: (reason) => stop(reason),
+    scene: () => scene, camera: () => camera, renderer: () => renderer,
+  };
+  function showEnd(o) {
+    lock++;
+    ui.endH.textContent = o.title; ui.endSub.textContent = o.sub || "";
+    ui.endPages.innerHTML = o.html || "";
+    ui.endBtns.innerHTML = "";
+    o.buttons.forEach((b, i) => {
+      const el = document.createElement("button"); el.type = "button"; el.className = i === 0 ? "btn-back" : "pill"; el.textContent = b.label;
+      el.onclick = () => { ui.end.hidden = true; lock = Math.max(0, lock - 1); b.fn(); };
+      ui.endBtns.appendChild(el);
+    });
+    ui.end.hidden = false; setTimeout(() => ui.endBtns.firstChild && ui.endBtns.firstChild.focus(), 40);
+  }
+
+  function run(ch, cb) {
+    // clay figures load first (a second or two); if they can't, everyone stays blocky
+    if (ch.figures && !ch._figs && typeof Figures !== "undefined") {
+      ch._figs = true; initGL(); ui.screen.hidden = false; ui.chooser.hidden = true;
+      // loading card in the title art's style (css .vg-loading), with real progress as each figure arrives
+      const ld = document.createElement("div"); ld.className = "vg-loading";
+      ld.innerHTML = `<div class="ld-card"><div class="ld-place">${ch.place || "Nazareth"}</div><div class="ld-sub">Loading the village...</div><div class="ld-bar"><i></i></div>`
+        + `<div class="ld-verse">Can there any good thing come out of Nazareth? Philip saith unto him, Come and see.</div><div class="ld-ref">John 1:46</div></div>`;
+      ui.screen.appendChild(ld);
+      let got = 0; const bar = ld.querySelector(".ld-bar i"), total = ch.figures.length;
+      const tick = () => { got++; bar.style.width = `${8 + 92 * got / total}%`; };
+      Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); setTimeout(() => { ld.remove(); run(ch, cb); }, 250); });
+      return;
+    }
+    initGL();
+    chapter = ch; exitCb = cb;
+    applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 3000);   // shaders compile in the first seconds
+    ui.screen.hidden = false;
+    ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;
+    ui.dream.classList.remove("on");
+    keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
+    paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    for (const k of Object.keys(state)) delete state[k];
+    for (const e of [...ents]) removeEnt(e);
+    clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
+    if (ch.world) ch.world(api);                                        // builds the maps once
+    player = makeEnt({ kind: "player", look: ch.hero.look, name: ch.hero.name, r: 0.3, fig: ch.hero.fig, tintFor: ch.hero.tintFor });
+    player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };
+    gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
+    ch.setup(api);
+    // build every shader up front, so walking somewhere new (the edges, a house) doesn't stall a frame,
+    // which made auto quality drop for no lasting reason
+    try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
+    $("#vg-p-resume").onclick = closePause;
+    ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
+    ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
+    { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
+    $("#vg-p-map").onclick = () => { closePause(); openMap(); };
+    $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };
+    const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
+    seg("vg-p-look", (v) => setLookMode(v === "painted"));
+    seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
+    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps2", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
+    $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
+      if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
+    $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
+      Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
+    $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
+    // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
+    $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
+    $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
+    ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };
+    ui.confirm.onkeydown = ui.pause.onkeydown;
+    ui.help.textContent = helpText();
+    document.addEventListener("inputdevice", onDev);
+    document.addEventListener("keydown", pauseKey);
+    Input.setMapButton(true);
+    // music: the chapter's recorded song replaces the title's music; no sea sounds inland
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); if (Sound.trackLevel) Sound.trackLevel(0.5); Sound.track(ch.music || null); }
+    running = true; last = 0; t = 0; Input.clear();
+    raf = requestAnimationFrame(loop);
+  }
+  // ---------------------------------------------------------------- controls card (Bobby's report, 2026-12-10: no built-in guide)
+  // Pops up bottom-left the first few times the village starts, again from Pause > Controls, and with H or F1 any time.
+  // It follows the last thing used: keyboard and mouse, or the controller's own button names. Touch has its own buttons.
+  let keysT = 0, keysShown = false;
+  function keysHtml() {
+    const K = (...a) => a.map((k) => `<kbd>${k}</kbd>`).join(""), or = '<span class="or">or</span>';
+    const dev = Input.device();
+    if (dev === "pad") {
+      const g = (n) => K(Input.padGlyph(n));
+      return `<h4>Controls</h4><table>
+<tr><td>Left stick ${or} D-pad</td><td>Walk</td></tr><tr><td>${g("jump")}</td><td>Jump</td></tr>
+<tr><td>${g("act")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${g("lb")}</td><td>Tasks</td></tr>
+<tr><td>${K("View")}</td><td>Village map</td></tr><tr><td>${g("pause")}</td><td>Pause menu</td></tr><tr><td>Right stick</td><td>Scroll long text</td></tr></table>`;
+    }
+    return `<h4>Controls</h4><table>
+<tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump</td></tr>
+<tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
+<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
+<tr><td>Mouse</td><td>Click the 📜 tasks and menu buttons</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
+  }
+  function showKeys(secs) {
+    if (!ui || !ui.keys || Input.device() === "touch") return;
+    ui.keys.innerHTML = keysHtml(); ui.keys.classList.remove("off"); keysT = secs;
+  }
+  function hideKeys() { if (ui && ui.keys) ui.keys.classList.add("off"); keysT = 0; }
+  function keysUpdate(dt) {
+    if (!keysShown && !lock && player) {
+      keysShown = true;
+      let n = 0; try { n = +(localStorage.getItem("wwj.keysSeen") || 0); localStorage.setItem("wwj.keysSeen", String(n + 1)); } catch (_) {}
+      if (n < 3) showKeys(16);
+    }
+    if (keysT > 0) { keysT -= dt; if (keysT <= 0) hideKeys(); }
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!running || paused || mapOpen || e.repeat || !(e.key === "h" || e.key === "H" || e.key === "F1")) return;
+    if (Input.menuOpen && Input.menuOpen()) return;
+    e.preventDefault(); if (keysT > 0) hideKeys(); else showKeys(30);
+  });
+  function helpText() {
+    const pad = Input.device() === "pad";
+    return pad ? `${Input.padGlyph("act")} talk / enter · ${Input.padGlyph("jump")} hop · View: map · Start: pause` : "E talk / enter · Space hop · M map · Esc pause";
+  }
+  // Start or B on a controller (and Esc) close the pause menu again; the controller sends Escape to the document
+  function pauseKey(e) {
+    if (!running || !paused || e.key !== "Escape") return;
+    if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); return; }
+    if (document.querySelector("#options-screen:not([hidden])")) return;
+    closePause();
+  }
+  function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
+  function stop(reason) {
+    running = false; cancelAnimationFrame(raf);
+    if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); if (Sound.trackLevel) Sound.trackLevel(1); }
+    if (typeof VGSound !== "undefined") VGSound.stop();
+    for (const p of pops) p.el.remove(); pops.length = 0;
+    try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
+    document.removeEventListener("inputdevice", onDev);
+    document.removeEventListener("keydown", pauseKey);
+    Input.setMapButton(false);
+    ui.screen.hidden = true; ui.pause.hidden = true; ui.end.hidden = true;
+    if (chapter && chapter.teardown) chapter.teardown(api);
+    const cb = exitCb; exitCb = null;
+    if (cb) cb(reason);
+  }
+  // a small chooser that opens the prototype chapters
+  function chooser(list, cb) {
+    initGL(); ui.screen.hidden = false; ui.chooser.hidden = false; ui.chList.innerHTML = "";
+    const close = (r) => { ui.chooser.hidden = true; ui.screen.hidden = true; cb(r); };
+    list.forEach((c, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "menu-item"; b.textContent = c.label;
+      b.onclick = () => { ui.chooser.hidden = true; c.go(); };
+      ui.chList.appendChild(b);
+    });
+    const back = document.createElement("button"); back.type = "button"; back.className = "menu-item"; back.textContent = "Back to title";
+    back.onclick = () => close("quit"); ui.chList.appendChild(back);
+    ui.chooser.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close("quit"); } };
+    setTimeout(() => ui.chList.firstChild.focus(), 40);
+  }
+
+  return {
+    run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
+    Builder, Grid, SOLID, mat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    get scene() { initGL(); return scene; },
+    get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
+    // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
+    mapTouch: {
+      open: () => mapOpen,
+      pan(dx, dy, w) { const v = mapView, k = 96 / v.zoom / Math.max(1, w); v.tx -= dx * k; v.tz -= dy * k; v.cx -= dx * k; v.cz -= dy * k; },
+      zoom(mul) { const v = mapView; if (v.zt < 1.05 && mul > 1) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * mul, 1, 4.2); },
+    },
+  };
+})();

@@ -259,7 +259,7 @@ const Nazareth = (() => {
   const BR_GRIP = 0.6, _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
   function broom(e) {
     const H = Blocky.HEAD_TOP, piv = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
+    const wood = new THREE.MeshStandardMaterial({ color: "#7c5537", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
     const stick = new THREE.Mesh(new THREE.BoxGeometry(0.04 * H, 0.6 * H, 0.04 * H), wood); stick.position.y = 0.43 * H;
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.24 * H, 0.15 * H, 0.07 * H), twig); head.position.y = 0.075 * H;
     const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09 * H, 0.03 * H, 0.075 * H), wood); tie.position.y = 0.15 * H;
@@ -363,7 +363,7 @@ const Nazareth = (() => {
   const sm = (x) => x * x * (3 - 2 * x);
   function tool(e, kind) {
     const c = e.c, B = c.bones || {}, hand = B["hand.R"] || B.handR; if (!c.glb || !hand) return;
-    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 });
+    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#7c5537", roughness: 0.8 });
     const box = (w, h, d, y, mat, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * H, h * H, d * H), mat); m.position.set(0, y * H, z * H); m.castShadow = true; g.add(m); return m; };
     if (kind === "hammer") { box(0.035, 0.3, 0.035, 0.05, wood); box(0.07, 0.06, 0.14, 0.19, new THREE.MeshStandardMaterial({ color: "#6e6a64", roughness: 0.5, metalness: 0.3 })); }
     else if (kind === "winnow") { box(0.03, 0.85, 0.03, 0.1, wood); for (let i = -2; i <= 2; i++) { const t = box(0.022, 0.14, 0.022, 0.58, wood); t.position.x = i * 0.04 * H; } box(0.2, 0.025, 0.025, 0.52, wood); }

@@ -128,7 +128,7 @@ const VG = (() => {
     _hv.set(x, y + 0.9, z).project(camera);
     h.set((_hv.x * 0.5 + 0.5) * _bs.x, (_hv.y * 0.5 + 0.5) * _bs.y, 82 * _bs.x / 1280, _hv.z * 0.5 + 0.5 - 0.0005);
     // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
-    if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
+    if (i === 0) { HOLE.uVgY.value.x = y + 1.0; /* above her chest: low walls (0.75-0.9 m) are never cut, so no speckle flickers at her feet */ HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
   }
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
@@ -1332,31 +1332,46 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // A calm camera (Bobby's report, 2026-12-10: the view swinging with every step made him queasy).
     // No look-ahead: the camera rests while she moves inside a small box around the screen centre,
     // and only follows once she walks out of it, so turning or stepping about leaves the view still.
+    // 2026-12-12 (Bobby's clip: Mary ran 2.4 m ahead, the view started late and coasted on): the box is tiny now, and
+    // the spring in camUpdate matches her walking speed, so she stays centred while walking and the view settles softly.
     let tx = player.x, tz = player.z;
     if (!snapNext) {
-      const dx = cur.interior ? 0.6 : 1.5, dz = cur.interior ? 0.4 : 0.9;
+      const dx = cur.interior ? 0.3 : 0.35, dz = cur.interior ? 0.25 : 0.3;
       tx = clamp(camFocus.x, player.x - dx, player.x + dx); tz = clamp(camFocus.z, player.z - dz, player.z + dz);
     }
     camFocus.x = tx; camFocus.z = tz;
     const b = cur.camBounds || cur.bounds;
     // the closer views see less ground, so they may go nearer the edges or Mary walks off screen (Bobby, 2026-12-12)
     const m = cur.interior ? 0 : VIEW.k === "low" ? 4.5 : VIEW.k === "medium" ? 2 : 0;
-    if (b) { tx = clamp(tx, b.x0 - m, b.x1 + m); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
+    const lim = b ? [b.x0 - m, b.x1 + m, b.z0, b.z1 + m * 0.6] : null;
+    if (lim) { tx = clamp(tx, lim[0], lim[1]); tz = clamp(tz, lim[2], lim[3]); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
-    return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
+    return { lim: c.fixed ? null : lim, tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
-  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  function snapCam() { CS.x = CS.z = CS.vx = CS.vz = 0; snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
   let cine = null;
+  const CS = { vx: 0, vz: 0, x: 0, z: 0 };
+  function smooth(cur0, target, k, st, dt) {          // Unity-style SmoothDamp
+    const w = 2 / st, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur0 - target, tmp = (CS[k] + w * ch) * dt;
+    CS[k] = (CS[k] - w * tmp) * e; return target + (ch + tmp) * e;
+  }
   function camUpdate(dt) {
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
     if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
     else {
     // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
-    const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
-    camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, ky); camT.z = lerp(camT.z, g.tz, k);
+    // a critically damped spring (no overshoot, no wobble from uneven frame times). Its lag while walking is cancelled
+    // by aiming ahead by exactly that lag (her smoothed speed x 2 x the spring time), so she stays centred; this is
+    // not a look-ahead: when she stops the aim comes back to her and the view settles in about a quarter second.
+    const g = camGoal(), ky = 1 - Math.exp(-dt * 2.5), ST = 0.13;
+    const sv = Math.min(1, dt * 10); CS.vx += ((player.vx || 0) - CS.vx) * sv; CS.vz += ((player.vz || 0) - CS.vz) * sv;
+    const lead = 1.85 * ST, free = !(cur.cam && cur.cam.fixed);
+    let gx = free ? g.tx + CS.vx * lead : g.tx, gz = free ? g.tz + CS.vz * lead : g.tz;
+    if (g.lim) { gx = clamp(gx, g.lim[0], g.lim[1]); gz = clamp(gz, g.lim[2], g.lim[3]); }
+    camT.x = smooth(camT.x, gx, "x", ST, dt); camT.z = smooth(camT.z, gz, "z", ST, dt); camT.y = lerp(camT.y, g.ty, ky);
     camera.position.set(camT.x, camT.y + g.oy, camT.z + g.oz); camera.lookAt(camT);
     }
     // the sun follows the view so shadows stay sharp where you are
@@ -1451,7 +1466,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     let ax = 0, az = 0;
     if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
     const mag = Math.min(1, Math.hypot(ax, az));
-    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1);
+    const max = (p.baseSpeed || 3.8) * (p.speedMul || 1);          // 3.8 m/s (was 4.4): her steps can keep up with it (Bobby, 2026-12-12)
     const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * mag * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * mag * max : 0;
     const acc = mag > 0.05 ? 16 : 22;
     p.vx += clamp(tvx - p.vx, -acc * dt, acc * dt); p.vz += clamp(tvz - p.vz, -acc * dt, acc * dt);
@@ -1629,7 +1644,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const el of els) el.scrollTop += a.y * 700 * dt;
   }
   function loopBody(now) {
-    const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
+    const raw = (now - (last || now)) / 1000; last = now; perf.rawDt = raw;
+    // frame times snap to the screen's refresh when they're close: a frame shown every 16.7 ms moves the world 16.7 ms
+    // worth, so timer noise doesn't turn into a wobble (Bobby's smooth-movement ask, 2026-12-12)
+    let dt = Math.min(1 / 20, raw);
+    for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(raw - 1 / hz) < 0.12 / hz) { dt = 1 / hz; break; }
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;

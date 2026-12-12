@@ -130,8 +130,8 @@ const VG = (() => {
     // only things above her waist and south of her (between her and the camera) are cut, so trees behind her stay whole
     if (i === 0) { HOLE.uVgY.value.x = y + 0.75; HOLE.uVgY.value.y = z - 0.2; } else { HOLE.uVgY.value.z = y + 0.6; HOLE.uVgY.value.w = z - 0.2; }
   }
-  // The painted look (default since 2026-12-09): hand-painted, toy-like textures made for this game by a script
-  // (tools/paint_textures.py, data/tex/toy, no outside assets), soft rounded edges on every box and a warmer grade.
+  // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
+  // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
   const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
@@ -140,12 +140,16 @@ const VG = (() => {
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
   const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
+  // Bobby's village textures (2026-12-12, galilee_blocky_clay_pack/textures: limewash mudbrick, packed clay and straw roof,
+  // rough timber, packed earth floor, fieldstone drystack): photo-scale tiles, so they repeat less often than the old painted ones
+  // (plaster tiles every 3.3 m, stone walls (s 1.2) every 3.4 m, roof and floor every 2.9 m, wood every 2 m)
+  const PH_REP = { plaster: 0.6, stone: 0.35, roof: 0.7, floor: 0.7 };
   let PHT = null;
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
     for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble", "hill"]) {
-      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; PHT[n] = t;
+      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf; DETAIL.uDirt.value = PHT.dirt; DETAIL.uCobble.value = PHT.cobble;
     return PHT;

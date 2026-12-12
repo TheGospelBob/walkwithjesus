@@ -614,7 +614,7 @@ const Nazareth = (() => {
     let best = null, bd = 14;
     for (const t of NazWorld.L.trees) {
       if (t.bg) continue; const d = Math.hypot(t.x - x, t.z - z); if (d >= bd) continue;
-      for (const [ox, oz] of [[0.2, -1.0], [-0.6, -0.9], [0.9, -0.6], [0, 1.0]]) {
+      for (const [ox, oz] of [[0.2, 0.95], [1.0, 0.45], [-0.8, 0.6], [0.2, -1.0]]) {
         const sx = t.x + ox, sz = t.z + oz;
         if (ok(sx, sz) && !taken.some((q) => Math.hypot(q[0] - sx, q[1] - sz) < 1.1)) { best = [sx, sz, Math.atan2(x - sx, z - sz)]; bd = d; break; }
       }

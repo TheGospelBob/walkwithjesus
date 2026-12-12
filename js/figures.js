@@ -196,10 +196,7 @@ const Figures = (() => {
     c.touched.length = 0;
     const target = air ? 0.15 : Math.min(1, v / 1.1);
     c.walkW += (target - c.walkW) * Math.min(1, dt * 9);
-    // the walk plays at the speed her feet actually cover the ground: the clay rig's walk clip moves about 1.43 m/s at
-    // timeScale 1 for Mary's size (measured from the foot bones), so the feet plant instead of gliding
-    if (c.strideV == null) { const ws = new THREE.Vector3(); c.group.getWorldScale(ws); c.strideV = 1.43 * (c.H * (ws.x || 0.8)) / 1.72; }          // scaled by the figure's real height (Mary: 2.15 x 0.8)
-    if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.7, Math.min(2.8, v / c.strideV)); }
+    if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8, v / 2.0)); }
     if (c.idle) c.idle.setEffectiveWeight(1 - c.walkW);
     c.mixer.update(dt);
     // arms thrown up in a hop, unless the game already posed them

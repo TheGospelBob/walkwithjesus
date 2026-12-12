@@ -247,32 +247,86 @@ const Nazareth = (() => {
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
     if (o.broom) broom(e);
+    e.job = o.job || WORK_BY_NAME[o.name] || "hammer";
+    if (e.c.glb && (o.act === "work" || (o.route || []).some((r) => r[3] === "work")) && e.job !== "potter" && e.job !== "sort") tool(e, e.job);
     if (o.shep && e.c.glb) Figures.hold(e.c, "staff", "hand.R", [0, 0.06, 0.02], [Math.PI, 0, 0]);
     return e;
   }
   // A broom of twigs bound to a stick (Bobby, 2026-12-11: villagers should be busy at real tasks).
-  // It hangs from the hands in front of the body; while sweeping it swishes side to side along the ground
-  // and kicks up a little dust; while walking it's held upright.
+  // Bobby 2026-12-12: the broom floated in front of her hands. Now its pivot is the twig end, and every frame the
+  // stick is aimed through the real hand bones: sweeping, the twigs sit on the ground ahead and swish side to side
+  // (the gripping hand lies exactly on the stick); walking or standing, it's carried upright in the right hand.
+  const BR_GRIP = 0.6, _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
   function broom(e) {
-    const H = Blocky.HEAD_TOP, piv = new THREE.Group(); piv.rotation.order = "YXZ";
+    const H = Blocky.HEAD_TOP, piv = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
-    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.045 * H, 0.54 * H, 0.045 * H), wood); stick.position.y = -0.27 * H;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26 * H, 0.17 * H, 0.08 * H), twig); head.position.y = -0.6 * H;
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.1 * H, 0.03 * H, 0.08 * H), wood); tie.position.y = -0.52 * H;
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.04 * H, 0.6 * H, 0.04 * H), wood); stick.position.y = 0.43 * H;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.24 * H, 0.15 * H, 0.07 * H), twig); head.position.y = 0.075 * H;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09 * H, 0.03 * H, 0.075 * H), wood); tie.position.y = 0.15 * H;
     for (const m of [stick, head, tie]) { m.castShadow = true; piv.add(m); }
-    piv.position.set(0, 0.5 * H, 0.17 * H); e.c.rig.add(piv); e.broom = piv;
+    piv.position.set(0, 0.03 * H, 0.5 * H); e.c.rig.add(piv); e.broom = piv;
     const dust = new THREE.Mesh(new THREE.SphereGeometry(0.06 * H, 8, 6), new THREE.MeshBasicMaterial({ color: "#d8c4a0", transparent: true, opacity: 0, depthWrite: false }));
     dust.position.set(0, 0.05 * H, 0.55 * H); e.c.rig.add(dust); e.dust = dust;
   }
+  // both hands in the rig's own space (+z ahead); blocky figures (no bones) get fixed spots in front
+  function hands(e) {
+    const c = e.c, H = Blocky.HEAD_TOP, B = c.bones || {};
+    const l = B["hand.L"] || B.handL, r = B["hand.R"] || B.handR;
+    if (!c.glb || !l || !r) { _hL.set(0.12 * H, 0.42 * H, 0.26 * H); _hR.set(-0.12 * H, 0.55 * H, 0.22 * H); return false; }
+    c.rig.updateMatrixWorld(true);
+    c.rig.worldToLocal(l.getWorldPosition(_hL)); c.rig.worldToLocal(r.getWorldPosition(_hR));
+    return true;
+  }
+  // aim one arm (upper_arm bone) from its shoulder at a point, as the x/z turn the figure code applies
+  const _sh = new THREE.Vector3(), _hd = new THREE.Vector3(), _tg = new THREE.Vector3(), _ax = new THREE.Vector3(), _st = new THREE.Vector3();
+  function reachStick(c, arm, side, G, T, from) {
+    const B = c.bones, up = B["upper_arm." + side] || B["upper_arm" + side], hand = B["hand." + side] || B["hand" + side];
+    if (!up || !hand) return false;
+    c.rig.worldToLocal(up.getWorldPosition(_sh)); c.rig.worldToLocal(hand.getWorldPosition(_hd));
+    const len = _sh.distanceTo(_hd) * 0.97;
+    // walk along the stick from one end, to the first point that's an arm's length from the shoulder
+    let best = from, bd = 1e9;
+    for (let i = 0; i <= 24; i++) {
+      const u = from + (from > 0.5 ? -i : i) / 24 * 0.6; _st.lerpVectors(G, T, u);
+      const d = Math.abs(_st.distanceTo(_sh) - len); if (d < bd) { bd = d; best = u; }
+    }
+    _tg.lerpVectors(G, T, best); _ax.subVectors(_tg, _sh).normalize();
+    // the figure turns the arm by Z * X from hanging straight down: down -> (cos a sin b, -cos a cos b, -sin a)
+    const ax = -Math.asin(Math.max(-1, Math.min(1, _ax.z))), bz = Math.atan2(_ax.x, -_ax.y);
+    arm.rotation.x = ax; arm.rotation.z = bz; return true;
+  }
   function broomPose(e, sweeping, t) {
     const b = e.broom; if (!b) return;
+    const c = e.c, H = Blocky.HEAD_TOP, grip = BR_GRIP * H, gy = 0.025 * H;
+    const glb = hands(e);
     if (sweeping) {
-      const sw = Math.sin(t * 4);
-      b.rotation.set(-0.7, sw * 0.55, 0); b.position.y = 0.55 * Blocky.HEAD_TOP;
-      // a puff at each end of the stroke
+      const sw = Math.sin(t * 4), ang = sw * 0.5;
+      if (glb) {
+        // the stick runs from the twigs on the ground ahead up to a spot in front of the right of the chest;
+        // the right hand takes it near the top, the left hand lower down
+        const B = c.bones, sL = B["upper_arm.L"] || B.upper_armL, sR = B["upper_arm.R"] || B.upper_armR;
+        c.rig.worldToLocal(sL.getWorldPosition(_hL)); c.rig.worldToLocal(sR.getWorldPosition(_hR));
+        const sy = (_hL.y + _hR.y) / 2, mx = (_hL.x + _hR.x) / 2, mz = (_hL.z + _hR.z) / 2, half = (_hR.x - _hL.x) / 2;
+        const T = new THREE.Vector3(mx + half * 0.5 + sw * 0.04 * H, sy - 0.04 * H, mz + 0.14 * H);
+        const reach = Math.sqrt(Math.max(0.01, (0.72 * H) ** 2 - (T.y - gy) ** 2));
+        b.position.set(T.x + Math.sin(ang) * reach, gy, T.z + Math.cos(ang) * reach);
+        reachStick(c, c.arms[1], "R", b.position, T, 1); reachStick(c, c.arms[0], "L", b.position, T, 0.25);
+        c.head.rotation.x = 0.35; c.head.rotation.y = sw * 0.15;
+        _d.subVectors(T, b.position).normalize();
+      } else {
+        const top = _hR.y >= _hL.y ? _hR : _hL, dy = Math.max(0.05 * H, top.y - gy), reach = Math.sqrt(Math.max(0.01, grip * grip - dy * dy));
+        b.position.set(top.x + Math.sin(ang) * reach, gy, top.z + Math.cos(ang) * reach);
+        _d.subVectors(top, b.position).normalize();
+      }
       const ph = Math.abs(Math.cos(t * 4)); e.dust.material.opacity = Math.max(0, 0.5 - ph * 0.9) * 0.9;
-      const k = 1 + (1 - ph) * 1.5; e.dust.scale.set(k, k * 0.6, k); e.dust.position.x = sw * 0.32 * Blocky.HEAD_TOP;
-    } else { b.rotation.set(-0.08, 0, 0.1); b.position.y = 0.7 * Blocky.HEAD_TOP; e.dust.material.opacity = 0; }
+      const k = 1 + (1 - ph) * 1.5; e.dust.scale.set(k, k * 0.6, k); e.dust.position.set(b.position.x, 0.05 * H, b.position.z);
+    } else {
+      // carried: twigs down beside the right foot, the stick up through the right hand
+      b.position.set(_hR.x - 0.04 * H, Math.max(gy, _hR.y - grip * 0.96), _hR.z + 0.08 * H);
+      _d.subVectors(_hR, b.position).normalize(); e.dust.material.opacity = 0;
+    }
+    b.quaternion.setFromUnitVectors(_up, _d);
+    return glb;
   }
   function carry(e, what) {
     const m = what === "jar" ? headJar() : headBasket(what === "figs" ? "#b8343a" : "#8aa84a");
@@ -302,21 +356,93 @@ const Nazareth = (() => {
       if (!e.wait) { e.ri = (e.ri + 1) % e.route.length; }
     }
   }
+  // ---- task poses (Bobby 2026-12-12: more lifelike villagers). Clay figures bend the spine and chest (c.body),
+  // the upper arms (c.arms, x < 0 raises forward, z outward is + for the left arm and - for the right) and the
+  // elbows (c.fore). Each "work" person has a craft of their own; tools are held in the right hand bone.
+  const WORK_BY_NAME = { Joseph: "hammer", Farmer: "winnow", Potter: "potter", "Vine dresser": "prune", "Potter's apprentice": "sort" };
+  const sm = (x) => x * x * (3 - 2 * x);
+  function tool(e, kind) {
+    const c = e.c, B = c.bones || {}, hand = B["hand.R"] || B.handR; if (!c.glb || !hand) return;
+    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 });
+    const box = (w, h, d, y, mat, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * H, h * H, d * H), mat); m.position.set(0, y * H, z * H); m.castShadow = true; g.add(m); return m; };
+    if (kind === "hammer") { box(0.035, 0.3, 0.035, 0.05, wood); box(0.07, 0.06, 0.14, 0.19, new THREE.MeshStandardMaterial({ color: "#6e6a64", roughness: 0.5, metalness: 0.3 })); }
+    else if (kind === "winnow") { box(0.03, 0.85, 0.03, 0.1, wood); for (let i = -2; i <= 2; i++) { const t = box(0.022, 0.14, 0.022, 0.58, wood); t.position.x = i * 0.04 * H; } box(0.2, 0.025, 0.025, 0.52, wood); }
+    else if (kind === "prune") { box(0.03, 0.09, 0.03, 0.02, wood); const bl = box(0.012, 0.1, 0.05, 0.11, new THREE.MeshStandardMaterial({ color: "#8a8a86", roughness: 0.4, metalness: 0.4 })); bl.position.z = 0.02 * H; }
+    else return;
+    hand.add(g); e.tool = g;
+    // the bone's own scale would shrink the tool to the model's units: undo it, against the figure's group
+    const bs = new THREE.Vector3(), gs = new THREE.Vector3(); c.rig.updateMatrixWorld(true); hand.getWorldScale(bs); c.rig.getWorldScale(gs);
+    g.scale.setScalar(gs.x / bs.x); g.position.set(0, 0.04 / (bs.x / gs.x) * H, 0);
+    g.traverse((n) => { if (n.isMesh) c.meshes.push(n); });
+  }
   function pose(e) {
     const c = e.c, t = A.t + e.seed, act = e.speed < 0.2 ? e.curAct : null;
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
-    if (e.broom) { broomPose(e, act === "sweep", t); if (!act) { c.arms[0].rotation.x = c.arms[1].rotation.x = -0.75; return; } }
+    if (e.broom) { if (broomPose(e, act === "sweep", t) && act === "sweep") return; if (!act) { c.arms[1].rotation.x = -0.35; c.arms[1].rotation.z = -0.12; return; } }
+    if (e.tool) e.tool.visible = act === "work" || !e.route;
     if (!act) return;
-    if (act === "chat") { const k = Math.floor(t / 2.6) % 2 === 0; if (k) c.arms[1].rotation.x = -0.6 - Math.sin(t * 5) * 0.35; c.head.rotation.x = Math.sin(t * 1.3) * 0.05; }
-    else if (act === "work") { c.arms[0].rotation.x = -1.5 + Math.sin(t * 8) * 0.7; c.arms[1].rotation.x = -1.0; c.head.rotation.x = 0.25; }
-    else if (act === "draw") { c.arms[0].rotation.x = c.arms[1].rotation.x = -1.3 + Math.sin(t * 2.5) * 0.25; }
-    else if (act === "grind") { const s = Math.sin(t * 4) * 0.35; c.arms[0].rotation.x = -1.1 + s; c.arms[1].rotation.x = -1.1 + s; c.head.rotation.x = 0.3; }
-    else if (act === "sweep") { const sw = Math.sin(t * 4); c.arms[0].rotation.x = -0.85 - sw * 0.12; c.arms[1].rotation.x = -0.85 + sw * 0.12; c.arms[0].rotation.z = 0.1 + sw * 0.25; c.arms[1].rotation.z = -0.1 + sw * 0.25; c.head.rotation.x = 0.3; if (c.body) c.body.rotation.y = sw * 0.12; }
-    else if (act === "sell") { if (Math.sin(t * 1.4) > 0.55) { c.arms[1].rotation.x = -2.5; c.arms[1].rotation.z = -0.4 + Math.sin(t * 9) * 0.2; } }
-    else if (act === "weave") { c.arms[0].rotation.x = -1.4 + Math.sin(t * 3) * 0.2; c.arms[1].rotation.x = -1.4 - Math.sin(t * 3) * 0.2; c.arms[0].rotation.z = 0.2 + Math.sin(t * 1.5) * 0.5; }
-    else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }
+    const L = c.arms[0].rotation, R = c.arms[1].rotation, F = c.fore || [c.arms[0], c.arms[1]], fL = F[0].rotation, fR = F[1].rotation, Bd = c.body.rotation, Hd = c.head.rotation;
+    if (act === "chat") {
+      // three beats: talking with one hand, both hands open, then listening with hands folded and a nod
+      const k = Math.floor(t / 2.6) % 3, w = Math.sin(t * 3);
+      if (k === 0) { R.x = -0.85 + w * 0.22; R.z = 0.1; fR.x = -0.9 + Math.sin(t * 5) * 0.2; L.x = -0.2; }
+      else if (k === 1) { L.x = R.x = -0.65 + w * 0.1; L.z = 0.35; R.z = -0.35; fL.x = fR.x = -0.55; Hd.x = Math.sin(t * 2.4) * 0.06; }
+      else { L.x = R.x = -0.4; L.z = -0.3; R.z = 0.3; fL.x = fR.x = -1.1; Hd.x = 0.05 + Math.max(0, Math.sin(t * 2.2)) * 0.12; }
+      Bd.y = Math.sin(t * 0.6) * 0.08;
+    } else if (act === "sell") {
+      // calls out and waves people over, then holds the goods out
+      const ph = (t % 5) / 5;
+      if (ph < 0.45) { R.x = -1.35; R.z = -0.45; fR.x = -0.5 - (Math.sin(t * 7) + 1) * 0.5; L.x = -0.6; fL.x = -1.0; Hd.y = Math.sin(t * 0.9) * 0.25; }
+      else { const o = sm(Math.min(1, (ph - 0.45) * 6)); L.x = R.x = -0.4 - o * 0.5; L.z = 0.12; R.z = -0.12; fL.x = fR.x = -0.4 - o * 0.3; Bd.x = o * 0.12; Hd.x = o * 0.1; }
+    } else if (act === "draw") {
+      // hand over hand on the well rope, leaning over the mouth of the well
+      const ph = t * 2.2, sL = Math.sin(ph);
+      L.x = -1.55 - sL * 0.65; R.x = -1.55 + sL * 0.65; L.z = -0.12; R.z = 0.12;
+      fL.x = -0.25 - Math.max(0, sL) * 0.6; fR.x = -0.25 - Math.max(0, -sL) * 0.6;
+      Bd.x = 0.22 + Math.sin(ph * 2) * 0.05; Hd.x = 0.35;
+    } else if (act === "grind") {
+      // kneeling at the hand mill: the whole body rocks the upper stone forward and back
+      const sg = Math.sin(t * 3);
+      L.x = R.x = -0.95 + sg * 0.28; L.z = -0.15; R.z = 0.15; fL.x = fR.x = -0.2 - (1 - sg) * 0.3;
+      Bd.x = 0.32 + sg * 0.15; Hd.x = 0.2;
+    } else if (act === "weave") {
+      // passing the shuttle from hand to hand, then beating the weft down
+      const sw = Math.sin(t * 1.5), beat = Math.max(0, Math.sin(t * 0.75 * Math.PI)) ** 8;
+      L.x = R.x = -1.15 - beat * 0.3; L.z = -0.05 + sw * 0.35; R.z = 0.05 + sw * 0.35; fL.x = fR.x = -0.35 + beat * 0.3;
+      Bd.y = sw * 0.1; Bd.x = 0.1 + beat * 0.08; Hd.x = 0.3;
+    } else if (act === "sit") {
+      // hands on the knees, breathing, looking around now and then
+      L.x = R.x = -0.55; fL.x = fR.x = -0.6; Bd.x = 0.06 + Math.sin(t * 1.2) * 0.02; Hd.y = Math.sin(t * 0.4) * 0.45 * Math.max(0, Math.sin(t * 0.13));
+    } else if (act === "sweep") {
+      const sw = Math.sin(t * 4); R.x = -0.75 + sw * 0.08; R.z = 0.3 + sw * 0.2; L.x = -1.0 - sw * 0.1; L.z = -0.35 + sw * 0.2; Hd.x = 0.35; Bd.y = sw * 0.12;
+    } else if (act === "work") {
+      const job = e.job || "hammer";
+      if (job === "hammer") {
+        // lift, strike, a little bounce; every few blows a pause to look the joint over
+        const cyc = t % 7, look = cyc > 5.6, ph = (t * 1.6) % 1;
+        const up = look ? 0.3 : ph < 0.7 ? sm(ph / 0.7) : 1 - sm((ph - 0.7) / 0.3);
+        R.x = -0.75 - up * 1.35; R.z = -0.15; fR.x = -0.5 - up * 0.6; L.x = -0.85; L.z = -0.2; fL.x = -0.6;
+        Bd.x = look ? 0.1 : 0.22; Hd.x = look ? 0.15 : 0.35; Hd.y = look ? Math.sin(t * 2) * 0.3 : 0;
+      } else if (job === "winnow") {
+        // scoop low, then toss the grain high into the wind
+        const ph = (t / 2.4) % 1, toss = ph < 0.55 ? 0 : sm(Math.min(1, (ph - 0.55) / 0.2)) * (1 - sm(Math.max(0, (ph - 0.8) / 0.2)));
+        L.x = -0.75 - toss * 1.4; R.x = -0.55 - toss * 1.6; L.z = -0.2; R.z = 0.05; fL.x = fR.x = -0.5 + toss * 0.3;
+        Bd.x = 0.38 - toss * 0.5; Hd.x = 0.3 - toss * 0.6;
+      } else if (job === "potter") {
+        // hands cupped around the clay on the wheel, the body still, small steady movements
+        L.x = R.x = -1.05 + Math.sin(t * 6) * 0.04; L.z = -0.32; R.z = 0.32; fL.x = fR.x = -0.45 + Math.sin(t * 0.8) * 0.15;
+        Bd.x = 0.35; Hd.x = 0.4;
+      } else if (job === "prune") {
+        // reaching up into the vine: one hand holds the shoot, the other snips
+        L.x = -2.15; L.z = 0.1; fL.x = -0.3; R.x = -2.35 + Math.sin(t * 1.3) * 0.15; R.z = -0.1; fR.x = -0.4 + Math.max(0, Math.sin(t * 9)) * 0.25;
+        Hd.x = -0.35; Bd.x = -0.08;
+      } else if (job === "sort") {
+        // bending down over the shards, picking up and setting aside
+        const ph = Math.sin(t * 1.6); Bd.x = 0.55 + ph * 0.1; L.x = -0.9 + ph * 0.3; R.x = -0.9 - ph * 0.3; fL.x = fR.x = -0.3; Hd.x = 0.4;
+      }
+    }
   }
   function beast(kind, x, z, region, o = {}) {
     // Bobby's clay sheep (0.95 tall beside the 1.95 adults; lambs smaller) when it's loaded, else the blocky one
@@ -643,7 +769,7 @@ const Nazareth = (() => {
   function widowTask(api, opt) {
     const st = api.state;
     const w = person({ name: "Widow", look: { ...C.villager2, robe: "#4a3e52", hair: "#cfc6ba", veil: "#6a5a70" }, x: 41.6, z: 53.15, face: 0.2, act: "sit", greet: ["Good day, child."] });
-    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); w.c.rig.add(bang);
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); w.c.rig.add(bang); w.bang = bang;
     st.barley = "offer";
     w.talk = () => st.barley === "offer" ? [
       "Ah, Mary. My hands shake too much to turn the millstone these days.",
@@ -689,7 +815,7 @@ const Nazareth = (() => {
   function kidTask(api) {
     const st = api.state, pa = NazWorld.L.pasture;
     const boy = api.ents.find((e) => e.name === "Shepherd boy");
-    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); boy.c.rig.add(bang);
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); boy.c.rig.add(bang); boy.bang = bang;
     st.kid = "offer";
     const oldTalk = boy.talk;
     boy.talk = () => st.kid === "offer" ? [
@@ -1242,7 +1368,7 @@ const Nazareth = (() => {
         makeDrops(api);
         // the errand: a neighbour asks Mary to fetch water (invented), and her jar waits by the door
         const nb = api.ents.find((e) => e.name === "Neighbour" && Math.abs(e.x - 21.5) < 1);
-        const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); nb.c.rig.add(bang);
+        const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); nb.c.rig.add(bang); nb.bang = bang;
         nb.talk = () => (st.stage === "start" ? [
           "Good morning, Mary! You're up early.",
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
@@ -1295,8 +1421,13 @@ const Nazareth = (() => {
         gab = A.makeEnt({ kind: "npc", map: "mary", look: { ...LOOK.gabriel }, name: "Gabriel", x: 4.6, z: 3.95, face: Math.PI / 2 + 0.5, scale: 0.86, fig: "gabriel", figH: 1.06 });
         gab.fly = true; gab.ghost = true; gab.mesh.visible = false; if (!gab.c.glb) P.wings(gab.c); gab.glow = glowSprite(4.5, "255,236,180", 0); gab.glow.position.set(0, 1.6, -0.3); gab.mesh.add(gab.glow);
         gab.update = (e) => { e.speed = 0; };
+        // a journal saved partway through the day picks up with the chores done so far
+        const resumed = restoreDay(api, nb);
         // intro
         api.goal("");
+        if (resumed) {
+          api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Welcome back. The chores you finished are still done." }).then(() => { dayCheck(api, true); });
+        } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
           api.goal("Say good morning to your neighbour");
@@ -1320,7 +1451,7 @@ const Nazareth = (() => {
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
+      teardown() { try { daySave(A); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
@@ -1403,6 +1534,42 @@ const Nazareth = (() => {
       api.flash("The household jar is full. Now for the rest of the day's work.", 4);
       dayCheck(api, true);
     }
+    // ---- mid-day saves (Bobby, 2026-12-12): the finished steps of the day are kept in the save journal (village.day),
+    // and Continue picks the day up with Mary at her door. Only settled steps are kept: water in her jar or a kid in
+    // her arms starts that step again. Coins, items, pages and badges were already saved on their own.
+    let daySaved = "";
+    function daySave(api) {
+      const st = api.state;
+      if (["angel", "done", "road", "leaving"].includes(st.stage)) return;
+      const d = {
+        v: 1, water: !!st.waterDone, stage: st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
+        barley: st.barley || "offer", kid: st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
+        quests: api.quests().filter((q) => !q.main).map((q) => ({ id: q.id, title: q.title, step: q.step, done: !!q.done, at: q.done ? null : q.at || null })),
+      };
+      const j = JSON.stringify(d); if (j === daySaved) return; daySaved = j;
+      saveV("day", (v) => { v.day = d; });
+    }
+    function restoreDay(api, nb) {
+      const d = loadV().day; daySaved = d ? JSON.stringify(d) : "";
+      if (!d || d.v !== 1) return false;
+      const st = api.state, find = (n) => api.ents.find((e) => e.name === n), hide = (e) => { if (e && e.bang) e.bang.visible = false; };
+      if (d.jarBought) { st.jarBought = true; newJar(jar); newJar(doorJar); }
+      if (d.stage !== "start") hide(nb);
+      if (d.water) { st.waterDone = true; st.stage = "home"; if (doorJar) doorJar.visible = false; }
+      else if (d.stage === "jar") st.stage = "jar";
+      if (d.barley && d.barley !== "offer") { st.barley = d.barley; hide(find("Widow")); }
+      if (d.woolGiven) st.woolGiven = true;
+      if (d.kid !== "offer") { st.kid = d.kid; hide(find("Shepherd boy")); }
+      if (d.kid === "done") {          // the kid is already back with the flock
+        const k = find("Lost kid"); if (k) api.removeEnt(k);
+        const pa = NazWorld.L.pasture, g = beast("goat", (pa.x0 + pa.x1) / 2, (pa.z0 + pa.z1) / 2, [pa.x0 + 1, pa.z0 + 1, pa.x1 - 1, pa.z1 - 1], { noTag: 4, name: "Kid" }); g.mesh.scale.setScalar(0.62);
+      }
+      const qs = api.quests();
+      for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
+      const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
+      if (api.cur && api.cur.id === "out") api.applyLight(st.light);
+      return d.water || d.stage !== "start" || (d.quests || []).length > 0;
+    }
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
     const DAY_LIGHT = ["morning", "day", "day", "afternoon", "dusk"];
     function chores(api) {
@@ -1418,6 +1585,7 @@ const Nazareth = (() => {
     function dayTick(dt, api) {
       const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
       if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
+      daySave(api);
       if (st.stage === "road") {
         const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
@@ -1471,7 +1639,7 @@ const Nazareth = (() => {
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
-        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; });
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; delete v.day; });          // the next play starts a fresh morning
         await api.wait(1400);
         nextMorning(api);
       }, { speakers: { Gabriel: gab, Mary: p } });

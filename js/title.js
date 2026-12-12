@@ -122,14 +122,25 @@
   // ---- Title menu
   const items = [...document.querySelectorAll(".menu-item")];
   const cont = items.find((b) => b.dataset.action === "continue");
+  const loadBtn = items.find((b) => b.dataset.action === "load");
+  // Save journals (2026-12-12): Continue opens the journal played last; New Game and Load Game open js/journal-ui.js
+  function lastJournal() {
+    const list = Journals.list().filter((j) => !j.empty);
+    return list.find((j) => j.active) || list.sort((a, b) => (b.last || 0) - (a.last || 0))[0] || null;
+  }
   function refreshContinue() {
-    const hasSave = (() => { try { return !!localStorage.getItem("wwj.save"); } catch (e) { return false; } })();
-    cont.disabled = !hasSave;
-    const who = hasSave && Player.get();
-    cont.querySelector(".note").textContent = !hasSave ? "No save yet" : who ? `${who.name}'s account` : "";
+    const j = lastJournal();
+    cont.hidden = !j;
+    cont.querySelector(".note").textContent = j ? `${j.name || `Journal ${j.n}`} · ${j.chapter.replace(" in Nazareth", "")}` : "";
+    loadBtn.disabled = !Journals.any();
+    loadBtn.querySelector(".note").textContent = Journals.any() ? "" : "No journals yet";
+  }
+  function backToTitle() {
+    title.hidden = false; $("#scene").hidden = false;
+    refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
   }
   refreshContinue();
-  const enabled = () => items.filter((b) => !b.disabled);
+  const enabled = () => items.filter((b) => !b.disabled && !b.hidden);
   let sel = 0;
   function select(i, quiet) {
     const list = enabled();
@@ -142,11 +153,16 @@
     const a = btn.dataset.action;
     Sound.sfx("select");
     if (a === "options") openOptions();
-    else if (a === "start") newGame();
+    else if (a === "start") JournalUI.openNew(() => playJournal(), backToTitle);
+    else if (a === "load") JournalUI.openLoad(() => playJournal(), backToTitle);
     else if (a === "proto") startProto();
     else if (a === "village") startVillage();
-    else if (a === "continue" && ONLY_NAZARETH) startPrologue(0);
-    else if (a === "continue") {
+    else if (a === "continue") { const j = lastJournal(); if (j) JournalUI.resume(j.n, () => playJournal(), backToTitle); }
+  }
+  // Play the journal that was just loaded into the live save
+  function playJournal() {
+    if (ONLY_NAZARETH) startPrologue(0);
+    else {
       const done = savedProgress(), next = Math.max(0, ...done) + 1;
       if (!done.length && Prologue.nextIndex() >= 0) startPrologue(Prologue.nextIndex());
       else if (!done.length && !Player.get()) withCreator(() => startLevel(1));
@@ -185,7 +201,7 @@
     try {
       Proto3D.start(() => {
         protoScreen.hidden = true; title.hidden = false; $("#scene").hidden = false;
-        select(0, true); items[0].focus();
+        select(0, true); enabled()[0].focus();
       });
     } catch (err) {
       console.error(err);
@@ -200,7 +216,7 @@
     try {
       Nazareth.open(() => {
         title.hidden = false; $("#scene").hidden = false;
-        refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+        refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
       });
     } catch (err) {
       console.error(err);
@@ -212,7 +228,7 @@
   function withCreator(then) {
     title.hidden = true;
     Creator.open(() => { TitleScene.refresh(); then(); }, () => {
-      title.hidden = false; refreshContinue(); select(0, true); items[0].focus();
+      title.hidden = false; refreshContinue(); select(0, true); enabled()[0].focus();
     });
   }
   // A new game begins with the prologue (playing as Mary and the others who were there),
@@ -226,7 +242,7 @@
     return P;
   }
   function startPrologue(i = 0) {
-    if (ONLY_NAZARETH && i > 0) { title.hidden = false; $("#scene").hidden = false; refreshContinue(); select(0, true); showTitleVerse(); items[0].focus(); toast(SOON); return; }
+    if (ONLY_NAZARETH && i > 0) { title.hidden = false; $("#scene").hidden = false; refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus(); toast(SOON); return; }
     const P = prologueSeq(), L = P[i];
     if (!L) { withCreator(() => startLevel(1)); return; }
     Sound.unlock();
@@ -236,7 +252,7 @@
         L.start((reason) => {
           if (reason === "next") { if (P[i + 1]) startPrologue(i + 1); else withCreator(() => startLevel(1)); return; }
           title.hidden = false; $("#scene").hidden = false;
-          refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+          refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
         });
       } catch (err) {
         console.error(err); title.hidden = false; $("#scene").hidden = false;
@@ -249,7 +265,7 @@
     L.start((reason) => {
       if (reason === "next") { screen.hidden = true; if (P[i + 1]) startPrologue(i + 1); else withCreator(() => startLevel(1)); return; }
       screen.hidden = true; title.hidden = false; $("#scene").hidden = false;
-      refreshContinue(); select(0, true); showTitleVerse(); items[0].focus();
+      refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
     });
   }
   function savedProgress() {
@@ -265,7 +281,7 @@
       screen.hidden = true; title.hidden = false; $("#scene").hidden = false;
       if (reason === "next") toast("That's every level so far. More of the journey is coming soon.");
       refreshContinue(); select(0, true); showTitleVerse();
-      items[0].focus();
+      enabled()[0].focus();
     });
   }
 
@@ -420,7 +436,7 @@
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeOptions(); }
       return;
     }
-    if (anyRunning() || Creator.isOpen()) return;
+    if (anyRunning() || Creator.isOpen() || JournalUI.isOpen()) return;
     if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "s" || e.key === "d") { e.preventDefault(); select(sel + 1); enabled()[sel].focus(); }
     else if (e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "w" || e.key === "a") { e.preventDefault(); select(sel - 1); enabled()[sel].focus(); }
     else if (e.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); activate(enabled()[sel]); }

@@ -1,0 +1,94 @@
+/* Save journals on the title (js/journal-ui.js). The title stage is 540 units tall and as wide as the
+   screen; --st/--sr/--sb/--sl are the phone's safe areas. Targets are at least 61 units (44 pt). */
+#title-screen .ico.plus { clip-path: polygon(38% 0, 62% 0, 62% 38%, 100% 38%, 100% 62%, 62% 62%, 62% 100%, 38% 100%, 38% 62%, 0 62%, 0 38%, 38% 38%); border-radius: 0; }
+#title-screen .menu-item[hidden] { display: none; }
+#title-screen.jr-open .menu, #title-screen.jr-open .ti-sound, #title-screen.jr-open .hint { display: none; }
+
+#jr-layer { position: absolute; inset: 0; z-index: 5; font-family: Nunito, sans-serif; color: #3b2a1c; }
+#jr-layer[hidden], #jr-layer .jr-screen[hidden], #jr-confirm[hidden] { display: none; }
+.jr-dim { position: absolute; inset: 0; background: rgba(40, 24, 10, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.jr-screen { position: absolute; left: max(var(--sl), 5%); right: max(var(--sr), 5%); top: max(var(--st), 22px); bottom: max(var(--sb), 16px); display: flex; flex-direction: column; }
+.jr-head { display: flex; align-items: center; gap: 18px; flex: none; }
+.jr-head p { margin: 0; font: 800 19px Nunito, sans-serif; color: #fff3dc; text-shadow: 0 1px 4px rgba(0, 0, 0, .65); }
+.jr-sign { background: linear-gradient(180deg, #a8693a, #7d4a26); border-radius: 13px; color: #ffe9b8; font: 400 33px/1 "Lilita One", sans-serif; padding: 11px 26px 13px;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .25), 0 5px 12px rgba(0, 0, 0, .35); text-shadow: 0 2px 0 rgba(0, 0, 0, .3); white-space: nowrap; }
+.jr-foot { margin: auto 0 0; flex: none; font: 800 16px Nunito, sans-serif; color: #fff3dc; text-shadow: 0 1px 4px rgba(0, 0, 0, .65); }
+.jr-clay, .jr-card-btn, .jr-row-btn, .jr-del, .jr-key { border: 0; cursor: pointer; color: #3b2a1c; font-family: Nunito, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: linear-gradient(180deg, #fbf2de, #ead6b0); box-shadow: inset 0 -6px 0 rgba(120, 80, 40, .3), inset 0 3px 0 rgba(255, 255, 255, .85), 0 6px 12px rgba(40, 20, 5, .4);
+  transition: transform .08s, background .12s; -webkit-user-select: none; user-select: none; }
+.jr-clay:active, .jr-card-btn:active, .jr-row-btn:active, .jr-del:active, .jr-key:active { transform: translateY(3px) scale(.98); }
+.jr-gold, .jr-clay:hover, .jr-key:hover { background: linear-gradient(180deg, #ffdd7a, #f0a828); }
+#jr-layer button:focus-visible, body.nav-pad #jr-layer button:focus { outline: 5px solid #fff3cc; outline-offset: 4px; }
+
+/* New Game: three journal cards */
+.jr-cards { flex: 1; display: flex; gap: 28px; align-items: center; justify-content: center; }
+.jr-card-btn { flex: 1 1 0; max-width: 330px; height: min(330px, 100%); border-radius: 22px; padding: 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; }
+.jr-card-btn:hover { background: linear-gradient(180deg, #fffaf0, #f3e4c4); }
+.jr-kick { font: 900 16px Nunito, sans-serif; letter-spacing: .07em; color: #8d5730; text-transform: uppercase; }
+.jr-big { font: 400 34px/1.05 "Lilita One", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.jr-line { font: 800 19px Nunito, sans-serif; }
+.jr-sub { font: 800 17px Nunito, sans-serif; color: #6a4a2a; }
+.jr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.jr-chips b { background: #3b2a1c; color: #ffe2a0; border-radius: 9px; padding: 4px 10px; font: 900 16px Nunito, sans-serif; }
+.jr-when { margin-top: auto; font: 800 16px Nunito, sans-serif; color: #6a4a2a; }
+.jr-empty { align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.jr-plus { width: 80px; height: 80px; border-radius: 50%; background: #f2b232; color: #3b2a1c; display: grid; place-items: center; box-shadow: inset 0 -5px 0 rgba(120, 70, 0, .3); }
+.jr-plus svg { width: 46%; height: 46%; }
+
+/* Load Game: rows */
+.jr-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.jr-row { display: flex; gap: 14px; }
+.jr-row-btn { flex: 1; min-width: 0; height: 96px; border-radius: 20px; padding: 0 22px; display: flex; align-items: center; gap: 20px; text-align: left; }
+.jr-book { width: 52px; height: 64px; flex: none; border-radius: 8px; box-shadow: inset -7px 0 0 rgba(0, 0, 0, .18); }
+.jr-who { display: flex; flex-direction: column; gap: 3px; width: 250px; min-width: 0; flex: none; }
+.jr-detail { flex: 1; min-width: 0; font: 800 17px Nunito, sans-serif; color: #4a3422; }
+.jr-time { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 800 16px Nunito, sans-serif; color: #6a4a2a; white-space: nowrap; }
+.jr-time b { font: 900 21px Nunito, sans-serif; color: #3b2a1c; }
+.jr-del { width: 78px; height: 96px; border-radius: 20px; flex: none; display: grid; place-items: center; }
+.jr-del svg { width: 32px; height: 32px; }
+.jr-row-empty { height: 96px; box-sizing: border-box; border-radius: 20px; border: 4px dashed rgba(255, 243, 220, .55); display: flex; align-items: center; gap: 18px; padding: 0 24px;
+  font: 800 19px Nunito, sans-serif; color: #fff3dc; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.jr-row-empty b { font: 400 27px "Lilita One", sans-serif; font-weight: 400; }
+
+/* Write your name: field + clay keyboard */
+.jr-name-wrap { flex: 1; display: flex; gap: 34px; margin-top: 22px; min-height: 0; }
+.jr-kb-col { flex: 1; min-width: 0; max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+.jr-field { height: 72px; flex: none; box-sizing: border-box; border-radius: 16px; background: #fffaf0; display: flex; align-items: center; padding: 0 22px;
+  box-shadow: inset 0 4px 0 rgba(120, 80, 40, .2), 0 4px 10px rgba(0, 0, 0, .3); font: 400 38px "Lilita One", sans-serif; }
+.jr-typed { white-space: pre; }
+.jr-caret { width: 4px; height: 42px; margin-left: 4px; background: #8d5730; animation: jr-blink 1s steps(1) infinite; }
+.jr-count { margin-left: auto; font: 800 16px Nunito, sans-serif; color: #8a6a4a; }
+.jr-blank .jr-typed::before { content: "Type a name"; color: #b9a284; }
+.jr-shake { animation: jr-shake .4s; }
+@keyframes jr-blink { 50% { opacity: 0; } }
+@keyframes jr-shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.jr-kb { flex: 1; display: flex; flex-direction: column; gap: 8px; justify-content: flex-start; }
+.jr-kr { display: flex; gap: 8px; justify-content: center; }
+.jr-key { flex: 0 0 calc((100% - 72px) / 10); height: 60px; border-radius: 13px; padding: 0 0 4px; font: 900 23px Nunito, sans-serif; box-shadow: inset 0 -5px 0 rgba(120, 80, 40, .28), 0 3px 7px rgba(40, 20, 5, .35); }
+.jr-wide { flex-basis: calc((100% - 72px) / 10 * 2 + 8px); font-size: 18px; }
+.jr-space { flex-basis: calc((100% - 72px) / 10 * 5 + 32px); font-size: 18px; }
+.jr-shift[aria-pressed="true"] { background: linear-gradient(180deg, #ffdd7a, #f0a828); }
+.jr-side { width: 290px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+.jr-side .jr-clay { height: 64px; border-radius: 16px; font: 900 21px Nunito, sans-serif; }
+.jr-begin { height: 74px !important; font-size: 23px !important; }
+.jr-tip { margin: 4px 0 0; font: 800 16px/1.45 Nunito, sans-serif; color: #fff3dc; text-shadow: 0 1px 4px rgba(0, 0, 0, .65); }
+
+/* the overwrite / delete check */
+#jr-confirm { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(30, 18, 8, .55); }
+.jr-card { width: 640px; max-width: 84%; box-sizing: border-box; padding: 32px 38px 28px; border-radius: 26px; background: linear-gradient(180deg, #fbf2de, #ead6b0);
+  box-shadow: inset 0 -7px 0 rgba(120, 80, 40, .28), 0 14px 40px rgba(0, 0, 0, .5); display: flex; flex-direction: column; gap: 12px; }
+.jr-card h2 { margin: 0; font: 400 36px/1.05 "Lilita One", sans-serif; }
+.jr-c-body { margin: 0; font: 800 20px/1.4 Nunito, sans-serif; color: #4a3422; }
+.jr-c-btns { display: flex; gap: 18px; margin-top: 10px; }
+.jr-c-btns .jr-clay { flex: 1; height: 72px; border-radius: 18px; font: 900 21px Nunito, sans-serif; position: relative; overflow: hidden; }
+.jr-hold, .jr-hold:hover { color: #fff; background: linear-gradient(180deg, #c4583a, #9c3d24); touch-action: none; -webkit-touch-callout: none; }
+.jr-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 255, 255, .3); pointer-events: none; }
+.jr-hold-label { position: relative; pointer-events: none; }
+.jr-c-tip { margin: 0; font: 800 15px Nunito, sans-serif; color: #6a4a2a; }
+
+/* the "Saved" tag while playing (top middle, clear of the touch controls at the bottom) */
+#jr-saved { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 60; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 7px; padding: 6px 13px 6px 10px; border-radius: 999px; background: rgba(40, 24, 10, .8); color: #ffe2a0;
+  font: 900 13px Nunito, sans-serif; transition: opacity .3s, transform .3s; }
+#jr-saved.show { opacity: 1; transform: translate(-50%, 0); }
+#jr-saved svg { width: 18px; height: 18px; fill: none; stroke: #ffe2a0; stroke-width: 2.2; stroke-linejoin: round; }

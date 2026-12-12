@@ -447,11 +447,21 @@ const NazWorld = (() => {
     const meshes = [];
     s.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); VG.seeThrough(n.material); meshes.push(n); } });
     out.group.add(s);
-    const c = HJ.cell * D;
+    // Each 0.5 m game cell looks at the model cells whose centres fall inside it: mostly wall is solid, otherwise
+    // it's floor at the highest walkable height. (Writing model cells one by one let a yard floor cell overwrite the
+    // thin wall next to it, so Mary walked through the walls. Bobby's report, 2026-12-12.)
+    const c = HJ.cell * D, gc = grid.cell, acc = new Map();
     for (let j = 0; j < HJ.ny; j++) for (let i = 0; i < HJ.nx; i++) {
       const v = HJ.heights[j][i]; if (v < 0) continue;
-      const x = lx + i * c, z = zb + j * c, hy = v * D;
-      grid.rect(x, z, x + c, z + c, hy > 0.55 ? VG.SOLID : y0 + hy);
+      const x = lx + (i + 0.5) * c, z = zb + (j + 0.5) * c, hy = v * D;
+      const gi = Math.floor((x - grid.x0) / gc), gj = Math.floor((z - grid.z0) / gc), k = gj * 100000 + gi;
+      const a = acc.get(k) || { gi, gj, n: 0, wall: 0, top: -1e9 }; a.n++;
+      if (hy > 0.55) a.wall++; else a.top = Math.max(a.top, y0 + hy);
+      acc.set(k, a);
+    }
+    for (const a of acc.values()) {
+      const x = grid.x0 + a.gi * gc, z = grid.z0 + a.gj * gc;
+      grid.rect(x + 0.01, z + 0.01, x + gc - 0.01, z + gc - 0.01, a.wall / a.n >= 0.34 ? VG.SOLID : a.top);
     }
     // the door: the tall block's front, left of the side wing (column 23.5 of 44, row 20 of 48)
     h.door = lx + (23.5 / HJ.nx) * w; h.dz = zb + (20 / HJ.ny) * D; h.dy = y0 + 0.28;

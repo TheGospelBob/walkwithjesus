@@ -4,8 +4,8 @@
 // Turned on with localStorage wwj.edges = "A" (red clay cliffs) or "B" (soft rolling hills),
 // and wwj.banks = "1" (rounded earth banks) or "2" (rounded fieldstone walls). Off = the old edges.
 const VGEdges = (() => {
-  const mode = () => { try { return localStorage.getItem("wwj.edges") || ""; } catch (_) { return ""; } };
-  const banksMode = () => { try { return localStorage.getItem("wwj.banks") || ""; } catch (_) { return ""; } };
+  const mode = () => { try { const v = localStorage.getItem("wwj.edges"); return v === "old" ? "" : v || "B"; } catch (_) { return "B"; } };   // Bobby picked B, soft rolling hills (2026-12-12)
+  const banksMode = () => { try { const v = localStorage.getItem("wwj.banks"); return v === "old" ? "" : v || "2"; } catch (_) { return "2"; } };
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const hash = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
   function vnoise(x, z) {
@@ -184,14 +184,14 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
       if (sl > 0.9) { if (k < 0.35) rock.push([x, h, z, 0.5 + rnd() * 1.3, rnd()]); continue; }      // cliff faces: a few lodged boulders
       if (k < 0.18) rock.push([x, h, z, 0.3 + rnd() * (d < 6 ? 0.7 : 1.4), rnd()]);
       else if (k < 0.7) scrub.push([x, h, z, 0.22 + rnd() * 0.3, rnd()]);
-      else if (k < 0.76 && d > 6 && sl < 0.5) trees.push({ x, z, y: h, s: 0.75 + rnd() * 0.4, k: "olive", bg: true });
+      else if (k < 0.73 && d > 9 && sl < 0.5 && trees.length < 14) trees.push({ x, z, y: h, s: 0.75 + rnd() * 0.4, k: "olive", bg: true });
     }
     const rg = lumpGeo(1.3, 1, 0.7, 2), sg = lumpGeo(4.1, 1, 0.75, 1);
     const rm = new THREE.MeshStandardMaterial({ color: M === "A" ? "#b98a66" : "#b7a284", roughness: 0.95 });
     const sm = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 });
     grp.add(chunked(rg, rm, rock, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 6.28, (a - 0.5) * 0.4)); mt.compose(new THREE.Vector3(x, y - r * 0.15, z), q, new THREE.Vector3(r * (1 + a * 0.4), r * 0.75, r)); }, null, true));
     // scrub: three lumps per bush
-    const sl = []; for (const [x, y, z, r, a] of scrub) for (let j = 0; j < 3; j++) sl.push([x + Math.cos(a * 9 + j * 2.1) * r * 0.6, y, z + Math.sin(a * 9 + j * 2.1) * r * 0.6, r * (0.7 + 0.3 * j / 2), a + j]);
+    const sl = []; for (const [x, y, z, r, a] of scrub) for (let j = 0; j < 2; j++) sl.push([x + Math.cos(a * 9 + j * 2.1) * r * 0.6, y, z + Math.sin(a * 9 + j * 2.1) * r * 0.6, r * (0.75 + 0.25 * j), a + j]);
     grp.add(chunked(sg, sm, sl, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 3, 0)); mt.compose(new THREE.Vector3(x, y + r * 0.25, z), q, new THREE.Vector3(r, r * 0.8, r)); }, (a, c) => c.setHSL(0.17 + (a[4] % 1) * 0.06, 0.42, 0.17 + (a[4] % 1) * 0.07), false));
     return { grp, trees };
   }
@@ -199,8 +199,8 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
   // ---------------------------------------------------------------- terrace banks
   // the terrace is the same box for walking; only its sides change. 1: a rounded earth bank with a soft grassy lip
   // (leaning in, so no foot sticks out where people walk); 2: rounded fieldstones under the same lip.
-  function banks(out, t, gmat, W, D, kind) {
-    const grp = new THREE.Group(), h = t.h, base = -0.02, R = 0.28, inset = 0.22;
+  function banks(out, t, gmat, W, D, kind, all) {
+    const grp = new THREE.Group(), h = t.h, base = -0.02, R = 0.2, inset = 0.08;
     const sides = [
       { a: [t.x0, t.z1], b: [t.x1, t.z1], n: [0, 1] }, { a: [t.x1, t.z0], b: [t.x0, t.z0], n: [0, -1] },
       { a: [t.x0, t.z0], b: [t.x0, t.z1], n: [-1, 0] }, { a: [t.x1, t.z1], b: [t.x1, t.z0], n: [1, 0] },
@@ -236,14 +236,18 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
         if (nrm.x * nx + nrm.y + nrm.z * nz < 0) for (let i = li0; i < lidx.length; i += 3) { const t = lidx[i + 1]; lidx[i + 1] = lidx[i + 2]; lidx[i + 2] = t; }
       }
       // the flat top strip from the lip to the box edge is covered by the lip itself; the box top stays as it was
-      if (kind === "2") {
+      // stones only where the camera can see them: never on north faces (the camera looks from the south), and not where
+      // a taller terrace stands right in front of the face
+      const mx = (S.a[0] + S.b[0]) / 2 + nx * 0.6, mz = (S.a[1] + S.b[1]) / 2 + nz * 0.6;
+      const hidden = nz < 0 || (all || []).some((o) => o !== t && o.h >= h && mx > o.x0 && mx < o.x1 && mz > o.z0 && mz < o.z1);
+      if (kind === "2" && !hidden) {
         // fieldstones set in the bank face, rows that follow the bank (rounded clay lumps, one instanced mesh per terrace)
         const rows = Math.max(2, Math.round((h - R) / 0.24));
         grp.userData.stones = grp.userData.stones || [];
         for (let r = 0; r < rows; r++) {
           const y = base + (r + 0.5) * (h - R - base) / rows, off = r % 2 ? 0.25 : 0;
           for (let u = 0.2 + off * 0.7; u < len - 0.15; u += 0.36 + hash(u, r) * 0.14) {
-            const f = u / len, cx = S.a[0] + ux * u, cz = S.a[1] + uz * u, frac = (h - R - y) / (h - R - base), o = -inset * (1 - frac) * (1 - frac) + 0.04;
+            const f = u / len, cx = S.a[0] + ux * u, cz = S.a[1] + uz * u, frac = (h - R - y) / (h - R - base), o = -inset * (1 - frac) * (1 - frac) - 0.14;          // the stone faces stop at the terrace edge: nothing pokes out where people walk
             grp.userData.stones.push([cx + nx * o, y, cz + nz * o, 0.16 + hash(cx, cz) * 0.07, Math.atan2(nx, nz), hash(cz, cx)]);
           }
         }

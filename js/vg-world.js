@@ -607,10 +607,10 @@ const NazWorld = (() => {
     }
     // terraces with stone retaining walls (their tops share the painted ground)
     if (BANKS) for (const t of L.terraces) {
-      const k = 0.5;                // the flat top stops where the rounded lip begins
+      const k = 0.28;               // the flat top stops where the rounded lip begins
       b.box(gmat, t.x0 + k, t.h - 0.01, t.z0 + k, t.x1 - k, t.h, t.z1 - k, { ground: GT, skip: "bnsew" });
       b.box("hill", t.x0 + 0.3, -0.6, t.z0 + 0.3, t.x1 - 0.3, t.h - 0.3, t.z1 - 0.3, { skip: "t", s: 1.6 });   // a hidden core
-      out.group.add(VGEdges.banks(out, t, gmat, W, D, BANKS));
+      out.group.add(VGEdges.banks(out, t, gmat, W, D, BANKS, L.terraces));
     }
     else for (const t of L.terraces) b.box("hill", t.x0, -0.6, t.z0, t.x1, t.h, t.z1, { skip: "t", s: 1.6 }), b.box(gmat, t.x0, t.h - 0.01, t.z0, t.x1, t.h, t.z1, { ground: GT, skip: "bnsew" });
     for (const t of L.terraces) g.rect(t.x0, t.z0, t.x1, t.z1, (x, z, old) => Math.max(old, t.h));

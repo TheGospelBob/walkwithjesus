@@ -173,13 +173,26 @@ const Narration = (() => {
     const n = resolve(id, m[1], typeof Settings !== "undefined" ? Settings.get(`narrator.${id}`) : undefined), rec = n && t.chapters[m[1]][n.id];
     if (rec) blobUrl(`data/audio/${id}/${rec.file}`).catch(() => {});
   }
+  // A short recorded line (Gospel Bob's prayer in the credits) on the same unlocked element, music ducked
+  //   Narration.clip("data/audio/voice/x.mp3", { onEnd })
+  function clip(url, o = {}) {
+    stop();
+    cur = { onEnd: o.onEnd, last: "" };
+    audio = sharedEl(); audio.volume = o.volume ?? 1;
+    const me = audio, myGen = gen;
+    const done = () => { if (audio !== me || gen !== myGen) return; const cb = cur && cur.onEnd; stop(); if (cb) cb(); };
+    me.dataset.src = url; me.src = url; me.onended = done;
+    if (typeof Sound !== "undefined" && Sound.duck) Sound.duck(true);
+    const p = me.play(); if (p && p.catch) p.catch(done);
+    return true;
+  }
   function toggle() {
     if (!audio) return false;
     if (audio.paused) audio.play().catch(() => {}); else audio.pause();
     return !audio.paused;
   }
   return {
-    load, narrators, defaultId, has, play, playList, verse, prefetch, stop, toggle, sample,
+    load, narrators, defaultId, has, play, playList, verse, prefetch, clip, stop, toggle, sample,
     playing: () => !!audio && !audio.paused,
     active: () => !!audio,
     credit: (id, narrator, chapter) => { const n = chapter ? resolve(id, chapter, narrator) : pick(id, narrator); return n ? n.credit : ""; },

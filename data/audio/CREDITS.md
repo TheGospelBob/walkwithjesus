@@ -57,3 +57,6 @@ permission before any audio of them is made.
 (re-encoded to 128 kbps, cover art removed). Commercial use depends on the Suno plan the song
 was made on (paid plans grant ownership of the output; free-plan songs are non-commercial).
 `music/credits.mp3`: "Walk with Jesus — Main Title Theme" (3:28, 2026-12-10), made by the game's creator with Suno. Plays under the credits roll after a chapter ends (re-encoded to 128 kbps, cover art and tags removed). Same Suno plan note as above.
+
+## Voice
+`voice/gospelbob-prayer.mp3`: Gospel Bob's closing prayer, recorded by the game's creator, Bobby Kraft (2026-12-12). Trimmed, loudness-normalized, 96 kbps mono.

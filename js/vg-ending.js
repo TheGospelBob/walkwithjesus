@@ -176,6 +176,7 @@ const VGEnding = (() => {
   }
   // ---------------------------------------------------------------- Gospel Bob (Bobby's own Tripo figure) and his prayer
   // The prayer was written for the game (Bobby picked it, 2026-12-12); the verse is Psalm 119:105 (KJV).
+  const PRAYER_VOICE = "data/audio/voice/gospelbob-prayer.mp3?v=1";          // Bobby's own recording (2026-12-12)
   const PSALM = { text: "Thy word is a lamp unto my feet, and a light unto my path.", ref: "Psalm 119:105" };
   function playerName() { try { const j = typeof Journals !== "undefined" && Journals.active(); return j && j.name ? String(j.name) : ""; } catch (e) { return ""; } }
   function prayer() {
@@ -249,13 +250,14 @@ const VGEnding = (() => {
         el.classList.add("with-bob");
         const pr = el.querySelector(".cr-pray"); pr.querySelector("p").textContent = prayer(); pr.hidden = false;
         setTimeout(() => bob && bob.nod(), 900);
+        setTimeout(() => { if (el.isConnected) try { Narration.clip(PRAYER_VOICE); } catch (e) { /* no sound */ } }, 1400);
       };
       if (bob) pray();
       else { Object.assign(shot, { x: 48, y: 1.5, z: 40, ox: 6, oy: 26, oz: 34 }); bobP.then(() => { if (bob && el.isConnected) pray(); }); }          // the wide view until he has loaded
       endEl.hidden = false; setTimeout(() => endEl.querySelector("button").focus(), 60);
       (async () => { while (ended && el.isConnected) { const dt = await api.frame(); if (bob) bob.update(dt); } })();
     };
-    const leave = (fn) => { live = false; if (bob) { bob.remove(); bob = null; } document.removeEventListener("keydown", onKey, true); el.remove(); api.ui.screen.classList.remove("vg-cine"); fn(); };
+    const leave = (fn) => { live = false; try { Narration.stop(); } catch (e) { /* */ } if (bob) { bob.remove(); bob = null; } document.removeEventListener("keydown", onKey, true); el.remove(); api.ui.screen.classList.remove("vg-cine"); fn(); };
     endEl.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
       Sound.sfx("select");
       if (b.dataset.a === "title") leave(() => o.onTitle && o.onTitle());

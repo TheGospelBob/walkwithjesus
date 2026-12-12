@@ -1629,7 +1629,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const el of els) el.scrollTop += a.y * 700 * dt;
   }
   function loopBody(now) {
-    const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
+    const raw = (now - (last || now)) / 1000; last = now; perf.rawDt = raw;
+    // frame times snap to the screen's refresh when they're close, so timer noise doesn't become a speed wobble.
+    // Camera and walk are unchanged (Bobby, 2026-12-12: no camera bounce, no faster steps)
+    let dt = Math.min(1 / 20, raw);
+    for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(raw - 1 / hz) < 0.12 / hz) { dt = 1 / hz; break; }
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;

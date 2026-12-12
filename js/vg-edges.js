@@ -24,14 +24,15 @@ const VGEdges = (() => {
 
   // one material for every terrain piece: vertex colours, the village dirt/turf grain on flat ground (world xz, the same
   // tiles as the village floor) and the rocky hill grain on steep faces (side projections), so it reads as one clay world
-  let MAT = null;
-  function terrainMat() {
-    if (MAT) return MAT;
+  const MATS = {};
+  function terrainMat(two) {
+    if (MATS[two ? 2 : 1]) return MATS[two ? 2 : 1];
+    let MAT;
     const T = VG.textures ? VG.textures() : null;
     const ld = new THREE.TextureLoader(), v = "?v=" + (window.WWJ_BUILD || "");
     const tex = (n) => { const t = ld.load(`data/tex/toy/${n}.jpg${v}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; };
     const dirt = tex("dirt"), turf = tex("turf"), hill = tex("hill");
-    MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: two ? THREE.DoubleSide : THREE.FrontSide });
     MAT.onBeforeCompile = (sh) => {
       sh.uniforms.uDirt = { value: dirt }; sh.uniforms.uTurf = { value: turf }; sh.uniforms.uHillT = { value: hill };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vEdW; varying vec3 vEdN; attribute float green;\nvarying float vGreen;")
@@ -41,11 +42,11 @@ const VGEdges = (() => {
 vec3 en = normalize(vEdN); float steep = smoothstep(0.55, 0.85, 1.0 - en.y);
 vec2 fw = vec2(vEdW.x, -vEdW.z);
 vec3 flatT = mix(texture2D(uDirt, fw / 2.6).rgb / 0.55, texture2D(uTurf, fw / 5.5).rgb / 0.42, vGreen);
-vec3 sideT = mix(texture2D(uHillT, vec2(vEdW.z, vEdW.y) / 6.0).rgb, texture2D(uHillT, vec2(vEdW.x, vEdW.y) / 6.0).rgb, abs(en.z) / (abs(en.x) + abs(en.z) + 0.001)) / 0.62;
+vec3 sideT = texture2D(uHillT, vec2(vEdW.x + vEdW.z, vEdW.y) / 6.0).rgb / 0.62;
 vec3 grain = mix(flatT, sideT, steep);
 diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     };
-    return MAT;
+    MATS[two ? 2 : 1] = MAT; return MAT;
   }
 
   // the height of the land outside the village. d* = metres past each inner edge of the solid border strips.
@@ -189,7 +190,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     const rg = lumpGeo(1.3, 1, 0.7, 2), sg = lumpGeo(4.1, 1, 0.75, 1);
     const rm = new THREE.MeshStandardMaterial({ color: M === "A" ? "#b98a66" : "#b7a284", roughness: 0.95 });
     const sm = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 });
-    grp.add(chunked(rg, rm, rock, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 6.28, (a - 0.5) * 0.4)); mt.compose(new THREE.Vector3(x, y - r * 0.15, z), q, new THREE.Vector3(r * (1 + a * 0.4), r * 0.75, r)); }, null, true));
+    grp.add(chunked(rg, rm, rock, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 6.28, (a - 0.5) * 0.4)); mt.compose(new THREE.Vector3(x, y - r * 0.15, z), q, new THREE.Vector3(r * (1 + a * 0.4), r * 0.75, r)); }, null, false));
     // scrub: three lumps per bush
     const sl = []; for (const [x, y, z, r, a] of scrub) for (let j = 0; j < 2; j++) sl.push([x + Math.cos(a * 9 + j * 2.1) * r * 0.6, y, z + Math.sin(a * 9 + j * 2.1) * r * 0.6, r * (0.75 + 0.25 * j), a + j]);
     grp.add(chunked(sg, sm, sl, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 3, 0)); mt.compose(new THREE.Vector3(x, y + r * 0.25, z), q, new THREE.Vector3(r, r * 0.8, r)); }, (a, c) => c.setHSL(0.17 + (a[4] % 1) * 0.06, 0.42, 0.17 + (a[4] % 1) * 0.07), false));
@@ -256,7 +257,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("green", new THREE.Float32BufferAttribute(grn, 1));
     g.setIndex(idx); g.computeVertexNormals();
-    const bank = new THREE.Mesh(g, terrainMat()); bank.receiveShadow = true; bank.castShadow = true; grp.add(bank);
+    const bank = new THREE.Mesh(g, terrainMat(true)); bank.receiveShadow = true; bank.castShadow = true; grp.add(bank);
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute("uv", new THREE.Float32BufferAttribute(luv, 2));
     lg.setAttribute("bev", new THREE.Float32BufferAttribute(new Array(lp.length / 3 * 4).fill(0), 4));

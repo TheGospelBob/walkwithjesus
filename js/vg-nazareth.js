@@ -1503,6 +1503,7 @@ const Nazareth = (() => {
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
+      save(api) { daySaved = ""; daySave(api || A); },
       teardown() { try { daySave(A); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {

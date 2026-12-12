@@ -570,6 +570,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
   <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
   <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
+  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
   <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
   <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
   <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
@@ -1338,7 +1339,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     camFocus.x = tx; camFocus.z = tz;
     const b = cur.camBounds || cur.bounds;
-    if (b) { tx = clamp(tx, b.x0, b.x1); tz = clamp(tz, b.z0, b.z1); }
+    // the closer views see less ground, so they may go nearer the edges or Mary walks off screen (Bobby, 2026-12-12)
+    const m = cur.interior ? 0 : VIEW.k === "low" ? 4.5 : VIEW.k === "medium" ? 2 : 0;
+    if (b) { tx = clamp(tx, b.x0 - m, b.x1 + m); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
     return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
@@ -1359,6 +1362,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // the sun follows the view so shadows stay sharp where you are
     // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
     if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
+    { const sc = sun.shadow.camera, B = cur.interior ? [36, 32] : VIEW.k === "low" ? [24, 22] : VIEW.k === "medium" ? [30, 27] : [36, 32];
+      if ((sc.right !== B[0] || sc.top !== B[1])) { sc.left = -B[0]; sc.right = B[0]; sc.top = B[1]; sc.bottom = -B[1]; sc.updateProjectionMatrix(); } }
     const d = sun.userData.dir || [-14, 22, 10];
     const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
     const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
@@ -1543,7 +1548,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
     if (perf.fps < 48) {
       perf.high = 0;
-      if (++perf.low >= 2 && perf.level < QUALITY.length - 1) {
+      if (++perf.low >= 3 && perf.level < QUALITY.length - 1) {
         // a step up that turned out too slow is not tried again this session
         if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
         setQuality(perf.level + 1);
@@ -1989,6 +1994,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);
+    // build every shader up front, so walking somewhere new (the edges, a house) doesn't stall a frame,
+    // which made auto quality drop for no lasting reason
+    try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
     ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
@@ -2004,7 +2012,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
       Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
-    $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your progress in this chapter so far will be lost.", () => { closePause(); stop("quit"); });
+    // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
+    $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
+    $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
     ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };
     ui.confirm.onkeydown = ui.pause.onkeydown;
     ui.help.textContent = helpText();

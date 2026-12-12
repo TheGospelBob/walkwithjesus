@@ -119,7 +119,7 @@ const Figures = (() => {
     if (idle) { idle.play(); idle.setEffectiveWeight(1); idle.time = Math.random() * 2; }
     const P = () => new THREE.Object3D();
     return { glb: true, name, group, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true, touched: [],
-      head: P(), body: P(), arms: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
+      head: P(), body: P(), arms: [P(), P()], fore: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
   }
 
   // a held prop (the shepherd's staff) fixed to one of a figure's bones, in the model's own units
@@ -186,8 +186,8 @@ const Figures = (() => {
     // far figures: the skeleton is updated every lod-th frame (time adds up, so they keep pace)
     c.acc += s.dt || 0.016;
     const A = c.arms;
-    if (lod > 1 && !air && !c.kneeling && (++c.tick % lod) && !A[0].rotation.x && !A[1].rotation.x) {
-      for (const p of [A[0], A[1], c.head, c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
+    if (lod > 1 && !air && !c.kneeling && (++c.tick % lod) && !A[0].rotation.x && !A[1].rotation.x && !c.body.rotation.x) {
+      for (const p of [A[0], A[1], c.head, c.body, c.fore[0], c.fore[1], c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
       c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
       return;
     }
@@ -205,11 +205,16 @@ const Figures = (() => {
     turnBone(c, B["upper_arm.L"], A[0].rotation.x, A[0].rotation.z);
     turnBone(c, B["upper_arm.R"], A[1].rotation.x, A[1].rotation.z);
     turnBone(c, B.head, c.head.rotation.x * 0.7, c.head.rotation.z, c.head.rotation.y);
+    // task poses: the body bends at the spine and chest (half each), elbows bend on top of the arm turn
+    const bo = c.body.rotation;
+    if (bo.x || bo.y || bo.z) { turnBone(c, B.spine, bo.x * 0.5, bo.z * 0.5, bo.y * 0.5); turnBone(c, B.chest, bo.x * 0.5, bo.z * 0.5, bo.y * 0.5); }
+    turnBone(c, B["forearm.L"], c.fore[0].rotation.x, c.fore[0].rotation.z, c.fore[0].rotation.y);
+    turnBone(c, B["forearm.R"], c.fore[1].rotation.x, c.fore[1].rotation.z, c.fore[1].rotation.y);
     // kneeling (grinding, praying): knees down, shins back, the body lowered
     const kneel = !!c.kneeling; c.kneelK = (c.kneelK || 0) + ((kneel ? 1 : 0) - (c.kneelK || 0)) * Math.min(1, dt * 10);
     if (c.kneelK > 0.01) { turnBone(c, B["thigh.L"], -0.25 * c.kneelK, 0); turnBone(c, B["thigh.R"], -0.25 * c.kneelK, 0); turnBone(c, B["shin.L"], 1.5 * c.kneelK, 0); turnBone(c, B["shin.R"], 1.5 * c.kneelK, 0); }
     // the game sets poses every frame; clear them so a finished pose lets go
-    for (const p of [A[0], A[1], c.head, c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
+    for (const p of [A[0], A[1], c.head, c.body, c.fore[0], c.fore[1], c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
     // squash on landing, stretch on take-off
     c.squash *= Math.pow(0.0005, dt);
     const sq = c.squash; c.rig.scale.set(1 + sq * 0.16, 1 - sq * 0.16, 1 + sq * 0.16);

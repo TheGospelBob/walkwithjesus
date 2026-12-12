@@ -247,6 +247,8 @@ const Nazareth = (() => {
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
     if (o.broom) broom(e);
+    e.job = o.job || WORK_BY_NAME[o.name] || "hammer";
+    if (e.c.glb && (o.act === "work" || (o.route || []).some((r) => r[3] === "work")) && e.job !== "potter" && e.job !== "sort") tool(e, e.job);
     if (o.shep && e.c.glb) Figures.hold(e.c, "staff", "hand.R", [0, 0.06, 0.02], [Math.PI, 0, 0]);
     return e;
   }
@@ -354,21 +356,93 @@ const Nazareth = (() => {
       if (!e.wait) { e.ri = (e.ri + 1) % e.route.length; }
     }
   }
+  // ---- task poses (Bobby 2026-12-12: more lifelike villagers). Clay figures bend the spine and chest (c.body),
+  // the upper arms (c.arms, x < 0 raises forward, z outward is + for the left arm and - for the right) and the
+  // elbows (c.fore). Each "work" person has a craft of their own; tools are held in the right hand bone.
+  const WORK_BY_NAME = { Joseph: "hammer", Farmer: "winnow", Potter: "potter", "Vine dresser": "prune", "Potter's apprentice": "sort" };
+  const sm = (x) => x * x * (3 - 2 * x);
+  function tool(e, kind) {
+    const c = e.c, B = c.bones || {}, hand = B["hand.R"] || B.handR; if (!c.glb || !hand) return;
+    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 });
+    const box = (w, h, d, y, mat, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * H, h * H, d * H), mat); m.position.set(0, y * H, z * H); m.castShadow = true; g.add(m); return m; };
+    if (kind === "hammer") { box(0.035, 0.3, 0.035, 0.05, wood); box(0.07, 0.06, 0.14, 0.19, new THREE.MeshStandardMaterial({ color: "#6e6a64", roughness: 0.5, metalness: 0.3 })); }
+    else if (kind === "winnow") { box(0.03, 0.85, 0.03, 0.1, wood); for (let i = -2; i <= 2; i++) { const t = box(0.022, 0.14, 0.022, 0.58, wood); t.position.x = i * 0.04 * H; } box(0.2, 0.025, 0.025, 0.52, wood); }
+    else if (kind === "prune") { box(0.03, 0.09, 0.03, 0.02, wood); const bl = box(0.012, 0.1, 0.05, 0.11, new THREE.MeshStandardMaterial({ color: "#8a8a86", roughness: 0.4, metalness: 0.4 })); bl.position.z = 0.02 * H; }
+    else return;
+    hand.add(g); e.tool = g;
+    // the bone's own scale would shrink the tool to the model's units: undo it, against the figure's group
+    const bs = new THREE.Vector3(), gs = new THREE.Vector3(); c.rig.updateMatrixWorld(true); hand.getWorldScale(bs); c.rig.getWorldScale(gs);
+    g.scale.setScalar(gs.x / bs.x); g.position.set(0, 0.04 / (bs.x / gs.x) * H, 0);
+    g.traverse((n) => { if (n.isMesh) c.meshes.push(n); });
+  }
   function pose(e) {
     const c = e.c, t = A.t + e.seed, act = e.speed < 0.2 ? e.curAct : null;
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
     if (e.broom) { if (broomPose(e, act === "sweep", t) && act === "sweep") return; if (!act) { c.arms[1].rotation.x = -0.35; c.arms[1].rotation.z = -0.12; return; } }
+    if (e.tool) e.tool.visible = act === "work" || !e.route;
     if (!act) return;
-    if (act === "chat") { const k = Math.floor(t / 2.6) % 2 === 0; if (k) c.arms[1].rotation.x = -0.6 - Math.sin(t * 5) * 0.35; c.head.rotation.x = Math.sin(t * 1.3) * 0.05; }
-    else if (act === "work") { c.arms[0].rotation.x = -1.5 + Math.sin(t * 8) * 0.7; c.arms[1].rotation.x = -1.0; c.head.rotation.x = 0.25; }
-    else if (act === "draw") { c.arms[0].rotation.x = c.arms[1].rotation.x = -1.3 + Math.sin(t * 2.5) * 0.25; }
-    else if (act === "grind") { const s = Math.sin(t * 4) * 0.35; c.arms[0].rotation.x = -1.1 + s; c.arms[1].rotation.x = -1.1 + s; c.head.rotation.x = 0.3; }
-    else if (act === "sweep") { const sw = Math.sin(t * 4); c.arms[1].rotation.x = -0.75 + sw * 0.08; c.arms[1].rotation.z = 0.3 + sw * 0.2; c.arms[0].rotation.x = -1.0 - sw * 0.1; c.arms[0].rotation.z = -0.35 + sw * 0.2; c.head.rotation.x = 0.35; c.head.rotation.y = sw * 0.15; if (c.body) c.body.rotation.y = sw * 0.12; }
-    else if (act === "sell") { if (Math.sin(t * 1.4) > 0.55) { c.arms[1].rotation.x = -2.5; c.arms[1].rotation.z = -0.4 + Math.sin(t * 9) * 0.2; } }
-    else if (act === "weave") { c.arms[0].rotation.x = -1.4 + Math.sin(t * 3) * 0.2; c.arms[1].rotation.x = -1.4 - Math.sin(t * 3) * 0.2; c.arms[0].rotation.z = 0.2 + Math.sin(t * 1.5) * 0.5; }
-    else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }
+    const L = c.arms[0].rotation, R = c.arms[1].rotation, F = c.fore || [c.arms[0], c.arms[1]], fL = F[0].rotation, fR = F[1].rotation, Bd = c.body.rotation, Hd = c.head.rotation;
+    if (act === "chat") {
+      // three beats: talking with one hand, both hands open, then listening with hands folded and a nod
+      const k = Math.floor(t / 2.6) % 3, w = Math.sin(t * 3);
+      if (k === 0) { R.x = -0.85 + w * 0.22; R.z = 0.1; fR.x = -0.9 + Math.sin(t * 5) * 0.2; L.x = -0.2; }
+      else if (k === 1) { L.x = R.x = -0.65 + w * 0.1; L.z = 0.35; R.z = -0.35; fL.x = fR.x = -0.55; Hd.x = Math.sin(t * 2.4) * 0.06; }
+      else { L.x = R.x = -0.4; L.z = -0.3; R.z = 0.3; fL.x = fR.x = -1.1; Hd.x = 0.05 + Math.max(0, Math.sin(t * 2.2)) * 0.12; }
+      Bd.y = Math.sin(t * 0.6) * 0.08;
+    } else if (act === "sell") {
+      // calls out and waves people over, then holds the goods out
+      const ph = (t % 5) / 5;
+      if (ph < 0.45) { R.x = -1.35; R.z = -0.45; fR.x = -0.5 - (Math.sin(t * 7) + 1) * 0.5; L.x = -0.6; fL.x = -1.0; Hd.y = Math.sin(t * 0.9) * 0.25; }
+      else { const o = sm(Math.min(1, (ph - 0.45) * 6)); L.x = R.x = -0.4 - o * 0.5; L.z = 0.12; R.z = -0.12; fL.x = fR.x = -0.4 - o * 0.3; Bd.x = o * 0.12; Hd.x = o * 0.1; }
+    } else if (act === "draw") {
+      // hand over hand on the well rope, leaning over the mouth of the well
+      const ph = t * 2.2, sL = Math.sin(ph);
+      L.x = -1.55 - sL * 0.65; R.x = -1.55 + sL * 0.65; L.z = -0.12; R.z = 0.12;
+      fL.x = -0.25 - Math.max(0, sL) * 0.6; fR.x = -0.25 - Math.max(0, -sL) * 0.6;
+      Bd.x = 0.22 + Math.sin(ph * 2) * 0.05; Hd.x = 0.35;
+    } else if (act === "grind") {
+      // kneeling at the hand mill: the whole body rocks the upper stone forward and back
+      const sg = Math.sin(t * 3);
+      L.x = R.x = -0.95 + sg * 0.28; L.z = -0.15; R.z = 0.15; fL.x = fR.x = -0.2 - (1 - sg) * 0.3;
+      Bd.x = 0.32 + sg * 0.15; Hd.x = 0.2;
+    } else if (act === "weave") {
+      // passing the shuttle from hand to hand, then beating the weft down
+      const sw = Math.sin(t * 1.5), beat = Math.max(0, Math.sin(t * 0.75 * Math.PI)) ** 8;
+      L.x = R.x = -1.15 - beat * 0.3; L.z = -0.05 + sw * 0.35; R.z = 0.05 + sw * 0.35; fL.x = fR.x = -0.35 + beat * 0.3;
+      Bd.y = sw * 0.1; Bd.x = 0.1 + beat * 0.08; Hd.x = 0.3;
+    } else if (act === "sit") {
+      // hands on the knees, breathing, looking around now and then
+      L.x = R.x = -0.55; fL.x = fR.x = -0.6; Bd.x = 0.06 + Math.sin(t * 1.2) * 0.02; Hd.y = Math.sin(t * 0.4) * 0.45 * Math.max(0, Math.sin(t * 0.13));
+    } else if (act === "sweep") {
+      const sw = Math.sin(t * 4); R.x = -0.75 + sw * 0.08; R.z = 0.3 + sw * 0.2; L.x = -1.0 - sw * 0.1; L.z = -0.35 + sw * 0.2; Hd.x = 0.35; Bd.y = sw * 0.12;
+    } else if (act === "work") {
+      const job = e.job || "hammer";
+      if (job === "hammer") {
+        // lift, strike, a little bounce; every few blows a pause to look the joint over
+        const cyc = t % 7, look = cyc > 5.6, ph = (t * 1.6) % 1;
+        const up = look ? 0.3 : ph < 0.7 ? sm(ph / 0.7) : 1 - sm((ph - 0.7) / 0.3);
+        R.x = -0.75 - up * 1.35; R.z = -0.15; fR.x = -0.5 - up * 0.6; L.x = -0.85; L.z = -0.2; fL.x = -0.6;
+        Bd.x = look ? 0.1 : 0.22; Hd.x = look ? 0.15 : 0.35; Hd.y = look ? Math.sin(t * 2) * 0.3 : 0;
+      } else if (job === "winnow") {
+        // scoop low, then toss the grain high into the wind
+        const ph = (t / 2.4) % 1, toss = ph < 0.55 ? 0 : sm(Math.min(1, (ph - 0.55) / 0.2)) * (1 - sm(Math.max(0, (ph - 0.8) / 0.2)));
+        L.x = -0.75 - toss * 1.4; R.x = -0.55 - toss * 1.6; L.z = -0.2; R.z = 0.05; fL.x = fR.x = -0.5 + toss * 0.3;
+        Bd.x = 0.38 - toss * 0.5; Hd.x = 0.3 - toss * 0.6;
+      } else if (job === "potter") {
+        // hands cupped around the clay on the wheel, the body still, small steady movements
+        L.x = R.x = -1.05 + Math.sin(t * 6) * 0.04; L.z = -0.32; R.z = 0.32; fL.x = fR.x = -0.45 + Math.sin(t * 0.8) * 0.15;
+        Bd.x = 0.35; Hd.x = 0.4;
+      } else if (job === "prune") {
+        // reaching up into the vine: one hand holds the shoot, the other snips
+        L.x = -2.15; L.z = 0.1; fL.x = -0.3; R.x = -2.35 + Math.sin(t * 1.3) * 0.15; R.z = -0.1; fR.x = -0.4 + Math.max(0, Math.sin(t * 9)) * 0.25;
+        Hd.x = -0.35; Bd.x = -0.08;
+      } else if (job === "sort") {
+        // bending down over the shards, picking up and setting aside
+        const ph = Math.sin(t * 1.6); Bd.x = 0.55 + ph * 0.1; L.x = -0.9 + ph * 0.3; R.x = -0.9 - ph * 0.3; fL.x = fR.x = -0.3; Hd.x = 0.4;
+      }
+    }
   }
   function beast(kind, x, z, region, o = {}) {
     // Bobby's clay sheep (0.95 tall beside the 1.95 adults; lambs smaller) when it's loaded, else the blocky one

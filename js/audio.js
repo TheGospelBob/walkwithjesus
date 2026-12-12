@@ -133,6 +133,10 @@ const Sound = (() => {
     rumble: () => { blip(70, 1.6, "sawtooth", 0.05, 40); noiseHit(1.4, 200, 0.12); },
     lamp: () => { noiseHit(0.18, 700, 0.1); setTimeout(() => blip(hz(81), 0.9, "triangle", 0.08), 80); },
     jump: () => blip(330, 0.16, "square", 0.03, 660),
+    land: () => noiseHit(0.1, 380, 0.09),
+    skid: () => noiseHit(0.22, 1500, 0.06),
+    climb: () => { noiseHit(0.08, 700, 0.06); setTimeout(() => noiseHit(0.1, 420, 0.07), 160); },
+    vault: () => { blip(300, 0.14, "triangle", 0.025, 520); noiseHit(0.1, 900, 0.05); },
     unlock: () => [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => setTimeout(() => blip(hz(m), 1.2, "triangle", 0.07), i * 120)),
   };
   // A short burst of filtered noise: footsteps, splashes, rope and net sounds.

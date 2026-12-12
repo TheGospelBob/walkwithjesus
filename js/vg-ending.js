@@ -154,6 +154,7 @@ const VGEnding = (() => {
     { at: [48, 34], d: 34, h: 24, a0: -0.35, a1: 0.25, wide: true, cap: "Nazareth" },
     { who: "Water carrier", at: [49.5, 37] },
     { who: "Sweeper", at: [55.6, 34] },
+    { bob: true, at: [44.6, 41.6], d: 6.5, h: 2.8, a0: -0.18, a1: 0.1, cap: "Gospel Bob" },
     { who: "Bread seller", d: 12, h: 7.5, at: [63, 44] },
     { who: "Potter's wife", d: 12, h: 7.5, at: [68, 42] },
     { who: "Wool seller", d: 12, h: 7.5, at: [66, 44] },
@@ -173,10 +174,54 @@ const VGEnding = (() => {
       return a ? a.name : "Nazareth";
     } catch (e) { return "Nazareth"; }
   }
+  // ---------------------------------------------------------------- Gospel Bob (Bobby's own Tripo figure) and his prayer
+  // The prayer was written for the game (Bobby picked it, 2026-12-12); the verse is Psalm 119:105 (KJV).
+  const PSALM = { text: "Thy word is a lamp unto my feet, and a light unto my path.", ref: "Psalm 119:105" };
+  function playerName() { try { const j = typeof Journals !== "undefined" && Journals.active(); return j && j.name ? String(j.name) : ""; } catch (e) { return ""; } }
+  function prayer() {
+    const n = playerName();
+    return `Lord, thank you for walking with ${n || "my friend"} today. As they follow the story of Jesus, light their path and keep them close to you. Amen.`;
+  }
+  function bobFigure(api) {
+    if (typeof Figures === "undefined" || !Figures.ready("gospelbob")) return null;
+    const c = Figures.character("gospelbob", { height: Blocky.HEAD_TOP * 1.08 });
+    const g = Figures.get("gospelbob"), nodClip = g.animations.find((a) => a.name === "Nod");
+    const nod = nodClip ? c.mixer.clipAction(nodClip) : null;
+    if (nod) { nod.setLoop(THREE.LoopOnce, 1); nod.clampWhenFinished = false; }
+    const map = api.maps.out; map.group.add(c.group);
+    const bob = { c, x: 0, z: 0, face: 0, speed: 0, nodT: -1,
+      place(x, z, face) { bob.x = x; bob.z = z; bob.face = face; },
+      walkTo(x, z, sp) { bob.goal = { x, z, sp: sp || 1.4 }; },
+      nod() { if (!nod) return; c.idle && c.idle.setEffectiveWeight(0); nod.reset(); nod.setEffectiveWeight(1); nod.play(); bob.nodT = nodClip.duration; },
+      update(dt) {
+        let sp = 0;
+        if (bob.goal) {
+          const dx = bob.goal.x - bob.x, dz = bob.goal.z - bob.z, d = Math.hypot(dx, dz);
+          if (d < 0.05) bob.goal = null;
+          else { const st = Math.min(d, bob.goal.sp * dt); bob.x += dx / d * st; bob.z += dz / d * st; sp = bob.goal.sp; const f = Math.atan2(dx, dz); bob.face += Math.atan2(Math.sin(f - bob.face), Math.cos(f - bob.face)) * Math.min(1, dt * 8); }
+        } else if (bob.faceGoal != null) bob.face += Math.atan2(Math.sin(bob.faceGoal - bob.face), Math.cos(bob.faceGoal - bob.face)) * Math.min(1, dt * 5);
+        bob.speed += (sp - bob.speed) * Math.min(1, dt * 8);
+        const w = Math.min(1, bob.speed / 1.2);
+        if (c.walk) { c.walk.setEffectiveWeight(w); c.walk.timeScale = 1.1; }
+        if (bob.nodT > 0) { bob.nodT -= dt; if (bob.nodT <= 0 && c.idle) { nod.stop(); c.idle.setEffectiveWeight(1); } }
+        else if (c.idle) c.idle.setEffectiveWeight(1 - w);
+        c.mixer.update(dt); bob.clear();
+        const y = Math.max(0, map.grid && map.grid.maxAt ? map.grid.maxAt(bob.x, bob.z, 0.1) : 0);
+        c.group.position.set(bob.x, y > 50 ? 0 : y, bob.z); c.group.rotation.y = bob.face;
+      },
+      // villagers who wander right up to him step out of the shot (hidden), so no one walks through him
+      clear() { for (const e of api.ents) { if (e === api.player || !e.mesh || e.map !== "out") continue; const near = Math.hypot(e.x - bob.x, e.z - bob.z) < 1.5; if (near && e.mesh.visible) { e.mesh.visible = false; e._bobHid = true; } else if (!near && e._bobHid) { e.mesh.visible = true; e._bobHid = false; } } },
+      remove() { map.group.remove(c.group); for (const e of api.ents) if (e._bobHid) { e._bobHid = false; if (e.mesh) e.mesh.visible = true; } },
+    };
+    return bob;
+  }
+
   function credits(api, o) {
     api.ui.screen.classList.add("vg-cine");
     if (api.player.mesh) api.player.mesh.visible = false;
     if (Sound.track) Sound.track(CREDITS_SONG);
+    let bob = null;
+    const bobP = typeof Figures === "undefined" ? Promise.resolve() : Promise.resolve(Figures.load("gospelbob")).then(() => { if (el.isConnected && !bob) { bob = bobFigure(api); if (bob) bob.place(42.2, 41.9, Math.PI / 2); } }).catch(() => {});
     const el = document.createElement("div"); el.className = "vg-credits"; el.id = "vg-credits";
     const roll = CREDITS.map((c) => {
       if (c.logo) return '<div class="cr-logo"><small>Walk with</small><b>Jesus</b></div>';
@@ -184,9 +229,9 @@ const VGEnding = (() => {
       return `<div class="cr-blk"><h5>${esc(c.h)}</h5>${c.big ? `<div class="big">${esc(c.big)}</div>` : ""}${c.l.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
     }).join("");
     el.innerHTML = `<div class="cr-bar t"></div><div class="cr-bar b"></div><div class="cr-side"><div class="cr-roll">${roll}</div></div>
-      <div class="cr-cap"><span></span></div><div class="cr-black"></div>
+      <div class="cr-cap"><span></span></div><div class="cr-pray" hidden><b>Gospel Bob</b><p></p></div><div class="cr-black"></div>
       <button type="button" class="vp-clay cr-skip">Skip</button>
-      <div class="cr-end" hidden><div class="cr-logo"><small>Walk with</small><b>Jesus</b></div><p class="ty">Thank you for playing.</p><p class="soon">Mary's journey continues in the next chapter.</p>
+      <div class="cr-end" hidden><div class="cr-logo"><small>Walk with</small><b>Jesus</b></div><p class="ty">Thank you for playing.</p><blockquote class="cr-psalm">${esc(PSALM.text)}<cite>${esc(PSALM.ref)}</cite></blockquote><p class="soon">Mary's journey continues in the next chapter.</p>
         <div class="row"><button type="button" class="vp-clay vp-gold" data-a="title"><span class="vp-ico">${ICON.title}</span>Back to title</button><button type="button" class="vp-clay" data-a="back"><span class="vp-ico">${ICON.home}</span>Back to village</button>${o.onNext ? `<button type="button" class="vp-clay" data-a="next"><span class="vp-ico">${ICON.play}</span>Next chapter</button>` : ""}</div></div>`;
     api.ui.screen.appendChild(el);
     const rollEl = el.querySelector(".cr-roll"), cap = el.querySelector(".cr-cap"), capT = cap.querySelector("span"), black = el.querySelector(".cr-black"), endEl = el.querySelector(".cr-end");
@@ -197,11 +242,20 @@ const VGEnding = (() => {
     const finish = () => {
       if (ended) return; ended = true; live = false;
       black.style.opacity = 0; el.querySelector(".cr-side").style.opacity = 0; el.querySelector(".cr-skip").hidden = true; cap.classList.remove("on");
-      // rest on the wide view of the village behind the end card
-      Object.assign(shot, { x: 48, y: 1.5, z: 40, ox: 6, oy: 26, oz: 34 });
+      const pray = () => {
+        // Gospel Bob stands at the left of the end card and prays for the player
+        bob.goal = null; bob.place(44.6, 41.6, 0); bob.faceGoal = 0;
+        Object.assign(shot, { x: 44.6 + 1.6, y: 1.8, z: 41.6, ox: 0, oy: 1.6, oz: 8.8 });
+        el.classList.add("with-bob");
+        const pr = el.querySelector(".cr-pray"); pr.querySelector("p").textContent = prayer(); pr.hidden = false;
+        setTimeout(() => bob && bob.nod(), 900);
+      };
+      if (bob) pray();
+      else { Object.assign(shot, { x: 48, y: 1.5, z: 40, ox: 6, oy: 26, oz: 34 }); bobP.then(() => { if (bob && el.isConnected) pray(); }); }          // the wide view until he has loaded
       endEl.hidden = false; setTimeout(() => endEl.querySelector("button").focus(), 60);
+      (async () => { while (ended && el.isConnected) { const dt = await api.frame(); if (bob) bob.update(dt); } })();
     };
-    const leave = (fn) => { live = false; document.removeEventListener("keydown", onKey, true); el.remove(); api.ui.screen.classList.remove("vg-cine"); fn(); };
+    const leave = (fn) => { live = false; if (bob) { bob.remove(); bob = null; } document.removeEventListener("keydown", onKey, true); el.remove(); api.ui.screen.classList.remove("vg-cine"); fn(); };
     endEl.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
       Sound.sfx("select");
       if (b.dataset.a === "title") leave(() => o.onTitle && o.onTitle());
@@ -225,6 +279,7 @@ const VGEnding = (() => {
         if (k !== idx) {
           idx = k; s = SHOTS[k]; st = 0;
           sub = s.who ? api.ents.find((e) => e.name === s.who && e.map === "out" && e.mesh) : null;
+          if (s.bob && bob) { bob.place(42.2, 41.9, Math.PI / 2); bob.faceGoal = 0; bob.walkTo(44.6, 41.6, 1.3); setTimeout(() => { if (bob && live) bob.nod(); }, 3600); }
           const x = sub ? sub.x : s.at[0], z = sub ? sub.z : s.at[1];
           capT.textContent = s.cap || areaAt(x, z);
           cap.classList.remove("on"); void cap.offsetWidth; cap.classList.add("on");
@@ -235,8 +290,9 @@ const VGEnding = (() => {
         if (k === 0 && st < 0.6) black.style.opacity = 1 - st / 0.6;
         // the camera: a slow orbit around the person, framed left of centre so the credits have the right side
         const d = s.d || 7.5, h = s.h || 4.2, a = (s.a0 ?? -0.38) + ((s.a1 ?? 0.12) - (s.a0 ?? -0.38)) * u;
-        const x = sub ? sub.x : s.at[0], z = sub ? sub.z : s.at[1], y = sub ? (sub.y || 0) + 0.9 : 0.6;
-        const push = s.wide ? 0 : 2.4;          // look a little right of them
+        if (bob) bob.update(dt);
+        const bs = s.bob && bob, x = bs ? bob.x : sub ? sub.x : s.at[0], z = bs ? bob.z : sub ? sub.z : s.at[1], y = bs ? 0.9 : sub ? (sub.y || 0) + 0.9 : 0.6;
+        const push = s.wide ? 0 : s.bob ? 1.5 : 2.4;          // look a little right of them
         const tx = x + Math.cos(a) * push, tz = z - Math.sin(a) * push;
         const kk = idx === k && st > 0.05 ? 1 - Math.exp(-dt * 3) : 1;
         shot.x += (tx - shot.x) * kk; shot.z += (tz - shot.z) * kk; shot.y += (y - shot.y) * kk;

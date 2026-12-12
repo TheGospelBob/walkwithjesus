@@ -95,7 +95,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     while (a < a1) {
       out.push(a);
       let dmin = 1e9; for (const e of edges) dmin = Math.min(dmin, Math.abs(a - e));
-      const step = dmin < 10 ? 0.5 : dmin < 25 ? 1.2 : dmin < 50 ? 2.5 : 4.5;
+      const step = dmin < 6 ? 0.6 : dmin < 16 ? 1.2 : dmin < 40 ? 2.6 : 5;
       let n = a + step; for (const e of edges) if (a < e && n > e) n = e;   // land exactly on each edge
       a = n;
     }
@@ -213,7 +213,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
       // profile from the top (rounded lip) down the bank: [outward offset, height, isLip]
       const prof = [];
       for (let k = 0; k <= 4; k++) { const a = (k / 4) * Math.PI / 2; prof.push([-inset - R + R * Math.sin(a) + 0.0, h - R + R * Math.cos(a), 1]); }
-      const NV = 7; for (let k = 1; k <= NV; k++) { const f = k / NV; prof.push([-inset * (1 - f) * (1 - f) + 0 * f, h - R - (h - R - base) * f, 0]); }
+      const NV = 7; for (let k = 1; k <= NV; k++) { const f = k / NV; prof.push([kind === "2" ? -inset - 0.16 * Math.min(1, f * 3) : -inset * (1 - f) * (1 - f), h - R - (h - R - base) * f, 0]); }   // fieldstones: the earth sits back behind them
       const P = prof.length, b0 = pos.length / 3, l0 = lp.length / 3;
       for (let iu = 0; iu <= NU; iu++) {
         const f = iu / NU, cx = S.a[0] + ux * len * f, cz = S.a[1] + uz * len * f;
@@ -247,7 +247,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
         for (let r = 0; r < rows; r++) {
           const y = base + (r + 0.5) * (h - R - base) / rows, off = r % 2 ? 0.25 : 0;
           for (let u = 0.2 + off * 0.7; u < len - 0.15; u += 0.36 + hash(u, r) * 0.14) {
-            const f = u / len, cx = S.a[0] + ux * u, cz = S.a[1] + uz * u, frac = (h - R - y) / (h - R - base), o = -inset * (1 - frac) * (1 - frac) - 0.14;          // the stone faces stop at the terrace edge: nothing pokes out where people walk
+            const f = u / len, cx = S.a[0] + ux * u, cz = S.a[1] + uz * u, frac = (h - R - y) / (h - R - base), o = -0.15;          // the stone faces stop at the terrace edge: nothing pokes out where people walk
             grp.userData.stones.push([cx + nx * o, y, cz + nz * o, 0.16 + hash(cx, cz) * 0.07, Math.atan2(nx, nz), hash(cz, cx)]);
           }
         }

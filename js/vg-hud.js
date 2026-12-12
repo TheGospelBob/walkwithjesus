@@ -154,7 +154,7 @@ const VGHud = (() => {
   }
 
   // ---- every frame while the village runs
-  let last = 0, lastF, nowT = 0;
+  let last = 0, lastF, lastStep, nowT = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
@@ -169,8 +169,9 @@ const VGHud = (() => {
     }
     if ((frame.n = (frame.n || 0) + 1) % 15 === 0) refresh();
     // whenever the guided task changes, a chip under the 📜 button says which one the chevrons now lead to
-    { const f = followed(), id = f ? f.id + "|" + (f.step || "") : ""; const now = $(".vh-now", root);
-      if (id !== lastF) { const first = lastF === undefined; lastF = id; if (f && !first) { $("b", now).textContent = f.title; $("span", now).textContent = f.step || ""; now.hidden = false; nowT = 5; } }
+    { const f = followed(), id = f ? f.id : "", step = f ? f.step || "" : "", now = $(".vh-now", root);
+      const show = f && lastF && (id !== lastF || (step !== lastStep && !f.main));      /* not for the day's first task, nor main-story step changes */
+      if (id !== lastF || step !== lastStep) { lastF = id; lastStep = step; if (show) { $("b", now).textContent = f.title; $("span", now).textContent = step; now.hidden = false; nowT = 5; } }
       if (nowT > 0 && !popping) { nowT -= dt; if (nowT <= 0) now.hidden = true; } }
     updateGuide(dt);
   }

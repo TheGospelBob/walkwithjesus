@@ -18,6 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=2026-12-12h">
   <link rel="stylesheet" href="css/touch.css?v=4">
+  <link rel="stylesheet" href="css/journals.css?v=2026-12-12h">
   <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-12f">
 </head>
 <body>
@@ -54,8 +55,9 @@
       </header>
 
       <nav class="panel menu" aria-label="Main menu">
-        <button type="button" class="menu-item" data-action="start"><span class="ico play" aria-hidden="true"></span>Start Game</button>
-        <button type="button" class="menu-item" data-action="continue"><span class="ico book" aria-hidden="true"></span>Continue <span class="note">No save yet</span></button>
+        <button type="button" class="menu-item" data-action="continue" hidden><span class="ico play" aria-hidden="true"></span>Continue <span class="note"></span></button>
+        <button type="button" class="menu-item" data-action="start"><span class="ico plus" aria-hidden="true"></span>New Game</button>
+        <button type="button" class="menu-item" data-action="load"><span class="ico book" aria-hidden="true"></span>Load Game <span class="note"></span></button>
         <button type="button" class="menu-item" data-action="options"><span class="ico gear" aria-hidden="true"></span>Options</button>
       </nav>
       <button type="button" class="clay-round ti-sound" id="ti-sound" aria-label="Sound on" aria-pressed="false">
@@ -345,6 +347,7 @@
   <script src="js/vendor/three.min.js?v=2026-12-12h"></script>
   <script src="js/bible.js?v=2026-12-12h"></script>
   <script src="js/settings.js?v=2026-12-12h"></script>
+  <script src="js/journals.js?v=2026-12-12h"></script>
   <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
   <script src="js/report.js?v=1"></script>
   <script src="js/narration.js?v=2026-12-12h"></script>
@@ -372,6 +375,7 @@
   <script src="js/vg-world.js?v=2026-12-12h"></script>
   <script src="js/vg-sound.js?v=2026-12-12h"></script>
   <script src="js/vg-nazareth.js?v=2026-12-12h"></script>
+  <script src="js/journal-ui.js?v=2026-12-12h"></script>
   <script src="js/title.js?v=2026-12-12h"></script>
 </body>
 </html>

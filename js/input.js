@@ -173,13 +173,15 @@ const Input = (() => {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
     return vis("wwj-report") || vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
+  // the save journals' screens sit on the title (js/journal-ui.js); while one is open the title list is not in charge
+  const jrOpen = () => !!document.querySelector("#jr-layer:not([hidden])");
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
   const SCOPES = "#vg-chooser:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
-    "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
+    "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu, #jr-layer:not([hidden]) .jr-screen:not([hidden])";
   function scopeEl() {
-    const c = document.querySelector("#wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden])");
+    const c = document.querySelector("#wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden]), #jr-confirm:not([hidden])");
     if (c) return c;
     const o = document.querySelector("#options-screen:not([hidden]) .options-panel");
     if (o) return o;
@@ -264,8 +266,18 @@ const Input = (() => {
     if ((d === "left" || d === "right") && adjust(el, d === "right" ? 1 : -1)) return;
     moveFocus(d);
   }
+  let holdEl = null;
   function menuInput(s, edge, now) {
-    const titleMenu = !document.getElementById("title-screen").hidden;
+    const titleMenu = !document.getElementById("title-screen").hidden && !jrOpen();
+    // hold-to-confirm buttons (erase a journal): A held down fills them, letting go stops
+    if (holdEl && !s.jump) { holdEl.dispatchEvent(new CustomEvent("holdend")); holdEl = null; }
+    if (edge.jump && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.hold != null) {
+      holdEl = document.activeElement; holdEl.dispatchEvent(new CustomEvent("holdstart")); edge.jump = false;
+    }
+    if (jrOpen() && (edge.bx || edge.by || edge.pause)) {          // name keyboard: X deletes, Y picks a name, Menu is done
+      document.dispatchEvent(new CustomEvent("padbtn", { detail: edge.bx ? "x" : edge.by ? "y" : "menu" }));
+      edge.pause = false;
+    }
     const dirs = ["up", "down", "left", "right"].filter((d) => s[d]);
     const dir = dirs[0] || null;
     const newPress = dir && dir !== menuDir;          // a new direction, not a wobble while holding one
@@ -304,7 +316,7 @@ const Input = (() => {
     if (!e.isTrusted || gameMode() && !overlayOpen()) return;
     if (e.key === "PageDown" || e.key === "PageUp") { page(e.key === "PageDown" ? 1 : -1); e.preventDefault(); return; }
     const d = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key];
-    if (!d || !document.getElementById("title-screen").hidden) return;
+    if (!d || (!document.getElementById("title-screen").hidden && !jrOpen())) return;
     const el = document.activeElement;
     if (el && el.tagName === "INPUT" && el.type === "text") return;
     if (!focusables().length) return;

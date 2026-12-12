@@ -4,7 +4,7 @@
 //          but running out only costs a star.
 //   Part 2 The spinning song: a rhythm game in 3 verses. Beads slide along a band into Mary's fingers on the beat:
 //          RT (run) flicks the spindle on the drum stroke, A (hop) drafts (hold the long ones), X (act) winds on.
-//          Missing costs one of 5 "steady hands"; at none the thread breaks and the verse starts again.
+//          Missing costs one of 7 "steady hands" (every 6 in a row wins one back); at none the thread breaks and the verse starts again.
 //          Music is made in the browser from period instruments: tof frame drum, kinnor lyre, halil double pipe.
 //          The tune itself is new (no melodies of the time survive).
 // It draws its own small 3D room (the weaver's house) with the main renderer: vg-core renders api.stageScene
@@ -204,6 +204,10 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
   // were placed on its beats by onset analysis: run (RT) on the downbeat of every other bar, hop (A) on the strong
   // drum/pluck hits (sparser in verse 1, eighth notes later), two held drafts in verses 2 and 3, act (X) to wind on
   // at the end of each verse. Times are seconds into the file. Verses: 8 bars each after a 2-bar intro.
+  // EASIER (Bobby 2026-12-12 "a little too hard"): play a thinned chart: drum (RT), wind-on (X) and long holds stay; the A taps keep only
+  // whole beats, at least ~1 beat apart. The full chart stays in SONG for a later "hard" option.
+  const HANDS = 7, WIN = 0.3, PERFECT = 0.09;
+  const thinNotes = (all) => { const out = []; let last = -9; for (const n of all) { const onBeat = Math.abs(((n.t - SONG.first) / SONG.beat) - Math.round((n.t - SONG.first) / SONG.beat)) < 0.1; if (n.b === "hop" && !n.hold && (!onBeat || n.t - last < 0.55)) continue; if (n.t - last < 0.5) continue; out.push(n); last = n.t + (n.hold || 0); } return out; };
   const SONG = {"bpm":105,"beat":0.5714,"first":0.385,"verses":[[4.9562,23.241],[23.241,41.5258],[41.5258,59.8106]],"end":59.8106,"notes":[{"t":4.9562,"b":"run"},{"t":5.5276,"b":"hop"},{"t":6.099,"b":"hop"},{"t":6.6704,"b":"hop"},{"t":7.2418,"b":"hop"},{"t":8.3846,"b":"hop"},{"t":8.956,"b":"hop"},{"t":9.5274,"b":"run"},{"t":10.6702,"b":"hop"},{"t":11.2416,"b":"hop"},{"t":11.813,"b":"hop"},{"t":12.9558,"b":"hop"},{"t":13.5272,"b":"hop"},{"t":14.0986,"b":"run"},{"t":15.2414,"b":"hop"},{"t":15.8128,"b":"hop"},{"t":16.3842,"b":"hop"},{"t":18.0984,"b":"hop"},{"t":18.6698,"b":"run"},{"t":19.8126,"b":"hop"},{"t":20.384,"b":"hop"},{"t":20.9554,"b":"hop"},{"t":22.0982,"b":"hop"},{"t":22.6696,"b":"act"},{"t":23.241,"b":"run"},{"t":23.5267,"b":"hop"},{"t":23.8124,"b":"hop"},{"t":24.0981,"b":"hop"},{"t":24.3838,"b":"hop"},{"t":24.9552,"b":"hop"},{"t":25.5266,"b":"hop"},{"t":25.8123,"b":"hop"},{"t":26.098,"b":"hop"},{"t":26.3837,"b":"hop"},{"t":26.6694,"b":"hop"},{"t":27.2408,"b":"hop"},{"t":27.8122,"b":"run"},{"t":28.0979,"b":"hop"},{"t":28.3836,"b":"hop"},{"t":28.6693,"b":"hop"},{"t":28.955,"b":"hop"},{"t":29.5264,"b":"hop"},{"t":30.0978,"b":"hop"},{"t":30.3835,"b":"hop"},{"t":30.6692,"b":"hop"},{"t":30.9549,"b":"hop"},{"t":31.2406,"b":"hop","hold":0.8571},{"t":32.3834,"b":"run"},{"t":32.6691,"b":"hop"},{"t":32.9548,"b":"hop"},{"t":33.2405,"b":"hop"},{"t":33.5262,"b":"hop"},{"t":33.8119,"b":"hop"},{"t":34.0976,"b":"hop"},{"t":34.669,"b":"hop"},{"t":34.9547,"b":"hop"},{"t":35.2404,"b":"hop"},{"t":35.5261,"b":"hop"},{"t":35.8118,"b":"hop"},{"t":36.3832,"b":"hop"},{"t":36.9546,"b":"run"},{"t":37.2403,"b":"hop"},{"t":37.526,"b":"hop"},{"t":37.8117,"b":"hop"},{"t":38.0974,"b":"hop","hold":0.8571},{"t":39.2402,"b":"hop"},{"t":39.5259,"b":"hop"},{"t":39.8116,"b":"hop"},{"t":40.383,"b":"hop"},{"t":40.9544,"b":"act"},{"t":41.5258,"b":"run"},{"t":41.8115,"b":"hop"},{"t":42.0972,"b":"hop"},{"t":42.3829,"b":"hop"},{"t":42.6686,"b":"hop"},{"t":42.9543,"b":"hop"},{"t":43.24,"b":"hop"},{"t":43.8114,"b":"hop"},{"t":44.0971,"b":"hop"},{"t":44.3828,"b":"hop"},{"t":44.6685,"b":"hop"},{"t":44.9542,"b":"hop"},{"t":45.2399,"b":"hop"},{"t":45.5256,"b":"hop"},{"t":46.097,"b":"run"},{"t":46.3827,"b":"hop"},{"t":46.6684,"b":"hop"},{"t":46.9541,"b":"hop"},{"t":47.2398,"b":"hop"},{"t":47.5255,"b":"hop"},{"t":47.8112,"b":"hop"},{"t":48.3826,"b":"hop"},{"t":48.6683,"b":"hop"},{"t":48.954,"b":"hop"},{"t":49.2397,"b":"hop"},{"t":49.5254,"b":"hop","hold":0.8571},{"t":50.6682,"b":"run"},{"t":50.9539,"b":"hop"},{"t":51.2396,"b":"hop"},{"t":51.5253,"b":"hop"},{"t":51.811,"b":"hop"},{"t":52.0967,"b":"hop"},{"t":52.3824,"b":"hop"},{"t":52.9538,"b":"hop"},{"t":53.2395,"b":"hop"},{"t":53.5252,"b":"hop"},{"t":53.8109,"b":"hop"},{"t":54.0966,"b":"hop"},{"t":54.668,"b":"hop"},{"t":54.9537,"b":"hop"},{"t":55.2394,"b":"run"},{"t":55.5251,"b":"hop"},{"t":55.8108,"b":"hop"},{"t":56.0965,"b":"hop"},{"t":56.3822,"b":"hop","hold":0.8571},{"t":57.525,"b":"hop"},{"t":57.8107,"b":"hop"},{"t":58.0964,"b":"hop"},{"t":58.3821,"b":"hop"},{"t":58.6678,"b":"hop"},{"t":59.2392,"b":"act"}]};
   const SONG_URL = "data/audio/music/spinning-song.mp3";
   let songBuf = null, songLoad = null;
@@ -274,13 +278,13 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     const hud = document.createElement("div"); root.appendChild(hud);
     const tb = document.createElement("div"); root.appendChild(tb);
     const touch = { hop: 0, quit: 0 }, tPress = { pinch: 0, run: 0, hop: 0, act: 0, quit: 0 }; let tap = null;
-    const s = { part: 1, t: 0, hx: -0.3, hz: 0.2, got: 0, time: 35, doneT: 0, rot: 0, endT: 0, vi: 0, notes: [], song: null, pt0: 0, wait: 0, hands: 5, combo: 0, best: 0, hits: 0, total: 0, spinV: 0.2, cop: 0, copV: 0 };
+    const s = { part: 1, t: 0, hx: -0.3, hz: 0.2, got: 0, time: 35, doneT: 0, rot: 0, endT: 0, vi: 0, notes: [], song: null, pt0: 0, wait: 0, hands: HANDS, combo: 0, best: 0, hits: 0, total: 0, spinV: 0.2, cop: 0, copV: 0 };
     const clock = () => s.song ? s.song.ac.currentTime - s.song.t0 - s.song.lat : performance.now() / 1000 - s.pt0;
     loadSong();
     // start (or restart) the song at a verse: one bar early, so its own music counts you in
     function startVerse() {
       const v0 = s.vi ? SONG.verses[s.vi][0] - 4 * SONG.beat : 0;
-      s.notes = SONG.notes.map((n) => ({ btn: n.b, t: n.t, holdT: n.hold || 0, hold: !!n.hold, judged: n.t < SONG.verses[s.vi][0] - 0.05 ? 1 : 0, hit: 0 }));
+      s.notes = thinNotes(SONG.notes).map((n) => ({ btn: n.b, t: n.t, holdT: n.hold || 0, hold: !!n.hold, judged: n.t < SONG.verses[s.vi][0] - 0.05 ? 1 : 0, hit: 0 }));
       songStop(s.song, true); s.song = songStart(v0); s.pt0 = performance.now() / 1000 + 0.12 - v0;
     }
     let tbKey = null; dbg = { s, T, clock: () => clock() };
@@ -359,19 +363,19 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
             for (const k in press) {
               if (!press[k]) continue;
               const lag = pressAt[k] && performance.now() - pressAt[k] < 300 ? (performance.now() - pressAt[k]) / 1000 : 0, tp = ct - lag; pressAt[k] = 0;
-              let best = null, bd = 0.2;
+              let best = null, bd = WIN;
               for (const n of s.notes) if (!n.judged && n.btn === k && Math.abs(tp - n.t) < bd) { bd = Math.abs(tp - n.t); best = n; }
               if (!best) continue;
               best.judged = 1; s.total++;
-              const q = bd < 0.065 ? 2 : bd < 0.13 ? 1 : 0, at2 = scr(handPos, B.camera);
-              if (q) { best.hit = 1; s.hits++; s.combo++; s.best = Math.max(s.best, s.combo); s.spinV = Math.min(1, s.spinV + (k === "run" ? 0.8 : 0.25)); s.cop += k === "act" ? 0.05 : 0.012; pop(q === 2 ? "Even!" : "Good", at2, -40, -80); hitSound(k, true); if (k === "run" && Input.rumble) Input.rumble("tap"); }
+              const q = bd < PERFECT ? 2 : 1, at2 = scr(handPos, B.camera);
+              if (q) { best.hit = 1; s.hits++; s.combo++; if (s.combo % 6 === 0 && s.hands < HANDS) s.hands++; s.best = Math.max(s.best, s.combo); s.spinV = Math.min(1, s.spinV + (k === "run" ? 0.8 : 0.25)); s.cop += k === "act" ? 0.05 : 0.012; pop(q === 2 ? "Even!" : "Good", at2, -40, -80); hitSound(k, true); if (k === "run" && Input.rumble) Input.rumble("tap"); }
               else { s.combo = 0; s.hands--; pop("Lumpy", at2, -40, -80, true); hitSound(k, false); }
             }
             for (const n of s.notes) {
-              if (!n.judged && ct - n.t > 0.2) { n.judged = 1; s.total++; s.combo = 0; s.hands--; pop("Missed", scr(handPos, B.camera), -40, -80, true); }
-              if (n.hold && n.hit && !n.let && ct < n.t + n.holdT) { if (draftHeld || dbg.auto) s.cop += dt * 0.012; else if (ct > n.t + 0.12) { n.let = true; pop("Hold it longer", scr(handPos, B.camera), -40, -80, true); } }
+              if (!n.judged && ct - n.t > WIN) { n.judged = 1; s.total++; s.combo = 0; s.hands--; pop("Missed", scr(handPos, B.camera), -40, -80, true); }
+              if (n.hold && n.hit && !n.let && ct < n.t + n.holdT) { if (draftHeld || dbg.auto) s.cop += dt * 0.012; else if (ct > n.t + 0.12 && ct < n.t + n.holdT * 0.6) { n.let = true; pop("Hold it longer", scr(handPos, B.camera), -40, -80, true); } }
             }
-            if (s.hands <= 0) { songStop(s.song, true); s.song = null; s.wait = 1.8; s.hands = 5; s.combo = 0; s.cop = s.copV; pop("The thread broke! Sing that verse again", [W / 2, 260], 0, 0, true); Sound.sfx("denied"); }
+            if (s.hands <= 0) { songStop(s.song, true); s.song = null; s.wait = 1.8; s.hands = HANDS; s.combo = 0; s.cop = s.copV; pop("The thread broke! Sing that verse again", [W / 2, 260], 0, 0, true); Sound.sfx("denied"); }
             else if (s.vi < 2 && ct > SONG.verses[s.vi][1] - 0.05) { s.vi++; s.copV = s.cop; pop(`Verse ${s.vi + 1}`, [W / 2, 250], 0, 0); }
             else if (ct > SONG.end + 0.3) { s.endT = 0.001; Sound.sfx("chime"); s.vi = 3; }
           } else if (s.endT) { s.endT += dt; if (s.endT > 3.4 || (s.endT > 1.2 && (draftP || windP || flickP))) break; }
@@ -429,7 +433,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     const touch = dev() === "touch";
     let h = `<div class="abs clay vs-title"><span class="ic">🎶</span><div><h1>The spinning song</h1><small>Spin to the beat · Proverbs 31:19</small></div></div>`
       + `<div class="abs vs-steps"><div class="vs-step clay done"><i>✓</i>Pick it clean</div>${[0, 1, 2].map((i) => `<div class="vs-step clay ${i === s.vi && !s.endT ? "on" : i < s.vi ? "done" : ""}"><i>${i < s.vi ? "✓" : i + 1}</i>Verse ${i + 1}</div>`).join("")}</div>`;
-    h += `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${[0, 1, 2, 3, 4].map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
+    h += `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${Array.from({ length: HANDS }, (_, i) => i).map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
     if (s.combo > 2 && !s.endT) h += `<div class="abs clay vs-combo">${s.combo} in a row</div>`;
     if (s.endT) {
       const st = songStars(s);
@@ -461,6 +465,6 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     if (!touch) h += `<div class="abs clay vs-help"><span>${gl("run")} flick on the drum</span><span>${gl("hop")} draft (hold the long ones)</span><span>${gl("act")} wind on</span></div><div class="abs clay vs-x">${gl("pause")} stop</div>`;
     return h;
   }
-  function songStars(s) { const acc = s.total ? s.hits / s.total : 0; return Math.max(1, 3 - (acc < 0.9 ? 1 : 0) - (acc < 0.7 ? 1 : 0) - (s.time <= 0 ? 1 : 0)); }
+  function songStars(s) { const acc = s.total ? s.hits / s.total : 0; return Math.max(1, 3 - (acc < 0.8 ? 1 : 0) - (acc < 0.55 ? 1 : 0) - (s.time <= 0 ? 1 : 0)); }
   return { play, debug: () => dbg };
 })();

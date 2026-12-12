@@ -1801,7 +1801,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // The right stick scrolls whatever long panel is showing in the pause menu (an item's text, the task log)
   function padScroll(dt) {
     const a = Input.axis2 ? Input.axis2() : { y: 0 }; if (!a.y) return;
-    const els = [...ui.screen.querySelectorAll(".vg-pause *, .vg-qlog *, #vg-pause *")].filter((el) => el.offsetParent !== null && el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
+    const els = [...ui.screen.querySelectorAll(".vg-pause *, .vg-qlog *, #vg-pause *, #vg-close [data-scroll]")].filter((el) => el.offsetParent !== null && el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
     for (const el of els) el.scrollTop += a.y * 700 * dt;
   }
   function loopBody(now) {

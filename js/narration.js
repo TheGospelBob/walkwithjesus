@@ -46,9 +46,29 @@ const Narration = (() => {
     return Object.keys(t.chapters).find((c) => t.chapters[c][n.id]) || null;
   }
 
+  // One audio element is kept for verse lines and unlocked by the player's first tap. iPhones only let a page
+  // start sound from a tap, and a verse starts after its recording is fetched (outside the tap), so a fresh
+  // element each line was often refused: lines went silent until the next tap (Bobby's report, 2026-12-12).
+  let shared = null, gen = 0;
+  const SILENT = (() => {          // 0.05 s of silence as a tiny WAV
+    const n = 400, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, k) => (b[o + k] = c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
+    let s = ""; b.forEach((x) => (s += String.fromCharCode(x))); return "data:audio/wav;base64," + btoa(s);
+  })();
+  function sharedEl() { if (!shared) { shared = new Audio(); shared.preload = "auto"; shared.setAttribute("playsinline", ""); } return shared; }
+  function unlock() {
+    if (audio === shared && audio) return;          // already speaking
+    const a = sharedEl();
+    if (a.dataset.ok) return;
+    if (!a.dataset.src) a.src = SILENT;
+    const p = a.play(); if (p && p.then) p.then(() => { a.dataset.ok = "1"; if (audio !== a) a.pause(); }).catch(() => {});
+  }
+  for (const ev of ["touchend", "pointerup", "keydown"]) document.addEventListener(ev, unlock, { capture: true, passive: true });
+
   function stop() {
-    clearInterval(timer); timer = null;
-    if (audio) { audio.pause(); audio.src = ""; }
+    clearInterval(timer); timer = null; gen++;
+    if (audio) { audio.pause(); if (audio !== shared) audio.src = ""; }
     audio = null; cur = null;
     if (typeof Sound !== "undefined" && Sound.duck) Sound.duck(false);
   }
@@ -100,9 +120,10 @@ const Narration = (() => {
     if (!list.length) return false;
     let i = -1, seg = null, endAt = 0, token = {};
     cur = { id, onEnd: o.onEnd, last: "" };
-    audio = new Audio(); audio.volume = o.volume ?? 1;
-    const me = audio;
-    const done = () => { if (audio !== me) return; const cb = cur && cur.onEnd; stop(); if (cb) cb(); };
+    audio = sharedEl(); audio.volume = o.volume ?? 1;
+    const me = audio, myGen = gen;
+    const live = () => audio === me && gen === myGen;
+    const done = () => { if (!live()) return; const cb = cur && cur.onEnd; stop(); if (cb) cb(); };
     const next = async () => {
       i++; if (i >= list.length) { done(); return; }
       seg = list[i];
@@ -112,19 +133,20 @@ const Narration = (() => {
       const my = (token = {});
       try {
         const src = await blobUrl(url);
-        if (audio !== me || token !== my) return;
+        if (!live() || token !== my) return;
         if (me.dataset.src !== src) {
           me.dataset.src = src; me.src = src;
-          await new Promise((res) => me.addEventListener("loadedmetadata", res, { once: true }));
+          if (me.readyState < 1) await new Promise((res) => { me.addEventListener("loadedmetadata", res, { once: true }); setTimeout(res, 4000); });
         }
-        if (audio !== me) return;
+        if (!live()) return;
         me.currentTime = start;
         await me.play();
+        me.dataset.ok = "1";
       } catch (e) { done(); }
     };
-    me.addEventListener("ended", () => next());
+    me.onended = () => { if (live()) next(); };
     timer = setInterval(() => {
-      if (audio !== me || !seg || me.paused || me.seeking) return;
+      if (!live() || !seg || me.paused || me.seeking) return;
       const time = me.currentTime;
       if (time >= endAt) { me.pause(); next(); return; }
       let v = seg.from;
@@ -145,13 +167,19 @@ const Narration = (() => {
     const narrator = o.narrator ?? (typeof Settings !== "undefined" ? Settings.get(`narrator.${id}`) : undefined);
     return playList(id, [{ chapter: m[1], from: +m[2], to: +(m[3] || m[2]) }], { narrator, volume: o.volume ?? 1, onEnd: o.onEnd });
   }
+  // fetch a chapter's recording ahead of a scene, so its first line starts at once
+  function prefetch(id, ref) {
+    const m = /^(.+ \d+)/.exec(ref || ""), t = tr(id); if (!m || !t || !t.chapters[m[1]]) return;
+    const n = resolve(id, m[1], typeof Settings !== "undefined" ? Settings.get(`narrator.${id}`) : undefined), rec = n && t.chapters[m[1]][n.id];
+    if (rec) blobUrl(`data/audio/${id}/${rec.file}`).catch(() => {});
+  }
   function toggle() {
     if (!audio) return false;
     if (audio.paused) audio.play().catch(() => {}); else audio.pause();
     return !audio.paused;
   }
   return {
-    load, narrators, defaultId, has, play, playList, verse, stop, toggle, sample,
+    load, narrators, defaultId, has, play, playList, verse, prefetch, stop, toggle, sample,
     playing: () => !!audio && !audio.paused,
     active: () => !!audio,
     credit: (id, narrator, chapter) => { const n = chapter ? resolve(id, chapter, narrator) : pick(id, narrator); return n ? n.credit : ""; },

@@ -386,11 +386,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-bubble.scripture{background:#fff8e2;border:2px solid #e8c060}.vg-bubble.small{min-width:0;padding:5px 10px;font-size:13px}
 .vg-bubble .more{position:absolute;right:10px;bottom:4px;font-size:10px;color:#b07a3a;animation:vgBob .8s infinite alternate}
 @keyframes vgBob{from{transform:translateY(0)}to{transform:translateY(3px)}}
-.vg-narr{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:640px;padding:14px 22px 16px;border-radius:14px;background:rgba(22,16,20,.9);
-  border:1px solid rgba(240,199,94,.45);color:#fbf1dc;font:600 17px/1.45 Nunito,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)}
-.vg-narr .r{font:700 13px Cinzel,serif;color:#f0c75e;letter-spacing:1px;margin-bottom:4px;display:flex;justify-content:space-between}
-.vg-narr .r em{font:700 12px Nunito,sans-serif;color:#d8c8a8;font-style:normal}
-.vg-narr .more{position:absolute;right:14px;bottom:8px;font-size:11px;color:#f0c75e;animation:vgBob .8s infinite alternate}
+.vg-narr{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:600px;max-width:calc(100% - 300px);box-sizing:border-box;padding:12px 20px 14px;border-radius:16px;background:#fff8e2;
+  border:2px solid #e8c060;color:#2a2018;font:600 16.5px/1.42 Nunito,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);overflow-wrap:break-word}
+.vg-narr .r{font:800 12px Nunito,sans-serif;color:#9a5a2a;letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px;display:flex;justify-content:space-between;gap:10px}
+.vg-narr .r em{font:800 12px Nunito,sans-serif;color:#5a6a9a;font-style:normal;text-transform:none}
+.vg-narr .more{position:absolute;right:12px;bottom:5px;font-size:10px;color:#b07a3a;animation:vgBob .8s infinite alternate}
+#village-screen:has(#vg-bubble:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash),#village-screen:has(.vg-narr:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash){opacity:0!important;pointer-events:none;transition:opacity .2s}
 .vg-note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:22px 28px;border-radius:12px;background:#f4e8cc;color:#3a2a1a;
   box-shadow:0 10px 40px rgba(0,0,0,.6);font:600 16px/1.5 Nunito,sans-serif;border:3px solid #8a6a3a}
 .vg-note h3{margin:0 0 8px;font:700 22px Cinzel,serif;color:#7a4a1a}.vg-note .k{font:800 12px Nunito,sans-serif;letter-spacing:2px;color:#a07a4a;text-transform:uppercase}
@@ -911,6 +912,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function say(lines, done, opt = {}) {
     if (typeof lines === "string") lines = [{ text: lines }];
     talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate };
+    try { if (typeof Narration !== "undefined" && Narration.prefetch) { const id = Bible.current().id; for (const l of lines) if (l && l.ref && !l.text) Narration.prefetch(id, l.ref); } } catch (e) { /* optional */ }
     lock++; nextLine();
   }
   function nextLine() {
@@ -965,26 +967,29 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const v3 = new THREE.Vector3();
   function toScreen(x, y, z) {
     v3.set(x, y, z).project(camera);
-    return { x: (v3.x * 0.5 + 0.5) * 960, y: (-v3.y * 0.5 + 0.5) * 540, behind: v3.z > 1 };
+    const W = (ui && ui.screen.offsetWidth) || 960, H = (ui && ui.screen.offsetHeight) || 540;
+    return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
   function bubbleAt(el, e, extra = 0.25) {
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
     const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
-    const x = clamp(p.x, m + w / 2, 960 - m - w / 2), y = clamp(p.y, m + h, 540 - m);
+    const SW = ui.screen.offsetWidth || 960, SH = ui.screen.offsetHeight || 540;
+    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
   // little ambient bubbles ("Shalom!") that pop over people without stopping anyone
   const pops = [];
   function pop(e, text, secs = 2.2) {
-    if (pops.some((p) => p.e === e)) return;
+    if (talkQ || pops.some((p) => p.e === e)) return;
     const el = document.createElement("div"); el.className = "vg-bubble small"; el.textContent = text;
     ui.screen.insertBefore(el, ui.fade); pops.push({ e, el, t: secs });
     if (typeof VGSound !== "undefined" && e !== player && e.kind === "npc") VGSound.say(e, { pitch: VGSound.pitchFor(e), n: 1 + (text.length > 10 ? 1 : 0) });
   }
   function popsUpdate(dt) {
-    for (const p of pops) { p.t -= dt; if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
+    for (const p of pops) { p.t -= dt; if (talkQ && p.t > 0.25) p.t = 0.25;          // a greeting gets out of the way once a conversation starts
+      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
     for (const p of pops.filter((q) => q.dead)) { p.el.remove(); pops.splice(pops.indexOf(p), 1); }
   }
 
@@ -1632,8 +1637,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const quests = [];
   function quest(id, o = {}) {
     let q = quests.find((x) => x.id === id);
-    if (!q) { q = { id, title: id, step: "", done: false, at: null, ...o }; quests.push(q); if (!o.silent) toast("📜", "New task", q.title); Sound.sfx("chime"); }
-    else Object.assign(q, o);
+    // the task you just started, or just moved on, becomes the one the guide points to (Bobby, 2026-12-12:
+    // picking up the lost kid still pointed him at the neighbour)
+    const lead = () => { if (typeof VGHud !== "undefined" && VGHud.follow && !q.done && !o.silent) VGHud.follow(q.id); };
+    if (!q) { q = { id, title: id, step: "", done: false, at: null, ...o }; quests.push(q); if (!o.silent) toast("📜", "New task", q.title); Sound.sfx("chime"); lead(); }
+    else { const moved = (o.step != null && o.step !== q.step) || (o.at && JSON.stringify(o.at) !== JSON.stringify(q.at)); Object.assign(q, o); if (moved && !q.main) lead(); }
     return q;
   }
   const doneShow = {};          // finished tasks stay ticked on the tracker for a few seconds

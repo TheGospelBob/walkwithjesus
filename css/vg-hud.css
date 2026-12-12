@@ -53,3 +53,14 @@ body.vh-on #village-screen .vg-count i { color: #b07a1e; }
 .vh-pop.done .bar i { background: #5aa84a; }
 #village-screen:has(#vg-pause:not([hidden])) .vh, #village-screen:has(.vg-map:not([hidden])) .vh, #village-screen:has(.vg-end:not([hidden])) .vh { opacity: 0; pointer-events: none; }
 body.vh-open #tc .tc-right { display: none; }
+
+/* "Now guiding" chip: which task the ground chevrons lead to, shown for a few seconds when it changes (2026-12-12) */
+.vh-now { position: absolute; right: 18px; top: 74px; z-index: 12; max-width: 300px; padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; text-align: right;
+  background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .3); color: #4a2e1a; animation: vhNow .35s ease-out; }
+.vh-now[hidden] { display: none; }
+.vh-now small { display: block; font: 900 10px Nunito, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #a0661e; }
+.vh-now b { display: block; font: 900 15px/1.2 Nunito, sans-serif; }
+.vh-now span { display: block; font: 700 12.5px/1.25 Nunito, sans-serif; color: #6a4a2a; }
+.vh-now span:empty { display: none; }
+body.vh-open .vh-now { display: none; }
+@keyframes vhNow { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

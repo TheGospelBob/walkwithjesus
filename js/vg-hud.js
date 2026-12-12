@@ -18,6 +18,7 @@ const VGHud = (() => {
     root = document.createElement("div"); root.className = "vh";
     root.innerHTML = `<button type="button" class="vh-btn" aria-label="Tasks"><span class="ic">📜</span><b class="vh-badge">0</b></button>
       <div class="vh-drawer" hidden><h4><span>Tasks</span><span class="vh-hint">tap a task to follow it</span></h4><div class="vh-list"></div></div>
+      <div class="vh-now" hidden><small>Now guiding</small><b></b><span></span></div>
       <div class="vh-pop" hidden><span class="ic"></span><span class="tx"><small></small><b></b><em></em></span><span class="bar"><i></i></span></div>`;
     scr.appendChild(root);
     btn = $(".vh-btn", root); badge = $(".vh-badge", root); drawer = $(".vh-drawer", root); list = $(".vh-list", root); popEl = $(".vh-pop", root);
@@ -153,7 +154,7 @@ const VGHud = (() => {
   }
 
   // ---- every frame while the village runs
-  let last = 0;
+  let last = 0, lastF, nowT = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
@@ -167,6 +168,10 @@ const VGHud = (() => {
       if (walkT > 0.6) setOpen(false);
     }
     if ((frame.n = (frame.n || 0) + 1) % 15 === 0) refresh();
+    // whenever the guided task changes, a chip under the 📜 button says which one the chevrons now lead to
+    { const f = followed(), id = f ? f.id + "|" + (f.step || "") : ""; const now = $(".vh-now", root);
+      if (id !== lastF) { const first = lastF === undefined; lastF = id; if (f && !first) { $("b", now).textContent = f.title; $("span", now).textContent = f.step || ""; now.hidden = false; nowT = 5; } }
+      if (nowT > 0 && !popping) { nowT -= dt; if (nowT <= 0) now.hidden = true; } }
     updateGuide(dt);
   }
   requestAnimationFrame(frame);

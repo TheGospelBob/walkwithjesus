@@ -1433,7 +1433,14 @@ const Nazareth = (() => {
         // intro
         api.goal("");
         if (resumed) {
-          api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Welcome back. The chores you finished are still done." }).then(() => { dayCheck(api, true); });
+          // Welcome back: the card names the hour the day stands at (invented wording)
+          const st = api.state, n = st.chores || 0, who = ((typeof Journals !== "undefined" && Journals.active && Journals.active()) || {}).name;
+          const hi = who ? `Welcome back, ${who}.` : "Welcome back.";
+          if (st.stage === "road") api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "The next morning", sub: `${hi} Mary sets out in haste (Luke 1:39).` }).then(() => {
+            api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
+            api.goal("Set out on the south road to the hill country");
+          });
+          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: n ? HOURS[Math.min(n, 3)][0] : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); });
         } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
@@ -1458,8 +1465,8 @@ const Nazareth = (() => {
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      save(api) { daySaved = ""; daySave(api || A); },
-      teardown() { try { daySave(A); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
+      save(api) { daySaved = ""; daySave(api || A, true); },
+      teardown() { try { daySave(A, true); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
@@ -1546,19 +1553,39 @@ const Nazareth = (() => {
     // and Continue picks the day up with Mary at her door. Only settled steps are kept: water in her jar or a kid in
     // her arms starts that step again. Coins, items, pages and badges were already saved on their own.
     let daySaved = "";
-    function daySave(api) {
+    // where Mary stands, so Continue puts her back there (Bobby, 2026-12-12: Continue looked like a New Game).
+    // The last spot she stood freely and could walk away from, rounded so walking about doesn't rewrite the save.
+    function dayPos(api) {
+      const p = api.player; if (!p || !api.cur) return null;
+      const s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : p.safe && p.safe.map === p.map ? p.safe : null;
+      if (!s || !api.maps[s.map]) return null;
+      const r = (n) => Math.round(n * 2) / 2;
+      return { map: s.map, x: r(s.x), z: r(s.z), face: Math.round((p.face || 0) * 4) / 4 };
+    }
+    function daySave(api, force) {
       const st = api.state;
-      if (["angel", "done", "road", "leaving"].includes(st.stage)) return;
-      const d = {
+      if (["angel", "done", "leaving"].includes(st.stage)) return;
+      let d;
+      if (st.stage === "road") {          // after Gabriel: the next morning, free to roam or take the south road
+        const prev = loadV().day || {};
+        d = { ...prev, v: 1, road: true, water: true, stage: "home", kid: "done", pos: dayPos(api) };
+      } else d = {
         v: 1, water: !!st.waterDone, stage: st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
         barley: st.barley || "offer", kid: st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
         quests: api.quests().filter((q) => !q.main).map((q) => ({ id: q.id, title: q.title, step: q.step, done: !!q.done, at: q.done ? null : q.at || null })),
+        pos: dayPos(api),
       };
-      const j = JSON.stringify(d); if (j === daySaved) return; daySaved = j;
-      saveV("day", (v) => { v.day = d; });
+      // steps are saved at once; a new spot alone is saved at most every 10 s, quietly (no "Saved" tag)
+      const j = JSON.stringify(d); if (j === daySaved) return;
+      const steps = JSON.stringify({ ...d, pos: 0 }), now = performance.now(), posOnly = steps === daySteps;
+      if (posOnly && !force && now - dayPosT < 10000) return;
+      daySaved = j; daySteps = steps; dayPosT = now;
+      const write = () => saveV("day", (v) => { v.day = d; });
+      if (posOnly && typeof Journals !== "undefined" && Journals.quietly) Journals.quietly(write); else write();
     }
+    let daySteps = "", dayPosT = 0;
     function restoreDay(api, nb) {
-      const d = loadV().day; daySaved = d ? JSON.stringify(d) : "";
+      const d = loadV().day; daySaved = d ? JSON.stringify(d) : ""; daySteps = d ? JSON.stringify({ ...d, pos: 0 }) : ""; dayPosT = performance.now();
       if (!d || d.v !== 1) return false;
       const st = api.state, find = (n) => api.ents.find((e) => e.name === n), hide = (e) => { if (e && e.bang) e.bang.visible = false; };
       if (d.jarBought) { st.jarBought = true; newJar(jar); newJar(doorJar); }
@@ -1575,9 +1602,14 @@ const Nazareth = (() => {
       const qs = api.quests();
       for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
       const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
+      if (d.road) { st.stage = "road"; st.light = "morning"; roadGreets(api); }
+      // back where she stood when the game was saved (the chapter's start spot if that's unknown)
+      const ps = d.pos;
+      if (ps && api.maps[ps.map] && isFinite(ps.x) && isFinite(ps.z)) api.gotoMap(ps.map, ps.x, ps.z, ps.face || 0);
       if (api.cur && api.cur.id === "out") api.applyLight(st.light);
-      return d.water || d.stage !== "start" || (d.quests || []).length > 0;
+      return true;          // any saved day (written once the intro is over) picks up with "Welcome back"
     }
+    function roadGreets(api) { for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === "out") e.greet = ["Safe travels, Mary!", "Shalom, Mary. Go in peace.", "Off so early?"]; }
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
     const DAY_LIGHT = ["morning", "day", "noon", "afternoon", "dusk"];
     const HOURS = [null, ["The third hour", "The sun climbs over Nazareth"], ["The sixth hour", "Midday. The sun stands high"], ["The ninth hour", "Long shadows slant across the hills"]];
@@ -1648,7 +1680,7 @@ const Nazareth = (() => {
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
-        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; delete v.day; });          // the next play starts a fresh morning
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; v.day = { ...(v.day || {}), v: 1, road: true, water: true, stage: "home", kid: "done", pos: null }; });          // Continue picks up the next morning (New Game starts a fresh one)
         await api.wait(1400);
         nextMorning(api);
       }, { speakers: { Gabriel: gab, Mary: p } });
@@ -1659,7 +1691,7 @@ const Nazareth = (() => {
       await api.fade(true, 1100);
       st.light = "morning"; st.stage = "road";
       api.gotoMap("out", HOME.x, HOME.z + 1.0, 0); api.applyLight("morning");
-      for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === "out") e.greet = ["Safe travels, Mary!", "Shalom, Mary. Go in peace.", "Off so early?"];
+      roadGreets(api);
       await api.wait(400); await api.fade(false, 1100);
       // the next chapter opens by reading Luke 1:39 aloud, so here it's only a hint
       api.lock(false); Sound.track(MORNING);

@@ -843,25 +843,11 @@ const Nazareth = (() => {
     } });
     return w;
   }
+  // grinding is VGBread's job 1 (js/vg-bread.js, Bobby's pick 2026-12-12); the old rotate-the-stick game is gone
   async function grind(api, done) {
-    const p = api.player; api.lock(true);
-    let prog = 0, lastA = null;
-    p.pose = 1; const arm = p.c.arms[0], arm2 = p.c.arms[1];
-    const label = "Turn the millstone: rotate the stick (or press the arrows in a circle)";
-    api.meter(label, 0);
-    while (prog < 1) {
-      const dt = (await api.frame()) || 1 / 30;
-      if (!VG.isRunning()) return;
-      const a = Input.axis(); let ang = null;
-      if (Math.hypot(a.x, a.y) > 0.5) ang = Math.atan2(a.y, a.x);
-      if (ang != null) { if (lastA != null) { let d = ang - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2.2) prog += Math.abs(d) / (Math.PI * 2 * 5); } lastA = ang; }
-      if (Input.pressed("act")) prog += 0.03;           // tapping X works too, just slower
-      const ph = prog * Math.PI * 2 * 5;
-      arm.rotation.x = -1.2 + Math.sin(ph) * 0.35; arm2.rotation.x = -1.2 + Math.cos(ph) * 0.35;
-      api.meter(label, prog);
-      if (prog > 0 && Math.random() < dt * 3) Sound.sfx("step");
-    }
-    api.meter(null); p.pose = 0; api.lock(false); Sound.sfx("chime"); api.flash("Fine barley flour, ready for the widow.", 3); done();
+    const res = typeof VGBread !== "undefined" ? await VGBread.grind(api) : {};
+    if (!res) return;
+    api.flash("Fine barley flour, ready for the widow.", 3); done();
   }
   // the lost kid: it bolts when you come near, until it tires out
   function kidTask(api) {
@@ -1058,7 +1044,7 @@ const Nazareth = (() => {
       if (inv("flour") <= 0) { api.flash("A clay oven (tannur). Flat loaves are pressed onto its hot inside wall to bake.", 4); return; }
       if (hooks.jarOn && hooks.jarOn()) { api.flash("Set your water jar down at home first. You can't bake with a jar on your head!"); return; }
       api.faceTo(api.player, x, z); api.player.face = api.player.turn;
-      const loaves = await bake(api); if (!loaves) return;
+      const res = typeof VGBread !== "undefined" ? await VGBread.bake(api) : { loaves: await bake(api) }; if (!res) return; const loaves = res.loaves;
       addInv(api, "flour", -1, null);
       if (!owned("bread")) { saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), "bread"])]; }); placeKeepsakes(api); addInv(api, "bread", 1, "One loaf for the family table, one to share"); if (KEEPSAKES.every(owned)) api.badge("home"); }
       else addInv(api, "bread", 2, "Two warm loaves");

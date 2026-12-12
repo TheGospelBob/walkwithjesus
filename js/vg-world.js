@@ -979,7 +979,16 @@ const NazWorld = (() => {
     // signposts (Nazareth notes)
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
     // task markers
-    for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.strokeStyle = "#5a3a10"; g.lineWidth = 3; g.beginPath(); g.arc(mx, my - 18, 13, 0, 7); g.fill(); g.stroke(); g.font = "900 18px Nunito, sans-serif"; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("!", mx, my - 12); }
+    // task markers: a pin per active task with its name; the task being guided pulses (the main story uses the star)
+    for (const m of extra.marks || []) {
+      const mx = X(m.x), my = Y(m.z);
+      if (m.main && gs) { if (m.label) taskTag(g, m.label, gs.x, gs.y + 30, m.on, info.t); continue; }
+      const k = m.on ? 1.25 + Math.sin(info.t * 4) * 0.1 : 1;
+      if (m.on) { g.fillStyle = "rgba(240,150,40,.3)"; g.beginPath(); g.ellipse(mx, my, 20 * k, 10 * k, 0, 0, 7); g.fill(); }
+      g.fillStyle = m.color || "#f0c040"; g.strokeStyle = "#5a3a10"; g.lineWidth = 3; g.beginPath(); g.arc(mx, my - 18 * k, 13 * k, 0, 7); g.fill(); g.stroke();
+      g.font = `900 ${Math.round(18 * k)}px Nunito, sans-serif`; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("!", mx, my - 12 * k);
+      if (m.label) taskTag(g, m.label, mx, my + 16, m.on, info.t);
+    }
     // goal star
     if (gs) { const pulse = 1 + Math.sin(info.t * 4) * 0.12; star(g, gs.x, gs.y, 15 * pulse, "#3ac060", "#1a6a30"); }
     // you are here: the pin, with its own small tag on top so it never sits on a place name
@@ -1027,6 +1036,14 @@ const NazWorld = (() => {
     void bar;
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up
+  // a small name tag under a task pin on the map (the guided task's tag is gold)
+  function taskTag(g, text, x, y, on) {
+    g.save(); g.font = "800 15px Nunito, sans-serif"; g.textAlign = "center";
+    const w = g.measureText(text).width + 16;
+    g.fillStyle = on ? "#7a4a10" : "#5a3a22"; VG.roundRect(g, x - w / 2 - 2, y - 2, w + 4, 24, 10); g.fill();
+    g.fillStyle = on ? "#ffd56a" : "#fbf0d4"; VG.roundRect(g, x - w / 2, y, w, 20, 9); g.fill();
+    g.fillStyle = "#3a2210"; g.fillText(text, x, y + 15); g.restore();
+  }
   function drawMini(g, Wc, Hc, info, extra = {}) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, Wc, Hc);
     const ks = Wc / 200; g.setTransform(ks, 0, 0, ks, 0, 0); Hc = Hc / ks; Wc = 200;          // drawn at 2x for a crisp small map

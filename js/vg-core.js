@@ -1658,7 +1658,21 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   setInterval(() => { if (running) renderTrack(); }, 400);
   function questDone(id) { const q = quests.find((x) => x.id === id); if (!q || q.done) return; q.done = true; q.at = null; doneShow[id] = performance.now(); if (chapter.onQuestDone) setTimeout(() => chapter.onQuestDone(q, api), 50); toast(q.main ? "★" : "✅", q.main ? "Main story complete" : "Task complete", q.title); Sound.sfx("unlock"); }
-  function questMarks() { return quests.filter((q) => !q.done && q.at && (!q.at.map || q.at.map === "out")).map((q) => ({ x: q.at.x, z: q.at.z, color: "#f0c040" })); }
+  // Map pins for every active task with a place (Bobby, 2026-12-12: show where a task needs you on the map).
+  // A task inside a house is pinned on that house's door. The task the guide follows is marked "on".
+  function questMarks() {
+    const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, out = maps.out;
+    const ex = chapter && chapter.mapExtra && !questMarks.busy ? (questMarks.busy = true, (() => { try { return chapter.mapExtra(); } finally { questMarks.busy = false; } })()) : null;
+    const res = [];
+    for (const q of quests) {
+      if (q.done) continue;
+      let at = q.at; if (q.main && ex && ex.goalAt) at = { map: "out", ...ex.goalAt };
+      if (!at) continue;
+      if (at.map && at.map !== "out") { const d = out && (out.doors || []).find((o) => o.to && o.to.map === at.map); if (!d) continue; at = { x: d.x, z: d.z }; }
+      res.push({ x: at.x, z: at.z, color: q.main ? "#f0c040" : "#e88a3a", label: q.title, on: q.id === fid, main: !!q.main });
+    }
+    return res;
+  }
   const toastQ = []; let toastT = 0;
   function toast(icon, small, text) { if (typeof VGHud !== "undefined" && VGHud.toast(icon, small, text)) return; toastQ.push([icon, small, text]); }   // task pop-ups belong to js/vg-hud.js
   function toastUpdate(dt) {
@@ -1825,7 +1839,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
-    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: ui.goal.textContent, glyph: Input.glyph, inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
+    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
   }
   function mapUpdate(dt) {
     mapT += dt;
@@ -1833,7 +1847,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
     if (Input.pressed("zout")) mapZoom(-1);
     if (Input.pressed("padx")) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(at.x, at.z); Sound.sfx("select"); }
-    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; if (ex.goalAt) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
+    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; const on = questMarks().find((m) => m.on && !m.main); if (on) ex.goalAt = on; if (ex.goalAt) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
     const r = Input.axis2();
     if (r.y) { if (v.zt < 1.05 && r.y < 0) mapFocus(v.cx > 1 && v.zoom > 1.05 ? v.cx : at.x, v.zoom > 1.05 ? v.cz : at.z); v.zt = clamp(v.zt * Math.pow(2.6, -r.y * dt), 1, 4.2); }
     if (v.zt > 1.02) {

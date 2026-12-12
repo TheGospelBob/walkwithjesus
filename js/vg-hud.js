@@ -175,5 +175,5 @@ const VGHud = (() => {
     updateGuide(dt);
   }
   requestAnimationFrame(frame);
-  return { toast, follow: (id) => { follow = id; }, get open() { return open; } };
+  return { toast, follow: (id) => { follow = id; }, followedId: () => { const f = followed(); return f ? f.id : null; }, get open() { return open; } };
 })();

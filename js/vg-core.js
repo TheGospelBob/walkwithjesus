@@ -396,6 +396,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-narr .r em{font:800 12px Nunito,sans-serif;color:#5a6a9a;font-style:normal;text-transform:none}
 .vg-narr .more{position:absolute;right:12px;bottom:5px;font-size:10px;color:#b07a3a;animation:vgBob .8s infinite alternate}
 #village-screen:has(#vg-bubble:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash),#village-screen:has(.vg-narr:not([hidden])) :is(.vh-btn,.vh-drawer,.vh-now,.vg-count,.vg-area,.vg-toast,.vg-flash){opacity:0!important;pointer-events:none;transition:opacity .2s}
+#village-screen:has(.vg-hour) .vg-flash{opacity:0}
+.vg-hour{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:40;pointer-events:none;text-align:center;font-family:Nunito,system-ui,sans-serif;opacity:0}
+.vg-hour .hb{position:relative;display:inline-block;padding:7px 34px 8px;color:#fff8e6;background:linear-gradient(#7a5232,#5a3a22);border-radius:6px;box-shadow:0 3px 0 #3e2614,0 8px 18px rgba(40,20,5,.35)}
+.vg-hour .hb::before,.vg-hour .hb::after{content:"";position:absolute;top:6px;bottom:-6px;width:20px;background:#4a2e1a;z-index:-1}
+.vg-hour .hb::before{left:-12px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}
+.vg-hour .hb::after{right:-12px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
+.vg-hour .hk{font-weight:800;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:#f3d79a;line-height:1.1}
+.vg-hour .ht{font-family:"Cinzel",Georgia,serif;font-weight:700;font-size:21px;line-height:1.15;letter-spacing:.5px}
+.vg-hour .hs{margin-top:5px;font-weight:800;font-size:12.5px;color:#fff3d6;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.35)}
 .vg-note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:22px 28px;border-radius:12px;background:#f4e8cc;color:#3a2a1a;
   box-shadow:0 10px 40px rgba(0,0,0,.6);font:600 16px/1.5 Nunito,sans-serif;border:3px solid #8a6a3a}
 .vg-note h3{margin:0 0 8px;font:700 22px Cinzel,serif;color:#7a4a1a}.vg-note .k{font:800 12px Nunito,sans-serif;letter-spacing:2px;color:#a07a4a;text-transform:uppercase}
@@ -640,13 +649,57 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     day: { sky: "#fff6e8", ground: "#8a7a5a", hemi: 0.9, sun: "#fff0d8", sunI: 3.0, dir: [-8, 26, 12], bg: "#c8b498", fog: "#e8dcc4", exp: 1.05 },
     afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
     dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
+    noon: { sky: "#fffaf0", ground: "#8a7a5a", hemi: 0.95, sun: "#fff6e6", sunI: 3.1, dir: [-2, 28, 9], bg: "#cbb89c", fog: "#ece0ca", exp: 1.06 },
     night: { sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
     interior: { sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
     interiorNight: { sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
   let lightNow = "morning";
+  // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
+  // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
+  let blend = null;
+  function snapLight() {
+    return { sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemi: hemi.intensity, sun: sun.color.clone(), sunI: sun.intensity,
+      dir: (sun.userData.dir || [-14, 22, 10]).slice(), bg: scene.background && scene.background.isColor ? scene.background.clone() : new THREE.Color("#c8b498"),
+      fog: scene.fog ? scene.fog.color.clone() : null, exp: renderer.toneMappingExposure };
+  }
+  function fadeLight(name, secs = 8) {
+    const L = LIGHT[name]; if (!L) return;
+    if (name === lightNow && !blend) return;
+    blend = { from: snapLight(), to: L, name, t: 0, dur: secs, half: false }; lightNow = name;
+    if (L.fog && !scene.fog) scene.fog = new THREE.Fog(blend.from.bg.clone(), 48, 95);
+  }
+  const _lc = new THREE.Color();
+  function lightUpdate(dt) {
+    const b = blend; if (!b) return;
+    b.t += dt; const x = Math.min(1, b.t / b.dur), k = x * x * (3 - 2 * x), F = b.from, T = b.to;
+    hemi.color.lerpColors(F.sky, _lc.set(T.sky), k); hemi.groundColor.lerpColors(F.ground, _lc.set(T.ground), k); hemi.intensity = F.hemi + (T.hemi - F.hemi) * k;
+    sun.color.lerpColors(F.sun, _lc.set(T.sun), k); sun.intensity = F.sunI + (T.sunI - F.sunI) * k;
+    sun.userData.dir = F.dir.map((v, i) => v + (T.dir[i] - v) * k);
+    if (scene.background && scene.background.isColor) scene.background.lerpColors(F.bg, _lc.set(T.bg), k);
+    if (scene.fog && T.fog) scene.fog.color.lerpColors(F.fog || F.bg, _lc.set(T.fog), k);
+    renderer.toneMappingExposure = F.exp + (T.exp - F.exp) * k;
+    if (!b.half && x >= 0.5) { b.half = true; for (const m of Object.values(maps)) if (m.onLight) m.onLight(b.name); }
+    if (x >= 1) { blend = null; if (!T.fog) scene.fog = null; }
+  }
+  // a small ribbon that names the hour (kicker / title / sub), waiting until nobody is talking
+  const hourQ = [];
+  function hourCard(o) { hourQ.push(o); }
+  function hourUpdate() {
+    if (!hourQ.length || talkQ || lock || noteOpen || mapOpen || ui.screen.querySelector(".vg-hour") || (typeof VGHud !== "undefined" && VGHud.popping)) return;
+    const o = hourQ.shift(), el = document.createElement("div"); el.className = "vg-hour";
+    el.innerHTML = `<div class="hb"><div class="hk"></div><div class="ht"></div></div><div class="hs"></div>`;
+    el.querySelector(".hk").textContent = o.kicker || ""; el.querySelector(".ht").textContent = o.title || ""; el.querySelector(".hs").textContent = o.sub || "";
+    ui.screen.insertBefore(el, ui.fade);
+    try { Sound.sfx("chime"); } catch (e) {}
+    const done = () => el.remove();
+    if (!el.animate) { el.style.opacity = 1; setTimeout(done, 3800); return; }
+    const a = el.animate([{ opacity: 0, transform: "translateX(-50%) translateY(-14px) scaleX(.6)", easing: "cubic-bezier(.2,.9,.25,1)" }, { opacity: 1, transform: "translateX(-50%)", offset: 0.12 },
+      { opacity: 1, transform: "translateX(-50%)", offset: 0.86, easing: "ease-in" }, { opacity: 0, transform: "translateX(-50%) translateY(-8px)" }], { duration: o.ms || 4200, fill: "both" });
+    a.finished.then(done, done); setTimeout(done, (o.ms || 4200) + 800);
+  }
   function applyLight(name) {
-    const L = LIGHT[name] || LIGHT.morning; lightNow = name;
+    const L = LIGHT[name] || LIGHT.morning; lightNow = name; blend = null;
     hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
     sun.color.set(L.sun); sun.intensity = L.sunI; sun.userData.dir = L.dir;
     scene.background = new THREE.Color(L.bg);
@@ -1598,6 +1651,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (cur.update) cur.update(dt, api);
     propsUpdate(dt);
     toastUpdate(dt);
+    lightUpdate(dt); hourUpdate();
     keysUpdate(dt);
     drawMiniMap(dt);
     // exits from rooms
@@ -1873,7 +1927,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const api = {
     get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
     say, flash, goal, areaBanner, titleCard, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
-    autoWalk, walkTo, applyLight, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
+    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
     coins, addCoins, shop, setLook,

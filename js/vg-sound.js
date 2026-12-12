@@ -133,6 +133,22 @@ const VGSound = (() => {
     },
   };
 
+  V.rooster = (t, dest) => {               // a cockerel's crow: short, short, then a long rising-and-falling call
+    const parts = [[0.12, 520, 700], [0.14, 600, 760], [0.55, 700, 520]]; let at = t;
+    for (const [d, f0, f1] of parts) {
+      const o = ac.createOscillator(), g = ac.createGain(), f = bp(1400, 2.2), f2 = bp(2600, 4); o.type = "sawtooth";
+      o.frequency.setValueAtTime(f0, at); o.frequency.linearRampToValueAtTime(f1 * 1.1, at + d * 0.35); o.frequency.exponentialRampToValueAtTime(f1, at + d);
+      const mix = ac.createGain(); o.connect(f).connect(mix); o.connect(f2).connect(mix);
+      env(g.gain, at, 0.18, 0.02, 0.08, d - 0.08); mix.connect(g).connect(dest); o.start(at); o.stop(at + d + 0.2); at += d + 0.06;
+    }
+  };
+  V.cricket = (t, dest) => {               // a cricket: two or three quick trills
+    const n = 2 + ((rnd() * 2) | 0), f0 = 4200 + rnd() * 600;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
+      const at = t + i * 0.32 + k * 0.035, o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f0;
+      env(g.gain, at, 0.05, 0.003, 0.02); o.connect(g).connect(dest); o.start(at); o.stop(at + 0.05);
+    }
+  };
   // ---- loop beds: built once, their gain follows the listener
   const BEDS = {
     murmur(dest) {                        // people chatting nearby: soft hums from a few voices, over a faint hush of talk

@@ -104,13 +104,17 @@ const NazWorld = (() => {
     if (groundCanvas) return groundCanvas;
     const PX = 24, cv = document.createElement("canvas"); cv.width = W * PX; cv.height = D * PX;
     const g = cv.getContext("2d"), P = (v) => v * PX;
-    g.fillStyle = "#a8b862"; g.fillRect(0, 0, cv.width, cv.height);
+    // dry tan earth (Bobby's concept map, 2026-12-12): bare limestone soil with olive-green patches,
+    // greener inside the village and in the pasture, sparser out toward the rocky edges
+    g.fillStyle = "#c8a476"; g.fillRect(0, 0, cv.width, cv.height);
     const blob = (x, z, r, col) => { const gr = g.createRadialGradient(P(x), P(z), 0, P(x), P(z), P(r)); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(P(x - r), P(z - r), P(2 * r), P(2 * r)); };
-    for (let i = 0; i < 420; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, rnd() < 0.52 ? "rgba(132,172,82,.45)" : "rgba(214,188,132,.46)");
+    for (let i = 0; i < 520; i++) blob(rnd() * W, rnd() * D, 1.5 + rnd() * 4, ["rgba(214,178,128,.5)", "rgba(184,146,100,.4)", "rgba(226,196,150,.45)"][i % 3]);
+    const inVil = (x, z) => x > 8 && x < 80 && z > 12 && z < 66;
+    for (let i = 0; i < 260; i++) { const x = rnd() * W, z = rnd() * D; if (!inVil(x, z) && rnd() < 0.7) continue; blob(x, z, 1.4 + rnd() * 3.2, rnd() < 0.5 ? "rgba(148,160,78,.55)" : "rgba(128,150,70,.5)"); }
     // terraces a little greener; the pasture lush
-    for (const t of L.terraces) { g.fillStyle = "rgba(118,164,72,.3)"; g.fillRect(P(t.x0), P(t.z0), P(t.x1 - t.x0), P(t.z1 - t.z0)); }
-    const pa = L.pasture; g.fillStyle = "rgba(100,160,64,.48)"; g.fillRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0));
-    for (let i = 0; i < 90; i++) blob(pa.x0 + rnd() * (pa.x1 - pa.x0), pa.z0 + rnd() * (pa.z1 - pa.z0), 1 + rnd() * 2, "rgba(124,184,78,.5)");
+    for (const t of L.terraces) { g.fillStyle = "rgba(140,150,74,.28)"; g.fillRect(P(t.x0), P(t.z0), P(t.x1 - t.x0), P(t.z1 - t.z0)); }
+    const pa = L.pasture; g.fillStyle = "rgba(118,156,66,.75)"; g.fillRect(P(pa.x0), P(pa.z0), P(pa.x1 - pa.x0), P(pa.z1 - pa.z0));
+    for (let i = 0; i < 90; i++) blob(pa.x0 + rnd() * (pa.x1 - pa.x0), pa.z0 + rnd() * (pa.z1 - pa.z0), 1 + rnd() * 2, "rgba(124,176,78,.5)");
     // fields
     for (const f of L.fields) {
       if (f.kind === "plough") { g.fillStyle = "#9a7650"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); g.fillStyle = "rgba(60,40,20,.35)"; for (let z = f.z0 + 0.4; z < f.z1; z += 0.9) g.fillRect(P(f.x0), P(z), P(f.x1 - f.x0), P(0.25)); }
@@ -119,26 +123,15 @@ const NazWorld = (() => {
     }
     // the market ground and dirt aprons in front of houses
     const m = L.market; g.fillStyle = "rgba(214,186,140,.85)"; g.fillRect(P(m.x0), P(m.z0), P(m.x1 - m.x0), P(m.z1 - m.z0));
-    for (const h of L.houses) { g.fillStyle = "rgba(210,182,138,.8)"; g.fillRect(P(h.x0 - 1.2), P(h.z0 - 0.8), P(h.x1 - h.x0 + 2.4), P(h.z1 - h.z0 + 2.4)); }
+    for (const h of L.houses) { g.fillStyle = "rgba(214,184,140,.7)"; g.fillRect(P(h.x0 - 1.2), P(h.z0 - 0.8), P(h.x1 - h.x0 + 2.4), P(h.z1 - h.z0 + 2.4)); }
     // paths: soft edged, then a lighter core
     g.lineCap = g.lineJoin = "round";
     const stroke = (pts, w, col) => { g.strokeStyle = col; g.lineWidth = P(w); g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(P(x), P(z)) : g.moveTo(P(x), P(z)))); g.stroke(); };
-    for (const p of L.paths) stroke(p, 3.2, "rgba(196,166,116,.55)");
-    for (const p of L.paths) stroke(p, 2.2, "#dcc092");
+    for (const p of L.paths) stroke(p, 3.4, "rgba(150,112,72,.42)");
+    for (const p of L.paths) stroke(p, 2.5, "#d6b484");
+    for (const p of L.paths) stroke(p, 1.3, "rgba(232,206,160,.6)");
     for (const p of L.paths) for (let i = 0; i < 40; i++) { const k = (rnd() * (p.length - 1)) | 0, u = rnd(); const x = p[k][0] + (p[k + 1][0] - p[k][0]) * u + (rnd() - 0.5) * 1.6, z = p[k][1] + (p[k + 1][1] - p[k][1]) * u + (rnd() - 0.5) * 1.6; g.fillStyle = "rgba(160,130,90,.5)"; g.fillRect(P(x), P(z), 4, 3); }
-    // cobbled lanes (Bobby's overworld concept): rounded stones laid across each path, set in packed earth
-    { const COB = ["#cdb48a", "#d9c39c", "#c2a67e", "#e3cfaa", "#bea07a"];
-      for (const p of L.paths) for (let k = 0; k < p.length - 1; k++) {
-        const [ax, az] = p[k], [bx, bz] = p[k + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz, nz = ux;
-        for (let d = 0; d < len; d += 0.44) for (let o = -0.88; o <= 0.9; o += 0.44) {
-          if (rnd() < 0.12) continue;
-          const j = (Math.round(d / 0.44) % 2) * 0.22, x = ax + ux * d + nx * (o + j) + (rnd() - 0.5) * 0.08, z = az + uz * d + nz * (o + j) + (rnd() - 0.5) * 0.08;
-          const w = 0.34 + rnd() * 0.08, h = 0.3 + rnd() * 0.08;
-          g.fillStyle = "rgba(120,92,60,.32)"; VG.roundRect(g, P(x - w / 2) - 1, P(z - h / 2) - 1, P(w) + 2, P(h) + 2, P(0.12)); g.fill();
-          g.fillStyle = COB[(rnd() * COB.length) | 0]; VG.roundRect(g, P(x - w / 2), P(z - h / 2), P(w), P(h), P(0.11)); g.fill();
-          g.fillStyle = "rgba(255,246,222,.28)"; g.fillRect(P(x - w / 2) + 2, P(z - h / 2) + 2, P(w * 0.5), 2);
-        }
-      } }
+    // lanes are packed dirt now (Bobby's concept map, 2026-12-12); only the well plaza keeps its cobbles
     // the plaza: packed earth with cobbles around the well
     const pl = L.plaza;
     let gr = g.createRadialGradient(P(pl.x), P(pl.z), P(1), P(pl.x), P(pl.z), P(pl.r)); gr.addColorStop(0, "#d8c4a0"); gr.addColorStop(0.85, "#dcc296"); gr.addColorStop(1, "rgba(220,194,150,0)");
@@ -148,8 +141,8 @@ const NazWorld = (() => {
     const th = L.threshing; g.fillStyle = "#cdbb98"; g.beginPath(); g.arc(P(th.x), P(th.z), P(th.r), 0, 7); g.fill(); g.strokeStyle = "#9a8668"; g.lineWidth = P(0.3); g.stroke();
     for (let i = 0; i < 160; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * th.r; g.fillStyle = "rgba(230,200,120,.6)"; g.fillRect(P(th.x + Math.cos(a) * r), P(th.z + Math.sin(a) * r), 6, 2); }
     // grass tufts and little flowers
-    for (let i = 0; i < 3000; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["rgba(84,132,52,.45)", "rgba(132,176,80,.45)", "rgba(176,206,110,.35)"][i % 3]; g.fillRect(P(x), P(z), 3, 5); }
-    for (let i = 0; i < 260; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["#f4eee0", "#f0c840", "#e88a9a", "#b8a0e0"][i % 4]; g.beginPath(); g.arc(P(x), P(z), 2.4, 0, 7); g.fill(); }
+    for (let i = 0; i < 1600; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["rgba(110,130,56,.45)", "rgba(150,160,80,.45)", "rgba(196,180,110,.4)"][i % 3]; g.fillRect(P(x), P(z), 3, 5); }
+    for (let i = 0; i < 90; i++) { const x = rnd() * W, z = rnd() * D; g.fillStyle = ["#f4eee0", "#f0c840", "#e88a9a", "#b8a0e0"][i % 4]; g.beginPath(); g.arc(P(x), P(z), 2.4, 0, 7); g.fill(); }
     groundCanvas = cv;
     return cv;
   }
@@ -243,6 +236,7 @@ const NazWorld = (() => {
       if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 3); }
     };
     out.treeSets = sets;
+    out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks
   }
   // fig leaves: the olive's grey-green turned a deeper, fresher green (trunk and soil untouched)
   // clay jars: Bobby's terracotta pot when it has loaded (turned by a hash of its place, so rows don't look stamped), else blocks
@@ -422,6 +416,33 @@ const NazWorld = (() => {
     return h;
   }
 
+  // a sloped wedge of ground for a ramp: its top uses the painted ground texture
+  function earthRamp(r, gmat) {
+    const pos = [], uv = [], idx = [];
+    const H = (x, z) => (r.axis === "z" ? r.h0 + (r.h1 - r.h0) * (z - r.z0) / (r.z1 - r.z0) : r.h0 + (r.h1 - r.h0) * (x - r.x0) / (r.x1 - r.x0));
+    const NX = r.axis === "x" ? 8 : 2, NZ = r.axis === "z" ? 8 : 2;
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+      const x = r.x0 + (r.x1 - r.x0) * i / NX, z = r.z0 + (r.z1 - r.z0) * j / NZ;
+      pos.push(x, H(x, z) + 0.005, z); uv.push(x / W, 1 - z / D);
+    }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d, a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry();
+    // the open sides: earth cheeks that follow the slope down to the ground
+    const top = idx.length, side = (x0, z0, x1, z1) => {   // a vertical face from (x0,z0) to (x1,z1) under the slope
+      const n = 8, base = pos.length / 3;
+      for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, u = (Math.abs(x1 - x0) > Math.abs(z1 - z0) ? x : z) / 1.6; pos.push(x, -0.6, z, x, H(x, z), z); uv.push(u, -0.6 / 1.6, u, H(x, z) / 1.6); }
+      for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, a, a + 1, a + 2, a + 1, a + 3, a + 2); }   // both windings
+    };
+    if (r.axis === "z") { side(r.x0, r.z0, r.x0, r.z1); side(r.x1, r.z0, r.x1, r.z1); } else { side(r.x0, r.z0, r.x1, r.z0); side(r.x0, r.z1, r.x1, r.z1); }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute("bev", new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 4).fill(0), 4));
+    g.setIndex(idx); g.addGroup(0, top, 0); g.addGroup(top, idx.length - top, 1);
+    // flat normals: up for the slope, sideways for the cheeks
+    const nr = []; for (let i = 0; i < pos.length / 3; i++) nr.push(0, 1, 0);
+    for (let i = (NX + 1) * (NZ + 1); i < pos.length / 3; i++) { if (r.axis === "z") nr.splice(i * 3, 3, pos[i * 3] < (r.x0 + r.x1) / 2 ? -1 : 1, 0, 0); else nr.splice(i * 3, 3, 0, 0, pos[i * 3 + 2] < (r.z0 + r.z1) / 2 ? -1 : 1); }
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nr, 3));
+    const m = new THREE.Mesh(g, [gmat, VG.mat("hill")]); m.receiveShadow = true; m.castShadow = true; return m;
+  }
   function well(api, out) {
     const b = B(), { x, z } = L.well, g = out.grid;
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; b.cbox("stone", x + Math.cos(a) * 1.0, 0, z + Math.sin(a) * 1.0, 0.75, 0.85, 0.5, { ry: -a + Math.PI / 2, s: 1 }); }
@@ -488,6 +509,7 @@ const NazWorld = (() => {
   // ------------------------------------------------------------ the outdoor map
   function buildOutdoor(api) {
     const out = VG.addMap({ id: "out", interior: false, grid: VG.Grid(0, 0, W, D), bounds: { x0: 10, z0: 8, x1: W - 10, z1: D - 6 } });
+    outMap = out; snap = null;
     const g = out.grid, b = B();
     out.areas = L.areas.slice().sort((a, c) => (a.x1 - a.x0) * (a.z1 - a.z0) - (c.x1 - c.x0) * (c.z1 - c.z0));
     out.title = null;
@@ -497,7 +519,7 @@ const NazWorld = (() => {
     const lc = document.createElement("canvas"); lc.width = W * 4; lc.height = D * 4;
     { const g = lc.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, lc.width, lc.height); g.lineCap = g.lineJoin = "round";
       for (const [w, col] of [[2.5, "rgba(255,255,255,.5)"], [1.9, "#fff"]]) { g.strokeStyle = col; g.lineWidth = w * 4; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * 4, z * 4) : g.moveTo(x * 4, z * 4))); g.stroke(); } } }
-    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 }, lanes: { canvas: lc, w: W, d: D } });
+    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 } });   // lanes stay packed dirt (lc kept for reference)
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
     const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), VG.hillDetail(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 })));
     far.rotation.x = -Math.PI / 2; far.position.set(W / 2, -0.62, D / 2); far.receiveShadow = true; out.group.add(far);
@@ -508,11 +530,8 @@ const NazWorld = (() => {
     for (const t of L.terraces) g.rect(t.x0, t.z0, t.x1, t.z1, (x, z, old) => Math.max(old, t.h));
     for (const r of L.ramps) {
       g.ramp(r.x0, r.z0, r.x1, r.z1, r.h0, r.h1, r.axis);
-      const n = 6;
-      for (let i = 0; i < n; i++) {
-        if (r.axis === "z") { const za = r.z0 + (r.z1 - r.z0) * i / n, hh = r.h0 + (r.h1 - r.h0) * (i + 0.5) / n; b.box("stone", r.x0, -0.6, za, r.x1, hh, za + (r.z1 - r.z0) / n + 0.01, { s: 1 }); }
-        else { const xa = r.x0 + (r.x1 - r.x0) * i / n, hh = r.h0 + (r.h1 - r.h0) * (i + 0.5) / n; b.box("stone", xa, -0.6, r.z0, xa + (r.x1 - r.x0) / n + 0.01, hh, r.z1, { s: 1 }); }
-      }
+      // a smooth packed-earth slope, not steps (Bobby: no stairs that look unreachable), with rough stone cheeks
+      out.group.add(earthRamp(r, gmat));
     }
     // the edges of the world: the hill behind, the brow (a drop to the valley), rocks and trees
     b.box("hill", 0, -9, 0, 2.5, 0.6, D, { s: 2 }); g.rect(0, 0, 2.5, D, VG.SOLID);
@@ -724,6 +743,21 @@ const NazWorld = (() => {
   // One cached picture of the whole village in a chunky, hand-painted storybook style: thick soft outlines,
   // rounded blocks with lit rims, blob trees, stone terrace ledges. Our own style, drawn from the layout.
   let toyMap = null; const TPX = 12;
+  // the map art: a still of the real village from above once it has been taken (on first opening the map), else the painted map
+  let snap = null, outMap = null;
+  const mapArt = () => snap || toyMapCanvas();
+  function snapMap() {
+    if (snap || !outMap || !VG.snapTop) return;
+    try {
+      if (outMap.allTrees) outMap.allTrees();
+      const A = VG.api, hide = [...(A.ents || []).map((e) => e.mesh), A.player && A.player.mesh, A.held && A.held.mesh];
+      const raw = VG.snapTop({ x0: 0, z0: 0, w: W, d: D, px: 20, tilt: 0.38, show: outMap.group, hide });
+      // a touch brighter and softer than the raw render, closer to the clay concept map (no ctx.filter: Safari ignores it)
+      const g = raw.getContext("2d"), im = g.getImageData(0, 0, raw.width, raw.height), a = im.data;
+      for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], b = a[i + 2], l = 0.3 * r + 0.59 * gg + 0.11 * b; a[i] = (l + (r - l) * 0.95) * 1.05; a[i + 1] = (l + (gg - l) * 0.95) * 1.05; a[i + 2] = (l + (b - l) * 0.95) * 1.06; }
+      g.putImageData(im, 0, 0); snap = raw;
+    } catch (e) { console.warn("map still failed", e); snap = null; }
+  }
   function toyMapCanvas() {
     if (toyMap) return toyMap;
     const cv = document.createElement("canvas"); cv.width = W * TPX * 2; cv.height = D * TPX * 2; const g = cv.getContext("2d");
@@ -821,6 +855,7 @@ const NazWorld = (() => {
   }
   // ------------------------------------------------------------ the village map screen (View / M)
   function drawMap(g, Wc, Hc, info, extra = {}) {
+    snapMap();
     g.clearRect(0, 0, Wc, Hc);
     // wooden frame and parchment
     g.fillStyle = "#4a2e1c"; VG.roundRect(g, 40, 30, Wc - 80, Hc - 60, 34); g.fill();
@@ -840,7 +875,7 @@ const NazWorld = (() => {
     const X = (x) => ox + x * k, Y = (z) => oy + z * k;
     g.save(); VG.roundRect(g, vx, vy, vw, vh, 22); g.clip();
     g.fillStyle = "#a8b862"; g.fillRect(vx, vy, vw, vh);
-    g.drawImage(toyMapCanvas(), X(0), Y(0), W * k, D * k);
+    g.drawImage(mapArt(), X(0), Y(0), W * k, D * k);
     // labels: placed one by one, each nudged clear of the pin, the goal star and the labels before it
     const yx = X(info.x), yy = Y(info.z), bob = Math.sin(info.t * 5) * 5;
     const boxes = [{ x0: yx - 30, y0: yy - 106, x1: yx + 30, y1: yy + 12 }];
@@ -898,7 +933,7 @@ const NazWorld = (() => {
     if (zoom > 1) { // a small overview in the corner showing which part you're looking at
       const mw = 190, mh = mw * D / W, mx = vx + vw - mw - 16, my = vy + 16;
       g.fillStyle = "#5a3a22"; VG.roundRect(g, mx - 4, my - 4, mw + 8, mh + 8, 10); g.fill();
-      g.drawImage(toyMapCanvas(), mx, my, mw, mh);
+      g.drawImage(mapArt(), mx, my, mw, mh);
       const sx = mw / W, rx = (vx - ox) / k, rz = (vy - oy) / k, rw = vw / k, rh = vh / k;
       g.strokeStyle = "#ffe08a"; g.lineWidth = 3; g.strokeRect(mx + rx * sx, my + rz * sx, rw * sx, rh * sx);
       g.fillStyle = extra.heroColor || "#3f6fae"; g.beginPath(); g.arc(mx + info.x * sx, my + info.z * sx, 4, 0, 7); g.fill();
@@ -937,7 +972,7 @@ const NazWorld = (() => {
     g.save(); VG.roundRect(g, 0, 0, Wc, Hc, 14); g.clip();
     g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
     const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
-    g.drawImage(toyMapCanvas(), X(0), Y(0), W * ppu, D * ppu);
+    g.drawImage(mapArt(), X(0), Y(0), W * ppu, D * ppu);
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 0.62, sg.read);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }

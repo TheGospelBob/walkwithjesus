@@ -658,6 +658,37 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     maps[m.id] = m; return m;
   }
 
+  // a still of the world seen from above (the storybook map is drawn from it, so the map always matches the village).
+  // o: { x0, z0, w, d, px: pixels a metre, tilt: radians from straight down (the camera leans back to the south so house
+  // fronts show), show: the group to draw (every other map group is hidden), hide: meshes to hide }. Returns a canvas
+  // w*px by d*px, ground x/z mapped linearly onto it.
+  function snapTop(o) {
+    initGL();
+    const px = o.px || 20, tilt = o.tilt == null ? 0.4 : o.tilt, Wp = Math.round(o.w * px), Hp = Math.round(o.d * px);
+    const cx = o.x0 + o.w / 2, cz = o.z0 + o.d / 2, ct = Math.cos(tilt), dist = 160;
+    const cam = new THREE.OrthographicCamera(-o.w / 2, o.w / 2, o.d * ct / 2, -o.d * ct / 2, 1, 400);
+    cam.position.set(cx, dist * ct, cz + dist * Math.sin(tilt)); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld();
+    // hide every other map and whatever the caller asks (people), push the fog away, light the whole village for shadows
+    const vis = Object.values(maps).map((m) => [m.group, m.group.visible]); for (const m of Object.values(maps)) m.group.visible = m.group === o.show;
+    const hid = (o.hide || []).filter((n) => n && n.visible); for (const n of hid) n.visible = false;
+    const f = scene.fog, fog = f && { near: f.near, far: f.far, density: f.density }; if (f) { if (f.isFogExp2) f.density = 0; else { f.near = 1e4; f.far = 2e4; } }
+    const sc = sun.shadow.camera, box = [sc.left, sc.right, sc.top, sc.bottom, sc.far], sp = sun.position.clone(), st = sun.target.position.clone();
+    const dir = sun.userData.dir || [-14, 22, 10], k = 3;
+    sc.left = -o.w * 0.62; sc.right = o.w * 0.62; sc.top = o.d * 0.75; sc.bottom = -o.d * 0.75; sc.far = 260; sc.updateProjectionMatrix();
+    sun.target.position.set(cx, 0, cz); sun.position.set(cx + dir[0] * k, dir[1] * k, cz + dir[2] * k); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+    setHole(0); setHole(1);
+    const old = renderer.getSize(new THREE.Vector2()), sm = renderer.shadowMap.autoUpdate;
+    renderer.setSize(Wp, Hp, false); renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = true;
+    renderer.render(scene, cam);
+    const cv = document.createElement("canvas"); cv.width = Wp; cv.height = Hp; cv.getContext("2d").drawImage(renderer.domElement, 0, 0, Wp, Hp);
+    // put everything back
+    renderer.setSize(old.x, old.y, false); renderer.shadowMap.autoUpdate = sm; renderer.shadowMap.needsUpdate = true;
+    [sc.left, sc.right, sc.top, sc.bottom, sc.far] = box; sc.updateProjectionMatrix(); sun.position.copy(sp); sun.target.position.copy(st);
+    if (f) { if (f.isFogExp2) f.density = fog.density; else { f.near = fog.near; f.far = fog.far; } }
+    for (const n of hid) n.visible = true; for (const [g, v] of vis) g.visible = v;
+    return cv;
+  }
+
   // ---------------------------------------------------------------- walkers
   // An entity walks on its map's grid. kind: "player" | "npc" | "animal"
   function makeEnt(o) {
@@ -1979,7 +2010,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, clayTex, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

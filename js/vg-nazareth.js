@@ -474,8 +474,9 @@ const Nazareth = (() => {
   // ---- everyday life: clay bread ovens with smoke, cloth airing over the parapets, sparrows that scatter
   // (invented placement; daily bread in clay ovens, Luke 11:3; sparrows, Matthew 10:29)
   const OVENS = [[22.0, 45.6], [36.3, 32.4], [63.0, 31.8], [34.0, 58.6]];
-  const AIRING = [[32.6, 33.7, 22.95, 2.9, "#a8484a"], [53.5, 54.6, 32.95, 2.8, "#4f6f9e"], [57.4, 58.5, 32.95, 2.8, "#efe6d2"], [33.2, 34.4, 34.95, 2.7, "#7a8a5a"],
-    [56.5, 57.6, 59.95, 2.6, "#c9b48a"], [70.2, 71.4, 32.95, 2.8, "#8a5a7a"]];
+  // rugs airing over the parapets, in Bobby's shawl textiles (the two over homes that are now his desert house went with the old roofs)
+  const AIRING = [[32.6, 33.7, 22.95, 2.9, "shawl_terracottastripes"], [53.5, 54.6, 32.95, 2.8, "shawl_slatestriped"], [57.4, 58.5, 32.95, 2.8, "textile_stripedmantle"],
+    [70.2, 71.4, 32.95, 2.8, "shawl_plumdiamond"]];
   const FLOCKS = [[11.2, 34.4], [44.0, 43.8], [61.5, 45.2], [47.2, 58.0], [24.5, 40.2], [70.5, 38.6]];
   let lifeGroup = null, lifeSolid = false, puffTex = null;
   function clothTex(col) {
@@ -524,7 +525,7 @@ const Nazareth = (() => {
     VGSound.addLoop("breeze", 48, 36, 999, 0.6);
     VGSound.start();
     for (const [xa, xb, z, top, col] of AIRING) {
-      const m = new THREE.MeshStandardMaterial({ map: clothTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
+      const m = new THREE.MeshStandardMaterial({ map: VG.clayTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
       bx(lifeGroup, w, 0.04, 0.5, cx, top + 0.38, z - 0.03, m);
       const hang = bx(lifeGroup, w, 0.95, 0.04, cx, top - 0.09, z + 0.22, m);
       hang.userData.sway = rnd() * 6;
@@ -742,7 +743,7 @@ const Nazareth = (() => {
   }
   let coinGeo = null, coinMat = null;
   function dropCoin(api, x, z, map) {
-    if (!coinGeo) { coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12); coinMat = new THREE.MeshStandardMaterial({ color: "#b8803a", metalness: 0.6, roughness: 0.35, emissive: "#3a2008", emissiveIntensity: 0.6 }); }
+    if (!coinGeo) { coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12); coinMat = new THREE.MeshStandardMaterial({ map: VG.clayTex("bronze"), metalness: 0.6, roughness: 0.35, emissive: "#3a2008", emissiveIntensity: 0.5 }); }
     const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.x = Math.PI / 2; m.castShadow = true;
     const y = Math.max(0, api.maps[map].grid.maxAt(x, z, 0.1)); m.position.set(x, y + 0.5, z); api.maps[map].group.add(m);
     api.state.coinObjs.push({ m, x, z, map, y, t: 0, vy: 3 });
@@ -1214,7 +1215,7 @@ const Nazareth = (() => {
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost", "desert_house"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1524,7 +1525,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost", "desert_house"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

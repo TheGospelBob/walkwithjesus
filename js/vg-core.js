@@ -136,7 +136,7 @@ const VG = (() => {
   const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
-  const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", cloth: "cloth", clothR: "cloth", clothB: "cloth", clothW: "cloth", wool: "cloth", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
+  const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
   const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
@@ -195,6 +195,17 @@ const VG = (() => {
     m.customProgramCacheKey = () => "vgground4";
     return m;
   }
+  // Bobby's clay asset pack (galilee_blocky_clay_pack/textures): woven textiles, metals and rope, as 512 px tiles in data/tex/clay.
+  // rx, ry: tiles per texture-coordinate unit (box faces map 2 world units to one unit, so 2 = a tile every metre).
+  const CLAY = {};
+  function clayTex(name, rx = 1, ry = rx) {
+    const k = name + "@" + rx + "," + ry;
+    if (!CLAY[k]) {
+      const t = new THREE.TextureLoader().load(`data/tex/clay/${name}.jpg?v=${window.WWJ_BUILD || ""}`);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; CLAY[k] = t;
+    }
+    return CLAY[k];
+  }
   function mat(key) {
     if (MATS[key]) return MATS[key];
     const T = textures();
@@ -206,10 +217,13 @@ const VG = (() => {
       wood: () => std({ map: T.wood }), woodD: () => std({ map: T.wood, color: "#a08070" }),
       roof: () => std({ map: T.roof }), floor: () => std({ map: T.floor }), flags: () => std({ map: T.flags }),
       thatch: () => std({ map: T.thatch }),
-      dark: () => std({ color: "#2a1c16" }), cloth: () => std({ color: "#c8a24a" }), clothR: () => std({ color: "#b8483a" }), clothB: () => std({ color: "#4a7a9a" }),
-      clothW: () => std({ color: "#efe6d2" }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
+      // cloth: awnings, market cloth, rugs, bedding and looms in Bobby's textiles (yellow, red, blue and white kept as their colours)
+      dark: () => std({ color: "#2a1c16" }), cloth: () => std({ map: clayTex("shawl_ochresand", 1.6) }), clothR: () => std({ map: clayTex("shawl_terracottastripes", 1.6) }),
+      clothB: () => std({ map: clayTex("shawl_slatestriped", 1.6) }), clothW: () => std({ map: clayTex("textile_unbleachedlinen", 1.6) }),
+      iron: () => std({ map: clayTex("iron"), metalness: 0.55, roughness: 0.5 }), bronze: () => std({ map: clayTex("bronze"), metalness: 0.6, roughness: 0.4 }),
+      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
       leaf: () => std({ color: "#7d9a52" }), leafO: () => std({ color: "#8fa070" }), leafD: () => std({ color: "#5f7e3e" }), leafF: () => std({ color: "#6c9446" }),
-      bark: () => std({ color: "#6a5040" }), wool: () => std({ color: "#f2ede2" }), black: () => std({ color: "#1c1a1a" }),
+      bark: () => std({ color: "#6a5040" }), wool: () => std({ map: clayTex("textile_coarsewool", 1.6) }), black: () => std({ color: "#1c1a1a" }),
       straw: () => std({ color: "#d8b86a" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
       bread: () => std({ color: "#c88a4a" }), water: () => std({ color: "#5a9ac8", roughness: 0.2, emissive: "#16384e", emissiveIntensity: 0.4 }),
       glow: () => new THREE.MeshBasicMaterial({ color: "#ffd890" }), windowLit: () => new THREE.MeshBasicMaterial({ color: "#2a1c16" }),
@@ -1965,7 +1979,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, clayTex, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

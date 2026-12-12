@@ -12,15 +12,47 @@ const Blocky = (() => {
   // Painted look (village): soft darker edges and a lit top edge on every merged box, so the figures read as
   // rounded, hand-painted toys. Faces carry their size in the "bev" attribute added by mergeParts.
   const TOY = { uToy: { value: 0 } };
-  // cloth = true adds a soft woven grain and gentle drape folds (robes, shawls, head cloths, sashes).
+  // Bobby's woven textiles (galilee_blocky_clay_pack/textures/textiles, data/tex/clay): each cloth colour wears the
+  // closest-coloured texture of its kind (robes, shawls, other cloth), recoloured to that colour, so every villager keeps
+  // their own colours but now in real weave, stripes and plaid. Until the pictures load, a painted weave stands in.
+  const CLOTH = {
+    robe: ["robe_solidchestnut", "robe_solidolivesage", "robe_solidterracotta", "robe_solidslateindigo", "robe_solidivory", "robe_linen_ivory"],
+    shawl: ["shawl_terracottastripes", "shawl_oliveplaid", "shawl_ochresand", "shawl_slatestriped", "shawl_plumdiamond", "shawl_burgundysaffronplaid", "shawl_saffroncrimsonindigo", "shawl_turquoisecoralchevron"],
+    cloth: ["textile_unbleachedlinen", "textile_coarsewool", "textile_stripedmantle", "robe_linen_ivory"],
+  };
+  const clothTex = {}, clothMats = [];
+  let clothLoading = false;
+  function pickCloth(cm) {
+    let best = null, bd = 1e9;
+    for (const n of CLOTH[cm.role] || CLOTH.cloth) { const t = clothTex[n]; if (!t) continue; const d = (t.avg.r - cm.c.r) ** 2 + (t.avg.g - cm.c.g) ** 2 + (t.avg.b - cm.c.b) ** 2; if (d < bd) { bd = d; best = t; } }
+    if (best) { cm.u.uClothMap.value = best.tex; cm.u.uClothAvg.value.set(best.avg.r, best.avg.g, best.avg.b); cm.u.uClothOn.value = 1; }
+  }
+  function loadCloth() {
+    if (clothLoading) return; clothLoading = true;
+    const names = [...new Set([].concat(...Object.values(CLOTH)))];
+    for (const n of names) {
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement("canvas"); cv.width = cv.height = 16; const g = cv.getContext("2d"); g.drawImage(img, 0, 0, 16, 16);
+        const d = g.getImageData(0, 0, 16, 16).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+        const avg = new THREE.Color().setRGB(r / 256 / 255, gg / 256 / 255, b / 256 / 255, THREE.SRGBColorSpace);          // stored linear
+        const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4; tex.needsUpdate = true;
+        clothTex[n] = { tex, avg }; for (const cm of clothMats) pickCloth(cm);
+      };
+      img.src = `data/tex/clay/${n}.jpg?v=${window.WWJ_BUILD || ""}`;
+    }
+  }
+  // cloth = true (or "robe" / "shawl") adds the woven textile (robes, shawls, head cloths, sashes).
   function mat(color, cloth = false) {
-    const key = color + (cloth ? "~c" : "");
+    const key = color + (cloth ? "~c" + (cloth === true ? "" : cloth) : "");
     if (!mats[key]) {
       const m = mats[key] = new THREE.MeshLambertMaterial({ color });
+      const cu = { uClothMap: { value: null }, uClothAvg: { value: new THREE.Vector3(1, 1, 1) }, uClothOn: { value: 0 } };
+      if (cloth) { const cm = { role: cloth === true ? "cloth" : cloth, c: m.color.clone(), u: cu }; clothMats.push(cm); loadCloth(); pickCloth(cm); }
       m.onBeforeCompile = (sh) => {
-        sh.uniforms.uToy = TOY.uToy;
+        sh.uniforms.uToy = TOY.uToy; Object.assign(sh.uniforms, cu);
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvBev = bev; vBevNy = normal.y;");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uToy;\nvarying vec4 vBev;\nvarying float vBevNy;").replace("#include <color_fragment>", `#include <color_fragment>
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uToy;\nvarying vec4 vBev;\nvarying float vBevNy;\nuniform sampler2D uClothMap;\nuniform vec3 uClothAvg;\nuniform float uClothOn;").replace("#include <color_fragment>", `#include <color_fragment>
           if (uToy > 0.5 && vBev.z > 0.0 && vBev.w > 0.0) {
             float bw = min(0.035, 0.3 * min(vBev.z, vBev.w));
             float dEdge = min(min(vBev.x, vBev.z - vBev.x), min(vBev.y, vBev.w - vBev.y));
@@ -34,10 +66,11 @@ const Blocky = (() => {
             float weave = mix(warp, weft, step(0.5, fract(q.x * 18.8 + step(0.5, fract(q.y * 18.8)) * 0.5)));
             float fold = 0.5 + 0.5 * sin(q.x * 31.0 + sin(q.y * 9.0) * 1.3);
             float slub = fract(sin(dot(floor(q * vec2(40.0, 14.0)), vec2(12.9898, 78.233))) * 43758.5453);
-            diffuseColor.rgb *= (0.95 + 0.05 * weave) * (0.93 + 0.07 * fold) * (0.975 + 0.05 * slub);` : ""}
+            if (uClothOn > 0.5) { vec3 tx = texture2D(uClothMap, q * 1.6).rgb; diffuseColor.rgb = min(diffuseColor.rgb * tx / max(uClothAvg, vec3(0.03)), vec3(1.0)) * (0.95 + 0.05 * fold); }
+            else diffuseColor.rgb *= (0.95 + 0.05 * weave) * (0.93 + 0.07 * fold) * (0.975 + 0.05 * slub);` : ""}
           }`);
       };
-      m.customProgramCacheKey = () => cloth ? "blockytoy2c" : "blockytoy2";
+      m.customProgramCacheKey = () => cloth ? "blockytoy3c" : "blockytoy2";
     }
     return mats[key];
   }
@@ -114,7 +147,7 @@ const Blocky = (() => {
 
     // ---- body: tall robe with a gold hem
     const body = new THREE.Group(); rig.add(body);
-    box(body, -BW, HIP, -BD, BW, TOP, BD, o.robe, true, true);
+    box(body, -BW, HIP, -BD, BW, TOP, BD, o.robe, true, "robe");
     box(body, -BW - 0.05, HIP, -BD - 0.05, BW + 0.05, HIP + 0.9, BD + 0.05, o.trim || S.trim, true, true);
     if (o.sashStyle === "stepped") {
       const n = S.sashSteps, sw = S.sashW, stepH = (S.bodyH - 1.4) / n;
@@ -133,14 +166,14 @@ const Blocky = (() => {
       const y = HIP + S.bodyH * 0.42;
       box(body, -BW - 0.05, y, -BD - 0.05, BW + 0.05, y + 1, BD + 0.05, o.sash, false, true);
     }
-    if (o.shawl) box(body, -BW - 0.1, TOP - 2.4, -BD - 0.1, BW + 0.1, TOP, BD + 0.1, o.shawl, true, true);
+    if (o.shawl) box(body, -BW - 0.1, TOP - 2.4, -BD - 0.1, BW + 0.1, TOP, BD + 0.1, o.shawl, true, "shawl");
 
     // ---- arms (pivot at the shoulder)
     const arms = [];
     mirror((s) => {
       const arm = new THREE.Group(); arm.position.set(s * BW * V, (TOP - 0.4) * V, 0); rig.add(arm);
       const [a, b] = side(s, 0, S.armW);
-      box(arm, a, -S.armL, -1.4, b, 0.2, 1.4, o.robe, true, true);
+      box(arm, a, -S.armL, -1.4, b, 0.2, 1.4, o.robe, true, "robe");
       const [c, d] = side(s, 0.2, S.armW - 0.2);
       box(arm, c, -S.armL - 1.4, -1.0, d, -S.armL, 1.1, o.skin);
       arm.rotation.z = s * 0.12;

@@ -6,9 +6,9 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb" };
+  const FILES = { mary: "data/models/mary.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb", desert_house: "data/models/desert_house.glb" };
   // buildings bring a walkable height grid (from Blender) along with the model
-  const HEIGHTS = { marys_house: "data/models/marys_house_height.json" };
+  const HEIGHTS = { marys_house: "data/models/marys_house_height.json", desert_house: "data/models/desert_house_heights.json" };
   const cache = {}, pending = {};
   function load(name) {
     if (cache[name]) return Promise.resolve(cache[name]);
@@ -27,7 +27,7 @@ const Figures = (() => {
       const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: old.map || !old.color ? 0xffffff : old.color.clone() });          // untextured props (the staff) keep their colour
       if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
       // a glowing part (Gabriel's gold halo) keeps its emissive gold and a little metal sheen
-      if (old.emissive && (old.emissive.r + old.emissive.g + old.emissive.b) > 0.01) { m.emissive.copy(old.emissive); m.emissiveIntensity = old.emissiveIntensity || 1; m.emissiveMap = old.emissiveMap || null; m.metalness = old.metalness || 0; m.roughness = Math.min(m.roughness, old.roughness != null ? old.roughness : 0.66); }
+      if (old.emissive && (old.emissive.r + old.emissive.g + old.emissive.b) > 0.01) { if (typeof VG !== "undefined" && VG.clayTex) { m.map = VG.clayTex("gold"); m.color.set(0xffffff); } m.emissive.copy(old.emissive); m.emissiveIntensity = old.emissiveIntensity || 1; m.emissiveMap = old.emissiveMap || null; m.metalness = old.metalness || 0; m.roughness = Math.min(m.roughness, old.roughness != null ? old.roughness : 0.66); }
       n.material = m; n.castShadow = true; n.receiveShadow = true;
       // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
       n.geometry.computeBoundingSphere(); const sp = n.geometry.boundingSphere.clone(); sp.radius *= 1.35; n.geometry.userData.cull = sp;

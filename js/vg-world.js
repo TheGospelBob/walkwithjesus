@@ -35,13 +35,13 @@ const NazWorld = (() => {
       { id: "joseph", name: "Joseph's house", x0: 32, z0: 17, x1: 38, z1: 23, h: 2.9, door: 35, room: "joseph", stairs: "w" },
       { id: "syn", name: "Synagogue", x0: 58, z0: 16, x1: 68, z1: 23, h: 3.7, door: 63, color: "plasterW", locked: "The synagogue is quiet today. The village gathers here on the sabbath.", porch: true },
       { id: "family", name: "The family house", x0: 64, z0: 27, x1: 72, z1: 33, h: 2.8, door: 69, room: "family", upper: { x0: 64, z0: 27, x1: 68, z1: 30.5, h: 2.0 } },
-      { id: "hA", x0: 29.5, z0: 30, x1: 35, z1: 35, h: 2.7, door: 32, locked: "The door is barred. Someone inside calls, \"Not now, we're baking!\"" },
+      { id: "hA", desert: true, x0: 29.5, z0: 30, x1: 35, z1: 35, h: 2.7, door: 32, locked: "The door is barred. Someone inside calls, \"Not now, we're baking!\"" },
       { id: "potter", name: "The potter's house", x0: 28.5, z0: 41, x1: 35, z1: 46, h: 2.8, door: 31.5, room: "potter", color: "plasterR" },
       { id: "hC", x0: 38, z0: 47, x1: 43, z1: 52, h: 2.6, door: 40.5, locked: "No one answers." },
       { id: "weaver", name: "The weaver's house", x0: 53, z0: 28, x1: 59, z1: 33, h: 2.8, door: 56, room: "weaver", stairs: "e" },
-      { id: "hE", x0: 56, z0: 55, x1: 61, z1: 60, h: 2.6, door: 58.5, locked: "Only a cat looks out. Nobody is home." },
+      { id: "hE", desert: true, x0: 56, z0: 55, x1: 61, z1: 60, h: 2.6, door: 58.5, locked: "Only a cat looks out. Nobody is home." },
       { id: "hF", x0: 35, z0: 56, x1: 41, z1: 61, h: 2.7, door: 38, stairs: "e", locked: "The door is shut. You hear a baby crying inside." },
-      { id: "hG", x0: 72, z0: 18, x1: 78, z1: 23, h: 2.8, door: 75, locked: "No one answers.", color: "plasterR" },
+      { id: "hG", desert: true, x0: 72, z0: 18, x1: 78, z1: 23, h: 2.8, door: 75, locked: "No one answers.", color: "plasterR" },
       { id: "farm", name: "The farmhouse", x0: 13, z0: 41, x1: 21, z1: 47, h: 2.8, door: 17, room: "farm" },
     ],
     shop: { x0: 39.5, z0: 18, x1: 46, z1: 23, h: 2.5 },
@@ -275,6 +275,7 @@ const NazWorld = (() => {
   // A flat-roofed house with a parapet, beam ends, a wooden door that swings and (maybe) outside stairs to the roof.
   function house(api, out, h) {
     if (h.model && typeof Figures !== "undefined" && Figures.ready(h.model.name) && Figures.get(h.model.name).heights) return modelHouse(api, out, h);
+    if (h.desert && typeof Figures !== "undefined" && Figures.ready("desert_house") && Figures.get("desert_house").heights) return desertHouse(api, out, h);
     const grid = out.grid, b = B(), y0 = h.base || 0, top = y0 + h.h, col = h.color || "plaster";
     const { x0, z0, x1, z1 } = h;
     // stone footing, cut away under the door so the door panel never shares a face with it (that flickered)
@@ -397,6 +398,30 @@ const NazWorld = (() => {
     return h;
   }
 
+  // Bobby's desert house (structures/home_1): a two-storey clay house with outside stairs and a walled front yard.
+  // Locked homes only: its back sits on the old house block and its yard runs south. The height grid (Blender,
+  // heights / model depth, row 0 at the back) makes the walls solid and the yard floor walkable.
+  function desertHouse(api, out, h) {
+    const gl = Figures.get("desert_house"), HJ = gl.heights, D = 6.6, w = HJ.w * D, y0 = h.base || 0, grid = out.grid;
+    const cx = (h.x0 + h.x1) / 2, zb = h.z0 - 0.4, lx = cx - w / 2;
+    const s = Figures.propMesh("desert_house", 0.4091 * D);          // model height / depth = 0.409
+    s.position.set(cx, y0, zb + D / 2); s.rotation.y = 0;
+    const meshes = [];
+    s.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); VG.seeThrough(n.material); meshes.push(n); } });
+    out.group.add(s);
+    const c = HJ.cell * D;
+    for (let j = 0; j < HJ.ny; j++) for (let i = 0; i < HJ.nx; i++) {
+      const v = HJ.heights[j][i]; if (v < 0) continue;
+      const x = lx + i * c, z = zb + j * c, hy = v * D;
+      grid.rect(x, z, x + c, z + c, hy > 0.55 ? VG.SOLID : y0 + hy);
+    }
+    // the door: the tall block's front, left of the side wing (column 23.5 of 44, row 20 of 48)
+    h.door = lx + (23.5 / HJ.nx) * w; h.dz = zb + (20 / HJ.ny) * D; h.dy = y0 + 0.28;
+    out.fades.push({ x0: lx, x1: lx + w, z0: zb, z1: zb + D * 0.72, h: y0 + 0.4091 * D + 0.3, meshes });
+    h.pivot = null; h.obj = s;
+    return h;
+  }
+
   function well(api, out) {
     const b = B(), { x, z } = L.well, g = out.grid;
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; b.cbox("stone", x + Math.cos(a) * 1.0, 0, z + Math.sin(a) * 1.0, 0.75, 0.85, 0.5, { ry: -a + Math.PI / 2, s: 1 }); }
@@ -407,7 +432,7 @@ const NazWorld = (() => {
     b.box("woodD", x + 1.35, 1.9, z - 0.05, x + 1.7, 2.0, z + 0.05);          // the crank
     b.build(out.group);
     // the bucket on its rope (animated when water is drawn)
-    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1, 0.04), VG.mat("straw")); rope.position.set(x, 1.4, z); out.group.add(rope);
+    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), VG.mat("ropeV")); rope.position.set(x, 1.4, z); out.group.add(rope);
     const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.mat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
     g.circle(x, z, 1.35, VG.SOLID);
     jar(b, x + 1.9, 0, z - 0.9, 1.0); jar(b, x - 1.8, 0, z + 1.2, 0.9, "clayL"); b.build(out.group);
@@ -421,6 +446,7 @@ const NazWorld = (() => {
     for (const [dx, dz] of [[-1.25, -0.6], [1.25, -0.6], [-1.25, 0.9], [1.25, 0.9]]) b.cbox("woodD", x + dx, 0, z + dz, 0.14, dz < 0 ? 2.3 : 2.0, 0.14);
     b.box(s.c, x - 1.45, 2.0, z - 0.85, x + 1.45, 2.08, z + 1.15, { ry: 0 });
     for (let i = 0; i < 5; i++) b.box(i % 2 ? "clothW" : s.c, x - 1.45 + i * 0.58, 1.86, z + 1.12, x - 0.87 + i * 0.58, 2.08, z + 1.2);
+    for (const [dx, dz] of [[-1.25, -0.6], [1.25, -0.6], [-1.25, 0.9], [1.25, 0.9]]) b.cbox("rope", x + dx, (dz < 0 ? 2.3 : 2.0) - 0.34, z + dz, 0.2, 0.22, 0.2);          // rope lashing the awning to its poles
     const goods = { figs: "fruitR", bread: "bread", pots: "clay", olives: "fruitG", cloth: "clothB" }[s.goods];
     if (s.goods === "pots") { jar(b, x - 0.7, 0.8, z, 0.7); jar(b, x, 0.8, z, 0.85, "clayL"); jar(b, x + 0.7, 0.8, z, 0.7); }
     else if (s.goods === "cloth") { b.box("clothR", x - 1.0, 0.8, z - 0.3, x - 0.2, 1.0, z + 0.3); b.box("clothB", x - 0.1, 0.8, z - 0.3, x + 0.6, 0.95, z + 0.3); b.box("clothW", x + 0.65, 0.8, z - 0.3, x + 1.1, 1.05, z + 0.3); }
@@ -605,7 +631,7 @@ const NazWorld = (() => {
   const F = {
     bed(m, x, z, y = 0) {
       const b = m.b; b.box("wood", x - 0.55, y, z - 1.3, x + 0.55, y + 0.35, z + 1.0); b.box("clothW", x - 0.5, y + 0.35, z - 1.25, x + 0.5, y + 0.48, z + 0.95);
-      b.box("clothB", x - 0.52, y + 0.4, z - 0.2, x + 0.52, y + 0.52, z + 0.95); b.box("clothW", x - 0.35, y + 0.48, z - 1.2, x + 0.35, y + 0.62, z - 0.8);
+      b.box("wool", x - 0.52, y + 0.4, z - 0.2, x + 0.52, y + 0.52, z + 0.95); b.box("clothW", x - 0.35, y + 0.48, z - 1.2, x + 0.35, y + 0.62, z - 0.8);
       m.grid.rect(x - 0.6, z - 1.35, x + 0.6, z + 1.05, VG.SOLID);
     },
     mat(m, x, z, y, col = "clothR") { m.b.box("straw", x - 0.6, y, z - 1.0, x + 0.6, y + 0.06, z + 1.0); m.b.box(col, x - 0.5, y + 0.06, z - 0.2, x + 0.5, y + 0.12, z + 0.9); },
@@ -625,7 +651,7 @@ const NazWorld = (() => {
     straw(m, x, z, w = 1.4, d = 1.0) { m.b.box("straw", x - w / 2, 0, z - d / 2, x + w / 2, 0.25, z + d / 2); },
     basket(m, x, z, y = 0, goods) { basket(m.b, x, y, z, goods); m.grid.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); },
     bench(m, x, z) { const b = m.b; b.box("wood", x - 1.2, 0.6, z - 0.4, x + 1.2, 0.75, z + 0.4); b.box("woodD", x - 1.1, 0, z - 0.3, x - 0.95, 0.6, z + 0.3); b.box("woodD", x + 0.95, 0, z - 0.3, x + 1.1, 0.6, z + 0.3); b.box("wood", x - 0.4, 0.75, z - 0.15, x + 0.5, 0.82, z + 0.15); m.grid.rect(x - 1.25, z - 0.45, x + 1.25, z + 0.45, VG.SOLID); },
-    tools(m, x, y) { for (let i = 0; i < 5; i++) { m.b.box("woodD", x - 0.8 + i * 0.4, y, 0.02, x - 0.72 + i * 0.4, y + 0.6, 0.08); m.b.box("stone", x - 0.86 + i * 0.4, y + 0.5, 0.02, x - 0.66 + i * 0.4, y + 0.62, 0.1); } },
+    tools(m, x, y) { for (let i = 0; i < 5; i++) { m.b.box("woodD", x - 0.8 + i * 0.4, y, 0.02, x - 0.72 + i * 0.4, y + 0.6, 0.08); m.b.box("iron", x - 0.86 + i * 0.4, y + 0.5, 0.02, x - 0.66 + i * 0.4, y + 0.62, 0.1); } },
     wheel(m, x, z) { const b = m.b; b.cbox("woodD", x, 0, z, 0.9, 0.4, 0.9); b.cbox("stone", x, 0.4, z, 0.7, 0.08, 0.7); b.cbox("clayL", x, 0.48, z, 0.32, 0.3, 0.32); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
     ladder(m, x, y0, y1) { const b = m.b; b.box("wood", x - 0.35, y0, 0.05, x - 0.27, y1, 0.13); b.box("wood", x + 0.27, y0, 0.05, x + 0.35, y1, 0.13); for (let y = y0 + 0.3; y < y1; y += 0.35) b.box("wood", x - 0.3, y, 0.07, x + 0.3, y + 0.06, 0.12); },
     oven(m, x, z) { m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
@@ -671,7 +697,7 @@ const NazWorld = (() => {
   // ------------------------------------------------------------ doors between the village and the rooms
   function linkDoors(out, rooms) {
     for (const h of L.houses) {
-      const z = h.z1, d = { x: h.door, z: z + 0.15, y: h.base || 0, face: Math.PI, door: h.pivot, openSign: 1, label: "Enter", r: 1.8, house: h };
+      const z = h.dz != null ? h.dz : h.z1, d = { x: h.door, z: z + 0.15, y: h.dy != null ? h.dy : h.base || 0, face: Math.PI, door: h.pivot, openSign: 1, label: "Enter", r: 1.8, house: h };
       if (h.room && rooms[h.room]) {
         const r = rooms[h.room], dx = r.exits[0].x0 + 0.75;
         d.to = { map: h.room, x: dx, z: r.d - 0.2, face: Math.PI };

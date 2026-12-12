@@ -259,9 +259,12 @@ const VG = (() => {
     // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
     function box(k, x0, y0, z0, x1, y1, z1, o = {}) {
       const st = set(k), s = o.s || S, gt = o.ground;   // ground: [X0, Z0, W, H] maps the top face onto the big ground texture
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
-      const P = (x, y, z) => { if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
-      const N = (x, y, z) => (ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]);
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
+      // rx tilts the box about its own x axis first (a canopy lifted at the front), then ry turns it
+      const rx = o.rx || 0, cx2 = Math.cos(rx), sx2 = Math.sin(rx);
+      const TX = (x, y, z, py, pz) => (rx ? [x, py + (y - py) * cx2 - (z - pz) * sx2, pz + (y - py) * sx2 + (z - pz) * cx2] : [x, y, z]);
+      const P = (x, y, z) => { [x, y, z] = TX(x, y, z, cy, cz); if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
+      const N = (x, y, z) => { [x, y, z] = TX(x, y, z, 0, 0); return ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]; };
       const skip = o.skip || "";
       const tu = (x, z) => (gt ? [(x - gt[0]) / gt[2], 1 - (z - gt[1]) / gt[3]] : [x / s, -z / s]);
       if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)], !!gt || o.flat);
@@ -1226,7 +1229,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const e of ents) {
       if (e.map !== cur.id || !e.talk || e === player || (e.mesh && !e.mesh.visible)) continue;
       if (Math.abs(e.y - player.y) > 1) continue;
-      consider(e, e.x, e.z, 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
+      consider(e, e.x, e.z, e.talkR || 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
     }
     for (const d of cur.doors) if (!d.hidden && (!d.when || d.when()) && Math.abs(player.y - (d.y || 0)) < 1.5) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
     if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }

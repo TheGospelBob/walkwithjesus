@@ -224,7 +224,7 @@ const VG = (() => {
       rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
       leaf: () => std({ color: "#7d9a52" }), leafO: () => std({ color: "#8fa070" }), leafD: () => std({ color: "#5f7e3e" }), leafF: () => std({ color: "#6c9446" }),
       bark: () => std({ color: "#6a5040" }), wool: () => std({ map: clayTex("textile_coarsewool", 1.6) }), black: () => std({ color: "#1c1a1a" }),
-      straw: () => std({ color: "#d8b86a" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
+      straw: () => std({ color: "#d8b86a" }), soil: () => std({ color: "#7a5a3c" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
       bread: () => std({ color: "#c88a4a" }), water: () => std({ color: "#5a9ac8", roughness: 0.2, emissive: "#16384e", emissiveIntensity: 0.4 }),
       glow: () => new THREE.MeshBasicMaterial({ color: "#ffd890" }), windowLit: () => new THREE.MeshBasicMaterial({ color: "#2a1c16" }),
       grassTuft: () => std({ color: "#8aa858" }), flowerW: () => std({ color: "#f4f0e0" }), flowerY: () => std({ color: "#f0c840" }),

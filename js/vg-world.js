@@ -55,6 +55,11 @@ const NazWorld = (() => {
       [[56, 33.5], [52, 34]], [[12, 33], [17, 36]],
     ],
     market: { x0: 55, z0: 41, x1: 72, z1: 51 },
+    // low stone yard walls in front of two more homes (the widow sits in hers); the house closes the north side
+    yards: [
+      { x0: 37.4, z0: 52, x1: 43.6, z1: 55.2, t: 0.45, h: 0.7, skip: "n", gates: { w: [51.9, 53.9], s: [39.0, 40.9] } },
+      { x0: 34.4, z0: 61, x1: 42.2, z1: 64.6, t: 0.45, h: 0.7, skip: "n", gates: { e: [60.9, 63.7] } },
+    ],
     // low dry-stone walls round the market, with a gateway on each side (Bobby's concept map, 2026-12-12)
     marketWall: { x0: 54, z0: 39.4, x1: 73.1, z1: 53.1, t: 0.5, h: 0.8, gates: { n: [61.8, 64.6], s: [62, 65.5], w: [42.4, 46.2], e: [44.5, 47.5] } },
     stalls: [
@@ -66,7 +71,7 @@ const NazWorld = (() => {
     threshing: { x: 11, z: 34, r: 2.8 },
     press: { x: 26, z: 50.5 },
     tower: { x: 73, z: 3, w: 2.6 },
-    fields: [{ x0: 52, z0: 63, x1: 72, z1: 70, kind: "plough" }, { x0: 74, z0: 52, x1: 93, z1: 68, kind: "wheat" }, { x0: 30, z0: 6, x1: 50, z1: 13.5, kind: "vines" }],
+    fields: [{ x0: 52, z0: 63, x1: 61.5, z1: 70, kind: "plough" }, { x0: 74, z0: 52, x1: 93, z1: 68, kind: "wheat" }, { x0: 30, z0: 6, x1: 50, z1: 13.5, kind: "vines" }, { x0: 62.5, z0: 63.2, x1: 72, z1: 70, kind: "garden" }],
     pots: [], stones: [[9, 40.5], [20.5, 55], [30, 57.5], [60.5, 64], [75, 49], [26, 31.5], [57, 46.5], [5.5, 47]],
     areas: [
       { name: "Village Well", x0: 41, z0: 31, x1: 55, z1: 45 },
@@ -87,7 +92,10 @@ const NazWorld = (() => {
   // olive and fig trees (no palms: olives, figs and vines suit these hills)
   (function plant() {
     const T = L.trees, add = (x, z, k = "olive", s = 1) => T.push({ x, z, k, s });
-    for (let x = 6.5; x <= 29; x += 5.0) for (let z = 56.4; z <= 68; z += 4.4) { if (x < 10 && z > 63) continue; add(x + (rnd() - 0.5) * 1.2, z + (rnd() - 0.5) * 1.0, "olive", 0.9 + rnd() * 0.3); }   // spaced for the full-size clay olives
+    { // the grove in neat rows (Bobby's concept map), with its own little jitter so the rest of the village keeps its random draws
+      let sd = 11; const jr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let x = 6.5; x <= 29; x += 4.5) for (let z = 56.2; z <= 68.2; z += 4.0) { if (x < 10 && z > 63) continue; if (Math.hypot(x - 29.3, z - 54.5) < 2.4) continue; add(x + (jr() - 0.5) * 0.3, z + (jr() - 0.5) * 0.3, "olive", 0.9 + jr() * 0.25); }   // (none in front of the grove sign)
+      for (let i = 0; i < 42; i++) rnd(); }
     add(9.5, 67.2, "olive", 1.15);                              // the dark corner of the grove (a page hides behind it)
     [[7.4, 13.2], [6.6, 26.2], [24, 25], [44, 26.5], [27, 33], [37, 37], [54, 36.5], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
       [24, 44], [34, 53], [45, 57], [68.2, 55.6], [52, 25], [69, 25], [56, 14.5], [80, 14], [83, 20], [86, 52], [30, 64]].forEach(([x, z], i) => add(x, z, i % 3 === 1 ? "fig" : "olive", 0.85 + rnd() * 0.3));
@@ -121,6 +129,7 @@ const NazWorld = (() => {
     for (const f of L.fields) {
       if (f.kind === "plough") { g.fillStyle = "#9a7650"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); g.fillStyle = "rgba(60,40,20,.35)"; for (let z = f.z0 + 0.4; z < f.z1; z += 0.9) g.fillRect(P(f.x0), P(z), P(f.x1 - f.x0), P(0.25)); }
       if (f.kind === "wheat") { g.fillStyle = "#d8b860"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(150,110,40,.5)" : "rgba(250,230,150,.6)"; g.fillRect(P(f.x0 + rnd() * (f.x1 - f.x0)), P(f.z0 + rnd() * (f.z1 - f.z0)), 3, 7); } }
+      if (f.kind === "garden") { g.fillStyle = "#94704a"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); }
       if (f.kind === "vines") { g.fillStyle = "rgba(120,96,60,.45)"; g.fillRect(P(f.x0), P(f.z0), P(f.x1 - f.x0), P(f.z1 - f.z0)); }
     }
     // the market ground and dirt aprons in front of houses
@@ -269,32 +278,37 @@ const NazWorld = (() => {
   }
 
   // the market's walls: each side split at its gateway, a rougher capstone row, and a squat pier either side of each gate
-  function marketWallSegs() {
-    const M = L.marketWall, t = M.t, G = M.gates, out = [];
-    const side = (a0, a1, gap, mk) => { if (gap) { out.push(mk(a0, gap[0]), mk(gap[1], a1)); } else out.push(mk(a0, a1)); };
-    side(M.x0, M.x1, G.n, (a, b) => [a, M.z0, b, M.z0 + t]);
-    side(M.x0, M.x1, G.s, (a, b) => [a, M.z1 - t, b, M.z1]);
-    side(M.z0, M.z1, G.w, (a, b) => [M.x0, a, M.x0 + t, b]);
-    side(M.z0, M.z1, G.e, (a, b) => [M.x1 - t, a, M.x1, b]);
+  // dry-stone enclosures (market, house yards, the sheepfold): M = { x0, z0, x1, z1, t, h, gates: { n|s|w|e: [a, b] }, skip: "n" }
+  // each side is split at its gateway; a skipped side is left open (a yard's house wall closes it)
+  function wallSegs(M) {
+    const t = M.t || 0.5, G = M.gates || {}, sk = M.skip || "", out = [];
+    const side = (k, a0, a1, mk) => { if (sk.includes(k)) return; const gap = G[k]; if (gap) { if (gap[0] - a0 > 0.2) out.push(mk(a0, gap[0])); if (a1 - gap[1] > 0.2) out.push(mk(gap[1], a1)); } else out.push(mk(a0, a1)); };
+    side("n", M.x0, M.x1, (a, b) => [a, M.z0, b, M.z0 + t]);
+    side("s", M.x0, M.x1, (a, b) => [a, M.z1 - t, b, M.z1]);
+    side("w", M.z0, M.z1, (a, b) => [M.x0, a, M.x0 + t, b]);
+    side("e", M.z0, M.z1, (a, b) => [M.x1 - t, a, M.x1, b]);
     return out;
   }
-  function marketWalls(b, g) {
-    const M = L.marketWall;
-    for (const [x0, z0, x1, z1] of marketWallSegs()) {
+  const marketWallSegs = () => wallSegs(L.marketWall);
+  function dryWalls(b, g, M) {
+    const h = M.h || 0.8;
+    for (const [x0, z0, x1, z1] of wallSegs(M)) {
       // lumpy stones: the top steps up and down a little along the wall, so it reads as dry-stone, not a kerb
       const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 0.9));
       for (let i = 0; i < n; i++) {
-        const a = (along ? x0 : z0) + len * i / n, c = (along ? x0 : z0) + len * (i + 1) / n, hh = M.h + (((i * 7 + Math.round(x0 * 3 + z0 * 5)) % 3) - 1) * 0.06;
+        const a = (along ? x0 : z0) + len * i / n, c = (along ? x0 : z0) + len * (i + 1) / n, hh = h + (((i * 7 + Math.round(x0 * 3 + z0 * 5)) % 3) - 1) * 0.06;
         if (along) b.box("stone", a, 0, z0, c + 0.01, hh, z1, { s: 1.2 }); else b.box("stone", x0, 0, a, x1, hh, c + 0.01, { s: 1.2 });
       }
-      b.box("stone", x0 - 0.05, M.h, z0 - 0.05, x1 + 0.05, M.h + 0.1, z1 + 0.05, { s: 1.2 });
-      g.rect(x0, z0, x1, z1, M.h + 0.45);              // a little higher than it looks, so nobody hops over it into the stalls
+      b.box("stone", x0 - 0.05, h, z0 - 0.05, x1 + 0.05, h + 0.1, z1 + 0.05, { s: 1.2 });
+      g.rect(x0, z0, x1, z1, h + 0.45);              // a little higher than it looks, so nobody hops over it
     }
     // gate piers
-    const P = (x, z) => { b.cbox("stone", x, 0, z, 0.72, M.h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, M.h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
-    const G = M.gates, t2 = M.t / 2;
-    for (const x of G.n) P(x, M.z0 + t2); for (const x of G.s) P(x, M.z1 - t2); for (const z of G.w) P(M.x0 + t2, z); for (const z of G.e) P(M.x1 - t2, z);
+    const P = (x, z) => { b.cbox("stone", x, 0, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
+    const G = M.gates || {}, t2 = (M.t || 0.5) / 2;
+    const inX = (x) => x > M.x0 + 0.3 && x < M.x1 - 0.3, inZ = (z) => z > M.z0 + 0.3 && z < M.z1 - 0.3;      // no pier where a gateway runs to a corner
+    for (const x of G.n || []) if (inX(x)) P(x, M.z0 + t2); for (const x of G.s || []) if (inX(x)) P(x, M.z1 - t2); for (const z of G.w || []) if (inZ(z)) P(M.x0 + t2, z); for (const z of G.e || []) if (inZ(z)) P(M.x1 - t2, z);
   }
+  const marketWalls = (b, g) => dryWalls(b, g, L.marketWall);
 
   // A flat-roofed house with a parapet, beam ends, a wooden door that swings and (maybe) outside stairs to the roof.
   function house(api, out, h) {
@@ -590,8 +604,8 @@ const NazWorld = (() => {
     out.occluders = L.trees.filter((t) => !t.bg).map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)
     const pa = L.pasture;
-    fence(b, g, pa.x0, pa.z0, pa.x1, pa.z0); fence(b, g, pa.x0, pa.z1, pa.x1, pa.z1);
-    fence(b, g, pa.x0, pa.z0, pa.x0, pa.z1, (x, z) => z > pa.gate[0] && z < pa.gate[1]);
+    // a stone sheepfold (Bobby picked stone over a wooden fence: wood was scarce, folds were dry-stone)
+    dryWalls(b, g, { x0: pa.x0 - 0.25, z0: pa.z0 - 0.25, x1: pa.x1 + 0.25, z1: pa.z1 + 0.25, t: 0.5, h: 0.85, gates: { w: pa.gate } });
     g.rect(pa.x0 - 0.4, pa.gate[0], pa.x0 + 0.4, pa.gate[1], (x, z, o) => o, 4);
     b.box("rock", 88, 0, 40, 91, 1.2, 43, { s: 1 }); g.rect(88, 40, 91, 43, 1.2);   // a big rock in the pasture
     for (let z = pa.z0 + 1; z < pa.z1; z += 7) { b.cbox("straw", pa.x1 - 2, 0, z, 1.4, 0.7, 1.2); g.rect(pa.x1 - 2.7, z - 0.6, pa.x1 - 1.3, z + 0.6, 0.7); }
@@ -612,10 +626,22 @@ const NazWorld = (() => {
     for (let z = 7; z < 13.6; z += 1.7) { for (let x = 30.5; x < 50; x += 0.9) { b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + rnd() * 0.2, 0.55); if (rnd() < 0.25) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, 2.4); }
     // wheat (low, you can walk through it) and some stones on the ploughed field
     for (let i = 0; i < 700; i++) { const f = L.fields[1]; b.cbox("straw", f.x0 + rnd() * (f.x1 - f.x0), 0, f.z0 + rnd() * (f.z1 - f.z0), 0.08, 0.5 + rnd() * 0.25, 0.08); }
+    // the vegetable garden: raised rows of tilled soil with lentils, onions and leeks (all grown in Galilee)
+    let gs = 23; const gr = () => ((gs = (gs * 16807) % 2147483647) / 2147483647);   // its own random draws, so nothing else in the village moves
+    for (const f of L.fields) if (f.kind === "garden") for (let z = f.z0 + 0.6, r = 0; z < f.z1 - 0.4; z += 1.25, r++) {
+      b.box("soil", f.x0 + 0.3, 0, z - 0.32, f.x1 - 0.3, 0.14, z + 0.32, { s: 1 });
+      for (let x = f.x0 + 0.7; x < f.x1 - 0.5; x += 0.55) {
+        const k = r % 3, j = (gr() - 0.5) * 0.12;
+        if (k === 0) b.cbox(gr() < 0.5 ? "leafF" : "leaf", x + j, 0.14, z, 0.32, 0.22, 0.32, { ry: gr() });                   // lentils: low bushy clumps
+        else if (k === 1) { b.cbox("leafF", x + j, 0.14, z, 0.08, 0.42, 0.08); b.cbox("leafF", x + j + 0.1, 0.14, z + 0.06, 0.07, 0.34, 0.07); } // onions: thin upright leaves
+        else b.cbox("leafD", x + j, 0.14, z, 0.16, 0.32, 0.16, { ry: 0.6 });                                                           // leeks
+      }
+    }
     // low stone walls around the fields and lanes
     lowWall(b, g, 51.5, 62, 72.5, 62.5); lowWall(b, g, 73.5, 51, 93, 51.5); lowWall(b, g, 4, 53, 12, 53.5); lowWall(b, g, 24, 53, 31, 53.5);
     lowWall(b, g, 27, 28.3, 27.5, 21.5, 0.6);
     marketWalls(b, g);
+    for (const y of L.yards) dryWalls(b, g, y);
     // clutter: jars, baskets, carts, firewood, laundry
     // (jars here are props you can pick up and break: see L.pots, placed by the chapter)
     [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { const gy = Math.max(0, g.maxAt(x, z, 0.32)); basket(b, x, gy, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
@@ -813,15 +839,9 @@ const NazWorld = (() => {
       g.strokeStyle = "rgba(255,248,220,.75)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x0 + 2, y + 1.5); g.lineTo(x1 - 2, y + 1.5); g.stroke();
       g.fillStyle = "rgba(255,240,190,.10)"; g.fillRect(x0, P(t.z0), x1 - x0, y - P(t.z0));
     }
-    // pasture fence: posts and two rails
-    const pa = L.pasture;
-    const fence = (ax, az, bx, bz) => {
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.6));
-      g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.moveTo(P(ax), P(az)); g.lineTo(P(bx), P(bz)); g.stroke();
-      g.strokeStyle = "#b08452"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(P(ax), P(az)); g.lineTo(P(bx), P(bz)); g.stroke();
-      for (let i = 0; i <= n; i++) { const x = P(ax + (bx - ax) * i / n), y = P(az + (bz - az) * i / n); g.fillStyle = INK; rr(x - 4, y - 7, 8, 11, 2); g.fill(); g.fillStyle = "#c8975e"; rr(x - 2.5, y - 5.5, 5, 8, 1.5); g.fill(); }
-    };
-    fence(pa.x0, pa.z0, pa.x1, pa.z0); fence(pa.x1, pa.z0, pa.x1, pa.z1); fence(pa.x0, pa.z1, pa.x1, pa.z1); fence(pa.x0, pa.z0, pa.x0, pa.z1);
+    // the sheepfold, the house yards and the market: low stone walls
+    for (const M of [{ x0: L.pasture.x0 - 0.25, z0: L.pasture.z0 - 0.25, x1: L.pasture.x1 + 0.25, z1: L.pasture.z1 + 0.25, gates: { w: L.pasture.gate } }, ...L.yards])
+      for (const [x0, z0, x1, z1] of wallSegs(M)) { g.fillStyle = INK; rr(P(x0) - 2, P(z0) - 2, P(x1 - x0) + 4, P(z1 - z0) + 4, 4); g.fill(); g.fillStyle = "#dcc49a"; rr(P(x0), P(z0), P(x1 - x0), P(z1 - z0), 3); g.fill(); }
     // a chunky three-quarter block: shadow, front wall, roof with a lit rim, thick ink outline
     const block = (x0, z0, x1, z1, h, roof, wall, door) => {
       const lift = P(h * 0.38), X0 = P(x0), X1 = P(x1), Z0 = P(z0) - lift, Z1 = P(z1) - lift;
@@ -937,7 +957,7 @@ const NazWorld = (() => {
     const near = Math.max(0, Math.min(1, (zoom - 1.5) / 0.4));
     if (near > 0) {
       for (const [t, x, z, dy] of [["Neighbour's house", 23, 15.5, 14], ["Baking house", 32.2, 32.5, 22], ["The family house", 68, 30, 20], ["Olive press", 26, 50.5, 18], ["Watchtower", 73, 3, 26],
-        ["Clay ovens", 22, 45.6, 18], ["Vineyard", 40, 9.5, 0], ["Sheepfold gate", 79, 38, 0], ["Wheat field", 83, 56, 0], ["Ploughed field", 62, 66.5, 0], ["Market stalls", 63, 45, -12]]) label(t, x, z, dy, true, near);
+        ["Clay ovens", 22, 45.6, 18], ["Vineyard", 40, 9.5, 0], ["Sheepfold gate", 79, 38, 0], ["Wheat field", 83, 56, 0], ["Ploughed field", 56.7, 66.5, 0], ["Vegetable garden", 67.2, 66.5, 0], ["Market stalls", 63, 45, -12]]) label(t, x, z, dy, true, near);
     }
     const close2 = Math.max(0, Math.min(1, (zoom - 2.3) / 0.4));
     if (close2 > 0) for (const pe of extra.people || []) {

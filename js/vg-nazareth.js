@@ -695,7 +695,7 @@ const Nazareth = (() => {
   function widowTask(api, opt) {
     const st = api.state;
     const w = person({ name: "Widow", look: { ...C.villager2, robe: "#4a3e52", hair: "#cfc6ba", veil: "#6a5a70" }, x: 41.6, z: 53.15, face: 0.2, act: "sit", greet: ["Good day, child."] });
-    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); w.c.rig.add(bang);
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); w.c.rig.add(bang); w.bang = bang;
     st.barley = "offer";
     w.talk = () => st.barley === "offer" ? [
       "Ah, Mary. My hands shake too much to turn the millstone these days.",
@@ -741,7 +741,7 @@ const Nazareth = (() => {
   function kidTask(api) {
     const st = api.state, pa = NazWorld.L.pasture;
     const boy = api.ents.find((e) => e.name === "Shepherd boy");
-    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); boy.c.rig.add(bang);
+    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); boy.c.rig.add(bang); boy.bang = bang;
     st.kid = "offer";
     const oldTalk = boy.talk;
     boy.talk = () => st.kid === "offer" ? [
@@ -1294,7 +1294,7 @@ const Nazareth = (() => {
         makeDrops(api);
         // the errand: a neighbour asks Mary to fetch water (invented), and her jar waits by the door
         const nb = api.ents.find((e) => e.name === "Neighbour" && Math.abs(e.x - 21.5) < 1);
-        const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); nb.c.rig.add(bang);
+        const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); nb.c.rig.add(bang); nb.bang = bang;
         nb.talk = () => (st.stage === "start" ? [
           "Good morning, Mary! You're up early.",
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
@@ -1347,8 +1347,13 @@ const Nazareth = (() => {
         gab = A.makeEnt({ kind: "npc", map: "mary", look: { ...LOOK.gabriel }, name: "Gabriel", x: 4.6, z: 3.95, face: Math.PI / 2 + 0.5, scale: 0.86, fig: "gabriel", figH: 1.06 });
         gab.fly = true; gab.ghost = true; gab.mesh.visible = false; if (!gab.c.glb) P.wings(gab.c); gab.glow = glowSprite(4.5, "255,236,180", 0); gab.glow.position.set(0, 1.6, -0.3); gab.mesh.add(gab.glow);
         gab.update = (e) => { e.speed = 0; };
+        // a journal saved partway through the day picks up with the chores done so far
+        const resumed = restoreDay(api, nb);
         // intro
         api.goal("");
+        if (resumed) {
+          api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Welcome back. The chores you finished are still done." }).then(() => { dayCheck(api, true); });
+        } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
           api.goal("Say good morning to your neighbour");
@@ -1372,7 +1377,7 @@ const Nazareth = (() => {
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      teardown() { if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
+      teardown() { try { daySave(A); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
@@ -1455,6 +1460,42 @@ const Nazareth = (() => {
       api.flash("The household jar is full. Now for the rest of the day's work.", 4);
       dayCheck(api, true);
     }
+    // ---- mid-day saves (Bobby, 2026-12-12): the finished steps of the day are kept in the save journal (village.day),
+    // and Continue picks the day up with Mary at her door. Only settled steps are kept: water in her jar or a kid in
+    // her arms starts that step again. Coins, items, pages and badges were already saved on their own.
+    let daySaved = "";
+    function daySave(api) {
+      const st = api.state;
+      if (["angel", "done", "road", "leaving"].includes(st.stage)) return;
+      const d = {
+        v: 1, water: !!st.waterDone, stage: st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
+        barley: st.barley || "offer", kid: st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
+        quests: api.quests().filter((q) => !q.main).map((q) => ({ id: q.id, title: q.title, step: q.step, done: !!q.done, at: q.done ? null : q.at || null })),
+      };
+      const j = JSON.stringify(d); if (j === daySaved) return; daySaved = j;
+      saveV("day", (v) => { v.day = d; });
+    }
+    function restoreDay(api, nb) {
+      const d = loadV().day; daySaved = d ? JSON.stringify(d) : "";
+      if (!d || d.v !== 1) return false;
+      const st = api.state, find = (n) => api.ents.find((e) => e.name === n), hide = (e) => { if (e && e.bang) e.bang.visible = false; };
+      if (d.jarBought) { st.jarBought = true; newJar(jar); newJar(doorJar); }
+      if (d.stage !== "start") hide(nb);
+      if (d.water) { st.waterDone = true; st.stage = "home"; if (doorJar) doorJar.visible = false; }
+      else if (d.stage === "jar") st.stage = "jar";
+      if (d.barley && d.barley !== "offer") { st.barley = d.barley; hide(find("Widow")); }
+      if (d.woolGiven) st.woolGiven = true;
+      if (d.kid !== "offer") { st.kid = d.kid; hide(find("Shepherd boy")); }
+      if (d.kid === "done") {          // the kid is already back with the flock
+        const k = find("Lost kid"); if (k) api.removeEnt(k);
+        const pa = NazWorld.L.pasture, g = beast("goat", (pa.x0 + pa.x1) / 2, (pa.z0 + pa.z1) / 2, [pa.x0 + 1, pa.z0 + 1, pa.x1 - 1, pa.z1 - 1], { noTag: 4, name: "Kid" }); g.mesh.scale.setScalar(0.62);
+      }
+      const qs = api.quests();
+      for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
+      const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
+      if (api.cur && api.cur.id === "out") api.applyLight(st.light);
+      return d.water || d.stage !== "start" || (d.quests || []).length > 0;
+    }
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
     const DAY_LIGHT = ["morning", "day", "day", "afternoon", "dusk"];
     function chores(api) {
@@ -1470,6 +1511,7 @@ const Nazareth = (() => {
     function dayTick(dt, api) {
       const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
       if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
+      daySave(api);
       if (st.stage === "road") {
         const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
@@ -1523,7 +1565,7 @@ const Nazareth = (() => {
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
-        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; });
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; delete v.day; });          // the next play starts a fresh morning
         await api.wait(1400);
         nextMorning(api);
       }, { speakers: { Gabriel: gab, Mary: p } });

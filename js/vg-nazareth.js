@@ -242,7 +242,7 @@ const Nazareth = (() => {
   function person(o) {
     const f = figFor(o);
     const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3, fig: f && f.fig, tint: f && f.tint });
-    e.talk = o.talk; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
+    e.talk = o.talk; e.talkR = o.talkR; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
@@ -1270,12 +1270,15 @@ const Nazareth = (() => {
     if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
       talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
     // the market
-    person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: 41.7, face: 0, act: "sell", greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
-    person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: 40.8, face: 0, act: "sell", talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });
-    person({ name: "Potter's wife", look: vlook("villager2", 5), x: 68, z: 41.8, face: 0, act: "sell", talk: ["These jars come from my husband's wheel. His house is west of the well, the reddish one. He never stops working!"] });
-    person({ name: "Olive seller", look: vlook("villager1", 2), x: 60, z: 47.2, face: 0, act: "sell", talk: ["Olives and oil. Oil for the lamp, oil for the bread, oil for a sore knee."] });
-    person({ name: "Wool seller", look: vlook("villager4", 4), x: 66, z: 47.2, face: 0, act: "sell", talk: ["Wool from the shepherd's flock, spun and dyed. The red comes from madder root."] });
-    person({ name: "Shopper", look: vlook("villager2", 7), x: 57, z: 45.6, greet: GREET, route: [[57, 45.6, 3, "chat", Math.PI], [62, 45.6, 2], [67, 45.6, 3, "chat", Math.PI], [64.5, 51.8, 2], [59, 51.8, 2]], talk: ["Have you tasted the figs? Don't tell the seller, but I had two."] });
+    // market stalls (live 2026-12-12ze; wwj.stalls = "old" for the old ones): sellers stand in the booth right behind the counter and can be talked to across it
+    const STALL2 = (() => { try { return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } })();
+    const SZ = (z0, z1) => (STALL2 ? z1 : z0), TR = STALL2 ? 2.4 : undefined;
+    person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: SZ(41.7, 42), face: 0, act: "sell", talkR: TR, greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
+    person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: SZ(40.8, 41), face: 0, act: "sell", talkR: TR, talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });
+    person({ name: "Potter's wife", look: vlook("villager2", 5), x: 68, z: SZ(41.8, 42), face: 0, act: "sell", talkR: TR, talk: ["These jars come from my husband's wheel. His house is west of the well, the reddish one. He never stops working!"] });
+    person({ name: "Olive seller", look: vlook("villager1", 2), x: 60, z: SZ(47.2, 47.5), face: 0, act: "sell", talkR: TR, talk: ["Olives and oil. Oil for the lamp, oil for the bread, oil for a sore knee."] });
+    person({ name: "Wool seller", look: vlook("villager4", 4), x: 66, z: SZ(47.2, 47.5), face: 0, act: "sell", talkR: TR, talk: ["Wool from the shepherd's flock, spun and dyed. The red comes from madder root."] });
+    person({ name: "Shopper", look: vlook("villager2", 7), x: 57, z: 45.6, greet: GREET, route: STALL2 ? [[57, 44.2, 3, "chat", Math.PI], [62, 45.6, 2], [67, 44.2, 3, "chat", Math.PI], [63, 46], [63, 50.6], [66, 49.8, 3, "chat", Math.PI], [59, 51.8, 2]] : [[57, 45.6, 3, "chat", Math.PI], [62, 45.6, 2], [67, 45.6, 3, "chat", Math.PI], [64.5, 51.8, 2], [59, 51.8, 2]], talk: ["Have you tasted the figs? Don't tell the seller, but I had two."] });
     person({ name: "Shopper", look: vlook("villager1", 8), x: 66, z: 45.6, greet: GREET, route: [[66, 45.6, 4, "chat", 0], [61, 45.6, 3, "chat", 0], [56.5, 51.8, 2], [70, 51.8, 2]] });
     // around the village
     person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, child."], talk: ["On the sabbath we gather here and hear the Law and the Prophets read aloud.", "I have heard the words of Isaiah read in this place since I was a boy."] });

@@ -69,7 +69,7 @@ const VGEnding = (() => {
     const rows = stats.map((s) => `<div class="vc-st${s.n >= s.of ? " full" : ""}"><span class="ic">${s.icon || "•"}</span><span class="lb">${esc(s.label)}</span><span class="n">${s.n} / ${s.of}</span><i><em style="width:${Math.round(100 * Math.min(1, s.n / Math.max(1, s.of)))}%"></em></i></div>`).join("");
     const items = (o.items || []).map((it) => `<span class="vc-it${it.have ? "" : " no"}" title="${esc(it.name)}">${it.icon}</span>`).join("");
     el.innerHTML = `<div class="vp-dim"></div>
-      <div class="vp-rail">
+      <div class="vp-rail" data-rail>
         <div class="vc-sign"><small>Chapter ${o.no || 1} complete</small><b>${esc(o.title)}</b></div>
         <button type="button" class="vp-clay vp-gold" data-a="next"><span class="vp-ico">${ICON.play}</span>Continue</button>
         <button type="button" class="vp-clay" data-a="read"><span class="vp-ico">${ICON.speak}</span><span class="vc-rl">Read it to me</span></button>

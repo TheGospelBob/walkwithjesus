@@ -532,7 +532,47 @@ const NazWorld = (() => {
     return { rope, bucket };
   }
 
+  // Market stalls shopped from the front (Bobby approved, LIVE build 2026-12-12ze; localStorage wwj.stalls = "old" brings back the old ones).
+  // Bobby: shop from the FRONT, with the seller behind the counter, and lift the awnings so the camera sees the seller.
+  // Counter at the front, the seller in a 1 m booth behind it, a goods shelf and side boards close the back so nobody
+  // walks round behind. The awning is a lean-to: low at the back, lifted at the front (about 23 degrees), set back over
+  // the seller, so even the steep High view looks under its front edge to the seller's face.
+  const stallsNew = () => { try { const q = /[?&]stalls=(\w+)/.exec(location.search); if (q) localStorage.setItem("wwj.stalls", q[1]); return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } };
+  function stall2(b, g, s) {
+    const { x, z } = s;
+    const goods = { figs: "fruitR", bread: "bread", pots: "clay", olives: "fruitG", cloth: "clothB" }[s.goods];
+    // the counter (front), with a darker top plank the goods sit on
+    b.box("wood", x - 1.2, 0, z - 0.45, x + 1.2, 0.8, z + 0.45); b.box("woodD", x - 1.25, 0.8, z - 0.5, x + 1.25, 0.86, z + 0.5);
+    // side boards and the back shelf of spare stock: the booth is closed except across the counter
+    for (const sx of [-1, 1]) b.box("wood", x + sx * 1.2 - (sx > 0 ? 0 : 0.2), 0, z - 1.5, x + sx * 1.2 + (sx > 0 ? 0.2 : 0), 0.7, z - 0.45);
+    b.box("woodD", x - 1.4, 0, z - 1.85, x + 1.4, 0.06, z - 1.5); b.box("woodD", x - 1.4, 1.0, z - 1.85, x + 1.4, 1.06, z - 1.5);
+    for (const sx of [-1.35, 1.35]) b.box("woodD", x + sx - 0.05, 0, z - 1.85, x + sx + 0.05, 1.06, z - 1.5);
+    // poles: short at the back, tall at the front, lashed with rope
+    const BACK = [z - 1.9, 2.12], FRONT = [z - 0.25, 2.82];
+    for (const sx of [-1.3, 1.3]) for (const [pz, ph] of [BACK, FRONT]) { b.cbox("woodD", x + sx, 0, pz, 0.14, ph, 0.14); b.cbox("rope", x + sx, ph - 0.34, pz, 0.2, 0.22, 0.2); }
+    // the lifted awning, and a striped fringe along its raised front edge
+    const zb = z - 1.95, yb = 2.15, zf = z - 0.15, yf = 2.9, ang = Math.atan2(yf - yb, zf - zb), len = Math.hypot(zf - zb, yf - yb), cz = (zb + zf) / 2, cy = (yb + yf) / 2;
+    b.box(s.c, x - 1.5, cy - 0.04, cz - len / 2, x + 1.5, cy + 0.04, cz + len / 2, { rx: -ang });
+    for (let i = 0; i < 5; i++) b.box(i % 2 ? "clothW" : s.c, x - 1.5 + i * 0.6, yf - 0.22, zf - 0.02, x - 0.9 + i * 0.6, yf - 0.02, zf + 0.04);
+    // goods on the counter, facing the shopper
+    if (s.goods === "pots") { jar(b, x - 0.7, 0.86, z, 0.7); jar(b, x, 0.86, z, 0.85, "clayL"); jar(b, x + 0.7, 0.86, z, 0.7); }
+    else if (s.goods === "cloth") { b.box("clothR", x - 1.0, 0.86, z - 0.3, x - 0.2, 1.06, z + 0.3); b.box("clothB", x - 0.1, 0.86, z - 0.3, x + 0.6, 1.01, z + 0.3); b.box("clothW", x + 0.65, 0.86, z - 0.3, x + 1.1, 1.11, z + 0.3); }
+    else for (let i = -1; i <= 1; i++) basket(b, x + i * 0.75, 0.86, z, goods);
+    // spare stock on the back shelf
+    for (let i = -1; i <= 1; i++) {
+      if (s.goods === "pots") jar(b, x + i * 0.8, 1.06, z - 1.68, 0.55, i ? "clay" : "clayL");
+      else if (s.goods === "cloth") b.box(i ? "clothR" : "clothW", x + i * 0.8 - 0.3, 1.06, z - 1.8, x + i * 0.8 + 0.3, 1.3, z - 1.55);
+      else basket(b, x + i * 0.8, 1.06, z - 1.68, goods);
+    }
+    basket(b, x + 1.75, 0, z + 0.15, goods); crate(b, x - 1.85, 0, z + 0.05);
+    // the walk grid: counter, shelf, side boards and front poles are solid; the seller's booth stays open floor
+    g.rect(x - 1.2, z - 0.45, x + 1.2, z + 0.45, VG.SOLID); g.rect(x - 1.4, z - 1.85, x + 1.4, z - 1.5, VG.SOLID);
+    g.rect(x - 1.4, z - 1.5, x - 1.2, z - 0.45, VG.SOLID); g.rect(x + 1.2, z - 1.5, x + 1.4, z - 0.45, VG.SOLID);
+    g.rect(x + 1.4, z - 0.15, x + 2.1, z + 0.5, 0.45); g.rect(x - 2.25, z - 0.25, x - 1.45, z + 0.35, 0.6);
+  }
+
   function stall(b, g, s) {
+    if (stallsNew()) return stall2(b, g, s);
     const { x, z } = s;
     b.box("wood", x - 1.2, 0, z - 0.5, x + 1.2, 0.8, z + 0.5);
     for (const [dx, dz] of [[-1.25, -0.6], [1.25, -0.6], [-1.25, 0.9], [1.25, 0.9]]) b.cbox("woodD", x + dx, 0, z + dz, 0.14, dz < 0 ? 2.3 : 2.0, 0.14);

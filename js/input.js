@@ -261,8 +261,10 @@ const Input = (() => {
   function navigate(d) {
     const el = document.activeElement;
     // up and down scroll a long text (the chapter page) before moving between buttons
-    const sc = (d === "up" || d === "down") && scopeEl() && scopeEl().querySelector("[data-scroll]");
-    if (sc) { sc.scrollTop += d === "down" ? 70 : -70; return; }   // left and right move between its buttons
+    // only a text that is showing and can still move that way; the button rail of a screen (data-rail) always moves focus
+    const sc = (d === "up" || d === "down") && !(el && el.closest && el.closest("[data-rail]")) &&
+      [...(scopeEl() ? scopeEl().querySelectorAll("[data-scroll]") : [])].find((s) => s.offsetParent !== null && s.scrollHeight > s.clientHeight + 4);
+    if (sc) { const y0 = sc.scrollTop; sc.scrollTop += d === "down" ? 70 : -70; if (sc.scrollTop !== y0) return; }   // at the end, move between buttons
     if ((d === "left" || d === "right") && adjust(el, d === "right" ? 1 : -1)) return;
     moveFocus(d);
   }

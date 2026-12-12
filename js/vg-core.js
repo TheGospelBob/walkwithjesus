@@ -2257,6 +2257,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     closePause();
   }
   function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
+  // leaving the page (app switched away, tab closed, phone locked): save the spot right then
+  const saveNow = () => { if (running && chapter && chapter.save) { try { chapter.save(api); } catch (e) { /* */ } } };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+  window.addEventListener("pagehide", saveNow);
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
     if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); if (Sound.trackLevel) Sound.trackLevel(1); }

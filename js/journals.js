@@ -37,6 +37,8 @@ const Journals = (() => {
 
   // ---- autosave: mirror every write of the live save into the active journal
   const listeners = [];
+  let quiet = false;          // a write that only moves Mary's saved spot doesn't flash the "Saved" tag
+  function quietly(fn) { quiet = true; try { fn(); } finally { quiet = false; } }
   if (ls) {
     Storage.prototype.setItem = function (k, v) {
       rawSet.call(this, k, v);
@@ -45,7 +47,7 @@ const Journals = (() => {
         if (m.active && m.slots[m.active - 1]) {
           rawSet.call(this, SLOT(m.active), String(v));
           m.slots[m.active - 1].last = Date.now(); writeMeta(m);
-          listeners.forEach((f) => { try { f(m.active); } catch (e) { /* */ } });
+          if (!quiet) listeners.forEach((f) => { try { f(m.active); } catch (e) { /* */ } });
         }
       }
     };
@@ -136,5 +138,5 @@ const Journals = (() => {
     return diff === 0 ? `Today ${time}` : diff === 1 ? "Yesterday" : d.toLocaleDateString([], { month: "short", day: "numeric" });
   }
 
-  return { N, list, active, any, create, load, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, showSaved, onSave: (f) => listeners.push(f) };
+  return { N, list, active, any, create, load, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, showSaved, quietly, onSave: (f) => listeners.push(f) };
 })();

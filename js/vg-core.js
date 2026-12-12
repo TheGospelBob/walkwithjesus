@@ -133,7 +133,7 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
-  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
+  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look2") !== "painted"; } catch (e) { return true; } })() };   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
@@ -167,9 +167,9 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
-  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view") || "medium"; } catch (e) { return "high"; } })() };
-  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view", k); } catch (e) {} }
-  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
+  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
+  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
+  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
   // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
   // the land beyond the village: Bobby's rocky hillside, two copies (one turned) blended by a slow noise so its big rocks don't line up
@@ -1524,7 +1524,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
   try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
-  perf.counter = (() => { try { return localStorage.getItem("wwj.fps") !== "0"; } catch (_) { return true; } })();   // on by default for now (Bobby)
+  perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
   function perfUpdate(dt) {
     perf.frame++;
@@ -1998,7 +1998,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
     seg("vg-p-look", (v) => setLookMode(v === "painted"));
     seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
-    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
+    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps2", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;

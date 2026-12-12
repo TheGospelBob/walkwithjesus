@@ -1318,8 +1318,8 @@ const Nazareth = (() => {
     if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
       talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
     // the market
-    // market stall mockup (wwj.stalls = "new"): sellers stand in the booth right behind the counter and can be talked to across it
-    const STALL2 = (() => { try { return localStorage.getItem("wwj.stalls") === "new"; } catch (_) { return false; } })();
+    // market stalls (live 2026-12-12ze; wwj.stalls = "old" for the old ones): sellers stand in the booth right behind the counter and can be talked to across it
+    const STALL2 = (() => { try { return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } })();
     const SZ = (z0, z1) => (STALL2 ? z1 : z0), TR = STALL2 ? 2.4 : undefined;
     person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: SZ(41.7, 42), face: 0, act: "sell", talkR: TR, greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
     person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: SZ(40.8, 41), face: 0, act: "sell", talkR: TR, talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });

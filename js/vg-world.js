@@ -532,12 +532,12 @@ const NazWorld = (() => {
     return { rope, bucket };
   }
 
-  // Market stall MOCKUP (2026-12-12, thread "Redesign the market stalls"; on with localStorage wwj.stalls = "new").
+  // Market stalls shopped from the front (Bobby approved, LIVE build 2026-12-12ze; localStorage wwj.stalls = "old" brings back the old ones).
   // Bobby: shop from the FRONT, with the seller behind the counter, and lift the awnings so the camera sees the seller.
   // Counter at the front, the seller in a 1 m booth behind it, a goods shelf and side boards close the back so nobody
   // walks round behind. The awning is a lean-to: low at the back, lifted at the front (about 23 degrees), set back over
   // the seller, so even the steep High view looks under its front edge to the seller's face.
-  const stallsNew = () => { try { const q = /[?&]stalls=(\w+)/.exec(location.search); if (q) localStorage.setItem("wwj.stalls", q[1]); return localStorage.getItem("wwj.stalls") === "new"; } catch (_) { return false; } };
+  const stallsNew = () => { try { const q = /[?&]stalls=(\w+)/.exec(location.search); if (q) localStorage.setItem("wwj.stalls", q[1]); return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } };
   function stall2(b, g, s) {
     const { x, z } = s;
     const goods = { figs: "fruitR", bread: "bread", pots: "clay", olives: "fruitG", cloth: "clothB" }[s.goods];

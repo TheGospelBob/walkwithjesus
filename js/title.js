@@ -205,7 +205,7 @@
 
   // ---- Title theme (Bobby's song, 2026-12-10): loops while the title backdrop shows (title, Options, creator),
   // under the Music slider. Leaving for a level fades it out, unless that level already started its own song.
-  const TITLE_SONG = "data/audio/music/title-theme.mp3?v=3";
+  const TITLE_SONG = "data/audio/music/title-screen.mp3?v=1";   // Bobby's title clip sound (2026-12-12), raised 8.5 dB to match the old theme
   function titleMusic() {
     const onTitle = !$("#scene").hidden;
     if (onTitle && !Sound.current()) { Sound.holdMusic(true); Sound.ambience(false); Sound.trackLevel(1); Sound.track(TITLE_SONG); }

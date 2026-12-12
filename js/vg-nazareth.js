@@ -8,7 +8,7 @@
 //   Nazareth.open(exitCb)    the chooser (from the title menu)
 const Nazareth = (() => {
   const C = Blocky.CAST, P = Prologue, LOOK = P.LOOK;
-  const MORNING = "data/audio/music/morning-in-nazareth.mp3?v=2";          // Bobby's own song, made with Suno
+  const MORNING = "data/audio/music/overworld.mp3?v=1";          // Bobby's overworld song (2026-12-12); was morning-in-nazareth.mp3
   let A = null;                 // the engine api while a chapter runs
   const rnd = VG.rnd;
   const ROBES = ["#9a6a4a", "#7a5a8a", "#5e7a4e", "#b46a5a", "#4f7a8e", "#8a7a5a", "#a85a4a", "#6a5a7e", "#c9b48a", "#7a8a5a"];

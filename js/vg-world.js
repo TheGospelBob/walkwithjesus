@@ -26,22 +26,21 @@ const NazWorld = (() => {
       { x0: 12.5, z0: 28, x1: 15, z1: 31, h0: 1, h1: 0, axis: "z" },
     ],
     houses: [
-      // Mary's house is Bobby's clay model (marys_house.glb): a house with outside stairs to the roof and a walled
-      // courtyard with a gate, at 0.75 of its Blender size so the door suits Mary. x0..z1 is the house block itself;
-      // without the model it falls back to a blocky house on the same spot.
+      // Mary's house: built like the other homes (Bobby, 2026-12-12; it was the marys_house.glb model) with outside stairs
+      // to the roof and a walled courtyard (oven, firewood, hand mill, jars) with a gate on the south side
       { id: "mary", name: "Mary's house", x0: 6.7, z0: 15.7, x1: 13.8, z1: 19.8, h: 3.5, base: 1, door: 8.9, stairs: "e", room: "mary", vine: true, lampDx: 1.2,
-        model: { name: "marys_house", k: 0.75, x: 12, z: 19.9 }, yard: { x0: 6.75, z0: 15.7, x1: 17.5, z1: 24.0, gate: [13.05, 14.5] } },
+        court: true, noDoorJars: true, yard: { x0: 6.75, z0: 15.7, x1: 17.5, z1: 24.0, gate: [12.6, 14.9] } },
       { id: "nbr", x0: 20.5, z0: 13, x1: 25.5, z1: 18, h: 2.6, base: 1, door: 23, locked: "No one is home. The family must be out in the fields." },
       { id: "joseph", name: "Joseph's house", x0: 32, z0: 17, x1: 38, z1: 23, h: 2.9, door: 35, room: "joseph", stairs: "w" },
       { id: "syn", name: "Synagogue", x0: 58, z0: 16, x1: 68, z1: 23, h: 3.7, door: 63, color: "plasterW", locked: "The synagogue is quiet today. The village gathers here on the sabbath.", porch: true },
       { id: "family", name: "The family house", x0: 64, z0: 27, x1: 72, z1: 33, h: 2.8, door: 69, room: "family", upper: { x0: 64, z0: 27, x1: 68, z1: 30.5, h: 2.0 } },
-      { id: "hA", desert: true, x0: 29.5, z0: 30, x1: 35, z1: 35, h: 2.7, door: 32, locked: "The door is barred. Someone inside calls, \"Not now, we're baking!\"" },
+      { id: "hA", x0: 29.5, z0: 30, x1: 35, z1: 35, h: 2.7, door: 32, upper: { x0: 29.5, z0: 30, x1: 32.5, z1: 32.8, h: 2.0 }, locked: "The door is barred. Someone inside calls, \"Not now, we're baking!\"" },
       { id: "potter", name: "The potter's house", x0: 28.5, z0: 41, x1: 35, z1: 46, h: 2.8, door: 31.5, room: "potter", color: "plasterR" },
       { id: "hC", x0: 38, z0: 47, x1: 43, z1: 52, h: 2.6, door: 40.5, locked: "No one answers." },
       { id: "weaver", name: "The weaver's house", x0: 53, z0: 28, x1: 59, z1: 33, h: 2.8, door: 56, room: "weaver", stairs: "e" },
-      { id: "hE", desert: true, x0: 56, z0: 55, x1: 61, z1: 60, h: 2.6, door: 58.5, locked: "Only a cat looks out. Nobody is home." },
+      { id: "hE", x0: 56, z0: 54.4, x1: 61, z1: 59.2, h: 2.6, door: 58.5, upper: { x0: 58, z0: 54.4, x1: 61, z1: 57.2, h: 1.9 }, locked: "Only a cat looks out. Nobody is home." },
       { id: "hF", x0: 35, z0: 56, x1: 41, z1: 61, h: 2.7, door: 38, stairs: "e", locked: "The door is shut. You hear a baby crying inside." },
-      { id: "hG", desert: true, x0: 72, z0: 18, x1: 78, z1: 23, h: 2.8, door: 75, locked: "No one answers.", color: "plasterR" },
+      { id: "hG", x0: 72, z0: 18, x1: 78, z1: 23, h: 2.8, door: 75, stairs: "e", locked: "No one answers.", color: "plasterR" },
       { id: "farm", name: "The farmhouse", x0: 13, z0: 41, x1: 21, z1: 47, h: 2.8, door: 17, room: "farm" },
     ],
     shop: { x0: 39.5, z0: 18, x1: 46, z1: 23, h: 2.5 },
@@ -57,6 +56,8 @@ const NazWorld = (() => {
     market: { x0: 55, z0: 41, x1: 72, z1: 51 },
     // low stone yard walls in front of two more homes (the widow sits in hers); the house closes the north side
     yards: [
+      // Mary's courtyard on her terrace (y0 1): the house closes the west end, her stairs the north-west, the gate faces the lane
+      { x0: 6.75, z0: 15.7, x1: 17.5, z1: 24.0, y0: 1, t: 0.45, h: 0.95, gates: { n: [6.7, 15.3], w: [15.7, 19.8], s: [12.6, 14.9] } },
       { x0: 37.4, z0: 52, x1: 43.6, z1: 55.2, t: 0.45, h: 0.7, skip: "n", gates: { w: [51.9, 53.9], s: [39.0, 40.9] } },
       { x0: 34.4, z0: 61, x1: 42.2, z1: 64.6, t: 0.45, h: 0.7, skip: "n", gates: { e: [60.9, 63.7] } },
     ],
@@ -291,19 +292,19 @@ const NazWorld = (() => {
   }
   const marketWallSegs = () => wallSegs(L.marketWall);
   function dryWalls(b, g, M) {
-    const h = M.h || 0.8;
+    const h = M.h || 0.8, y = M.y0 || 0;
     for (const [x0, z0, x1, z1] of wallSegs(M)) {
       // lumpy stones: the top steps up and down a little along the wall, so it reads as dry-stone, not a kerb
       const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 0.9));
       for (let i = 0; i < n; i++) {
         const a = (along ? x0 : z0) + len * i / n, c = (along ? x0 : z0) + len * (i + 1) / n, hh = h + (((i * 7 + Math.round(x0 * 3 + z0 * 5)) % 3) - 1) * 0.06;
-        if (along) b.box("stone", a, 0, z0, c + 0.01, hh, z1, { s: 1.2 }); else b.box("stone", x0, 0, a, x1, hh, c + 0.01, { s: 1.2 });
+        if (along) b.box("stone", a, y, z0, c + 0.01, y + hh, z1, { s: 1.2 }); else b.box("stone", x0, y, a, x1, y + hh, c + 0.01, { s: 1.2 });
       }
-      b.box("stone", x0 - 0.05, h, z0 - 0.05, x1 + 0.05, h + 0.1, z1 + 0.05, { s: 1.2 });
-      g.rect(x0, z0, x1, z1, h + 0.45);              // a little higher than it looks, so nobody hops over it
+      b.box("stone", x0 - 0.05, y + h, z0 - 0.05, x1 + 0.05, y + h + 0.1, z1 + 0.05, { s: 1.2 });
+      g.rect(x0, z0, x1, z1, y + h + 0.45);              // a little higher than it looks, so nobody hops over it
     }
     // gate piers
-    const P = (x, z) => { b.cbox("stone", x, 0, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
+    const P = (x, z) => { b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
     const G = M.gates || {}, t2 = (M.t || 0.5) / 2;
     const inX = (x) => x > M.x0 + 0.3 && x < M.x1 - 0.3, inZ = (z) => z > M.z0 + 0.3 && z < M.z1 - 0.3;      // no pier where a gateway runs to a corner
     for (const x of G.n || []) if (inX(x)) P(x, M.z0 + t2); for (const x of G.s || []) if (inX(x)) P(x, M.z1 - t2); for (const z of G.w || []) if (inZ(z)) P(M.x0 + t2, z); for (const z of G.e || []) if (inZ(z)) P(M.x1 - t2, z);
@@ -373,8 +374,9 @@ const NazWorld = (() => {
     jar(b, x1 - 0.8, top, z0 + 0.8, 0.9); grid.solid(x1 - 1.05, z0 + 0.55, x1 - 0.55, z0 + 1.05);
     if (rnd() < 0.5) { basket(b, x1 - 0.9, top, z1 - 0.9, "fruitG"); grid.solid(x1 - 1.2, z1 - 1.2, x1 - 0.6, z1 - 0.6); }
     // pots by the door and a vine
-    jar(b, dx + 1.15, y0, z1 + 0.5, 1.1); out.grid.rect(dx + 0.85, z1 + 0.2, dx + 1.45, z1 + 0.8, VG.SOLID);
-    if (rnd() < 0.6) { jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL"); out.grid.rect(dx - 1.35, z1 + 0.25, dx - 1.05, z1 + 0.65, VG.SOLID); }
+    if (h.court) court(b, grid, h, y0);
+    if (!h.noDoorJars) jar(b, dx + 1.15, y0, z1 + 0.5, 1.1), out.grid.rect(dx + 0.85, z1 + 0.2, dx + 1.45, z1 + 0.8, VG.SOLID);
+    if (!h.noDoorJars && rnd() < 0.6) { jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL"); out.grid.rect(dx - 1.35, z1 + 0.25, dx - 1.05, z1 + 0.65, VG.SOLID); }
     if (h.vine) { for (let i = 0; i < 7; i++) b.cbox(i % 2 ? "leafF" : "leaf", x1 - 0.4 - i * 0.35, y0 + 1.6 + Math.sin(i) * 0.5 + i * 0.12, z1 + 0.06, 0.5, 0.45, 0.12); }
     if (h.porch) {
       for (let x = x0 + 1; x <= x1 - 1; x += 2) { b.cbox("plasterW", x, y0, z1 + 1.1, 0.4, 2.6, 0.4); grid.solid(x - 0.25, z1 + 0.85, x + 0.25, z1 + 1.35); }
@@ -390,6 +392,21 @@ const NazWorld = (() => {
     out.fades.push({ x0, x1, z0, z1, h: top + (h.upper ? h.upper.h : 0), meshes });
     h.pivot = pivot; h.top = top;
     return h;
+  }
+
+  // Mary's courtyard: a clay bread oven with its firewood, a hand mill, water and oil jars in the corners, and figs
+  // and flax drying on the roof. (Mary's own water jar by the door is the chapter's, so the house puts none there.)
+  function court(b, grid, h, y0) {
+    const S = (ax, az, bx, bz) => grid.rect(ax, az, bx, bz, VG.SOLID), top = y0 + h.h;
+    b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
+    b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.6 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 15.98 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
+    S(15.5, 18.7, 16.9, 19.9);
+    b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
+    jar(b, 7.5, y0, 23.25, 1.2); jar(b, 8.3, y0, 23.35, 0.85, "clayL"); S(7.1, 22.85, 8.6, 23.65);
+    jar(b, 16.75, y0, 23.2, 1.1); jar(b, 16.0, y0, 23.4, 0.8, "clayL"); S(15.7, 22.8, 17.1, 23.65);
+    b.box("straw", h.x0 + 0.7, top + 0.03, h.z0 + 0.8, h.x0 + 2.6, top + 0.06, h.z0 + 2.2);
+    for (let i = 0; i < 9; i++) b.cbox(i % 3 ? "fruitG" : "bread", h.x0 + 3.2 + (i % 3) * 0.3, top + 0.03, h.z0 + 1.1 + Math.floor(i / 3) * 0.3, 0.16, 0.08, 0.16);
   }
 
   // A house from a Blender model (Bobby's Tripo clay house) with its own walkable height grid. The grid is in

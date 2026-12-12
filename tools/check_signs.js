@@ -11,7 +11,7 @@ const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
   await p.evaluate(() => { VG.perf.warned = true;
     const ob = NazWorld.build; NazWorld.build = function (...a) { const r = ob.apply(this, a); const g = r.out.grid; if (!g.__wrapped) { g.__wrapped = true; window.__prev = new Map(); const os = g.solid;
       g.solid = (ax, az, bx, bz) => { if (Math.abs((bz - az) - 0.32) < 1e-6) { const c = g.cell; for (let j = Math.floor((az - g.z0) / c + 1e-6); j <= Math.ceil((bz - g.z0) / c - 1e-6) - 1; j++) for (let i = Math.floor((ax - g.x0) / c + 1e-6); i <= Math.ceil((bx - g.x0) / c - 1e-6) - 1; i++) { const k = j * g.W + i; if (!window.__prev.has(k)) window.__prev.set(k, g.top[k]); } } return os(ax, az, bx, bz); }; } return r; };
-    document.querySelector('[data-action=start]').click(); }); await sleep(10000);
+    Journals.create(1, 'Test'); document.querySelector('[data-action=continue]').hidden = false; document.querySelector('[data-action=continue]').click(); }); await sleep(10000);
   const r = await p.evaluate(() => {
     const g = VG.maps.out.grid, L = NazWorld.L, S = 1.1;
     const notes = VG.maps.out.spots.filter(s => s.note).map(s => ({ x: s.x, z: s.z - 0.4 }));

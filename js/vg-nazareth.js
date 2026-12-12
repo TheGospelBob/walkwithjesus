@@ -251,28 +251,80 @@ const Nazareth = (() => {
     return e;
   }
   // A broom of twigs bound to a stick (Bobby, 2026-12-11: villagers should be busy at real tasks).
-  // It hangs from the hands in front of the body; while sweeping it swishes side to side along the ground
-  // and kicks up a little dust; while walking it's held upright.
+  // Bobby 2026-12-12: the broom floated in front of her hands. Now its pivot is the twig end, and every frame the
+  // stick is aimed through the real hand bones: sweeping, the twigs sit on the ground ahead and swish side to side
+  // (the gripping hand lies exactly on the stick); walking or standing, it's carried upright in the right hand.
+  const BR_GRIP = 0.6, _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
   function broom(e) {
-    const H = Blocky.HEAD_TOP, piv = new THREE.Group(); piv.rotation.order = "YXZ";
+    const H = Blocky.HEAD_TOP, piv = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
-    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.045 * H, 0.54 * H, 0.045 * H), wood); stick.position.y = -0.27 * H;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26 * H, 0.17 * H, 0.08 * H), twig); head.position.y = -0.6 * H;
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.1 * H, 0.03 * H, 0.08 * H), wood); tie.position.y = -0.52 * H;
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.04 * H, 0.6 * H, 0.04 * H), wood); stick.position.y = 0.43 * H;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.24 * H, 0.15 * H, 0.07 * H), twig); head.position.y = 0.075 * H;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09 * H, 0.03 * H, 0.075 * H), wood); tie.position.y = 0.15 * H;
     for (const m of [stick, head, tie]) { m.castShadow = true; piv.add(m); }
-    piv.position.set(0, 0.5 * H, 0.17 * H); e.c.rig.add(piv); e.broom = piv;
+    piv.position.set(0, 0.03 * H, 0.5 * H); e.c.rig.add(piv); e.broom = piv;
     const dust = new THREE.Mesh(new THREE.SphereGeometry(0.06 * H, 8, 6), new THREE.MeshBasicMaterial({ color: "#d8c4a0", transparent: true, opacity: 0, depthWrite: false }));
     dust.position.set(0, 0.05 * H, 0.55 * H); e.c.rig.add(dust); e.dust = dust;
   }
+  // both hands in the rig's own space (+z ahead); blocky figures (no bones) get fixed spots in front
+  function hands(e) {
+    const c = e.c, H = Blocky.HEAD_TOP, B = c.bones || {};
+    const l = B["hand.L"] || B.handL, r = B["hand.R"] || B.handR;
+    if (!c.glb || !l || !r) { _hL.set(0.12 * H, 0.42 * H, 0.26 * H); _hR.set(-0.12 * H, 0.55 * H, 0.22 * H); return false; }
+    c.rig.updateMatrixWorld(true);
+    c.rig.worldToLocal(l.getWorldPosition(_hL)); c.rig.worldToLocal(r.getWorldPosition(_hR));
+    return true;
+  }
+  // aim one arm (upper_arm bone) from its shoulder at a point, as the x/z turn the figure code applies
+  const _sh = new THREE.Vector3(), _hd = new THREE.Vector3(), _tg = new THREE.Vector3(), _ax = new THREE.Vector3(), _st = new THREE.Vector3();
+  function reachStick(c, arm, side, G, T, from) {
+    const B = c.bones, up = B["upper_arm." + side] || B["upper_arm" + side], hand = B["hand." + side] || B["hand" + side];
+    if (!up || !hand) return false;
+    c.rig.worldToLocal(up.getWorldPosition(_sh)); c.rig.worldToLocal(hand.getWorldPosition(_hd));
+    const len = _sh.distanceTo(_hd) * 0.97;
+    // walk along the stick from one end, to the first point that's an arm's length from the shoulder
+    let best = from, bd = 1e9;
+    for (let i = 0; i <= 24; i++) {
+      const u = from + (from > 0.5 ? -i : i) / 24 * 0.6; _st.lerpVectors(G, T, u);
+      const d = Math.abs(_st.distanceTo(_sh) - len); if (d < bd) { bd = d; best = u; }
+    }
+    _tg.lerpVectors(G, T, best); _ax.subVectors(_tg, _sh).normalize();
+    // the figure turns the arm by Z * X from hanging straight down: down -> (cos a sin b, -cos a cos b, -sin a)
+    const ax = -Math.asin(Math.max(-1, Math.min(1, _ax.z))), bz = Math.atan2(_ax.x, -_ax.y);
+    arm.rotation.x = ax; arm.rotation.z = bz; return true;
+  }
   function broomPose(e, sweeping, t) {
     const b = e.broom; if (!b) return;
+    const c = e.c, H = Blocky.HEAD_TOP, grip = BR_GRIP * H, gy = 0.025 * H;
+    const glb = hands(e);
     if (sweeping) {
-      const sw = Math.sin(t * 4);
-      b.rotation.set(-0.7, sw * 0.55, 0); b.position.y = 0.55 * Blocky.HEAD_TOP;
-      // a puff at each end of the stroke
+      const sw = Math.sin(t * 4), ang = sw * 0.5;
+      if (glb) {
+        // the stick runs from the twigs on the ground ahead up to a spot in front of the right of the chest;
+        // the right hand takes it near the top, the left hand lower down
+        const B = c.bones, sL = B["upper_arm.L"] || B.upper_armL, sR = B["upper_arm.R"] || B.upper_armR;
+        c.rig.worldToLocal(sL.getWorldPosition(_hL)); c.rig.worldToLocal(sR.getWorldPosition(_hR));
+        const sy = (_hL.y + _hR.y) / 2, mx = (_hL.x + _hR.x) / 2, mz = (_hL.z + _hR.z) / 2, half = (_hR.x - _hL.x) / 2;
+        const T = new THREE.Vector3(mx + half * 0.5 + sw * 0.04 * H, sy - 0.04 * H, mz + 0.14 * H);
+        const reach = Math.sqrt(Math.max(0.01, (0.72 * H) ** 2 - (T.y - gy) ** 2));
+        b.position.set(T.x + Math.sin(ang) * reach, gy, T.z + Math.cos(ang) * reach);
+        reachStick(c, c.arms[1], "R", b.position, T, 1); reachStick(c, c.arms[0], "L", b.position, T, 0.25);
+        c.head.rotation.x = 0.35; c.head.rotation.y = sw * 0.15;
+        _d.subVectors(T, b.position).normalize();
+      } else {
+        const top = _hR.y >= _hL.y ? _hR : _hL, dy = Math.max(0.05 * H, top.y - gy), reach = Math.sqrt(Math.max(0.01, grip * grip - dy * dy));
+        b.position.set(top.x + Math.sin(ang) * reach, gy, top.z + Math.cos(ang) * reach);
+        _d.subVectors(top, b.position).normalize();
+      }
       const ph = Math.abs(Math.cos(t * 4)); e.dust.material.opacity = Math.max(0, 0.5 - ph * 0.9) * 0.9;
-      const k = 1 + (1 - ph) * 1.5; e.dust.scale.set(k, k * 0.6, k); e.dust.position.x = sw * 0.32 * Blocky.HEAD_TOP;
-    } else { b.rotation.set(-0.08, 0, 0.1); b.position.y = 0.7 * Blocky.HEAD_TOP; e.dust.material.opacity = 0; }
+      const k = 1 + (1 - ph) * 1.5; e.dust.scale.set(k, k * 0.6, k); e.dust.position.set(b.position.x, 0.05 * H, b.position.z);
+    } else {
+      // carried: twigs down beside the right foot, the stick up through the right hand
+      b.position.set(_hR.x - 0.04 * H, Math.max(gy, _hR.y - grip * 0.96), _hR.z + 0.08 * H);
+      _d.subVectors(_hR, b.position).normalize(); e.dust.material.opacity = 0;
+    }
+    b.quaternion.setFromUnitVectors(_up, _d);
+    return glb;
   }
   function carry(e, what) {
     const m = what === "jar" ? headJar() : headBasket(what === "figs" ? "#b8343a" : "#8aa84a");
@@ -307,13 +359,13 @@ const Nazareth = (() => {
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
-    if (e.broom) { broomPose(e, act === "sweep", t); if (!act) { c.arms[0].rotation.x = c.arms[1].rotation.x = -0.75; return; } }
+    if (e.broom) { if (broomPose(e, act === "sweep", t) && act === "sweep") return; if (!act) { c.arms[1].rotation.x = -0.35; c.arms[1].rotation.z = -0.12; return; } }
     if (!act) return;
     if (act === "chat") { const k = Math.floor(t / 2.6) % 2 === 0; if (k) c.arms[1].rotation.x = -0.6 - Math.sin(t * 5) * 0.35; c.head.rotation.x = Math.sin(t * 1.3) * 0.05; }
     else if (act === "work") { c.arms[0].rotation.x = -1.5 + Math.sin(t * 8) * 0.7; c.arms[1].rotation.x = -1.0; c.head.rotation.x = 0.25; }
     else if (act === "draw") { c.arms[0].rotation.x = c.arms[1].rotation.x = -1.3 + Math.sin(t * 2.5) * 0.25; }
     else if (act === "grind") { const s = Math.sin(t * 4) * 0.35; c.arms[0].rotation.x = -1.1 + s; c.arms[1].rotation.x = -1.1 + s; c.head.rotation.x = 0.3; }
-    else if (act === "sweep") { const sw = Math.sin(t * 4); c.arms[0].rotation.x = -0.85 - sw * 0.12; c.arms[1].rotation.x = -0.85 + sw * 0.12; c.arms[0].rotation.z = 0.1 + sw * 0.25; c.arms[1].rotation.z = -0.1 + sw * 0.25; c.head.rotation.x = 0.3; if (c.body) c.body.rotation.y = sw * 0.12; }
+    else if (act === "sweep") { const sw = Math.sin(t * 4); c.arms[1].rotation.x = -0.75 + sw * 0.08; c.arms[1].rotation.z = 0.3 + sw * 0.2; c.arms[0].rotation.x = -1.0 - sw * 0.1; c.arms[0].rotation.z = -0.35 + sw * 0.2; c.head.rotation.x = 0.35; c.head.rotation.y = sw * 0.15; if (c.body) c.body.rotation.y = sw * 0.12; }
     else if (act === "sell") { if (Math.sin(t * 1.4) > 0.55) { c.arms[1].rotation.x = -2.5; c.arms[1].rotation.z = -0.4 + Math.sin(t * 9) * 0.2; } }
     else if (act === "weave") { c.arms[0].rotation.x = -1.4 + Math.sin(t * 3) * 0.2; c.arms[1].rotation.x = -1.4 - Math.sin(t * 3) * 0.2; c.arms[0].rotation.z = 0.2 + Math.sin(t * 1.5) * 0.5; }
     else if (act === "sit") { c.head.rotation.x = Math.sin(t * 0.7) * 0.06; }

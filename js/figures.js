@@ -196,12 +196,20 @@ const Figures = (() => {
     c.touched.length = 0;
     const target = air ? 0.15 : Math.min(1, v / 1.1);
     c.walkW += (target - c.walkW) * Math.min(1, dt * 9);
-    if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8, v / 2.0)); }
+    // running (Mary, js/vg-core): the legs reach further each step rather than cycling much faster,
+    // so the figure stays crisp (a 2.7x walk cycle looked blurry to Bobby, 2026-12-12)
+    const runK = c.runK || 0;
+    if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8 + 0.3 * runK, v / 2.0)); }
     if (c.idle) c.idle.setEffectiveWeight(1 - c.walkW);
+    const B = c.bones;
+    if (!c.bind) { c.bind = {}; for (const n of ["thigh.L", "thigh.R", "shin.L", "shin.R"]) if (B[n]) c.bind[n] = B[n].quaternion.clone(); }
     c.mixer.update(dt);
+    if (runK > 0.02 && c.walkW > 0.3) {
+      const k = 1 + 0.5 * runK * c.walkW;
+      for (const n in c.bind) { const bone = B[n], u = bone.userData; if (!u.turned) { (u.q0 || (u.q0 = new THREE.Quaternion())).copy(bone.quaternion); u.turned = true; c.touched.push(bone); } bone.quaternion.slerpQuaternions(c.bind[n], u.q0, k); bone.updateMatrixWorld(true); }
+    }
     // arms thrown up in a hop, unless the game already posed them
     if (air && !A[0].rotation.x && !A[1].rotation.x) { A[0].rotation.set(air > 0 ? -2.2 : -1.4, 0, air > 0 ? 0.5 : 0.9); A[1].rotation.set(air > 0 ? -2.2 : -1.4, 0, air > 0 ? -0.5 : -0.9); }
-    const B = c.bones;
     turnBone(c, B["upper_arm.L"], A[0].rotation.x, A[0].rotation.z);
     turnBone(c, B["upper_arm.R"], A[1].rotation.x, A[1].rotation.z);
     turnBone(c, B.head, c.head.rotation.x * 0.7, c.head.rotation.z, c.head.rotation.y);
@@ -213,6 +221,10 @@ const Figures = (() => {
     // kneeling (grinding, praying): knees down, shins back, the body lowered
     const kneel = !!c.kneeling; c.kneelK = (c.kneelK || 0) + ((kneel ? 1 : 0) - (c.kneelK || 0)) * Math.min(1, dt * 10);
     if (c.kneelK > 0.01) { turnBone(c, B["thigh.L"], -0.25 * c.kneelK, 0); turnBone(c, B["thigh.R"], -0.25 * c.kneelK, 0); turnBone(c, B["shin.L"], 1.5 * c.kneelK, 0); turnBone(c, B["shin.R"], 1.5 * c.kneelK, 0); }
+    // legs tucked up in a jump or a vault (c.tuck 0..1, set by the game each frame)
+    const tk = c.tuck || 0;
+    if (tk > 0.01) { turnBone(c, B["thigh.L"], -1.0 * tk, 0); turnBone(c, B["thigh.R"], -0.7 * tk, 0); turnBone(c, B["shin.L"], 1.3 * tk, 0); turnBone(c, B["shin.R"], 1.0 * tk, 0); }
+    c.tuck = 0;
     // the game sets poses every frame; clear them so a finished pose lets go
     for (const p of [A[0], A[1], c.head, c.body, c.fore[0], c.fore[1], c.legs[0], c.legs[1]]) p.rotation.set(0, 0, 0);
     // squash on landing, stretch on take-off

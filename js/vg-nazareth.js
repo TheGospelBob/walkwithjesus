@@ -415,6 +415,10 @@ const Nazareth = (() => {
     } else if (act === "sit") {
       // hands on the knees, breathing, looking around now and then
       L.x = R.x = -0.55; fL.x = fR.x = -0.6; Bd.x = 0.06 + Math.sin(t * 1.2) * 0.02; Hd.y = Math.sin(t * 0.4) * 0.45 * Math.max(0, Math.sin(t * 0.13));
+    } else if (act === "pack") {
+      // evening: lifting the goods off the stall into a basket at her feet
+      const ph = (t / 2.2) % 1, up = ph < 0.5 ? sm(ph * 2) : 1 - sm((ph - 0.5) * 2);
+      Bd.x = 0.15 + (1 - up) * 0.45; L.x = R.x = -0.9 + up * 0.1 - (1 - up) * 0.2; L.z = -0.15; R.z = 0.15; fL.x = fR.x = -0.3 - up * 0.6; Hd.x = 0.3; Bd.y = Math.sin(t * 0.5) * 0.2;
     } else if (act === "sweep") {
       const sw = Math.sin(t * 4); R.x = -0.75 + sw * 0.08; R.z = 0.3 + sw * 0.2; L.x = -1.0 - sw * 0.1; L.z = -0.35 + sw * 0.2; Hd.x = 0.35; Bd.y = sw * 0.12;
     } else if (act === "work") {
@@ -597,6 +601,52 @@ const Nazareth = (() => {
     });
     return g;
   }
+  // ---- the day's rhythm (Bobby 2026-12-12: make the time of day matter). The hour follows Mary's chores; the
+  // village follows the hour: old men and the sweeper take the midday heat in the shade of a tree, go back to it
+  // in the afternoon, and at evening the sellers pack up, the ovens smoke for supper and the flock is gathered in.
+  // (Invented village life; resting in the heat of the day, Genesis 18:1; sheep into the fold at night, John 10.)
+  function dayPhase(st) {
+    if (["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) return "dusk";
+    return ["morning", "morning", "noon", "afternoon", "dusk"][Math.min(4, st.chores || 0)];
+  }
+  function shadeSpot(api, x, z, taken) {
+    const g = api.maps.out.grid, ok = (a, b) => { const h = g.at(a, b); return h < 50 && g.maxAt(a, b, 0.32) <= h + 0.34; };
+    let best = null, bd = 14;
+    for (const t of NazWorld.L.trees) {
+      if (t.bg) continue; const d = Math.hypot(t.x - x, t.z - z); if (d >= bd) continue;
+      for (const [ox, oz] of [[0.2, 0.95], [1.0, 0.45], [-0.8, 0.6], [0.2, -1.0]]) {
+        const sx = t.x + ox, sz = t.z + oz;
+        if (ok(sx, sz) && !taken.some((q) => Math.hypot(q[0] - sx, q[1] - sz) < 1.1)) { best = [sx, sz, Math.atan2(x - sx, z - sz)]; bd = d; break; }
+      }
+    }
+    return best;
+  }
+  function goTo(e, x, z, act, face) { e.route = [[x, z, 1e6, act || null, face]]; e.ri = 0; e.wait = 0; e.curAct = null; }
+  function rhythm(api) {
+    const st = api.state, ph = dayPhase(st);
+    if (st.phase === ph) return;
+    const was = st.phase; st.phase = ph;
+    const outs = api.ents.filter((e) => e.kind === "npc" && e.map === "out");
+    for (const e of outs) if (!e.base && !e.route) e.base = { x: e.x, z: e.z, act: e.act, face: e.home };
+    const resters = outs.filter((e) => e.base && ((e.name === "Old man") || e.name === "Sweeper"));
+    if (ph === "noon") {
+      const taken = [];
+      for (const e of resters) { const sp = shadeSpot(api, e.base.x, e.base.z, taken); if (!sp) continue; taken.push(sp); goTo(e, sp[0], sp[1], "sit", sp[2]); e.resting = true; }
+    } else if (was === "noon" || resters.some((e) => e.resting)) {
+      for (const e of resters) if (e.resting) { e.resting = false; goTo(e, e.base.x, e.base.z, e.base.act, e.base.face); }
+    }
+    // evening: stalls close, the shepherd gathers the flock near the gate
+    for (const e of outs) if (e.base && e.base.act === "sell") { e.act = e.curAct = ph === "dusk" ? "pack" : "sell"; }
+    const pa = NazWorld.L.pasture;
+    if (pa) for (const e of api.ents) {
+      if (e.map !== "out" || (e.akind !== "sheep" && e.akind !== "lamb")) continue;
+      if (!e.region0) e.region0 = e.region;
+      if (!e.region0 || e.region0[0] < pa.x0 - 1) continue;
+      const gt = pa.gate || [pa.z0 + 2, pa.z0 + 6];
+      e.region = ph === "dusk" ? [pa.x0 + 1, gt[0] - 2, pa.x0 + 5, gt[1] + 2] : e.region0; e.target = null;
+    }
+    st.smokeK = ph === "dusk" ? 1.8 : ph === "noon" ? 0.7 : 1;
+  }
   // ---- everyday life: clay bread ovens with smoke, cloth airing over the parapets, sparrows that scatter
   // (invented placement; daily bread in clay ovens, Luke 11:3; sparrows, Matthew 10:29)
   const OVENS = [[22.0, 45.6], [36.3, 32.4], [63.0, 31.8], [34.0, 58.6]];
@@ -649,6 +699,8 @@ const Nazareth = (() => {
     VGSound.addLoop("murmur", 63.5, 46, 18, 2);                                 // the market
     VGSound.addLoop("murmur", 48, 38.5, 13, 1.4);                               // talk at the well
     VGSound.addLoop("breeze", 48, 36, 999, 0.6);
+    VGSound.addEmitter("rooster", henX, henZ, 30, [9, 20], 1.2, () => dayPhase(st) === "morning");
+    for (const [x, z] of [[17, 62], [9, 57], [26, 60], [44, 44], [62, 52], [76, 40], [30, 40], [56, 28]]) VGSound.addEmitter("cricket", x, z, 12, [0.7, 2.2], 1, () => dayPhase(st) === "dusk");
     VGSound.start();
     for (const [xa, xb, z, top, col] of AIRING) {
       const m = new THREE.MeshStandardMaterial({ map: VG.clayTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
@@ -680,7 +732,7 @@ const Nazareth = (() => {
       const wob = Math.sin(s.t * 1.3 + s.seed) * 0.12;
       s.sp.position.set(s.x + u * 0.9 + wob, s.y + u * 3.2, s.z - u * 0.4);
       const sc = 0.35 + u * 1.3; s.sp.scale.set(sc, sc, 1);
-      s.sp.material.opacity = Math.min(1, u * 6) * (1 - u) * 0.42;
+      s.sp.material.opacity = Math.min(1, u * 6) * (1 - u) * 0.42 * (st.smokeK || 1);
     }
     for (const k of st.airing || []) { k.rotation.x = Math.sin(t * 1.7 + k.userData.sway) * 0.07; }
     const near = (b) => p.map === "out" && Math.hypot(p.x - b.x, p.z - b.z) < (p.speed > 3 ? 3.2 : 2.0);
@@ -1571,7 +1623,8 @@ const Nazareth = (() => {
       return d.water || d.stage !== "start" || (d.quests || []).length > 0;
     }
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
-    const DAY_LIGHT = ["morning", "day", "day", "afternoon", "dusk"];
+    const DAY_LIGHT = ["morning", "day", "noon", "afternoon", "dusk"];
+    const HOURS = [null, ["The third hour", "The sun climbs over Nazareth"], ["The sixth hour", "Midday. The sun stands high"], ["The ninth hour", "Long shadows slant across the hills"]];
     function chores(api) {
       const st = api.state, qs = api.quests(), done = (id) => !!qs.find((q) => q.id === id && q.done);
       return [
@@ -1585,7 +1638,7 @@ const Nazareth = (() => {
     function dayTick(dt, api) {
       const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
       if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
-      daySave(api);
+      daySave(api); rhythm(api);
       if (st.stage === "road") {
         const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
@@ -1597,8 +1650,9 @@ const Nazareth = (() => {
       const left = list.filter((c) => !c.ok);
       if (n !== st.chores || force) {
         const was = st.chores; st.chores = n; st.light = DAY_LIGHT[n];
-        if (api.cur.id === "out") api.applyLight(st.light);
-        if (n > was && n < 4 && !force) api.toast(["🌅", "☀️", "☀️", "🌤️"][n], `Chores done: ${n} of 4`, n === 3 ? "The afternoon sun slants across the hills" : "The sun climbs higher");
+        if (api.cur.id === "out") { if (force) api.applyLight(st.light); else api.fadeLight(st.light, 8); }
+        // the Gospels count the hours from sunrise: the third hour is mid-morning, the sixth is noon, the ninth mid-afternoon
+        if (n > was && n < 4 && !force) api.hourCard({ kicker: `${n} of 4 chores done`, title: HOURS[n][0], sub: HOURS[n][1] });
       }
       if (left.length) {
         const step = `Today's chores: ${n} of 4 done. Next: ${left[0].hint}${left.length > 1 ? ` (also: ${left.slice(1).map((c) => c.name).join(", ")})` : ""}.`;
@@ -1607,11 +1661,10 @@ const Nazareth = (() => {
         return;
       }
       // every chore done: evening falls
-      st.stage = "dusk"; st.light = "dusk"; if (api.cur.id === "out") api.applyLight("dusk");
+      st.stage = "dusk"; st.light = "dusk"; if (api.cur.id === "out") { if (force) api.applyLight("dusk"); else api.fadeLight("dusk", 10); }
       api.quest("main", { step: "The day's work is done. Evening is falling: go home.", at: { map: "out", x: HOME.x, z: HOME.z + 0.6 } });
       api.goal("Evening is falling. Go home.");
-      api.toast("🌇", "All four chores done", "Evening falls over Nazareth");
-      api.flash("The sun is setting over the hills. Time to go home.", 4);
+      api.hourCard({ kicker: "All four chores done", title: "Evening", sub: "The sun is setting over the hills. Time to go home.", ms: 5000 });
     }
     async function annunciation(api) {
       Sound.track(null);          // the village song fades for Gabriel

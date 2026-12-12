@@ -517,3 +517,46 @@ body.nav-pad #options-screen button:focus, body.nav-pad #options-screen select:f
 body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-offset: 3px; }
 #title-screen .menu-item:focus-visible, #options-screen .op-tab:focus-visible, #options-screen .pill:focus-visible, #options-screen .tr:focus-visible { outline: 4px solid #fff3cc; outline-offset: 3px; }
 @media (hover: none) and (pointer: coarse) { #title-screen .hint-key { display: none; } }
+
+/* ---- Animated title video (Bobby, 2026-12-12). js/title.js fit() sizes #ti-video and sets --vy/--vw/--vh
+   (its top and size in stage units). The menu is drawn into the video, so the real buttons become see-through
+   hotspots laid over the drawn ones (positions measured on the 1280x720 video). Continue is a real clay tile. */
+#ti-video, #ti-vfill { display: none; position: absolute; pointer-events: none; }
+#stage.vidtitle #ti-art { display: none; }
+#stage.vidtitle #scene { z-index: 0; }  /* keeps the video under the menu hotspots */
+#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-loop-poster.jpg?v=1) center / cover; filter: blur(18px) brightness(.85); }
+#stage.vidtitle #ti-video { display: block; z-index: 4; object-fit: cover; background: transparent; }
+#stage.vidtitle #title-screen .ti-title, #stage.vidtitle #title-screen .hint, #stage.vidtitle #title-screen .verse-panel { display: none; }
+#stage.vidtitle #title-screen .menu { position: absolute; inset: 0; width: auto; min-width: 0; display: block; padding: 0; pointer-events: none; }
+#stage.vidtitle #title-screen .menu-item { position: absolute; pointer-events: auto; padding: 0; margin: 0;
+  width: calc(var(--vw) * .2031); height: calc(var(--vh) * .1069); border-radius: calc(var(--vw) * .013);
+  color: transparent; background: transparent; box-shadow: none; transform: none; opacity: 1;
+  transition: box-shadow .15s ease, background .15s ease; }
+#stage.vidtitle #title-screen .menu-item .ico { display: none; }
+#stage.vidtitle #title-screen .menu-item[data-action="start"]   { left: calc(var(--vw) * .7555); top: calc(var(--vy) + var(--vh) * .3583); width: calc(var(--vw) * .2023); }
+#stage.vidtitle #title-screen .menu-item[data-action="load"]    { left: calc(var(--vw) * .7602); top: calc(var(--vy) + var(--vh) * .5139); }
+#stage.vidtitle #title-screen .menu-item[data-action="options"] { left: calc(var(--vw) * .7602); top: calc(var(--vy) + var(--vh) * .6708); height: calc(var(--vh) * .1097); }
+#stage.vidtitle #title-screen .menu-item.selected,
+#stage.vidtitle #title-screen .menu-item:not(:disabled):hover {
+  background: rgba(255, 246, 214, .14);
+  box-shadow: 0 0 0 3px #fff3cc, 0 0 22px 6px rgba(255, 212, 96, .85);
+  animation: vt-glow 1.6s ease-in-out infinite; }
+#stage.vidtitle #title-screen .menu-item:active { background: rgba(60, 35, 10, .22); }
+@keyframes vt-glow { 50% { box-shadow: 0 0 0 3px #fff3cc, 0 0 30px 10px rgba(255, 212, 96, .6); } }
+#stage.vidtitle #title-screen .menu-item:disabled { background: rgba(40, 26, 12, .38); }
+#stage.vidtitle #title-screen .menu-item .note { position: absolute; left: 0; right: 0; bottom: calc(var(--vh) * -.032); margin: 0; text-align: center;
+  font: 800 13px/1 Nunito, sans-serif; color: #fff7e4; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+/* Continue (only when a journal exists): a real gold clay tile above the drawn New Game */
+#stage.vidtitle #title-screen .menu-item[data-action="continue"] { left: calc(var(--vw) * .7555); top: calc(var(--vy) + var(--vh) * .2083); width: calc(var(--vw) * .2023);
+  padding: 0 12px 4px 50px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; color: #3b2a1c;
+  background: linear-gradient(180deg, #ffe39a, #f0b040); box-shadow: inset 0 -6px 0 rgba(140, 80, 20, .35), inset 0 3px 0 rgba(255, 255, 255, .8), 0 6px 12px rgba(40, 20, 5, .4); }
+#stage.vidtitle #title-screen .menu-item[data-action="continue"] .ico { display: block; background: #fff2c8; }
+#stage.vidtitle #title-screen .menu-item[data-action="continue"] .note { position: static; text-align: left; color: #6a4a1a; text-shadow: none; font-size: 12px; margin-top: 4px; }
+#stage.vidtitle #title-screen .menu-item[data-action="continue"].selected { box-shadow: inset 0 -6px 0 rgba(140, 80, 20, .35), 0 0 0 3px #fff3cc, 0 0 22px 6px rgba(255, 212, 96, .85); }
+/* the sound button is drawn too: a hotspot while on, a clay "muted" button covers it while off */
+#stage.vidtitle .ti-sound { right: auto; left: calc(var(--vw) * .9031); top: calc(var(--vy) + var(--vh) * .0431);
+  width: calc(var(--vw) * .0594); height: calc(var(--vw) * .0594); background: transparent; box-shadow: none; }
+#stage.vidtitle .ti-sound[aria-pressed="false"] .on { display: none; }
+#stage.vidtitle .ti-sound:hover, #stage.vidtitle .ti-sound:focus-visible { background: transparent; box-shadow: 0 0 0 3px #fff3cc, 0 0 18px 4px rgba(255, 212, 96, .8); }
+#stage.vidtitle .ti-sound[aria-pressed="true"] { background: linear-gradient(180deg, #fbf2de, #ead6b0); box-shadow: inset 0 -5px 0 rgba(120, 80, 40, .3), 0 4px 8px rgba(40, 20, 5, .35); }
+#stage.vidtitle #title-screen .menu-item[hidden] { display: none; }

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026-12-12q">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-12q-vt">
   <link rel="stylesheet" href="css/touch.css?v=4">
   <link rel="stylesheet" href="css/journals.css?v=2026-12-12q">
   <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-12f">
@@ -45,6 +45,11 @@
         <div class="ta-grade"></div>
         <div class="ta-motes" id="ta-motes"></div>
       </div>
+      <!-- Animated title (Bobby's video, 2026-12-12): plays over the painting; the menu buttons are drawn into it,
+           so the real buttons sit on top as see-through hotspots (title.js fit() lines them up). -->
+      <div id="ti-vfill"></div>
+      <video id="ti-video" muted loop playsinline autoplay preload="auto" disablepictureinpicture
+        poster="data/title/title-loop-poster.jpg?v=1" src="data/title/title-loop.mp4?v=1"></video>
     </div>
 
     <!-- Title screen -->
@@ -378,6 +383,6 @@
   <script src="js/vg-sound.js?v=2026-12-12q"></script>
   <script src="js/vg-nazareth.js?v=2026-12-12q"></script>
   <script src="js/journal-ui.js?v=2026-12-12q"></script>
-  <script src="js/title.js?v=2026-12-12q"></script>
+  <script src="js/title.js?v=2026-12-12q-vt"></script>
 </body>
 </html>

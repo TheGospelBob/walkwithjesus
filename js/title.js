@@ -39,7 +39,32 @@
       const aw = Math.max(W, H * ART_RATIO), ah = aw / ART_RATIO;
       art.style.cssText += `;inset:auto;left:${(W - aw) / 2}px;top:${(H - ah) * 0.12}px;width:${aw}px;height:${ah}px`;
     }
+    // the title video always fits the stage's width: on wide phones it crops a little top and bottom,
+    // on squarer screens (iPad) it shows whole over a blurred fill, so the drawn buttons are never cut off
+    const vid = document.getElementById("ti-video");
+    if (vid && stage.classList.contains("vidtitle")) {
+      const vw2 = W, vh2 = W / VIDEO_RATIO, top = vh2 > H ? (H - vh2) * 0.3 : (H - vh2) / 2;
+      vid.style.cssText = `left:0;top:${top}px;width:${vw2}px;height:${vh2}px`;
+      stage.style.setProperty("--vy", top + "px"); stage.style.setProperty("--vw", vw2 + "px"); stage.style.setProperty("--vh", vh2 + "px");
+    }
   }
+  const VIDEO_RATIO = 16 / 9;
+  (function titleVideo() {
+    const vid = document.getElementById("ti-video");
+    if (!vid || !vid.canPlayType || !vid.canPlayType("video/mp4")) return;
+    const off = () => { stage.classList.remove("vidtitle"); fit(); };   // any load failure brings the painting back
+    vid.addEventListener("error", off);
+    stage.classList.add("vidtitle");
+    vid.muted = true;                                                    // the title theme plays instead of the video's own sound
+    const sync = () => {
+      const show = !document.getElementById("scene").hidden && stage.classList.contains("vidtitle");
+      if (show) { const p = vid.play(); if (p && p.catch) p.catch(() => {}); } else vid.pause();
+    };
+    new MutationObserver(sync).observe(document.getElementById("scene"), { attributes: true, attributeFilter: ["hidden"] });
+    for (const ev of ["pointerdown", "keydown", "touchend"]) window.addEventListener(ev, sync, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+    sync();
+  })();
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", () => setTimeout(fit, 200));
   new MutationObserver(fit).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });

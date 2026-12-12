@@ -142,7 +142,7 @@ const NazWorld = (() => {
     for (const p of L.paths) stroke(p, 2.5, "#d6b484");
     for (const p of L.paths) stroke(p, 1.3, "rgba(232,206,160,.6)");
     for (const p of L.paths) for (let i = 0; i < 40; i++) { const k = (rnd() * (p.length - 1)) | 0, u = rnd(); const x = p[k][0] + (p[k + 1][0] - p[k][0]) * u + (rnd() - 0.5) * 1.6, z = p[k][1] + (p[k + 1][1] - p[k][1]) * u + (rnd() - 0.5) * 1.6; g.fillStyle = "rgba(160,130,90,.5)"; g.fillRect(P(x), P(z), 4, 3); }
-    // lanes are packed dirt now (Bobby's concept map, 2026-12-12); only the well plaza keeps its cobbles
+    // lanes and the well plaza get Bobby's spaced cobblestone (stones set in dirt) in the 3D view (groundDetail, data/tex/toy/cobble.jpg)
     // the plaza: packed earth with cobbles around the well
     const pl = L.plaza;
     let gr = g.createRadialGradient(P(pl.x), P(pl.z), P(1), P(pl.x), P(pl.z), P(pl.r)); gr.addColorStop(0, "#d8c4a0"); gr.addColorStop(0.85, "#dcc296"); gr.addColorStop(1, "rgba(220,194,150,0)");
@@ -573,7 +573,7 @@ const NazWorld = (() => {
     const lc = document.createElement("canvas"); lc.width = W * 4; lc.height = D * 4;
     { const g = lc.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, lc.width, lc.height); g.lineCap = g.lineJoin = "round";
       for (const [w, col] of [[2.5, "rgba(255,255,255,.5)"], [1.9, "#fff"]]) { g.strokeStyle = col; g.lineWidth = w * 4; for (const p of L.paths) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * 4, z * 4) : g.moveTo(x * 4, z * 4))); g.stroke(); } } }
-    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 } });   // lanes stay packed dirt (lc kept for reference)
+    const gmat = VG.groundDetail(new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }), { plaza: { x: L.plaza.x, z: L.plaza.z, r: L.plaza.r - 0.6 }, lanes: { canvas: lc, w: W, d: D } });   // lanes and the well plaza: Bobby's spaced cobblestone (2026-12-12)
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
     const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), VG.hillDetail(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 })));
     far.rotation.x = -Math.PI / 2; far.position.set(W / 2, -0.62, D / 2); far.receiveShadow = true; out.group.add(far);

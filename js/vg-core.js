@@ -1288,12 +1288,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
   function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
+  let cine = null;
   function camUpdate(dt) {
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
+    if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
+    else {
     // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
     const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
     camT.x = lerp(camT.x, g.tx, k); camT.y = lerp(camT.y, g.ty, ky); camT.z = lerp(camT.z, g.tz, k);
     camera.position.set(camT.x, camT.y + g.oy, camT.z + g.oz); camera.lookAt(camT);
+    }
     // the sun follows the view so shadows stay sharp where you are
     // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
     if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
@@ -1584,7 +1589,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // people far off-screen aren't drawn (or shadowed); they keep walking their routines
     for (const e of ents) {
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
-      const far = Math.abs(e.x - player.x) > 30 || e.z - player.z > 22 || player.z - e.z > 30;
+      const ref = cine || player;          // under a scripted camera, people near the shot are drawn
+      const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
       if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; }
       else if (!far && e._culled) { e.mesh.visible = true; e._culled = false; }
     }
@@ -1877,6 +1883,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
     addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
+    cine: (o) => { cine = o || null; if (!o) snapCam(); },
     end: (o) => showEnd(o),
     stop: (reason) => stop(reason),
     scene: () => scene, camera: () => camera, renderer: () => renderer,
@@ -1915,7 +1922,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;
     ui.dream.classList.remove("on");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; camZoom = camZoomTarget = 1;
+    paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;

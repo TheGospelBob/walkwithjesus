@@ -56,3 +56,4 @@ permission before any audio of them is made.
 `music/morning-in-nazareth.mp3`: "Morning in Nazareth" (3:12 version, 2026-12-09), made by the game's creator with Suno. Used as the village overworld song in every Nazareth chapter.
 (re-encoded to 128 kbps, cover art removed). Commercial use depends on the Suno plan the song
 was made on (paid plans grant ownership of the output; free-plan songs are non-commercial).
+`music/credits.mp3`: "Walk with Jesus — Main Title Theme" (3:28, 2026-12-10), made by the game's creator with Suno. Plays under the credits roll after a chapter ends (re-encoded to 128 kbps, cover art and tags removed). Same Suno plan note as above.

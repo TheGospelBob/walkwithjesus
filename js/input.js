@@ -171,12 +171,12 @@ const Input = (() => {
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("wwj-report") || vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
+    return vis("wwj-report") || vis("vg-close") || vis("vg-credits") || vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
   function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
-  const SCOPES = "#vg-chooser:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
+  const SCOPES = "#vg-chooser:not([hidden]), #vg-close:not([hidden]), #vg-credits:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu";
   function scopeEl() {
     const c = document.querySelector("#wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden])");

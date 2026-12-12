@@ -1497,6 +1497,7 @@ const Nazareth = (() => {
       const t0 = performance.now(); const f = api.fade(true, 1400);
       while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
       await f;
+      if (typeof VGEnding !== "undefined") { chapterClose(api); return; }
       api.end({
         title: "Highly Favoured", sub: `Chapter complete · Pages: ${st.pages.length} of ${ch.pages.length} · Notes: ${st.notes.size} of ${NOTES.length}`,
         html: pagesHtml(api, ch) + (window.WWJ_ONLY_NAZARETH ? '<p class="vg-soon">Mary sets out for the hill country of Judah (Luke 1:39).<br><b>More of the story is coming soon.</b></p>' : ""),
@@ -1505,6 +1506,36 @@ const Nazareth = (() => {
           { label: "Back to title", fn: () => api.stop("quit") },
         ],
       });
+    }
+    // the clay chapter-close screen and credits (js/vg-ending.js)
+    function chapterClose(api) {
+      const st = api.state, v = loadV();
+      const got = new Set([...((v.pages || {})[ch.id] || []), ...st.pages]);
+      const side = api.quests().filter((q) => !q.main);
+      const badges = v.badges || [];
+      const icons = { "Pages of the account": "❖", "Nazareth notes": "✦", "Red anemones": "🌺", "Villagers greeted": "👋", "Keepsakes for Mary's home": "🏺" };
+      const short = { "Pages of the account": "Pages found", "Keepsakes for Mary's home": "Keepsakes for home" };
+      const stats = [
+        { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
+        ...ch.collections(api).map((c) => ({ ...c, icon: icons[c.label] || "•", label: short[c.label] || c.label, n: c.label === "Pages of the account" ? got.size : c.n, of: c.label === "Pages of the account" ? ch.pages.length : c.of })),
+        { icon: "🏅", label: "Badges", n: BADGES.filter((b) => badges.includes(b.id)).length, of: BADGES.length },
+      ];
+      let items = []; try { items = ch.items(api).map((it) => ({ icon: it.icon, name: it.name, have: !!it.have })); } catch (e) { items = []; }
+      VGEnding.close(api, {
+        no: 1, title: "Highly Favoured", place: "Nazareth", passage: "Luke 1:26-38", pages: ch.pages, got, stats, items, coins: api.coins(),
+        onBack: () => backToVillage(api),
+        onTitle: () => api.stop("quit"),
+        onNext: window.WWJ_ONLY_NAZARETH ? null : () => api.stop("next"),
+      });
+    }
+    // Back to village: Mary turns back up the south road; walking out again closes the chapter again
+    async function backToVillage(api) {
+      const st = api.state, p = api.player;
+      api.lock(true); await api.fade(true, 500);
+      api.gotoMap("out", 48, 62.6, Math.PI); st.stage = "road"; p.pose = null;
+      await api.wait(200); await api.fade(false, 700); api.lock(false);
+      Sound.track(MORNING);
+      api.goal("Free roam: finish side tasks, find pages, notes and flowers. Take the south road when you're ready.");
     }
     function endCard(api) {
       const side = api.quests().filter((q) => !q.main), left = side.filter((q) => !q.done).length;

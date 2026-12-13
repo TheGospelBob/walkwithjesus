@@ -2159,6 +2159,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
     addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
+    openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },
     end: (o) => showEnd(o),
     stop: (reason) => stop(reason),

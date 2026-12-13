@@ -990,6 +990,15 @@ const NazWorld = (() => {
     return (toyMap = cv);
   }
   // ------------------------------------------------------------ the village map screen (View / M)
+  // a little red anemone on the map: five petals round a dark heart
+  function flowerMark(g, x, y, k) {
+    g.save(); g.translate(x, y);
+    g.fillStyle = "rgba(60,20,10,.35)"; g.beginPath(); g.ellipse(1.5 * k, 2 * k, 9 * k, 4.5 * k, 0, 0, 7); g.fill();
+    g.fillStyle = "#d8282e"; g.strokeStyle = "#6a1010"; g.lineWidth = 1.2 * k;
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; g.beginPath(); g.arc(Math.cos(a) * 4.2 * k, Math.sin(a) * 4.2 * k - 3 * k, 3.6 * k, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = "#2a1414"; g.beginPath(); g.arc(0, -3 * k, 2.2 * k, 0, 7); g.fill();
+    g.restore();
+  }
   function drawMap(g, Wc, Hc, info, extra = {}) {
     snapMap();
     g.clearRect(0, 0, Wc, Hc);
@@ -1049,6 +1058,8 @@ const NazWorld = (() => {
       if (pe.name) { g.font = "800 14px Nunito, sans-serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(250,240,214,.9)"; g.strokeText(pe.name, px, py - 12); g.fillStyle = "#3a2210"; g.fillText(pe.name, px, py - 12); }
       g.restore();
     }
+    // anemones still hidden, once the watchtower's lookout has shown them (js/vg-tower.js)
+    for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 1.4);
     // signposts (Nazareth notes)
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
     // task markers
@@ -1126,6 +1137,7 @@ const NazWorld = (() => {
     g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
     const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
     g.drawImage(mapArt(), X(0), Y(0), W * ppu, D * ppu);
+    for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 0.6);
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 0.62, sg.read);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }

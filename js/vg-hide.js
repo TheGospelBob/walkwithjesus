@@ -124,7 +124,8 @@ const VGHide = (() => {
     const k = e.hsK; if (!G || !k || k.state !== "hid") return;
     const g = G.kids.find((x) => x.e === e); g.found = true; G.quiet = 0; G.hint = 0;
     k.state = "back"; e.curAct = null; api.faceTo(e, api.player.x, api.player.z); if (k.talk) e.talk = k.talk;
-    api.pop(e, FOUND[(rnd() * FOUND.length) | 0], 2.4);
+    const line = FOUND[(rnd() * FOUND.length) | 0];
+    api.pop(e, line, 2.4); setTimeout(() => api.pop(e, line, 2.0), 1700);          // (a giggle bubble still showing blocks the first)
     try { Sound.sfx("chime"); } catch (err) { /* */ }
     const n = G.kids.filter((x) => x.found).length; pill(api);
     if (n < G.kids.length) { if (!api.quests().some((q) => q.id === "hide" && q.done)) api.quest("hide", { step: `Find the children hiding around the plaza (${n} of 4 found).` }); return; }

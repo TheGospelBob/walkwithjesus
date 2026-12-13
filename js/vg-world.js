@@ -100,7 +100,8 @@ const NazWorld = (() => {
     add(9.5, 67.2, "olive", 1.15);                              // the dark corner of the grove (a page hides behind it)
     [[7.4, 13.2], [6.6, 26.2], [24, 25], [44, 26.5], [27, 33], [39.6, 32.8], [51, 31.2], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
       [24, 44], [34, 53], [45, 57], [68.2, 55.6], [52, 25], [69, 25], [56, 14.5], [80, 14], [83, 20], [86, 52], [30, 64]].forEach(([x, z], i) => add(x, z, i % 3 === 1 ? "fig" : "olive", 0.85 + rnd() * 0.3));
-    for (let x = 38; x <= 76; x += 5) add(x + rnd(), 3.5 + rnd(), "olive", 0.8);
+    for (let x = 38; x <= 76; x += 5) { const tx = x + rnd(), tz = 3.5 + rnd();          // the upper terrace row
+      if (Math.abs(tx - L.tower.x) < 2.6) add(79.2, 4.2, "olive", 0.8); else add(tx, tz, "olive", 0.8); }   // keep the watchtower door clear (Bobby, 2026-12-13)
     for (let x = 54; x <= 82; x += 4.5) add(x + rnd(), 11 + rnd() * 2, x % 9 < 4 ? "fig" : "olive", 0.8);
     [[90, 6], [92, 14], [91, 22], [94, 50], [4, 8], [6, 4], [92, 66], [93, 58], [2, 50]].forEach(([x, z]) => add(x, z, "olive", 1.1));
   })();

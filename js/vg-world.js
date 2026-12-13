@@ -100,7 +100,8 @@ const NazWorld = (() => {
     add(9.5, 67.2, "olive", 1.15);                              // the dark corner of the grove (a page hides behind it)
     [[7.4, 13.2], [6.6, 26.2], [24, 25], [44, 26.5], [27, 33], [39.6, 32.8], [51, 31.2], [42, 45], [52, 52], [61, 37], [70, 37], [76, 31],
       [24, 44], [34, 53], [45, 57], [68.2, 55.6], [52, 25], [69, 25], [56, 14.5], [80, 14], [83, 20], [86, 52], [30, 64]].forEach(([x, z], i) => add(x, z, i % 3 === 1 ? "fig" : "olive", 0.85 + rnd() * 0.3));
-    for (let x = 38; x <= 76; x += 5) add(x + rnd(), 3.5 + rnd(), "olive", 0.8);
+    for (let x = 38; x <= 76; x += 5) { const tx = x + rnd(), tz = 3.5 + rnd();          // the upper terrace row
+      if (Math.abs(tx - L.tower.x) < 2.6) add(79.2, 4.2, "olive", 0.8); else add(tx, tz, "olive", 0.8); }   // keep the watchtower door clear (Bobby, 2026-12-13)
     for (let x = 54; x <= 82; x += 4.5) add(x + rnd(), 11 + rnd() * 2, x % 9 < 4 ? "fig" : "olive", 0.8);
     [[90, 6], [92, 14], [91, 22], [94, 50], [4, 8], [6, 4], [92, 66], [93, 58], [2, 50]].forEach(([x, z]) => add(x, z, "olive", 1.1));
   })();
@@ -989,6 +990,15 @@ const NazWorld = (() => {
     return (toyMap = cv);
   }
   // ------------------------------------------------------------ the village map screen (View / M)
+  // a little red anemone on the map: five petals round a dark heart
+  function flowerMark(g, x, y, k) {
+    g.save(); g.translate(x, y);
+    g.fillStyle = "rgba(60,20,10,.35)"; g.beginPath(); g.ellipse(1.5 * k, 2 * k, 9 * k, 4.5 * k, 0, 0, 7); g.fill();
+    g.fillStyle = "#d8282e"; g.strokeStyle = "#6a1010"; g.lineWidth = 1.2 * k;
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; g.beginPath(); g.arc(Math.cos(a) * 4.2 * k, Math.sin(a) * 4.2 * k - 3 * k, 3.6 * k, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = "#2a1414"; g.beginPath(); g.arc(0, -3 * k, 2.2 * k, 0, 7); g.fill();
+    g.restore();
+  }
   function drawMap(g, Wc, Hc, info, extra = {}) {
     snapMap();
     g.clearRect(0, 0, Wc, Hc);
@@ -1048,6 +1058,8 @@ const NazWorld = (() => {
       if (pe.name) { g.font = "800 14px Nunito, sans-serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(250,240,214,.9)"; g.strokeText(pe.name, px, py - 12); g.fillStyle = "#3a2210"; g.fillText(pe.name, px, py - 12); }
       g.restore();
     }
+    // anemones still hidden, once the watchtower's lookout has shown them (js/vg-tower.js)
+    for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 1.4);
     // signposts (Nazareth notes)
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
     // task markers
@@ -1125,6 +1137,7 @@ const NazWorld = (() => {
     g.fillStyle = "#8a8450"; g.fillRect(0, 0, Wc, Hc);
     const cx = Wc / 2, cy = Hc / 2, X = (x) => cx + (x - info.x) * ppu, Y = (z) => cy + (z - info.z) * ppu;
     g.drawImage(mapArt(), X(0), Y(0), W * ppu, D * ppu);
+    for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 0.6);
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 0.62, sg.read);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }

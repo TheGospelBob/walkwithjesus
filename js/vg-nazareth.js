@@ -509,7 +509,7 @@ const Nazareth = (() => {
     { id: "synagogue", icon: "scroll", x: 57.7, z: 25.5, title: "The synagogue", text: "Luke 4:16 says that in Nazareth, \"as his custom was, he went into the synagogue on the sabbath day, and stood up for to read.\" The village met there to hear the Law and the Prophets read and explained.", tag: "Scripture: Luke 4:16. No synagogue building from this time has been found at Nazareth, so ours is a guess." },
     { id: "market", icon: "coin", x: 52, z: 47.8, title: "Small coins", text: "A village market traded grain, oil, figs, pots and cloth. The smallest bronze coin was the lepton, the \"mite\". Jesus later praised a poor widow who gave two of them, \"all that she had\" (Mark 12:41-44).", tag: "Scripture: Mark 12:41-44" },
     { id: "pasture", icon: "sheep", x: 77, z: 40.3, title: "Sheep and shepherds", text: "Flocks grazed on the hills by day and were brought into a fold at night. Jesus said the sheep know their shepherd's voice: \"he calleth his own sheep by name, and leadeth them out\" (John 10:3).", tag: "Scripture: John 10:1-5" },
-    { id: "tower", icon: "tower", x: 70.5, z: 9.4, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: he \"gathered out the stones thereof... and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
+    { id: "tower", icon: "tower", x: 70.5, z: 9.4, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: \"And he fenced it, and gathered out the stones thereof, and planted it with the choicest vine, and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
     { id: "potter", icon: "pot", x: 36.8, z: 45.3, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
     { id: "weaver", icon: "spindle", x: 61.8, z: 34, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
@@ -580,7 +580,7 @@ const Nazareth = (() => {
     { id: "steady", icon: "💧", title: "Steady hands", desc: "Bring the water home with 90% or more still in the jar." },
     { id: "helper", icon: "🌾", title: "A helping hand", desc: "Grind barley for the widow." },
     { id: "found", icon: "🐐", title: "Back to the flock", desc: "Carry the lost kid back to the flock." },
-    { id: "flowers", icon: "🌺", title: "Flowers of the field", desc: "Find all 10 red anemones around the village." },
+    { id: "flowers", icon: "🌺", title: "Flowers of the field", desc: "Find all 20 red anemones around the village." },
     { id: "notes", icon: "✦", title: "Note keeper", desc: "Find every Nazareth note." },
     { id: "explorer", icon: "🧭", title: "Village explorer", desc: "Visit every part of Nazareth." },
     { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay pots (the potter's cracked rejects count)." },
@@ -594,8 +594,11 @@ const Nazareth = (() => {
     { id: "seek", icon: "🙈", title: "Ready or not", desc: "Find all four children in a game of hide and seek. Talk to the children by the well with empty hands.", bonus: true },
     // a secret bonus (Bobby's Gospel Bob cave, js/vg-cave.js): not needed for Friend of Nazareth or the close screen's count
     { id: "cave", icon: "🪔", title: "A light in the dark", desc: "A secret. Listen for a voice in the hills behind Mary's house.", secret: true },
+    { id: "tower", icon: "🗼", title: "Upon the tower", desc: "A secret. The watchtower on the high terrace is shut. Its stone table holds a verse.", secret: true },
   ];
-  const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12]];
+  const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12],
+    // ten more, hidden harder (Bobby, 2026-12-13: the watchtower's lookout shows the ones still missing). Added at the end so saved finds keep their numbers.
+    [36, 56.7], [7.3, 16.3], [72.7, 18.7], [59, 15.2], [91.3, 66.8], [80.2, 46.8], [14, 40.3], [17.3, 3.3], [70.6, 68.8], [29.2, 40.4]];
   let flowerGeo = null, flowerMats = null;
   function flowerMesh() {
     if (!flowerGeo) { flowerGeo = new THREE.BoxGeometry(1, 1, 1); flowerMats = [new THREE.MeshStandardMaterial({ color: "#d8283a", emissive: "#601018", emissiveIntensity: 0.35 }), new THREE.MeshStandardMaterial({ color: "#3a6a2a" }), new THREE.MeshStandardMaterial({ color: "#1a1418" })]; }
@@ -761,6 +764,8 @@ const Nazareth = (() => {
       }
     }
   }
+  // anemones not yet found (the watchtower's lookout shows them on the map)
+  function flowersLeft() { const got = new Set(loadV().flowers || []); return FLOWERS.filter((_, i) => !got.has(i)); }
   function setupExtras(api) {
     const st = api.state, v = loadV();
     st.talked = new Set(); st.areas = new Set(); st.flowerObjs = [];
@@ -768,12 +773,14 @@ const Nazareth = (() => {
     FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
     setupLife(api);
     if (typeof VGCave !== "undefined" && api.player.name === "Mary") try { VGCave.install(api, { loadV, saveV, owned }); } catch (e) { console.warn("cave", e); }
+    if (typeof VGTower !== "undefined" && api.player.name === "Mary") try { VGTower.install(api, { loadV, saveV, flowersLeft }); } catch (e) { console.warn("tower", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
     if (typeof VGCave !== "undefined") VGCave.update(dt, api);
+    if (typeof VGTower !== "undefined") VGTower.update(dt, api);
     if (st.stage === "road" && !st.filmPre && typeof VGEnding !== "undefined" && VGEnding.prefetchFilm) { st.filmPre = true; VGEnding.prefetchFilm(); }          // the credits film starts loading
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
@@ -797,7 +804,7 @@ const Nazareth = (() => {
       return [
         { icon: "🏺", name: "Mary's water jar", have: !!st.jarBought || (!!mary && st.stage && !["start", "jar", "buy"].includes(st.stage)), hint: "Mary's old jar is cracked. The potter's wife sells new ones for 3 prutah.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
         { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "Find coins swept from the dust, give back what neighbours have lost (see Lost & Found in the pause menu), and finish tasks and badges.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
-        { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Ten grow hidden around Nazareth.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
+        { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Twenty grow hidden around Nazareth, some in very sneaky places.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
         { icon: "🌾", name: "Barley flour", have: inv("flour") > 0, count: inv("flour"), hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
         { icon: "🪔", name: "Clay oil lamp", have: owned("lamp"), hint: "Sold at the potter's stall in the market.", desc: "A small clay lamp with a wick that burns olive oil.", era: "Every home had lamps like this. A single lamp could light a whole one-room house.", verse: { ref: "Psalm 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." } },
         { icon: "🫓", name: "Barley loaves", have: owned("bread") || inv("bread") > 0, count: inv("bread"), hint: "Bake the widow's flour at a clay oven, or buy loaves at the bread stall.", desc: "Round, flat loaves baked in a clay oven.", era: "Barley bread was the everyday food of ordinary families. Wheat bread cost more.", verse: { ref: "John 6:9", text: "There is a lad here, which hath five barley loaves, and two small fishes: but what are they among so many?" } },
@@ -1463,7 +1470,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       save(api) { daySaved = ""; daySave(api || A, true); },

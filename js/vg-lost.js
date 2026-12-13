@@ -24,7 +24,7 @@ const VGLost = (() => {
   const LOST = [
     { id: "coins", icon: "🪙", name: "Coins in the dust", owner: "Mary's family", tool: "broom", where: "Three coins rolled into dusty corners of Mary's house.", reward: "1 prutah each" },
     { id: "ring", icon: "💍", name: "The farmer's wife's ring", owner: "Farmer's wife", tool: "rope", where: "It slipped down the old cistern by the threshing floor.", reward: "4 prutah" },
-    { id: "whorl", icon: "⚪", name: "The weaver's daughter's spindle whorl", owner: "Weaver's daughter", tool: "hook", where: "It rolled into the brambles by the low terrace, south-west.", reward: "3 prutah" },
+    { id: "whorl", icon: "⚪", name: "The weaver's daughter's spindle whorl", owner: "Weaver's daughter", tool: "hook", where: "It rolled into the brambles (a thorny bush) at the far west edge, south of the old cistern. Look for the twinkle.", reward: "3 prutah" },
     { id: "bird", icon: "🐦", name: "The little boy's clay bird whistle", owner: "Little boy", tool: "staff", where: "Stuck high in the olive tree by the family house.", reward: "2 prutah" },
     { id: "cave", icon: "🗣️", name: "A voice in the hills", owner: "Someone…", tool: "lamp", where: "Listen near the hill behind Mary's house.", reward: "A friend", secret: true },
   ];
@@ -42,7 +42,7 @@ const VGLost = (() => {
   function V() { return (H.loadV().lost) || {}; }
   function save(fn) { H.saveV("lost", (v) => { v.lost = v.lost || {}; fn(v.lost); }); }
   const known = (id) => !!(V().known || {})[id];
-  function know(id) { if (known(id)) return; save((l) => { l.known = l.known || {}; l.known[id] = true; }); refresh(); }
+  function know(id) { if (S) S.lastKnown = id; if (known(id)) return; save((l) => { l.known = l.known || {}; l.known[id] = true; }); refresh(); }
   function hasTool(id) { const l = V(); if (id === "rope" || id === "lamp") return H.owned(id); return !!l[id]; }
   function coinsGot() { return (V().coins || []).filter(Boolean).length; }
   function state(id) {                                    // 0 missing, 1 found (not given back yet), 2 returned
@@ -97,6 +97,18 @@ const VGLost = (() => {
     box(g, 0.02, 0.02, 0.02, 0.05, 0.09, 0.14, d); box(g, 0.02, 0.02, 0.02, -0.05, 0.09, 0.14, d);
     return g;
   }
+  // a soft twinkle that marks a hidden find (Bobby, 2026-12-13: the brambles were hard to spot)
+  let sparkTex = null;
+  function sparkle() {
+    if (!sparkTex) {
+      const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, "rgba(255,250,220,1)"); gr.addColorStop(0.25, "rgba(255,230,150,.7)"); gr.addColorStop(1, "rgba(255,220,120,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); g.fillStyle = "rgba(255,255,240,.95)"; g.fillRect(30, 4, 4, 56); g.fillRect(4, 30, 56, 4);
+      sparkTex = new THREE.CanvasTexture(cv);
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    sp.renderOrder = 4; sp.scale.set(0.5, 0.5, 1); return sp;
+  }
   // the water jar Mary carries on her head for the widow
   function headPot(api) {
     if (S.wpot) return S.wpot;
@@ -125,13 +137,24 @@ const VGLost = (() => {
 
   // ---------------------------------------------------------------- the journal entries: one task each, with the next step
   function lostStep() {
-    if (state("coins") < 2) return !hasTool("broom") ? { step: "Coins hide in the dust. Ask the sweeper near the well to lend you a broom.", at: { map: "out", x: 55.6, z: 34.6 } } : { step: `Sweep the dusty corners of your house (${coinsGot()} of 3 coins found).`, at: { map: "out", x: 8.9, z: 20.6 } };
+    const coins = !hasTool("broom") ? { step: "Coins hide in the dust. Ask the sweeper near the well to lend you a broom.", at: { map: "out", x: 55.6, z: 34.6 } } : { step: `Sweep the dusty corners of your house (${coinsGot()} of 3 coins found).`, at: { map: "out", x: 8.9, z: 20.6 } };
     if (state("ring") === 1) return { step: "Give the ring back to the farmer's wife, in the farmhouse.", at: { map: "out", x: 17, z: 47.6 } };
     if (state("whorl") === 1) return { step: "Give the spindle whorl back to the weaver's daughter.", at: { map: "out", x: 56, z: 33.6 } };
     if (state("bird") === 1) return { step: "Give the clay bird back to the little boy in the family house.", at: { map: "out", x: 69, z: 33.6 } };
-    if (state("ring") === 0) return { step: hasTool("rope") ? "Lower your rope into the old cistern by the threshing floor." : known("ring") ? "Buy a rope at the wool stall (2 prutah) to reach the ring in the cistern." : "The farmer's wife in the farmhouse has lost something.", at: hasTool("rope") || known("ring") ? (hasTool("rope") ? { map: "out", ...CIST } : { map: "out", x: 63.5, z: 47 }) : { map: "out", x: 17, z: 47.6 } };
-    if (state("whorl") === 0) return { step: hasTool("hook") ? "Cut back the brambles by the low terrace with the pruning hook." : known("whorl") ? "Brambles! Ask a vine dresser to lend you a pruning hook." : "The weaver's daughter has lost something.", at: hasTool("hook") ? { map: "out", ...BRAM } : known("whorl") ? { map: "out", x: 48, z: 27 } : { map: "out", x: 56, z: 33.6 } };
-    if (state("bird") === 0) return { step: hasTool("staff") ? "Knock the clay bird out of the olive tree with the staff." : known("bird") ? "Borrow the shepherd boy's staff to reach the clay bird in the tree." : "The little boy in the family house has lost something.", at: hasTool("staff") ? { map: "out", ...TREE } : known("bird") ? { map: "out", x: 80.6, z: 36.8 } : { map: "out", x: 69, z: 33.6 } };
+    if (state("coins") < 2 && hasTool("broom")) return coins;
+    const ring = () => ({ step: hasTool("rope") ? "Lower your rope into the old cistern by the threshing floor (far west)." : "Buy a rope at the wool stall (2 prutah) to reach the ring in the old cistern.", at: hasTool("rope") ? { map: "out", ...CIST } : { map: "out", x: 63.5, z: 47 } });
+    const whorl = () => ({ step: hasTool("hook") ? "Cut back the brambles (a thorny bush) at the far west edge, south of the old cistern." : "The whorl is in the brambles, a thorny bush south of the old cistern. Borrow a pruning hook from a vine dresser.", at: hasTool("hook") ? { map: "out", ...BRAM } : { map: "out", x: 48, z: 27 } });
+    const bird = () => ({ step: hasTool("staff") ? "Knock the clay bird out of the olive tree by the family house with the staff." : "Borrow the shepherd boy's staff to reach the clay bird in the olive tree.", at: hasTool("staff") ? { map: "out", ...TREE } : { map: "out", x: 80.6, z: 36.8 } });
+    const live = [];
+    if (state("ring") === 0 && known("ring")) live.push(ring);
+    if (state("whorl") === 0 && (known("whorl") || S.seenBram)) live.push(whorl);
+    if (state("bird") === 0 && (known("bird") || S.seenTree)) live.push(bird);
+    const last = S.lastKnown && live.find((f) => f === { ring, whorl, bird }[S.lastKnown]);
+    if (live.length) return (last || live[0])();
+    if (state("coins") < 2) return coins;
+    if (state("ring") === 0) return { step: "The farmer's wife in the farmhouse has lost something.", at: { map: "out", x: 17, z: 47.6 } };
+    if (state("whorl") === 0) return { step: "The weaver's daughter has lost something.", at: { map: "out", x: 56, z: 33.6 } };
+    if (state("bird") === 0) return { step: "The little boy in the family house has lost something.", at: { map: "out", x: 69, z: 33.6 } };
     return { step: "Everything is back where it belongs." };
   }
   function tradeQuest() {
@@ -236,9 +259,18 @@ const VGLost = (() => {
       const b = brambleMesh(); b.position.set(BRAM.x, gy(BRAM.x, BRAM.z), BRAM.z); out.group.add(b);
       const w = whorlMesh(); w.position.set(BRAM.x + 0.1, gy(BRAM.x, BRAM.z) + 0.03, BRAM.z + 0.15); out.group.add(w);
       const bd = birdMesh(); bd.scale.setScalar(1.7); out.group.add(bd);
-      out.lostProps = { c, b, w, bd, gy };
+      const sb = sparkle(); sb.position.set(BRAM.x + 0.1, gy(BRAM.x, BRAM.z) + 1.25, BRAM.z + 0.2); out.group.add(sb);
+      const st = sparkle(); st.position.set(TREE.x + 0.35, gy(TREE.x, TREE.z) + 2.75, TREE.z + 0.5); out.group.add(st);
+      out.lostProps = { c, b, w, bd, gy, sb, st };
     }
     const P = out.lostProps; S.cist = P.c; S.bram = P.b; S.whorl = P.w; S.bird = P.bd;
+    // Bobby's clay bramble texture (2026-12-13), modelled in Blender: swap it in for the block bush once it loads
+    if (!P.glb && typeof Figures !== "undefined" && Figures.FILES.bramble) Promise.resolve(Figures.load("bramble")).then(() => {
+      const m = Figures.propMesh("bramble", 1.05); if (!m || P.glb) return; P.glb = true;
+      m.traverse((k) => { if (k.isMesh && k.material && k.material.map) { k.material = k.material.clone(); k.material.color.setScalar(1.3); } });
+      while (P.b.children.length) P.b.remove(P.b.children[0]);
+      m.rotation.y = 0.5; P.b.add(m);
+    }).catch(() => {});
     P.c.userData.glint.visible = state("ring") === 0; P.c.userData.rope.visible = false;
     if (S.cut) { P.b.scale.set(0.25, 0.2, 0.25); P.b.position.x = BRAM.x - 0.8; } else { P.b.scale.set(1, 1, 1); P.b.position.x = BRAM.x; }
     P.w.visible = state("whorl") === 0;
@@ -270,7 +302,7 @@ const VGLost = (() => {
     for (const e of ent(api, "Weaver's daughter")) wrap(e, () => {
       const s = state("whorl");
       if (s === 1) return { lines: ["My whorl! Now my spindle will spin again. Thank you, Mary!", "Mother says to give you these. For being honest."], done: () => { save((l) => (l.whorl = 2)); giveCoins(api, 3, "The weaver's daughter's thanks"); } };
-      if (s === 0 && !known("whorl")) return { lines: ["I was spinning out on the low terrace, south-west, and my spindle whorl rolled away, right into the brambles!", "It's only a little stone wheel, but I can't spin without it. And those thorns!"], done: () => know("whorl") };
+      if (s === 0 && !known("whorl")) return { lines: ["I was spinning at the far west edge of the village, past the old cistern, and my spindle whorl rolled right into the brambles! That big thorny bush by the wall.", "It's only a little stone wheel, but I can't spin without it. And those thorns!"], done: () => know("whorl") };
       return null;
     });
     // the little boy and his clay bird
@@ -340,6 +372,11 @@ const VGLost = (() => {
     if (S.cist && S.cist.userData.glint.visible) S.cist.userData.glint.material.color.setHSL(0.11, 0.7, 0.5 + Math.sin(api.t * 3) * 0.2);
     if (S.dust) for (const g of S.dust) if (g.visible) g.userData.coin.material.emissiveIntensity = 0.6 + Math.max(0, Math.sin(api.t * 2.5 + g.position.x)) * 1.2;
     if (S.whorl && S.whorl.visible && S.cut) S.whorl.rotation.y += dt;
+    const P = api.maps.out && api.maps.out.lostProps;
+    if (P && P.sb) {
+      const tw = (sp, on, ph) => { sp.visible = on; if (!on) return; const k = Math.max(0, Math.sin(api.t * 2.2 + ph)); sp.material.opacity = 0.55 + 0.45 * k; const sc = 0.6 + 0.45 * k; sp.scale.set(sc, sc, 1); };
+      tw(P.sb, state("whorl") === 0, 0); tw(P.st, state("bird") === 0 && !S.busy, 1.7);
+    }
     if (S.wpot && S.ww === "carry") S.wpot.visible = !(H.jarOn && H.jarOn());
   }
 
@@ -370,5 +407,14 @@ const VGLost = (() => {
     if (S && S.wpot && S.wpot.parent) S.wpot.parent.remove(S.wpot);
     S = null;
   }
-  return { install, update, finds, teardown, TOOLS, LOST, TRADE };
+  // map pins for finds Mary has heard about but not found yet
+  function marks() {
+    if (!S) return [];
+    const m = [];
+    if (known("ring") && state("ring") === 0) m.push({ x: CIST.x, z: CIST.z });
+    if ((known("whorl") || S.seenBram) && state("whorl") === 0) m.push({ x: BRAM.x, z: BRAM.z });
+    if ((known("bird") || S.seenTree) && state("bird") === 0) m.push({ x: TREE.x, z: TREE.z });
+    return m;
+  }
+  return { install, update, finds, marks, teardown, TOOLS, LOST, TRADE };
 })();

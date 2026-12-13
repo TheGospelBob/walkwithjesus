@@ -306,5 +306,43 @@ const VGEnding = (() => {
     })();
   }
 
-  return { close, credits, CREDITS, SHOTS };
+  // ---------------------------------------------------------------- the credits film (Bobby locked it in, 2026-12-12)
+  // The v3 mockup: Gospel Bob walks into the painted plaza, prays for the player (his own voice), waves, walks off,
+  // and the credits roll over the plaza. A muted video kept in step with its soundtrack, which plays on the shared
+  // audio element that iOS already unlocked. Ends (or Skip) -> o.onDone; if the video can't play -> o.onError.
+  const FILM = { video: "data/credits/credits-v3.mp4?v=1", audio: "data/credits/credits-v3.m4a?v=1", poster: "data/credits/credits-v3-poster.jpg?v=1" };
+  let pre = null;
+  function prefetchFilm() { if (pre) return; try { pre = document.createElement("video"); pre.preload = "auto"; pre.muted = true; pre.playsInline = true; pre.src = FILM.video; pre.load(); } catch (e) { /* */ } }
+  function film(api, o = {}) {
+    api.ui.screen.classList.add("vg-cine");
+    try { Sound.track(null); } catch (e) { /* */ }
+    const el = document.createElement("div"); el.className = "vg-film"; el.id = "vg-credits";
+    el.innerHTML = `<video playsinline muted preload="auto" poster="${FILM.poster}"></video><button type="button" class="vp-clay cr-skip">Skip</button>`;
+    api.ui.screen.appendChild(el);
+    const v = el.querySelector("video"); v.muted = true; v.playsInline = true; v.src = FILM.video;
+    let done = false, audio = null, started = false, lastSync = performance.now();
+    const close = (fn) => { if (done) return; done = true; try { Narration.stop(); } catch (e) { /* */ } document.removeEventListener("keydown", onKey, true); fn(); };
+    const finish = () => close(() => { el.classList.add("out"); setTimeout(() => { el.remove(); api.ui.screen.classList.remove("vg-cine"); if (o.onDone) o.onDone(); }, 800); });
+    const fail = () => close(() => { el.remove(); api.ui.screen.classList.remove("vg-cine"); (o.onError || o.onDone || (() => {}))(); });
+    v.onended = finish;
+    v.onerror = () => { if (!started) fail(); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); finish(); } };
+    document.addEventListener("keydown", onKey, true);
+    el.querySelector(".cr-skip").onclick = () => { Sound.sfx("select"); finish(); };
+    setTimeout(() => { const b = el.querySelector(".cr-skip"); if (b && !done) b.focus(); }, 60);
+    const go = () => v.play().then(() => {
+      started = true;
+      try { Narration.clip(FILM.audio); audio = Narration.el ? Narration.el() : null; } catch (e) { audio = null; }
+      // keep the picture on the song: if the video stalls or drifts, it jumps back in step
+      (function sync() {
+        if (done) return;
+        const now = performance.now();
+        if (audio && !audio.paused && !v.seeking && v.readyState >= 2 && now - lastSync > 2000 && audio.currentTime > 0.5 && Math.abs(v.currentTime - audio.currentTime) > 0.35) { lastSync = now; try { v.currentTime = audio.currentTime + 0.1; } catch (e) { /* */ } }
+        requestAnimationFrame(sync);
+      })();
+    }).catch(() => fail());
+    if (v.readyState >= 2) go(); else { v.addEventListener("canplay", go, { once: true }); setTimeout(() => { if (!started && !done) fail(); }, 15000); }
+  }
+
+  return { close, credits, film, prefetchFilm, CREDITS, SHOTS };
 })();

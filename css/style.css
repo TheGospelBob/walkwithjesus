@@ -547,3 +547,6 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #stage.vidtitle #title-screen .menu-item:disabled .ico:not(.gear) { background: #a08a68; }
 #stage.vidtitle #title-screen .menu-item .note { color: #8a6640; font-size: 13px; }
 #stage.vidtitle #title-screen .menu-item.selected .note { color: #6a4210; }
+/* Mary's day finished: the longer "Return to Nazareth" label fits the plank */
+#title-screen .menu-item.long { font-size: 19px; white-space: nowrap; }
+#stage.vidtitle #title-screen .menu-item.long { font-size: 19px; }

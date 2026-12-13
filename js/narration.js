@@ -193,6 +193,7 @@ const Narration = (() => {
   }
   return {
     load, narrators, defaultId, has, play, playList, verse, prefetch, clip, stop, toggle, sample,
+    el: () => audio,
     playing: () => !!audio && !audio.paused,
     active: () => !!audio,
     credit: (id, narrator, chapter) => { const n = chapter ? resolve(id, chapter, narrator) : pick(id, narrator); return n ? n.credit : ""; },

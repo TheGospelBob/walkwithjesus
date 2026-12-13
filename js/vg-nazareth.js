@@ -559,7 +559,7 @@ const Nazareth = (() => {
     if (api.player.name !== "Mary" || loadV().grand) return;
     const need = ["main", "barley", "kid", "grit", "bread", "wool"], qs = api.quests();
     if (!need.every((id) => qs.find((q) => q.id === id && q.done))) return;
-    const got = loadV().badges || []; if (!BADGES.every((b) => got.includes(b.id))) return;
+    const got = loadV().badges || []; if (!BADGES.every((b) => b.secret || got.includes(b.id))) return;
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
     setTimeout(() => {
       api.addCoins(10, "Friend of Nazareth");
@@ -588,6 +588,8 @@ const Nazareth = (() => {
     { id: "home", icon: "🏠", title: "A cozy home", desc: "Buy every keepsake at the market for Mary's house." },
     { id: "baker", icon: "🫓", title: "Fresh from the oven", desc: "Bake barley bread in a clay oven." },
     { id: "spinner", icon: "🧶", title: "Spindle and distaff", desc: "Spin wool into yarn on the weaver's spindle." },
+    // a secret bonus (Bobby's Gospel Bob cave, js/vg-cave.js): not needed for Friend of Nazareth or the close screen's count
+    { id: "cave", icon: "🪔", title: "A light in the dark", desc: "A secret. Listen for a voice in the hills behind Mary's house.", secret: true },
   ];
   const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12]];
   let flowerGeo = null, flowerMats = null;
@@ -761,11 +763,14 @@ const Nazareth = (() => {
     const got = new Set(v.flowers || []);
     FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
     setupLife(api);
+    if (typeof VGCave !== "undefined" && api.player.name === "Mary") try { VGCave.install(api, { loadV, saveV, owned }); } catch (e) { console.warn("cave", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
+    if (typeof VGCave !== "undefined") VGCave.update(dt, api);
+    if (st.stage === "road" && !st.filmPre && typeof VGEnding !== "undefined" && VGEnding.prefetchFilm) { st.filmPre = true; VGEnding.prefetchFilm(); }          // the credits film starts loading
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
       if (o.got) continue;
@@ -1692,6 +1697,9 @@ const Nazareth = (() => {
       const t0 = performance.now(); const f = api.fade(true, 1400);
       while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
       await f;
+      // Bobby 2026-12-12: the south road goes straight into the Gospel Bob credits film, then back to the title,
+      // where Continue reads "Return to Nazareth" (free roam to finish side tasks). The old roll is the fallback.
+      if (typeof VGEnding !== "undefined" && VGEnding.film) { VGEnding.film(api, { onDone: () => api.stop("quit"), onError: () => chapterClose(api) }); return; }
       if (typeof VGEnding !== "undefined") { chapterClose(api); return; }
       api.end({
         title: "Highly Favoured", sub: `Chapter complete · Pages: ${st.pages.length} of ${ch.pages.length} · Notes: ${st.notes.size} of ${NOTES.length}`,
@@ -1713,7 +1721,7 @@ const Nazareth = (() => {
       const stats = [
         { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
         ...ch.collections(api).map((c) => ({ ...c, icon: icons[c.label] || "•", label: short[c.label] || c.label, n: c.label === "Pages of the account" ? got.size : c.n, of: c.label === "Pages of the account" ? ch.pages.length : c.of })),
-        { icon: "🏅", label: "Badges", n: BADGES.filter((b) => badges.includes(b.id)).length, of: BADGES.length },
+        { icon: "🏅", label: "Badges", n: BADGES.filter((b) => !b.secret && badges.includes(b.id)).length, of: BADGES.filter((b) => !b.secret).length },
       ];
       let items = []; try { items = ch.items(api).map((it) => ({ icon: it.icon, name: it.name, have: !!it.have })); } catch (e) { items = []; }
       VGEnding.close(api, {

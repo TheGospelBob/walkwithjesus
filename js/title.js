@@ -157,6 +157,8 @@
     const j = lastJournal();
     cont.hidden = !j;
     cont.querySelector(".note").textContent = j ? `${j.name || `Journal ${j.n}`} · ${j.chapter.replace(" in Nazareth", "")}` : "";
+    // Mary's day finished (credits seen): Continue takes the player back into Nazareth to finish side tasks
+    const lbl = [...cont.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (lbl) lbl.textContent = j && j.done ? "Return to Nazareth " : "Continue "; cont.classList.toggle("long", !!(j && j.done));
     loadBtn.disabled = !Journals.any();
     loadBtn.querySelector(".note").textContent = Journals.any() ? "" : "No journals yet";
   }

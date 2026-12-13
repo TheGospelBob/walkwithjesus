@@ -557,7 +557,7 @@ const Nazareth = (() => {
   // the top award: every task done and every badge earned in Nazareth
   function checkGrand(api) {
     if (api.player.name !== "Mary" || loadV().grand) return;
-    const need = ["main", "barley", "kid", "grit", "bread", "wool"], qs = api.quests();
+    const need = ["main", "barley", "kid", "lost", "bread", "wool"], qs = api.quests();
     if (!need.every((id) => qs.find((q) => q.id === id && q.done))) return;
     const got = loadV().badges || []; if (!BADGES.every((b) => b.secret || got.includes(b.id))) return;
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
@@ -570,7 +570,7 @@ const Nazareth = (() => {
   }
   function gritBreak(api, pr) {
     const st = api.state; st.broken = (st.broken || 0) + 1; if (st.broken >= 5) api.badge("oops");
-    if (pr.kind === "reject") { st.grit = (st.grit || 0) + 1; if (st.coinObjs) dropCoin(api, pr.x, pr.z, pr.map); if (st.grit >= 12) { api.badge("grit"); api.questDone("grit"); } else api.quest("grit", { step: `Smash the grey cracked jars: ${st.grit} broken. Spend coins at the market.` }); }
+    if (pr.kind === "reject") { st.grit = (st.grit || 0) + 1; }          // no coins for smashing any more (Bobby, 2026-12-13): coins come from lost and found
     else propReact(api, pr, null);
   }
 
@@ -579,12 +579,14 @@ const Nazareth = (() => {
     { id: "hello", icon: "👋", title: "Good morning, Nazareth", desc: "Talk to 10 different villagers." },
     { id: "steady", icon: "💧", title: "Steady hands", desc: "Bring the water home with 90% or more still in the jar." },
     { id: "helper", icon: "🌾", title: "A helping hand", desc: "Grind barley for the widow." },
-    { id: "found", icon: "🐐", title: "Lost and found", desc: "Carry the lost kid back to the flock." },
+    { id: "found", icon: "🐐", title: "Back to the flock", desc: "Carry the lost kid back to the flock." },
     { id: "flowers", icon: "🌺", title: "Flowers of the field", desc: "Find all 10 red anemones around the village." },
     { id: "notes", icon: "✦", title: "Note keeper", desc: "Find every Nazareth note." },
     { id: "explorer", icon: "🧭", title: "Village explorer", desc: "Visit every part of Nazareth." },
-    { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay pots (smashing the potter's cracked rejects counts)." },
-    { id: "grit", icon: "🔨", title: "Potter's helper", desc: "Smash 12 of the potter's cracked rejects into grit." },
+    { id: "oops", icon: "🏺", title: "Butterfingers", desc: "Break 5 clay pots (the potter's cracked rejects count)." },
+    { id: "finder", icon: "🔍", title: "Lost and found", desc: "Give back every lost thing in Nazareth (see Lost & Found in the pause menu)." },
+    { id: "road", icon: "💧", title: "Ready for the road", desc: "Finish the trading road, from dried figs to a water skin." },
+    { id: "kind", icon: "🤲", title: "Water for the widow", desc: "Fill the widow's water jar at the well and carry it to her." },
     { id: "home", icon: "🏠", title: "A cozy home", desc: "Buy every keepsake at the market for Mary's house." },
     { id: "baker", icon: "🫓", title: "Fresh from the oven", desc: "Bake barley bread in a clay oven." },
     { id: "spinner", icon: "🧶", title: "Spindle and distaff", desc: "Spin wool into yarn on the weaver's spindle." },
@@ -765,7 +767,7 @@ const Nazareth = (() => {
     setupLife(api);
     if (typeof VGCave !== "undefined" && api.player.name === "Mary") try { VGCave.install(api, { loadV, saveV, owned }); } catch (e) { console.warn("cave", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
@@ -785,16 +787,16 @@ const Nazareth = (() => {
   }
   const sharedHooks = {
     badges: BADGES,
+    finds(api) { return typeof VGLost !== "undefined" && api.player.name === "Mary" ? VGLost.finds(api) : null; },
     items(api) {
       const st = api.state, v = loadV(), fl = (v.flowers || []).length, mary = api.player.name === "Mary";
       const worn = () => loadV().outfit || (owned("shawl") ? "shawl" : "plain");
       const wearable = (id, label) => ({ use: () => wearId(api, worn() === id ? "plain" : id), useLabel: () => (worn() === id ? "take it off" : label) });
       return [
         { icon: "🏺", name: "Mary's water jar", have: !!st.jarBought || (!!mary && st.stage && !["start", "jar", "buy"].includes(st.stage)), hint: "Mary's old jar is cracked. The potter's wife sells new ones for 3 prutah.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
-        { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "Earn them by helping: the potter's apprentice pays for smashing his cracked rejects, and tasks and badges pay too.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
+        { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "Find coins swept from the dust, give back what neighbours have lost (see Lost & Found in the pause menu), and finish tasks and badges.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
         { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Ten grow hidden around Nazareth.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
         { icon: "🌾", name: "Barley flour", have: inv("flour") > 0, count: inv("flour"), hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
-        { icon: "🪨", name: "Potter's grit", have: (st.grit || 0) > 0, count: st.grit || 0, hint: "Ask the potter's apprentice west of the potter's house.", desc: "Crushed shards of cracked jars, mixed back into fresh clay.", era: "Potters added crushed old pottery (grit, or grog) to new clay so their jars would not crack in the kiln.", verse: { ref: "Jeremiah 18:4", text: "And the vessel that he made of clay was marred in the hand of the potter: so he made it again another vessel, as seemed good to the potter to make it." } },
         { icon: "🪔", name: "Clay oil lamp", have: owned("lamp"), hint: "Sold at the potter's stall in the market.", desc: "A small clay lamp with a wick that burns olive oil.", era: "Every home had lamps like this. A single lamp could light a whole one-room house.", verse: { ref: "Psalm 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." } },
         { icon: "🫓", name: "Barley loaves", have: owned("bread") || inv("bread") > 0, count: inv("bread"), hint: "Bake the widow's flour at a clay oven, or buy loaves at the bread stall.", desc: "Round, flat loaves baked in a clay oven.", era: "Barley bread was the everyday food of ordinary families. Wheat bread cost more.", verse: { ref: "John 6:9", text: "There is a lad here, which hath five barley loaves, and two small fishes: but what are they among so many?" } },
         { icon: "🟤", name: "Dried figs", have: owned("figs") || inv("figs") > 0, count: inv("figs"), hint: "Sold at the fig stall. Goats love them.", desc: "Figs dried in the sun and pressed into cakes or threaded on a cord.", era: "Dried figs kept for months and were a common food for journeys and lean seasons.", verse: { ref: "1 Samuel 25:18", text: "Then Abigail made haste, and took two hundred loaves, and two bottles of wine, and five sheep ready dressed, and five measures of parched corn, and an hundred clusters of raisins, and two hundred cakes of figs, and laid them on asses." } },
@@ -929,13 +931,11 @@ const Nazareth = (() => {
   function potterTask(api) {
     const st = api.state; st.coinObjs = []; st.grit = 0; st.potterOK = false;
     const ap = person({ name: "Potter's apprentice", look: vlook("villager4", 6), x: 24.9, z: 45.9, face: Math.PI / 2, act: "work", greet: ["Mind the shards!"] });
-    const bang = textSprite("!"); bang.position.set(0, Blocky.HEAD_TOP + 0.55, 0); ap.c.rig.add(bang);
-    ap.talk = () => !st.potterOK ? [
+    ap.talk = () => false ? [
       "Those grey jars cracked in the kiln. No good for oil or water now.",
       "We smash them to grit and mix the grit into new clay, so the next jars don't crack. Hard work for my arms!",
       "Help me? Pick one up and throw it down hard. My master pays a prutah for every jar you break. Just these grey ones, mind, not the neighbours' pots!",
-    ] : ["More cracked ones come out of the kiln all the time. Smash away!", `You've broken ${st.grit} so far. Spend your coins at the market by the well.`];
-    ap.onTalked = () => { if (!st.potterOK) { st.potterOK = true; bang.visible = false; api.quest("grit", { title: "Grit for the potter", step: "Smash the potter's grey cracked jars west of his house. Each one pays a prutah." }); } };
+    ] : ["Thanks again for the figs! I can work till sunset now.", "Cracked jars get ground to grit and mixed into new clay, so the next ones don't crack."];
     // a heap of old shards, and the rejects themselves
     const heap = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ color: "#8a7a68", roughness: 1 });
     for (let i = 0; i < 26; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.14 + rnd() * 0.16, 0.05, 0.12 + rnd() * 0.14), hm); k.position.set(24.6 + rnd() * 1.1, 0.03 + rnd() * 0.12, 42.1 + rnd() * 0.9); k.rotation.set(rnd(), rnd() * 3, rnd()); k.castShadow = true; heap.add(k); }
@@ -1146,7 +1146,7 @@ const Nazareth = (() => {
     "Bread seller": { title: "The bread stall", sub: "Barley loaves, baked this morning.", items: [{ id: "bread", icon: "🫓", name: "Basket of barley loaves", desc: "Round flat loaves for the family table. Barley bread was the food of ordinary village families.", price: 2 }] },
     "Fig seller": { title: "The fig stall", sub: "Dried figs from last summer's harvest.", items: [{ id: "figsHand", icon: "🟤", name: "Handful of dried figs", desc: "A sweet snack to carry. Goats love figs too... Buy as many as you like.", price: 1, consumable: "figs" }, { id: "figs", icon: "🟤", name: "String of dried figs", desc: "Pressed figs threaded on a cord to hang on the wall. They keep for months.", price: 2 }] },
     "Olive seller": { title: "The olive stall", sub: "Olives and oil from the press.", items: [{ id: "oil", icon: "🫒", name: "Jar of olive oil", desc: "Oil for the lamp, for cooking and for bread. A household treasure.", price: 3 }] },
-    "Wool seller": { title: "The wool stall", sub: "Wool spun and dyed in the village.", items: [{ id: "shawl", icon: "🧣", name: "Madder-red shawl", desc: "A shawl dyed red with madder root. Mary wears it right away.", price: 4, outfit: { shawl: "#a8323a", headcloth: "#e8d0b0" } }] },
+    "Wool seller": { title: "The wool stall", sub: "Wool spun and dyed in the village.", items: [{ id: "shawl", icon: "🧣", name: "Madder-red shawl", desc: "A shawl dyed red with madder root. Mary wears it right away.", price: 4, outfit: { shawl: "#a8323a", headcloth: "#e8d0b0" } }, { id: "rope", icon: "🪢", name: "Goat-hair rope", desc: "A long coil of strong cord twisted from black goat hair. Long enough to reach the water in a deep cistern.", price: 2 }] },
   };
   const KEEPSAKES = ["lamp", "bread", "figs", "oil"];
   function owned(id) { return (loadV().owned || []).includes(id); }
@@ -1164,6 +1164,7 @@ const Nazareth = (() => {
     if (it.id === "waterjar") { api.state.jarBought = true; saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; }); if (api.state.onJarBought) api.state.onJarBought(); return; }
     saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
     if (it.outfit) wearId(api, it.id);
+    else if (it.id === "rope") { api.flash("You coil the rope over your shoulder. It's a tool now: see Lost & Found in the pause menu.", 3.4); }
     else { placeKeepsakes(api); api.flash(`The ${it.name.toLowerCase()} is waiting in Mary's house.`, 3); }
     if (KEEPSAKES.every(owned)) api.badge("home");
   }
@@ -1322,10 +1323,10 @@ const Nazareth = (() => {
   function buyStep(api, first) {
     const c = api.coins(), st = api.state; if (st.stage !== "buy") return;
     if (st.buyC === c && !first) return; st.buyC = c;
-    const step = c >= 3 ? "Buy a new water jar from the potter's wife at the market" : `Earn 3 prutah for a new water jar (you have ${c}). The potter's apprentice pays for help.`;
-    api.quest("main", { step, at: c >= 3 ? { map: "out", x: 68, z: 41.8 } : { map: "out", x: 24.9, z: 45.9 } });
+    const step = c >= 3 ? "Buy a new water jar from the potter's wife at the market" : `Find 3 prutah for a new water jar (you have ${c}). Coins hide in the dust: borrow the sweeper's broom.`;
+    api.quest("main", { step, at: c >= 3 ? { map: "out", x: 68, z: 41.8 } : { map: "out", x: 55.6, z: 34.6 } });
     api.goal(c >= 3 ? "Buy a water jar at the market (3 prutah)" : `Earn prutah for a new jar: ${c} of 3`);
-    if (first && c < 3) setTimeout(() => api.flash("The potter's apprentice, west of the potter's house, pays for help.", 4), 600);
+    if (first && c < 3) setTimeout(() => api.flash("Coins roll into dusty corners. The sweeper near the well might lend you a broom.", 4), 600);
   }
   function textSprite(txt) {
     const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
@@ -1354,6 +1355,7 @@ const Nazareth = (() => {
         houseLamps(api);
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
+        if (typeof VGLost !== "undefined") try { VGLost.install(api, { loadV, saveV, owned, inv, addInv, headJar, jarOn: () => jar && jar.visible, mainBusy: () => ["fetch", "carry"].includes(st.stage) || !!st.empty, kidDone: () => st.kid === "done" }); } catch (e) { console.warn("lost", e); }
         st.onJarBought = () => {
           newJar(jar); newJar(doorJar);
           if (st.stage === "buy") { doorJar.visible = true; jar.visible = true; st.stage = "fetch"; Sound.sfx("chime"); api.quest("main", { step: "Fetch water at the village well", at: null }); api.goal("Fetch water at the village well"); api.flash("Your new jar! The well is just west of the market.", 3.5); }
@@ -1371,7 +1373,7 @@ const Nazareth = (() => {
           "Good morning, Mary! You're up early.",
           "Your household jar is nearly empty, isn't it? Take your water jar down to the well before the sun gets hot.",
           "It's right there by your door. Walk gently on the way back, a full jar is heavy!",
-        ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Her husband's apprentice always needs a hand, if you're short of coins."] : ["Sweep, sweep, and the wind blows it all back!", "Is that water I see? Well done. Mind the steps."]);
+        ] : st.stage === "jar" ? ["Your jar is by your door, Mary."] : st.stage === "buy" ? ["Cracked? Oh dear, and it was your mother's favourite.", "The potter's wife sells good strong jars at the market. Short of coins? Sweep your corners, child. Coins love to hide in the dust."] : ["Sweep, sweep, and the wind blows it all back!", "Is that water I see? Well done. Mind the steps."]);
         nb.onTalked = () => { if (st.stage === "start") { st.stage = "jar"; bang.visible = false; api.goal("Pick up your water jar by the door"); } };
         if (doorJar && doorJar.userData.cracked) { doorJar.parent && doorJar.parent.remove(doorJar); doorJar = null; }
         if (!doorJar) { doorJar = headJar(st.jarBought ? "pot" : "pot_cracked"); doorJar.scale.setScalar(1.15); doorJar.position.set(JAR.x, MH.base || 0, JAR.z); api.maps.out.group.add(doorJar); }
@@ -1441,7 +1443,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
-        updateExtras(dt, api); updateCoins(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
+        updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(JAR.x, 2.35 + Math.sin(api.t * 4) * 0.12, JAR.z); st.jarGlow.position.set(JAR.x, 1.45, JAR.z); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
@@ -1453,7 +1455,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       save(api) { daySaved = ""; daySave(api || A, true); },

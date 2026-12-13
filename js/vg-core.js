@@ -463,7 +463,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-quit{color:#8a3a22!important}
 .vg-pause .vg-build{margin-top:auto;font:700 11px Nunito,sans-serif;color:rgba(255,247,228,.7);text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .vp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
-.vp-tabs{display:flex;gap:11px;flex:none}.vp-tab{flex:1;height:61px;padding:0 8px 3px;font-size:20px}
+.vp-tabs{display:flex;gap:9px;flex:none}.vp-tab{flex:1;height:61px;padding:0 6px 3px;font-size:18px;white-space:nowrap}.vp-tab#vg-p-lost{flex:1.5}
+.vp-lf{display:flex;flex-direction:column;gap:2px;min-width:0}.vp-lf h4{margin:4px 4px 2px;font:900 14px Nunito,sans-serif;color:#7a5530;letter-spacing:.3px}.vp-lf .vp-grid{grid-template-columns:repeat(6,52px);grid-auto-rows:52px;gap:8px;padding:2px 4px 6px}.vp-lf .vp-grid .vp-clay{font-size:24px;border-radius:12px}
+.vp-grid .vp-clay.half{filter:none;opacity:1;box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 0 0 3px #6ab04a}.vp-info .need{font-weight:800;color:#5b3a1c}
 .vp-card{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:15px;padding:18px 22px;background:linear-gradient(180deg,rgba(251,242,222,.97),rgba(236,220,188,.97));box-shadow:inset 0 -6px 0 rgba(120,80,40,.22),0 6px 13px rgba(0,0,0,.4)}
 .vp-pane{display:none}.vp-pane.on{display:block}
 .vp-card h4{margin:0 0 9px;font:900 15px/1 Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b0701c}
@@ -582,11 +584,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
   <small class="vg-build"></small></div>
   <div class="vp-main" id="vg-qlog"><div class="vp-tabs" role="tablist">
-    <button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="vw">View</button></div>
+    <button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="lf" id="vg-p-lost">Lost &amp; Found</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="vw">View</button></div>
     <div class="vp-card">
       <div class="vp-pane" data-pane="jr"><div class="vp-jr"><div id="vg-q-list"></div><div id="vg-q-col"></div></div></div>
       <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
       <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
+      <div class="vp-pane" data-pane="lf"><div class="vp-gw"><div class="vp-lf" id="vg-q-lf"></div><div class="vp-info" id="vg-q-lfd"></div></div></div>
       <div class="vp-pane" data-pane="vw">
         <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
         <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
@@ -1881,7 +1884,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // ---------------------------------------------------------------- pause and map
   function openPause() {
     paused = true; ui.pause.hidden = false; ui.qlog.hidden = false; Sound.sfx("select");
-    renderLog(); renderItems(); renderView(); pauseTab(pauseTabId || "jr");
+    renderLog(); renderItems(); renderLost(); renderView(); pauseTab(pauseTabId || "jr");
     setTimeout(() => $("#vg-p-resume").focus(), 30);
   }
   function closePause() { paused = false; ui.pause.hidden = true; ui.qlog.hidden = true; Input.clear(); }
@@ -1971,7 +1974,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
         b.onfocus = b.onmouseenter = () => { info.textContent = it.desc; };
         b.onclick = () => {
           if (it.owned && it.owned()) { info.textContent = "You already have this."; return; }
-          if (coins() < it.price) { info.textContent = `You need ${it.price - coins()} more prutah. The potter pays for smashing his cracked rejects.`; Sound.sfx("denied"); return; }
+          if (coins() < it.price) { info.textContent = `You need ${it.price - coins()} more prutah. Help your neighbours find what they have lost (Lost & Found in the pause menu).`; Sound.sfx("denied"); return; }
           addCoins(-it.price, null); if (o.buy(it) !== false) { toast(it.icon, "Bought", it.name); Sound.sfx("chime"); } draw(); setTimeout(() => (list.children[o.items.indexOf(it)] || list.firstChild).focus(), 10);
         };
         list.appendChild(b);
@@ -2018,6 +2021,32 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       const tg = el.querySelector(".tag"); tg.textContent = it.have ? "Found" : "Not found yet"; tg.classList.toggle("got", !!it.have);
       if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); el.insertBefore(q, tg); }
     }, Math.max(0, items.findIndex((it) => it.have)));
+  }
+  // Lost & Found (js/vg-lost.js): lost things, tools and the trading road, each a row of tiles sharing one details card
+  function renderLost() {
+    const tab = ui.pause.querySelector("#vg-p-lost"), f = chapter.finds ? chapter.finds(api) : null;
+    tab.hidden = !f; if (!f) return;
+    const box = ui.qlog.querySelector("#vg-q-lf"), info = ui.qlog.querySelector("#vg-q-lfd"); box.innerHTML = "";
+    let first = null;
+    const render = (it, el) => {
+      el.innerHTML = '<div class="big"></div><h5></h5><p class="what"></p><p class="need"></p><span class="tag"></span>';
+      el.querySelector(".big").textContent = it.icon; el.querySelector("h5").textContent = it.name;
+      el.querySelector(".what").textContent = it.desc || ""; el.querySelector(".need").textContent = it.need ? "You need: " + it.need : "";
+      const tg = el.querySelector(".tag"); tg.textContent = it.status || ""; tg.classList.toggle("got", !!(it.have || it.found || it.now));
+      if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)"; q.appendChild(c); el.insertBefore(q, tg); }
+    };
+    for (const sec of f.sections) {
+      const h = document.createElement("h4"); h.textContent = sec.title; box.appendChild(h);
+      const g = document.createElement("div"); g.className = "vp-grid"; box.appendChild(g);
+      sec.list.forEach((it) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay" + (it.have ? "" : it.found || it.now ? " half" : " no"); b.textContent = it.icon;
+        b.setAttribute("aria-label", it.name);
+        const pick = () => { box.querySelectorAll(".vp-clay").forEach((x) => x.classList.toggle("sel", x === b)); render(it, info); };
+        b.onfocus = b.onmouseenter = b.onclick = pick;
+        g.appendChild(b); if (!first && (it.found || it.now || !it.have)) first = pick;
+      });
+    }
+    (first || (() => { info.textContent = "Nothing lost. Nazareth thanks you!"; }))();
   }
   function renderView() {
     const set = (id, v) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
@@ -2182,7 +2211,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
-    ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
+    ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "lf", "vw"].filter((id) => !ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).hidden); Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
     $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };

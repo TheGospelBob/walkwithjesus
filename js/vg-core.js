@@ -133,7 +133,7 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
-  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look") === "classic"; } catch (e) { return false; } })() };
+  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look2") !== "painted"; } catch (e) { return true; } })() };   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
@@ -167,9 +167,9 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
-  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view") || "medium"; } catch (e) { return "high"; } })() };
-  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view", k); } catch (e) {} }
-  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
+  const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
+  function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
+  function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
   // the big painted ground gets fine photo grain (dirt and pebbles) multiplied over it in the detailed look
   // o.plaza = { x, z, r }: a disc of clay-styled flagstones (Poly Haven Grassy Cobblestone) laid over the painted ground
   // the land beyond the village: Bobby's rocky hillside, two copies (one turned) blended by a slow noise so its big rocks don't line up
@@ -259,9 +259,12 @@ const VG = (() => {
     // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
     function box(k, x0, y0, z0, x1, y1, z1, o = {}) {
       const st = set(k), s = o.s || S, gt = o.ground;   // ground: [X0, Z0, W, H] maps the top face onto the big ground texture
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
-      const P = (x, y, z) => { if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
-      const N = (x, y, z) => (ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]);
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
+      // rx tilts the box about its own x axis first (a canopy lifted at the front), then ry turns it
+      const rx = o.rx || 0, cx2 = Math.cos(rx), sx2 = Math.sin(rx);
+      const TX = (x, y, z, py, pz) => (rx ? [x, py + (y - py) * cx2 - (z - pz) * sx2, pz + (y - py) * sx2 + (z - pz) * cx2] : [x, y, z]);
+      const P = (x, y, z) => { [x, y, z] = TX(x, y, z, cy, cz); if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
+      const N = (x, y, z) => { [x, y, z] = TX(x, y, z, 0, 0); return ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]; };
       const skip = o.skip || "";
       const tu = (x, z) => (gt ? [(x - gt[0]) / gt[2], 1 - (z - gt[1]) / gt[3]] : [x / s, -z / s]);
       if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)], !!gt || o.flat);
@@ -365,7 +368,7 @@ const VG = (() => {
 .vg-fade.on{opacity:1}
 .vg-area{position:absolute;left:184px;top:18px;pointer-events:none;color:#fff8e6;font:700 26px/1.1 Cinzel,serif;letter-spacing:1px;
   text-shadow:0 2px 0 rgba(60,30,10,.7),0 0 18px rgba(0,0,0,.45);opacity:0;transition:opacity .6s}
-.vg-area.show{opacity:1}.vg-area small{display:block;font:700 13px Nunito,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f3dca8;margin-top:3px}
+#village-screen:has(.vg-fps:not([hidden])) .vg-area{top:46px}.vg-area.show{opacity:1}.vg-area small{display:block;font:700 13px Nunito,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#f3dca8;margin-top:3px}
 .vg-goal{position:absolute;left:28px;bottom:20px;pointer-events:none;color:#fff3d6;font:700 15px Nunito,sans-serif;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6);max-width:480px}
 .vg-goal::before{content:"◆ ";color:#f0c75e}
 .vg-mini{position:absolute;left:16px;top:14px;width:150px;height:110px;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));transition:opacity .25s}
@@ -570,6 +573,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
   <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
   <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
+  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
   <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
   <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
   <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
@@ -823,7 +827,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // (a fall for one frame flashed the arms-up jump pose on every stair, Bobby's report 2026-12-11)
     if (e.ground && e.vy <= 0 && e.y > ground + 0.01 && e.y - ground <= STEP + 0.05) { e.y = Math.max(ground, lerp(e.y, ground, Math.min(1, dt * 22)) - 3 * dt); e.airT = 0; return; }
     if (e.y > ground + 0.01 || e.vy > 0) {
-      e.vy -= 22 * dt; e.y += e.vy * dt;
+      e.vy -= 22 * (e.vy < 0 && e.fallMul ? e.fallMul : 1) * dt; e.y += e.vy * dt;
       e.airT = (e.airT || 0) + dt;
       if (e.y <= ground) { e.airT = 0; const v = e.vy; e.y = ground; e.vy = 0; if (!e.ground) { e.ground = true; if (e.onLand) e.onLand(-v); if (e.c) e.c.squash = Math.min(1, -v * 0.08); } }
       else e.ground = false;
@@ -1225,7 +1229,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const e of ents) {
       if (e.map !== cur.id || !e.talk || e === player || (e.mesh && !e.mesh.visible)) continue;
       if (Math.abs(e.y - player.y) > 1) continue;
-      consider(e, e.x, e.z, 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
+      consider(e, e.x, e.z, e.talkR || 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
     }
     for (const d of cur.doors) if (!d.hidden && (!d.when || d.when()) && Math.abs(player.y - (d.y || 0)) < 1.5) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
     if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }
@@ -1338,9 +1342,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     camFocus.x = tx; camFocus.z = tz;
     const b = cur.camBounds || cur.bounds;
-    if (b) { tx = clamp(tx, b.x0, b.x1); tz = clamp(tz, b.z0, b.z1); }
+    // the closer views see less ground, so they may go nearer the edges or Mary walks off screen (Bobby, 2026-12-12)
+    const m = cur.interior ? 0 : VIEW.k === "low" ? 4.5 : VIEW.k === "medium" ? 2 : 0;
+    if (b) { tx = clamp(tx, b.x0 - m, b.x1 + m); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
-    return { tx, ty: (cur.interior ? 0.4 : player.y * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
+    return { tx, ty: (cur.interior ? 0.4 : (player.camY != null ? player.camY : player.y) * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
@@ -1359,6 +1365,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // the sun follows the view so shadows stay sharp where you are
     // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
     if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
+    { const sc = sun.shadow.camera, B = cur.interior ? [36, 32] : VIEW.k === "low" ? [24, 22] : VIEW.k === "medium" ? [30, 27] : [36, 32];
+      if ((sc.right !== B[0] || sc.top !== B[1])) { sc.left = -B[0]; sc.right = B[0]; sc.top = B[1]; sc.bottom = -B[1]; sc.updateProjectionMatrix(); } }
     const d = sun.userData.dir || [-14, 22, 10];
     const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
     const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
@@ -1441,30 +1449,202 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     } catch (err) { console.error("rescue", err); if (window.Report) Report.error(err, { where: "rescue" }); perf.err = String(err && err.message || err); }
     finally { clearTimeout(guard); release(); }
   }
+  // ---- acrobatic movement (2026-12-12 test build, Bobby: "like Rayman Legends")
+  // One button jumps (hold for the full height, tap for a small hop), one runs, one acts.
+  // A short grace after stepping off an edge still jumps (coyote time), and a jump pressed just
+  // before landing still counts (buffer). In the air she climbs onto ledges in reach; running at a
+  // low wall she vaults it. Both moves follow a fixed arc checked against the height grid, so she
+  // never passes through anything. The full jump stays at the old height (0.93 m), so the 1.3 m
+  // yard and market walls still can't be jumped.
+  const MOVE = { run: 1.45, coyote: 0.1, buffer: 0.14, jumpV: 6.4, cut: 0.45, fall: 1.3, steer: 7, reach: 2.0, climbTop: 2.95 };
+  const _dir = (p) => [Math.sin(p.face), Math.cos(p.face)];
+  function landingOK(p, g, x, z, top) {
+    // a spot she can stand on at height top: flat under her (within a step) and nothing in the way
+    const h = g.maxAt(x, z, p.r); if (h > 50 || Math.abs(h - top) > 0.08) return false;
+    if (g.at(x, z) < top - 0.12) return false;
+    if (p.noTag && g.tagAt(x, z) === p.noTag) return false;
+    return !blockedByOthers(p, x, z);
+  }
+  // in the air against a ledge whose top is within her hands' reach: pull up onto it
+  function tryClimb(p, g, mag) {
+    if (cur.interior || mag < 0.5 || (p.airT || 0) < 0.12 || p.move) return false;
+    const [fx, fz] = _dir(p);
+    const wx = p.x + fx * (p.r + 0.2), wz = p.z + fz * (p.r + 0.2), top = g.maxAt(wx, wz, 0.1);
+    if (top > 50 || top - p.y < 0.15 || top - p.y > MOVE.reach || top - (p.jumpFrom != null ? p.jumpFrom : p.y) > MOVE.climbTop) return false;
+    // a real ledge, not a thin wall: flat ground a body's width deep beyond the edge
+    let lx = null, lz = null;
+    for (const d of [0.55, 0.75, 0.95]) { const x = p.x + fx * (p.r + d), z = p.z + fz * (p.r + d); if (landingOK(p, g, x, z, top) && Math.abs(g.maxAt(p.x + fx * (p.r + d + 0.5), p.z + fz * (p.r + d + 0.5), 0.15) - top) < 0.1) { lx = x; lz = z; break; } }
+    if (lx == null) return false;
+    p.move = { kind: "climb", t: 0, dur: 0.24 + 0.17 * (top - p.y), x0: p.x, z0: p.z, y0: p.y, x1: lx, z1: lz, y1: top };
+    p.vx = p.vz = p.vy = 0; Sound.sfx("climb"); return true;
+  }
+  // running at a low wall or fence: vault over it to flat ground on the other side
+  function tryVault(p, g, mag) {
+    if (!p.running || mag < 0.7 || p.speed < 4.2 || p.move) return false;
+    const [fx, fz] = _dir(p);
+    const ox = p.x + fx * (p.r + 0.25), oz = p.z + fz * (p.r + 0.25), top = g.maxAt(ox, oz, 0.12);
+    if (top > 50 || top - p.y <= STEP || top - p.y > 1.0) return false;
+    // look for the far side, within 1.6 m: back down near her own height
+    let peak = top, lx = null, lz = null, ly = 0;
+    for (let d = 0.35; d <= 1.6; d += 0.1) {
+      const x = p.x + fx * (p.r + d), z = p.z + fz * (p.r + d), h = g.maxAt(x, z, 0.12);
+      if (h > 50) return false;
+      if (h > p.y + STEP) { peak = Math.max(peak, h); if (peak - p.y > 1.0) return false; continue; }
+      if (h < p.y - 1.2) return false;
+      const bx = p.x + fx * (p.r + d + p.r + 0.05), bz = p.z + fz * (p.r + d + p.r + 0.05), bh = g.maxAt(bx, bz, p.r);
+      if (bh > 50 || Math.abs(bh - h) > STEP || !landingOK(p, g, bx, bz, bh)) return false;
+      lx = bx; lz = bz; ly = bh; break;
+    }
+    if (lx == null) return false;
+    p.move = { kind: "vault", t: 0, dur: clamp(Math.hypot(lx - p.x, lz - p.z) / Math.max(4, p.speed) * 1.2, 0.3, 0.5), x0: p.x, z0: p.z, y0: p.y, x1: lx, z1: lz, y1: ly, peak: peak + 0.22, sp: p.speed };
+    p.vy = 0; Sound.sfx("vault"); return true;
+  }
+  const sm01 = (k) => k * k * (3 - 2 * k);
+  function stepMove(p, dt) {
+    const m = p.move; m.t += dt; const k = Math.min(1, m.t / m.dur);
+    if (m.kind === "climb") {
+      // hands on the edge and up (first 60%), then a knee over and onto the top
+      const up = sm01(Math.min(1, k / 0.6)), over = sm01(Math.max(0, (k - 0.45) / 0.55));
+      p.y = m.y0 + (m.y1 - m.y0) * up; p.x = m.x0 + (m.x1 - m.x0) * over; p.z = m.z0 + (m.z1 - m.z0) * over;
+    } else {
+      const u = sm01(k) * 0.4 + k * 0.6;
+      p.x = m.x0 + (m.x1 - m.x0) * u; p.z = m.z0 + (m.z1 - m.z0) * u;
+      const base = m.y0 + (m.y1 - m.y0) * k, h = m.peak - Math.max(m.y0, m.y1);
+      p.y = base + Math.sin(Math.PI * k) * (Math.max(m.y0, m.y1) - base + h);
+    }
+    p.speed = m.kind === "vault" ? m.sp : 0.3;
+    if (k >= 1) {
+      p.x = m.x1; p.z = m.z1; p.y = m.y1; p.vy = 0; p.ground = true; p.airT = 0; p.camY = p.y;
+      if (m.kind === "vault") { const [fx, fz] = _dir(p); p.vx = fx * m.sp; p.vz = fz * m.sp; dust(p.x, p.y, p.z, 4, 0.8); if (p.c) p.c.squash = 0.25; }
+      else { p.vx = p.vz = 0; if (p.c) p.c.squash = 0.35; dust(p.x, p.y, p.z, 3, 0.5); }
+      p.move = null;
+    }
+  }
+  // little clay-coloured dust puffs (run, skid, landing)
+  const puffs = [];
+  let puffTex = null;
+  function dust(x, y, z, n = 1, spread = 0.4) {
+    if (!puffTex) {
+      const cv = document.createElement("canvas"); cv.width = cv.height = 64; const x2 = cv.getContext("2d"), gr = x2.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.55, "rgba(255,255,255,0.45)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64); puffTex = new THREE.CanvasTexture(cv);
+    }
+    for (let i = 0; i < n; i++) {
+      let s = puffs.find((q) => q.life <= 0);
+      if (!s) { if (puffs.length >= 40) return; s = { sp: new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: "#cdb48e", transparent: true, depthWrite: false, opacity: 0 })), life: 0 }; s.sp.renderOrder = 3; puffs.push(s); }
+      if (s.sp.parent !== scene) scene.add(s.sp);
+      const a = Math.random() * Math.PI * 2, r = Math.random() * spread * 0.5;
+      s.sp.position.set(x + Math.cos(a) * r, y + 0.08, z + Math.sin(a) * r); s.vx = Math.cos(a) * spread * 0.9; s.vz = Math.sin(a) * spread * 0.9;
+      s.life = s.max = 0.45 + Math.random() * 0.25; s.sp.visible = true;
+    }
+  }
+  function puffsUpdate(dt) {
+    for (const s of puffs) {
+      if (s.life <= 0) continue;
+      s.life -= dt; const k = 1 - s.life / s.max;
+      s.sp.position.x += s.vx * dt; s.sp.position.z += s.vz * dt; s.sp.position.y += 0.35 * dt;
+      const sc = 0.25 + k * 0.45; s.sp.scale.set(sc, sc * 0.8, sc); s.sp.material.opacity = 0.55 * (1 - k) * Math.min(1, k * 6);
+      if (s.life <= 0) s.sp.visible = false;
+    }
+  }
+  // Mary's body language: run lean, jump tuck, climb and vault arms, idle fidgets and a wave on the action button
+  function playerPose(p, dt, mag) {
+    const c = p.c; if (!c || !c.glb || p.pose) return;
+    const L = c.arms[0].rotation, R = c.arms[1].rotation, F = c.fore, Bd = c.body.rotation, Hd = c.head.rotation;
+    const armsFree = !L.x && !R.x && !L.z && !R.z;     // a carry pose (the water jar) keeps its arms
+    const runT = p.running && p.ground && !p.move && p.speed > 4 ? 1 : 0;
+    p.runK = lerp(p.runK || 0, runT, Math.min(1, dt * 8)); c.runK = p.runK;
+    if (p.runK > 0.01) { Bd.x += 0.2 * p.runK; Hd.x -= 0.12 * p.runK; if (armsFree) { F[0].rotation.x = F[1].rotation.x = -1.1 * p.runK; L.z = 0.12 * p.runK; R.z = -0.12 * p.runK; } }
+    if (p.skidT > 0) { Bd.x -= 0.28; Hd.x += 0.1; if (armsFree) { L.x = R.x = -1.1; L.z = 0.6; R.z = -0.6; } }
+    const m = p.move;
+    if (m) {
+      const k = Math.min(1, m.t / m.dur);
+      if (m.kind === "climb") {
+        const pull = k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4;
+        if (armsFree) { L.x = R.x = -2.7 + pull * 1.4; L.z = 0.15; R.z = -0.15; F[0].rotation.x = F[1].rotation.x = -0.4 - pull * 0.6; }
+        Bd.x += 0.15 + pull * 0.2; c.tuck = k > 0.35 ? Math.sin(Math.PI * Math.min(1, (k - 0.35) / 0.65)) : 0.2;
+      } else {
+        // one hand down on the wall top, the other out for balance, knees tucked
+        if (armsFree) { R.x = -0.9 + Math.sin(Math.PI * k) * 0.3; R.z = -0.35; L.x = -1.6; L.z = 0.9; F[0].rotation.x = -0.3; }
+        Bd.x += 0.3 * Math.sin(Math.PI * k); Bd.z = -0.2 * Math.sin(Math.PI * k); c.tuck = Math.sin(Math.PI * k);
+      }
+      return;
+    }
+    if (!p.ground) {
+      // rising: knees up; falling: legs reach down for the ground
+      c.tuck = p.vy > 0 ? 0.7 : Math.max(0, 0.5 + p.vy * 0.08);
+      Bd.x += p.vy > 0 ? -0.06 : 0.08;
+    }
+    // the wave (action button with nothing to do here)
+    if (p.waveT > 0) {
+      p.waveT -= dt; const w = p.waveT;
+      if (armsFree) { R.x = -2.5; R.z = -0.35 + Math.sin(w * 18) * 0.25; F[1].rotation.x = -0.35; }
+      Hd.y += 0.15; return;
+    }
+    // idle: after a few still seconds she looks about, smooths her veil, or rises on her toes and stretches
+    if (p.ground && p.speed < 0.1 && mag < 0.05 && !lock) p.idleT = (p.idleT || 0) + dt; else { p.idleT = 0; p.fidget = null; }
+    if (p.idleT > 4.5 && !p.fidget) { p.fidget = { kind: ["look", "veil", "stretch", "look", "sway"][(p.fidgetN = ((p.fidgetN || 0) + 1)) % 5], t: 0 }; }
+    if (p.fidget) {
+      const f = p.fidget; f.t += dt; const D = f.kind === "look" ? 3.2 : 2.4, k = f.t / D, e = Math.sin(Math.PI * Math.min(1, k));
+      if (f.kind === "look") { Hd.y += Math.sin(k * Math.PI * 2) * 0.55 * e; Hd.x -= 0.08 * e; }
+      else if (f.kind === "veil" && armsFree) { R.x = -2.3 * e; R.z = -0.3 * e; F[1].rotation.x = -1.6 * e; Hd.z = 0.08 * e; Hd.x = 0.08 * e; }
+      else if (f.kind === "stretch" && armsFree) { L.x = R.x = -2.8 * e; L.z = 0.25 * e; R.z = -0.25 * e; Bd.x -= 0.1 * e; Hd.x -= 0.15 * e; }
+      else if (f.kind === "sway") { Bd.z = Math.sin(k * Math.PI * 2) * 0.07 * e; Hd.y = Math.sin(k * Math.PI * 2) * 0.12 * e; }
+      if (k >= 1) { p.fidget = null; p.idleT = 0.5 + Math.random() * 2; }
+    }
+  }
   function controlPlayer(dt) {
-    const p = player;
+    const p = player, g = maps[p.map].grid;
     let ax = 0, az = 0;
+    const free = !lock && !paused && !p.move;
     if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
     const mag = Math.min(1, Math.hypot(ax, az));
-    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1);
+    // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed all the way
+    p.running = !lock && mag > 0.3 && (Input.held("run") || (Input.device() === "touch" && mag > 0.93));
+    const runMul = p.ground ? (p.running ? MOVE.run : 1) : (p.airRun ? MOVE.run : 1);
+    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul;
     const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * mag * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * mag * max : 0;
-    const acc = mag > 0.05 ? 16 : 22;
-    p.vx += clamp(tvx - p.vx, -acc * dt, acc * dt); p.vz += clamp(tvz - p.vz, -acc * dt, acc * dt);
-    if (!p.ground) { p.vx = lerp(p.vx, tvx, dt * 3); p.vz = lerp(p.vz, tvz, dt * 3); }
-    const bx = p.x, bz = p.z;
-    moveEnt(p, p.vx * dt, p.vz * dt);
-    const rvx = (p.x - bx) / Math.max(dt, 1e-4), rvz = (p.z - bz) / Math.max(dt, 1e-4);
-    if (Math.abs(rvx) < Math.abs(p.vx) * 0.3) p.vx *= 0.6;
-    if (Math.abs(rvz) < Math.abs(p.vz) * 0.3) p.vz *= 0.6;
-    p.speed = Math.hypot(rvx, rvz);
-    if (mag > 0.15) { p.face = Math.atan2(ax, az); p.turn = p.face; }
-    // A: a little hop (over low walls and onto ledges)
-    if (!lock && !paused && Input.pressed("hop") && p.ground) { p.vy = 6.4; p.ground = false; Sound.sfx("jump"); if (p.c) p.c.squash = -0.4; }
-    if (lock && !api.mgInput) Input.pressed("hop");          // a mini-game may read the hop button itself
+    // a sharp turn at a run: she digs her heels in and skids round
+    if (p.ground && p.speed > 5 && mag > 0.5 && (tvx * p.vx + tvz * p.vz) < -0.3 * p.speed * max && !(p.skidT > 0)) { p.skidT = 0.22; Sound.sfx("skid"); dust(p.x, p.y, p.z, 3, 0.6); }
+    if (p.skidT > 0) p.skidT -= dt;
+    const acc = p.skidT > 0 ? 14 : mag > 0.05 ? (p.running ? 20 : 16) : (p.speed > 5 ? 10 : 22);     // a short slide when stopping from a run
+    if (mag > 0.15 && !(p.skidT > 0.1) && !p.move) { p.face = Math.atan2(ax, az); p.turn = p.face; }
+    // in the air against a ledge in reach: grab it and pull up (checked before moving, so she never pops up through the edge)
+    if (!lock && !paused && !p.move && !p.ground && tryClimb(p, g, mag)) { Input.pressed("hop"); Input.pressed("jump"); p.jumpBuf = 0; playerPose(p, dt, mag); return; }
+    if (!p.move) {
+      p.vx += clamp(tvx - p.vx, -acc * dt, acc * dt); p.vz += clamp(tvz - p.vz, -acc * dt, acc * dt);
+      if (!p.ground) { p.vx = lerp(p.vx, tvx, Math.min(1, dt * MOVE.steer)); p.vz = lerp(p.vz, tvz, Math.min(1, dt * MOVE.steer)); }
+      const bx = p.x, bz = p.z;
+      moveEnt(p, p.vx * dt, p.vz * dt);
+      const rvx = (p.x - bx) / Math.max(dt, 1e-4), rvz = (p.z - bz) / Math.max(dt, 1e-4);
+      if (Math.abs(rvx) < Math.abs(p.vx) * 0.3) p.vx *= 0.6;
+      if (Math.abs(rvz) < Math.abs(p.vz) * 0.3) p.vz *= 0.6;
+      p.speed = Math.hypot(rvx, rvz);
+    }
+    // jump: buffered, with coyote time; letting go early cuts it short
+    if (!lock && !paused) { if (Input.pressed("hop")) p.jumpBuf = MOVE.buffer; }
+    else if (lock && !api.mgInput) Input.pressed("hop");          // a mini-game may read the hop button itself
     Input.pressed("jump");
+    if (p.ground) p.coyote = MOVE.coyote; else p.coyote = (p.coyote || 0) - dt;
+    if (p.jumpBuf > 0) {
+      p.jumpBuf -= dt;
+      if (free && (p.ground || p.coyote > 0) && p.vy <= 0.01) {
+        p.vy = MOVE.jumpV; p.ground = false; p.coyote = 0; p.jumpBuf = 0; p.cutDone = false; p.jumpFrom = p.y; p.airRun = p.running;
+        Sound.sfx("jump"); if (p.c) p.c.squash = -0.4; if (p.running) dust(p.x, p.y, p.z, 2, 0.4);
+      }
+    }
+    if (!p.ground && p.vy > 0 && !p.cutDone && !Input.held("hop") && p.jumpFrom != null) { p.vy *= MOVE.cut; p.cutDone = true; }
+    if (p.move) { stepMove(p, dt); playerPose(p, dt, mag); return; }
+    if (free && p.ground && tryVault(p, g, mag)) { playerPose(p, dt, mag); return; }
     const wasAir = !p.ground;
-    { const g = maps[p.map].grid; if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely
+    { if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely
+    const vyBefore = p.vy;
+    p.fallMul = MOVE.fall;
     gravity(p, dt);
+    if (p.ground) { p.jumpFrom = null; p.camY = p.y; }
+    if (p.ground && wasAir) { if (vyBefore < -4.5) { dust(p.x, p.y, p.z, Math.min(6, 2 + Math.round(-vyBefore / 3)), 0.7); Sound.sfx("land"); } }
+    if (p.camY == null) p.camY = p.y;
+    if (!p.ground && p.y < p.camY - 0.05) p.camY = p.y;      // falling below where she started: the view follows down
     if (p.ground) unwedge(p);
     p.openT = (p.openT || 0) + dt;
     if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 160) >= 160) p.safeOpen = { ...p.safe }; }
@@ -1474,8 +1654,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (!lock && p.ground && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 3 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 400) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
     // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
     if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
-    // footsteps
-    if (p.ground && p.speed > 1) { p.stepT = (p.stepT || 0) + dt * p.speed; if (p.stepT > 1.5) { p.stepT = 0; Sound.sfx("step"); } }
+    // footsteps (quicker and dustier at a run)
+    if (p.ground && p.speed > 1) { p.stepT = (p.stepT || 0) + dt * p.speed; if (p.stepT > (p.speed > 5 ? 1.9 : 1.5)) { p.stepT = 0; Sound.sfx("step"); if (p.speed > 5) dust(p.x - Math.sin(p.face) * 0.2, p.y, p.z - Math.cos(p.face) * 0.2, 1, 0.3); } }
+    playerPose(p, dt, mag);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -1491,7 +1672,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
         lod = d > Q.animFar ? 3 : d > Q.animFar * 0.6 ? 2 : 1;
         Figures.setShadow(e.c, d < Q.figShadow);
       }
-      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1), air: e.ground || (e.vy <= 0 && (e.airT || 0) < 0.12) ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
+      (e.c.glb ? Figures : Blocky).animate(e.c, { speed: e.pose ? 0 : clamp(e.speed / 5, 0, 1.5), air: e.move ? 0 : e.ground || (e.vy <= 0 && (e.airT || 0) < 0.12) ? 0 : e.vy, dt, t: t + (e.seed || 0), lod });
       if (e.carryPose && !e.pose) e.carryPose(e);
     } else if (e.anim) e.anim(e, dt);
   }
@@ -1524,7 +1705,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
   try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
-  perf.counter = (() => { try { return localStorage.getItem("wwj.fps") !== "0"; } catch (_) { return true; } })();   // on by default for now (Bobby)
+  perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
   function perfUpdate(dt) {
     perf.frame++;
@@ -1538,12 +1719,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
     if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
-    if (!perf.el) { perf.el = document.createElement("div"); perf.el.style.cssText = "position:absolute;left:8px;top:130px;font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
+    if (!perf.el) { perf.el = document.createElement("div"); perf.el.className = "vg-fps"; perf.el.style.cssText = "position:absolute;left:calc(env(safe-area-inset-left, 0px) + 8px);top:calc(env(safe-area-inset-top, 0px) + 8px);font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
     if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
     if (perf.fps < 48) {
       perf.high = 0;
-      if (++perf.low >= 2 && perf.level < QUALITY.length - 1) {
+      if (++perf.low >= 3 && perf.level < QUALITY.length - 1) {
         // a step up that turned out too slow is not tried again this session
         if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
         setQuality(perf.level + 1);
@@ -1585,6 +1766,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
+    // a mini-game with its own little 3D room (js/vg-spin.js) is drawn instead of the village while it runs
+    if (api.stageScene) { renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
     if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
     const o = chapter && chapter.hole ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
@@ -1624,7 +1807,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     for (const el of els) el.scrollTop += a.y * 700 * dt;
   }
   function loopBody(now) {
-    const raw = (now - (last || now)) / 1000, dt = Math.min(1 / 20, raw); last = now; perf.rawDt = raw;
+    const raw = (now - (last || now)) / 1000; last = now; perf.rawDt = raw;
+    // frame times snap to the screen's refresh when they're close, so timer noise doesn't become a speed wobble.
+    // Camera and walk are unchanged (Bobby, 2026-12-12: no camera bounce, no faster steps)
+    let dt = Math.min(1 / 20, raw);
+    for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(raw - 1 / hz) < 0.12 / hz) { dt = 1 / hz; break; }
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;
@@ -1673,8 +1860,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
       if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }
-    } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock) Input.pressed("act"); }
+    } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
     popsUpdate(dt);
+    puffsUpdate(dt);
     camUpdate(dt);
     fadeUpdate(dt);
     renderFrame();
@@ -1989,6 +2177,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);
+    // build every shader up front, so walking somewhere new (the edges, a house) doesn't stall a frame,
+    // which made auto quality drop for no lasting reason
+    try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
     ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "vw"]; Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
@@ -1998,13 +2189,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
     seg("vg-p-look", (v) => setLookMode(v === "painted"));
     seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
-    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
+    seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps2", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
       Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
     $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
-    $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your progress in this chapter so far will be lost.", () => { closePause(); stop("quit"); });
+    // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
+    $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
+    $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
     ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };
     ui.confirm.onkeydown = ui.pause.onkeydown;
     ui.help.textContent = helpText();
@@ -2026,12 +2219,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (dev === "pad") {
       const g = (n) => K(Input.padGlyph(n));
       return `<h4>Controls</h4><table>
-<tr><td>Left stick ${or} D-pad</td><td>Walk</td></tr><tr><td>${g("jump")}</td><td>Jump</td></tr>
-<tr><td>${g("act")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${g("lb")}</td><td>Tasks</td></tr>
+<tr><td>Left stick ${or} D-pad</td><td>Walk</td></tr><tr><td>${g("jump")}</td><td>Jump (hold for higher)</td></tr>
+<tr><td>Hold ${g("back")}${or}${g("run")}</td><td>Run</td></tr><tr><td>${g("act")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${g("lb")}</td><td>Tasks</td></tr>
 <tr><td>${K("View")}</td><td>Village map</td></tr><tr><td>${g("pause")}</td><td>Pause menu</td></tr><tr><td>Right stick</td><td>Scroll long text</td></tr></table>`;
     }
     return `<h4>Controls</h4><table>
-<tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump</td></tr>
+<tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump (hold for higher)</td></tr><tr><td>Hold ${K("Shift")}</td><td>Run</td></tr>
 <tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
 <tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
 <tr><td>Mouse</td><td>Click the 📜 tasks and menu buttons</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
@@ -2066,6 +2259,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     closePause();
   }
   function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
+  // leaving the page (app switched away, tab closed, phone locked): save the spot right then
+  const saveNow = () => { if (running && chapter && chapter.save) { try { chapter.save(api); } catch (e) { /* */ } } };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+  window.addEventListener("pagehide", saveNow);
   function stop(reason) {
     running = false; cancelAnimationFrame(raf);
     if (typeof Sound !== "undefined" && Sound.track) { Sound.track(null); Sound.holdMusic(false); Sound.ambience(true); if (Sound.trackLevel) Sound.trackLevel(1); }

@@ -8,7 +8,7 @@
 //   Nazareth.open(exitCb)    the chooser (from the title menu)
 const Nazareth = (() => {
   const C = Blocky.CAST, P = Prologue, LOOK = P.LOOK;
-  const MORNING = "data/audio/music/morning-in-nazareth.mp3?v=2";          // Bobby's own song, made with Suno
+  const MORNING = "data/audio/music/overworld.mp3?v=1";          // Bobby's overworld song (2026-12-12); was morning-in-nazareth.mp3
   let A = null;                 // the engine api while a chapter runs
   const rnd = VG.rnd;
   const ROBES = ["#9a6a4a", "#7a5a8a", "#5e7a4e", "#b46a5a", "#4f7a8e", "#8a7a5a", "#a85a4a", "#6a5a7e", "#c9b48a", "#7a8a5a"];
@@ -242,7 +242,7 @@ const Nazareth = (() => {
   function person(o) {
     const f = figFor(o);
     const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3, fig: f && f.fig, tint: f && f.tint });
-    e.talk = o.talk; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
+    e.talk = o.talk; e.talkR = o.talkR; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
     e.update = npcUpdate; e.carryPose = pose;
     if (o.carry) carry(e, o.carry);
@@ -259,7 +259,7 @@ const Nazareth = (() => {
   const BR_GRIP = 0.6, _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
   function broom(e) {
     const H = Blocky.HEAD_TOP, piv = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
+    const wood = new THREE.MeshStandardMaterial({ color: "#7c5537", roughness: 0.8 }), twig = new THREE.MeshStandardMaterial({ color: "#b8903e", roughness: 0.95 });
     const stick = new THREE.Mesh(new THREE.BoxGeometry(0.04 * H, 0.6 * H, 0.04 * H), wood); stick.position.y = 0.43 * H;
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.24 * H, 0.15 * H, 0.07 * H), twig); head.position.y = 0.075 * H;
     const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09 * H, 0.03 * H, 0.075 * H), wood); tie.position.y = 0.15 * H;
@@ -363,7 +363,7 @@ const Nazareth = (() => {
   const sm = (x) => x * x * (3 - 2 * x);
   function tool(e, kind) {
     const c = e.c, B = c.bones || {}, hand = B["hand.R"] || B.handR; if (!c.glb || !hand) return;
-    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#8a6038", roughness: 0.8 });
+    const H = Blocky.HEAD_TOP, g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: "#7c5537", roughness: 0.8 });
     const box = (w, h, d, y, mat, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w * H, h * H, d * H), mat); m.position.set(0, y * H, z * H); m.castShadow = true; g.add(m); return m; };
     if (kind === "hammer") { box(0.035, 0.3, 0.035, 0.05, wood); box(0.07, 0.06, 0.14, 0.19, new THREE.MeshStandardMaterial({ color: "#6e6a64", roughness: 0.5, metalness: 0.3 })); }
     else if (kind === "winnow") { box(0.03, 0.85, 0.03, 0.1, wood); for (let i = -2; i <= 2; i++) { const t = box(0.022, 0.14, 0.022, 0.58, wood); t.position.x = i * 0.04 * H; } box(0.2, 0.025, 0.025, 0.52, wood); }
@@ -843,25 +843,11 @@ const Nazareth = (() => {
     } });
     return w;
   }
+  // grinding is VGBread's job 1 (js/vg-bread.js, Bobby's pick 2026-12-12); the old rotate-the-stick game is gone
   async function grind(api, done) {
-    const p = api.player; api.lock(true);
-    let prog = 0, lastA = null;
-    p.pose = 1; const arm = p.c.arms[0], arm2 = p.c.arms[1];
-    const label = "Turn the millstone: rotate the stick (or press the arrows in a circle)";
-    api.meter(label, 0);
-    while (prog < 1) {
-      const dt = (await api.frame()) || 1 / 30;
-      if (!VG.isRunning()) return;
-      const a = Input.axis(); let ang = null;
-      if (Math.hypot(a.x, a.y) > 0.5) ang = Math.atan2(a.y, a.x);
-      if (ang != null) { if (lastA != null) { let d = ang - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2.2) prog += Math.abs(d) / (Math.PI * 2 * 5); } lastA = ang; }
-      if (Input.pressed("act")) prog += 0.03;           // tapping X works too, just slower
-      const ph = prog * Math.PI * 2 * 5;
-      arm.rotation.x = -1.2 + Math.sin(ph) * 0.35; arm2.rotation.x = -1.2 + Math.cos(ph) * 0.35;
-      api.meter(label, prog);
-      if (prog > 0 && Math.random() < dt * 3) Sound.sfx("step");
-    }
-    api.meter(null); p.pose = 0; api.lock(false); Sound.sfx("chime"); api.flash("Fine barley flour, ready for the widow.", 3); done();
+    const res = typeof VGBread !== "undefined" ? await VGBread.grind(api) : {};
+    if (!res) return;
+    api.flash("Fine barley flour, ready for the widow.", 3); done();
   }
   // the lost kid: it bolts when you come near, until it tires out
   function kidTask(api) {
@@ -1047,56 +1033,7 @@ const Nazareth = (() => {
   }
   let lastStuck = 0;
 
-  // ---- spinning wool on a drop spindle: keep it turning at an even speed (Proverbs 31:19)
-  async function spin(api) {
-    const p = api.player; api.lock(true);
-    const ov = overlay(api, "Spinning wool into yarn");
-    let speed = 0.3, prog = 0, lastA = null, t = 0, rot = 0, warn = "";
-    const LO = 0.4, HI = 0.78;
-    while (prog < 1) {
-      const dt = (await api.frame()) || 1 / 30; if (!VG.isRunning()) { ov.close(); return false; }
-      t += dt;
-      const a = Input.axis();
-      if (Math.hypot(a.x, a.y) > 0.5) { const an = Math.atan2(a.y, a.x); if (lastA != null) { let d = an - lastA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2.2) speed += Math.abs(d) * 0.075; } lastA = an; } else lastA = null;
-      if (Input.pressed("act")) speed += 0.1;
-      speed = VG.clamp(speed - dt * (0.12 + speed * 0.22), 0, 1.15); rot += speed * dt * 24;
-      if (speed >= LO && speed <= HI) { prog += dt / 10; warn = ""; }
-      else if (speed > HI) { prog = Math.max(0, prog - dt / 28); warn = "Too fast! The yarn is kinking. Ease off."; }
-      else { prog = Math.max(0, prog - dt / 40); warn = speed < 0.18 ? "The spindle is slowing. Give it a twist!" : "A little faster..."; }
-      ov.help(warn || `Keep the spindle in the green: rotate the stick or tap ${KEY("act")}`);
-      if (Math.random() < dt * speed * 6) Sound.sfx("step");
-      drawSpindle(ov, speed, prog, LO, HI, rot, t);
-    }
-    ov.help("A skein of even, strong yarn!"); Sound.sfx("chime"); await api.wait(1200);
-    ov.close(); api.lock(false); return true;
-  }
-  function drawSpindle(ov, speed, prog, LO, HI, rot, t) {
-    const g = ov.g, W = ov.W, H = ov.H, cx = 250;
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#4a3a2e"); bg.addColorStop(1, "#2a1e18"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // the distaff with a cloud of wool, held up on the left
-    g.fillStyle = "#7a5a3a"; g.save(); g.translate(120, 250); g.rotate(-0.35); g.fillRect(-4, -230, 8, 230); g.restore();
-    const fluff = 1 - prog * 0.75;
-    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#f4efe4" : "#e6dccb"; g.beginPath(); g.arc(52 + (i % 3) * 18 + Math.sin(i) * 4, 34 + ((i / 3) | 0) * 16, (16 + (i % 2) * 5) * fluff + 4, 0, 7); g.fill(); }
-    // the thread down to the spindle, wobbling when uneven
-    const wob = speed < LO ? (LO - speed) * 40 : speed > HI ? Math.sin(t * 30) * (speed - HI) * 30 : 0;
-    g.strokeStyle = "#efe6d4"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(80, 60); g.quadraticCurveTo(cx - 40 + wob, 90, cx, 120); g.stroke();
-    if (speed > HI) { for (let i = 0; i < 4; i++) { g.strokeStyle = "#efe6d4"; g.beginPath(); g.arc(cx - 70 + i * 18, 95 + Math.sin(i * 2) * 4, 4, 0, 7); g.stroke(); } }
-    // the spindle: shaft, the cop of yarn growing on it, the whorl turning
-    g.fillStyle = "#8a6440"; g.fillRect(cx - 3, 120, 6, 130);
-    const cop = 6 + prog * 22; g.fillStyle = "#efe6d4"; g.beginPath(); g.ellipse(cx, 160, cop, 30 + prog * 8, 0, 0, 7); g.fill();
-    g.strokeStyle = "rgba(160,140,110,.6)"; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const y = 136 + i * 9 + ((rot * 3) % 9); g.beginPath(); g.moveTo(cx - cop + 2, y); g.lineTo(cx + cop - 2, y + 4); g.stroke(); }
-    g.fillStyle = "#b8704a"; g.beginPath(); g.ellipse(cx, 222, 34, 9, 0, 0, 7); g.fill(); g.fillStyle = "#8a4a2a"; g.fillRect(cx - 34, 222, 68, 7);
-    for (let i = 0; i < 4; i++) { const a = rot + i * Math.PI / 2, x = Math.cos(a) * 30; if (Math.sin(a) > 0) { g.fillStyle = "#5a2a14"; g.fillRect(cx + x - 3, 219, 6, 8); } }
-    // the speed gauge
-    const gx = 440, gy = 30, gh = 210; g.fillStyle = "#1a120e"; g.fillRect(gx - 3, gy - 3, 36, gh + 6);
-    g.fillStyle = "#6a2a20"; g.fillRect(gx, gy, 30, gh * (1 - HI / 1.15));
-    g.fillStyle = "#3a8a3a"; g.fillRect(gx, gy + gh * (1 - HI / 1.15), 30, gh * (HI - LO) / 1.15);
-    g.fillStyle = "#5a4a2a"; g.fillRect(gx, gy + gh * (1 - LO / 1.15), 30, gh * LO / 1.15);
-    const py = gy + gh * (1 - Math.min(1.15, speed) / 1.15); g.fillStyle = "#fff"; g.fillRect(gx - 8, py - 2, 46, 4);
-    g.fillStyle = "#f6d488"; g.font = "700 12px Nunito,sans-serif"; g.textAlign = "center"; g.fillText("speed", gx + 15, gy + gh + 22);
-    // progress
-    g.fillStyle = "#1a120e"; g.fillRect(330, 250, 90, 12); g.fillStyle = "#f0d080"; g.fillRect(330, 250, 90 * prog, 12); g.fillStyle = "#f6d488"; g.fillText("yarn", 375, 244);
-  }
+  // ---- spinning wool: the Fleece to Yarn mini game lives in js/vg-spin.js (Bobby's pick, 2026-12-12)
 
   // ---- wiring the item loop into Mary's morning
   function economySetup(api, hooks) {
@@ -1107,7 +1044,7 @@ const Nazareth = (() => {
       if (inv("flour") <= 0) { api.flash("A clay oven (tannur). Flat loaves are pressed onto its hot inside wall to bake.", 4); return; }
       if (hooks.jarOn && hooks.jarOn()) { api.flash("Set your water jar down at home first. You can't bake with a jar on your head!"); return; }
       api.faceTo(api.player, x, z); api.player.face = api.player.turn;
-      const loaves = await bake(api); if (!loaves) return;
+      const res = typeof VGBread !== "undefined" ? await VGBread.bake(api) : { loaves: await bake(api) }; if (!res) return; const loaves = res.loaves;
       addInv(api, "flour", -1, null);
       if (!owned("bread")) { saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), "bread"])]; }); placeKeepsakes(api); addInv(api, "bread", 1, "One loaf for the family table, one to share"); if (KEEPSAKES.every(owned)) api.badge("home"); }
       else addInv(api, "bread", 2, "Two warm loaves");
@@ -1139,7 +1076,8 @@ const Nazareth = (() => {
       }
       wr.spots.push({ econ: true, x: 3.9, z: 1.7, y: 0.5, r: 1.5, prio: 0.4, label: () => (inv("wool") > 0 ? "Spin the wool" : "Spindle and distaff"), act: async () => {
         if (inv("wool") <= 0) { api.flash("A drop spindle and a distaff. “She layeth her hands to the spindle, and her hands hold the distaff” (Proverbs 31:19).", 5); return; }
-        const ok = await spin(api); if (!ok) return;
+        const res = await VGSpin.play(api); if (!res) return;
+        if (res.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3);
         addInv(api, "wool", -1, null); addInv(api, "yarn", 1, "Spun on the weaver's spindle"); api.badge("spinner");
         api.quest("wool", { title: "Wool for the weaver", step: "Give the yarn to the weaver.", at: { map: "weaver", x: 2.2, z: 4.55 } });
       } });
@@ -1148,7 +1086,7 @@ const Nazareth = (() => {
         const t0 = w.talk, o0 = w.onTalked;
         w.talk = (e) => {
           if (inv("yarn") > 0) { st.weaverTrade = true; return owned("shawl") ? ["You spun this? Even and strong, not a lump in it!", "Here, three prutah for it. My daughter will weave it into a belt."] : ["You spun this? Even and strong, not a lump in it!", "A fair trade, then: this shawl, dyed red with madder root. It will suit you, Mary."]; }
-          if (inv("wool") > 0) return ["Fresh wool! Use my spindle by the window, child. Keep it turning evenly, or the yarn goes lumpy."];
+          if (inv("wool") > 0) return ["Fresh wool! Pick the burrs out first, child, then use my spindle by the window. Keep it turning evenly, and pinch out the lumps."];
           return typeof t0 === "function" ? t0(e) : t0;
         };
         w.onTalked = (e) => {
@@ -1318,12 +1256,15 @@ const Nazareth = (() => {
     if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
       talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
     // the market
-    person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: 41.7, face: 0, act: "sell", greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
-    person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: 40.8, face: 0, act: "sell", talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });
-    person({ name: "Potter's wife", look: vlook("villager2", 5), x: 68, z: 41.8, face: 0, act: "sell", talk: ["These jars come from my husband's wheel. His house is west of the well, the reddish one. He never stops working!"] });
-    person({ name: "Olive seller", look: vlook("villager1", 2), x: 60, z: 47.2, face: 0, act: "sell", talk: ["Olives and oil. Oil for the lamp, oil for the bread, oil for a sore knee."] });
-    person({ name: "Wool seller", look: vlook("villager4", 4), x: 66, z: 47.2, face: 0, act: "sell", talk: ["Wool from the shepherd's flock, spun and dyed. The red comes from madder root."] });
-    person({ name: "Shopper", look: vlook("villager2", 7), x: 57, z: 45.6, greet: GREET, route: [[57, 45.6, 3, "chat", Math.PI], [62, 45.6, 2], [67, 45.6, 3, "chat", Math.PI], [64.5, 51.8, 2], [59, 51.8, 2]], talk: ["Have you tasted the figs? Don't tell the seller, but I had two."] });
+    // market stalls (live 2026-12-12ze; wwj.stalls = "old" for the old ones): sellers stand in the booth right behind the counter and can be talked to across it
+    const STALL2 = (() => { try { return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } })();
+    const SZ = (z0, z1) => (STALL2 ? z1 : z0), TR = STALL2 ? 2.4 : undefined;
+    person({ name: "Fig seller", look: vlook("villager2", 0), x: 58, z: SZ(41.7, 42), face: 0, act: "sell", talkR: TR, greet: ["Figs! Sweet figs!"], talk: ["Figs from the terraces, sweet as honey!", "The early figs are the best. Come back tomorrow, there'll be more."], cycle: true });
+    person({ name: "Bread seller", look: vlook("villager3", 1), x: 63, z: SZ(40.8, 41), face: 0, act: "sell", talkR: TR, talk: ["Barley loaves, baked this morning. Barley is cheap, and it fills a hungry family."] });
+    person({ name: "Potter's wife", look: vlook("villager2", 5), x: 68, z: SZ(41.8, 42), face: 0, act: "sell", talkR: TR, talk: ["These jars come from my husband's wheel. His house is west of the well, the reddish one. He never stops working!"] });
+    person({ name: "Olive seller", look: vlook("villager1", 2), x: 60, z: SZ(47.2, 47.5), face: 0, act: "sell", talkR: TR, talk: ["Olives and oil. Oil for the lamp, oil for the bread, oil for a sore knee."] });
+    person({ name: "Wool seller", look: vlook("villager4", 4), x: 66, z: SZ(47.2, 47.5), face: 0, act: "sell", talkR: TR, talk: ["Wool from the shepherd's flock, spun and dyed. The red comes from madder root."] });
+    person({ name: "Shopper", look: vlook("villager2", 7), x: 57, z: 45.6, greet: GREET, route: STALL2 ? [[57, 44.2, 3, "chat", Math.PI], [62, 45.6, 2], [67, 44.2, 3, "chat", Math.PI], [63, 46], [63, 50.6], [66, 49.8, 3, "chat", Math.PI], [59, 51.8, 2]] : [[57, 45.6, 3, "chat", Math.PI], [62, 45.6, 2], [67, 45.6, 3, "chat", Math.PI], [64.5, 51.8, 2], [59, 51.8, 2]], talk: ["Have you tasted the figs? Don't tell the seller, but I had two."] });
     person({ name: "Shopper", look: vlook("villager1", 8), x: 66, z: 45.6, greet: GREET, route: [[66, 45.6, 4, "chat", 0], [61, 45.6, 3, "chat", 0], [56.5, 51.8, 2], [70, 51.8, 2]] });
     // around the village
     person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, child."], talk: ["On the sabbath we gather here and hear the Law and the Prophets read aloud.", "I have heard the words of Isaiah read in this place since I was a boy."] });
@@ -1393,7 +1334,7 @@ const Nazareth = (() => {
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost", "desert_house"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1478,7 +1419,14 @@ const Nazareth = (() => {
         // intro
         api.goal("");
         if (resumed) {
-          api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Welcome back. The chores you finished are still done." }).then(() => { dayCheck(api, true); });
+          // Welcome back: the card names the hour the day stands at (invented wording)
+          const st = api.state, n = st.chores || 0, who = ((typeof Journals !== "undefined" && Journals.active && Journals.active()) || {}).name;
+          const hi = who ? `Welcome back, ${who}.` : "Welcome back.";
+          if (st.stage === "road") api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "The next morning", sub: `${hi} Mary sets out in haste (Luke 1:39).` }).then(() => {
+            api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
+            api.goal("Set out on the south road to the hill country");
+          });
+          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: n ? HOURS[Math.min(n, 3)][0] : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); });
         } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
@@ -1503,7 +1451,8 @@ const Nazareth = (() => {
       mapExtra() { const st = A.state, marks = A.questMarks(); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 24.9, z: 45.9 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
-      teardown() { try { daySave(A); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
+      save(api) { daySaved = ""; daySave(api || A, true); },
+      teardown() { try { daySave(A, true); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
     };
     function makeDrops(api) {
       if (!drops) { drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: "#9ccde9", emissive: "#2a5a7a", emissiveIntensity: 0.4 }), 140); drops.frustumCulled = false; }
@@ -1590,19 +1539,39 @@ const Nazareth = (() => {
     // and Continue picks the day up with Mary at her door. Only settled steps are kept: water in her jar or a kid in
     // her arms starts that step again. Coins, items, pages and badges were already saved on their own.
     let daySaved = "";
-    function daySave(api) {
+    // where Mary stands, so Continue puts her back there (Bobby, 2026-12-12: Continue looked like a New Game).
+    // The last spot she stood freely and could walk away from, rounded so walking about doesn't rewrite the save.
+    function dayPos(api) {
+      const p = api.player; if (!p || !api.cur) return null;
+      const s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : p.safe && p.safe.map === p.map ? p.safe : null;
+      if (!s || !api.maps[s.map]) return null;
+      const r = (n) => Math.round(n * 2) / 2;
+      return { map: s.map, x: r(s.x), z: r(s.z), face: Math.round((p.face || 0) * 4) / 4 };
+    }
+    function daySave(api, force) {
       const st = api.state;
-      if (["angel", "done", "road", "leaving"].includes(st.stage)) return;
-      const d = {
+      if (["angel", "done", "leaving"].includes(st.stage)) return;
+      let d;
+      if (st.stage === "road") {          // after Gabriel: the next morning, free to roam or take the south road
+        const prev = loadV().day || {};
+        d = { ...prev, v: 1, road: true, water: true, stage: "home", kid: "done", pos: dayPos(api) };
+      } else d = {
         v: 1, water: !!st.waterDone, stage: st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
         barley: st.barley || "offer", kid: st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
         quests: api.quests().filter((q) => !q.main).map((q) => ({ id: q.id, title: q.title, step: q.step, done: !!q.done, at: q.done ? null : q.at || null })),
+        pos: dayPos(api),
       };
-      const j = JSON.stringify(d); if (j === daySaved) return; daySaved = j;
-      saveV("day", (v) => { v.day = d; });
+      // steps are saved at once; a new spot alone is saved at most every 10 s, quietly (no "Saved" tag)
+      const j = JSON.stringify(d); if (j === daySaved) return;
+      const steps = JSON.stringify({ ...d, pos: 0 }), now = performance.now(), posOnly = steps === daySteps;
+      if (posOnly && !force && now - dayPosT < 10000) return;
+      daySaved = j; daySteps = steps; dayPosT = now;
+      const write = () => saveV("day", (v) => { v.day = d; });
+      if (posOnly && typeof Journals !== "undefined" && Journals.quietly) Journals.quietly(write); else write();
     }
+    let daySteps = "", dayPosT = 0;
     function restoreDay(api, nb) {
-      const d = loadV().day; daySaved = d ? JSON.stringify(d) : "";
+      const d = loadV().day; daySaved = d ? JSON.stringify(d) : ""; daySteps = d ? JSON.stringify({ ...d, pos: 0 }) : ""; dayPosT = performance.now();
       if (!d || d.v !== 1) return false;
       const st = api.state, find = (n) => api.ents.find((e) => e.name === n), hide = (e) => { if (e && e.bang) e.bang.visible = false; };
       if (d.jarBought) { st.jarBought = true; newJar(jar); newJar(doorJar); }
@@ -1619,9 +1588,14 @@ const Nazareth = (() => {
       const qs = api.quests();
       for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
       const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
+      if (d.road) { st.stage = "road"; st.light = "morning"; roadGreets(api); }
+      // back where she stood when the game was saved (the chapter's start spot if that's unknown)
+      const ps = d.pos;
+      if (ps && api.maps[ps.map] && isFinite(ps.x) && isFinite(ps.z)) api.gotoMap(ps.map, ps.x, ps.z, ps.face || 0);
       if (api.cur && api.cur.id === "out") api.applyLight(st.light);
-      return d.water || d.stage !== "start" || (d.quests || []).length > 0;
+      return true;          // any saved day (written once the intro is over) picks up with "Welcome back"
     }
+    function roadGreets(api) { for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === "out") e.greet = ["Safe travels, Mary!", "Shalom, Mary. Go in peace.", "Off so early?"]; }
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
     const DAY_LIGHT = ["morning", "day", "noon", "afternoon", "dusk"];
     const HOURS = [null, ["The third hour", "The sun climbs over Nazareth"], ["The sixth hour", "Midday. The sun stands high"], ["The ninth hour", "Long shadows slant across the hills"]];
@@ -1692,7 +1666,7 @@ const Nazareth = (() => {
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
-        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; delete v.day; });          // the next play starts a fresh morning
+        saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; v.day = { ...(v.day || {}), v: 1, road: true, water: true, stage: "home", kid: "done", pos: null }; });          // Continue picks up the next morning (New Game starts a fresh one)
         await api.wait(1400);
         nextMorning(api);
       }, { speakers: { Gabriel: gab, Mary: p } });
@@ -1703,7 +1677,7 @@ const Nazareth = (() => {
       await api.fade(true, 1100);
       st.light = "morning"; st.stage = "road";
       api.gotoMap("out", HOME.x, HOME.z + 1.0, 0); api.applyLight("morning");
-      for (const e of api.ents) if (e.kind === "npc" && e.look && e.map === "out") e.greet = ["Safe travels, Mary!", "Shalom, Mary. Go in peace.", "Off so early?"];
+      roadGreets(api);
       await api.wait(400); await api.fade(false, 1100);
       // the next chapter opens by reading Luke 1:39 aloud, so here it's only a hint
       api.lock(false); Sound.track(MORNING);
@@ -1777,7 +1751,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "marys_house", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost", "desert_house"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

@@ -517,3 +517,33 @@ body.nav-pad #options-screen button:focus, body.nav-pad #options-screen select:f
 body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-offset: 3px; }
 #title-screen .menu-item:focus-visible, #options-screen .op-tab:focus-visible, #options-screen .pill:focus-visible, #options-screen .tr:focus-visible { outline: 4px solid #fff3cc; outline-offset: 3px; }
 @media (hover: none) and (pointer: coarse) { #title-screen .hint-key { display: none; } }
+
+/* ---- Animated title video (Bobby, 2026-12-12). js/title.js fit() sizes #ti-video to the stage width and sets
+   --vy/--vw/--vh (its top and size in stage units) so the real menu lines up with the video. */
+#ti-video, #ti-vfill { display: none; position: absolute; pointer-events: none; }
+#stage.vidtitle #ti-art { display: none; }
+#stage.vidtitle #scene { z-index: 0; }  /* keeps the video under the menu */
+#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-loop-poster.jpg?v=2) center / cover; filter: blur(18px) brightness(.85); }
+#stage.vidtitle #ti-video { display: block; z-index: 4; object-fit: cover; background: transparent; }
+#stage.vidtitle #title-screen .ti-title, #stage.vidtitle #title-screen .verse-panel { display: none; }
+/* Real buttons (Bobby sent the video without drawn buttons, 2026-12-12): chunky wooden planks in a column on the
+   right, lined up with the video. Cream wood; the selected one turns gold and steps out. */
+#stage.vidtitle #title-screen .menu { left: calc(var(--vw) * .745); right: auto; width: calc(var(--vw) * .215); min-width: 0;
+  top: calc(var(--vy) + var(--vh) * .25); bottom: auto; height: calc(var(--vh) * .62); gap: calc(var(--vh) * .04); }
+#stage.vidtitle #title-screen .menu-item { height: max(61px, calc(var(--vh) * .112)); border-radius: 16px; padding-left: 54px;
+  font: 900 23px/1 Nunito, sans-serif; color: #4a2f18; letter-spacing: .2px;
+  background: repeating-linear-gradient(176deg, rgba(150, 100, 50, 0) 0 9px, rgba(150, 100, 50, .07) 9px 11px), linear-gradient(180deg, #f8ead0, #e2c89c);
+  box-shadow: inset 0 -7px 0 rgba(120, 75, 35, .35), inset 0 3px 0 rgba(255, 255, 255, .7), 0 0 0 2px rgba(110, 70, 30, .35), 0 7px 14px rgba(40, 20, 5, .45); }
+#stage.vidtitle #title-screen .menu-item.selected, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover {
+  background: repeating-linear-gradient(176deg, rgba(150, 90, 20, 0) 0 9px, rgba(150, 90, 20, .08) 9px 11px), linear-gradient(180deg, #ffd978, #eda632);
+  box-shadow: inset 0 -7px 0 rgba(140, 80, 15, .4), inset 0 3px 0 rgba(255, 250, 220, .8), 0 0 0 2px rgba(140, 85, 20, .45), 0 0 20px 3px rgba(255, 214, 110, .55), 0 9px 16px rgba(40, 20, 5, .45);
+  transform: translateX(-8px) scale(1.03); }
+#stage.vidtitle #title-screen .menu-item:active { transform: translate(-8px, 3px) scale(.99); }
+#stage.vidtitle #title-screen .menu-item:disabled { opacity: 1; color: #8a7458;
+  background: linear-gradient(180deg, #d9c6a4, #c2aa82); box-shadow: inset 0 -5px 0 rgba(90, 60, 30, .3), 0 0 0 2px rgba(110, 70, 30, .25), 0 5px 10px rgba(40, 20, 5, .35); }
+#stage.vidtitle #title-screen .menu-item .ico { left: 17px; width: 25px; height: 25px; margin-top: -14px; }
+#stage.vidtitle #title-screen .menu-item .ico:not(.gear) { background: #5f8f2e; }
+#stage.vidtitle #title-screen .menu-item.selected .ico:not(.gear) { background: #fff3cc; }
+#stage.vidtitle #title-screen .menu-item:disabled .ico:not(.gear) { background: #a08a68; }
+#stage.vidtitle #title-screen .menu-item .note { color: #8a6640; font-size: 13px; }
+#stage.vidtitle #title-screen .menu-item.selected .note { color: #6a4210; }

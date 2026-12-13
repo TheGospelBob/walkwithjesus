@@ -37,6 +37,8 @@ const Journals = (() => {
 
   // ---- autosave: mirror every write of the live save into the active journal
   const listeners = [];
+  let quiet = false;          // a write that only moves Mary's saved spot doesn't flash the "Saved" tag
+  function quietly(fn) { quiet = true; try { fn(); } finally { quiet = false; } }
   if (ls) {
     Storage.prototype.setItem = function (k, v) {
       rawSet.call(this, k, v);
@@ -45,7 +47,7 @@ const Journals = (() => {
         if (m.active && m.slots[m.active - 1]) {
           rawSet.call(this, SLOT(m.active), String(v));
           m.slots[m.active - 1].last = Date.now(); writeMeta(m);
-          listeners.forEach((f) => { try { f(m.active); } catch (e) { /* */ } });
+          if (!quiet) listeners.forEach((f) => { try { f(m.active); } catch (e) { /* */ } });
         }
       }
     };
@@ -111,9 +113,9 @@ const Journals = (() => {
 
   // ---- the small "Saved" tag in the corner while playing (at most every 15 seconds)
   let tag = null, lastShown = 0, hideT = 0;
-  listeners.push(() => {
-    if (!running()) return;
-    const now = Date.now(); if (now - lastShown < 15000) return; lastShown = now;
+  function showSaved(force) {
+    if (!running() && !force) return;
+    const now = Date.now(); if (!force && now - lastShown < 15000) return; lastShown = now;
     if (!tag) {
       tag = document.createElement("div"); tag.id = "jr-saved"; tag.setAttribute("aria-live", "polite");
       tag.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span></span>';
@@ -121,8 +123,9 @@ const Journals = (() => {
     }
     const j = active();
     tag.querySelector("span").textContent = j && j.name ? `Saved to ${j.name}'s journal` : "Saved";
-    tag.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => tag.classList.remove("show"), 1800);
-  });
+    tag.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => tag.classList.remove("show"), force ? 2600 : 1800);
+  }
+  listeners.push(() => showSaved(false));
 
   // ---- helpers for the menus
   function fmtPlayed(sec) { const m = Math.floor((sec || 0) / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
@@ -135,5 +138,5 @@ const Journals = (() => {
     return diff === 0 ? `Today ${time}` : diff === 1 ? "Yesterday" : d.toLocaleDateString([], { month: "short", day: "numeric" });
   }
 
-  return { N, list, active, any, create, load, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, onSave: (f) => listeners.push(f) };
+  return { N, list, active, any, create, load, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, showSaved, quietly, onSave: (f) => listeners.push(f) };
 })();

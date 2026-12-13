@@ -4,10 +4,10 @@
 // In menus (title, Options, pause, level end), the gamepad drives the page:
 // d-pad or stick moves between buttons, A presses, B goes back, Start opens.
 //
-//   Keyboard: arrows or A/D move, Space / W / Up / Z jump, E / Enter / X talk, Esc pause
-//   Gamepad:  stick or d-pad move, A jump, B or X talk, Start pause
+//   Keyboard: arrows or A/D move, Space / W / Up / Z jump, Shift run, E / Enter / X talk, Esc pause
+//   Gamepad:  stick or d-pad move, A jump, B or RT run, X or Y talk, Start pause
 const Input = (() => {
-  const held = { left: false, right: false, up: false, down: false, jump: false, act: false };
+  const held = { left: false, right: false, up: false, down: false, jump: false, act: false, hop: false, run: false };
   const queue = new Set();
   const keyHeld = { left: false, right: false, up: false, down: false };   // arrow / WASD keys only (the pad has its own state)
   let device = "kbd";
@@ -20,6 +20,7 @@ const Input = (() => {
     ArrowUp: ["up", "jump"], w: ["up", "jump"], W: ["up", "jump"],
     " ": ["jump", "hop"], z: ["jump", "hop"], Z: ["jump", "hop"], k: ["jump", "hop"], K: ["jump", "hop"],
     e: ["act"], E: ["act"], Enter: ["act"], x: ["act"], X: ["act"], j: ["act"], J: ["act"],
+    Shift: ["run"], l: ["run"], L: ["run"],
     Escape: ["pause"], p: ["pause"], P: ["pause"],
     m: ["map"], M: ["map"], Tab: ["map"],
     "+": ["zin"], "=": ["zin"], "-": ["zout"], "_": ["zout"], c: ["padx"], C: ["padx"], g: ["pady"], G: ["pady"],
@@ -47,11 +48,11 @@ const Input = (() => {
 
   // ---- gamepad
   const prev = {};
-  let padHeld = { left: false, right: false, up: false, down: false, jump: false, act: false };
+  let padHeld = { left: false, right: false, up: false, down: false, jump: false, act: false, hop: false, run: false };
   let repeatAt = 0, menuDir = null;
   // Tuned for an Xbox controller (the browser's "standard" layout). Other pads that use the
   // standard layout (PlayStation, Switch Pro, 8BitDo...) work the same way by button position.
-  //   A (bottom) jump / select   B (right) back, also talks in a level   X (left) talk   Y (top) talk
+  //   A (bottom) jump / select   B (right) back in menus, run in a level (so does RT)   X (left) talk   Y (top) talk
   //   LB / RB page through long text   Start or View pause   D-pad, left stick or right stick move
   const DEAD = 0.28;                       // stick deadzone (radial), so a resting stick never drifts
   let padType = "xbox", activePad = null;
@@ -125,7 +126,7 @@ const Input = (() => {
       sd.up = y < (sd.up ? -OFF : -ON); sd.down = y > (sd.down ? OFF : ON);
       return {
         left: dl || sd.left, right: dr || sd.right, up: du || sd.up, down: dd || sd.down,
-        jump: b(0), act: b(1) || b(2) || b(3), back: b(1), bx: b(2), by: b(3), pause: b(9) || (b(8) && !mapButton), map: b(8) && mapButton, lb: b(4) || b(6), rb: b(5) || b(7),
+        jump: b(0), hop: b(0), run: b(1) || b(7), act: b(2) || b(3), back: b(1), bx: b(2), by: b(3), pause: b(9) || (b(8) && !mapButton), map: b(8) && mapButton, lb: b(4) || b(6), rb: b(5) || b(7),
       };
     }
   }
@@ -147,10 +148,10 @@ const Input = (() => {
   }
   // Button names to show the player, for the last thing they used.
   const LABELS = {
-    xbox: { jump: "A", act: "X", back: "B", select: "A", pause: "Start", lb: "LB", rb: "RB", move: "Left stick or D-pad" },
-    ps: { jump: "✕", act: "□", back: "○", select: "✕", pause: "Options", lb: "L1", rb: "R1", move: "Left stick or D-pad" },
-    switch: { jump: "B", act: "Y", back: "A", select: "B", pause: "+", lb: "L", rb: "R", move: "Left stick or D-pad" },
-    kbd: { jump: "Space", act: "E", back: "Esc", select: "Enter", pause: "Esc", lb: "PgUp", rb: "PgDn", move: "Arrow keys" },
+    xbox: { jump: "A", run: "RT", act: "X", back: "B", select: "A", pause: "Start", lb: "LB", rb: "RB", move: "Left stick or D-pad" },
+    ps: { jump: "✕", run: "R2", act: "□", back: "○", select: "✕", pause: "Options", lb: "L1", rb: "R1", move: "Left stick or D-pad" },
+    switch: { jump: "B", run: "ZR", act: "Y", back: "A", select: "B", pause: "+", lb: "L", rb: "R", move: "Left stick or D-pad" },
+    kbd: { jump: "Space", run: "Shift", act: "E", back: "Esc", select: "Enter", pause: "Esc", lb: "PgUp", rb: "PgDn", move: "Arrow keys" },
     // on-screen touch buttons (js/touch.js draws the same symbols on its buttons)
     touch: { jump: "⤒", hop: "⤒", act: "✋", back: "✕", select: "Tap", pause: "Ⅱ", lb: "", rb: "", move: "Thumbstick" },
   };
@@ -341,7 +342,7 @@ const Input = (() => {
     for (const k of Object.keys(s)) { edge[k] = s[k] && !prev[k]; prev[k] = s[k]; }
     if (Object.values(edge).some(Boolean) || (device !== "pad" && Math.hypot(analog.x, analog.y) > 0.75)) setDevice("pad");
     if (gameMode() && !overlayOpen()) {
-      for (const k of ["left", "right", "up", "down", "jump", "act"]) {
+      for (const k of ["left", "right", "up", "down", "jump", "act", "hop", "run"]) {
         if (edge[k]) queue.add(k);
         if (padHeld[k] && !s[k]) held[k] = false;
         if (s[k]) held[k] = true;
@@ -350,7 +351,6 @@ const Input = (() => {
       if (s.up && edge.up) queue.add("jump");
       if (edge.pause) queue.add("pause");
       if (edge.map) queue.add("map");
-      if (edge.jump) queue.add("hop");          // the jump button itself (not d-pad up), for the village
       if (edge.rb) queue.add("zin");            // bumpers zoom the village map
       if (edge.lb) queue.add("zout");
       if (edge.back) queue.add("back");         // B alone, and X and Y alone (village map: close, find Mary, find the goal)

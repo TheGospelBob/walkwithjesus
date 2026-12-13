@@ -559,7 +559,7 @@ const Nazareth = (() => {
     if (api.player.name !== "Mary" || loadV().grand) return;
     const need = ["main", "barley", "kid", "lost", "bread", "wool"], qs = api.quests();
     if (!need.every((id) => qs.find((q) => q.id === id && q.done))) return;
-    const got = loadV().badges || []; if (!BADGES.every((b) => b.secret || got.includes(b.id))) return;
+    const got = loadV().badges || []; if (!BADGES.every((b) => b.secret || b.bonus || got.includes(b.id))) return;
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
     setTimeout(() => {
       api.addCoins(10, "Friend of Nazareth");
@@ -590,6 +590,8 @@ const Nazareth = (() => {
     { id: "home", icon: "🏠", title: "A cozy home", desc: "Buy every keepsake at the market for Mary's house." },
     { id: "baker", icon: "🫓", title: "Fresh from the oven", desc: "Bake barley bread in a clay oven." },
     { id: "spinner", icon: "🧶", title: "Spindle and distaff", desc: "Spin wool into yarn on the weaver's spindle." },
+    // a bonus (hide and seek, js/vg-hide.js): counted on the badge page, not needed for Friend of Nazareth or the close screen
+    { id: "seek", icon: "🙈", title: "Ready or not", desc: "Find all four children in a game of hide and seek. Talk to the children by the well with empty hands.", bonus: true },
     // a secret bonus (Bobby's Gospel Bob cave, js/vg-cave.js): not needed for Friend of Nazareth or the close screen's count
     { id: "cave", icon: "🪔", title: "A light in the dark", desc: "A secret. Listen for a voice in the hills behind Mary's house.", secret: true },
   ];
@@ -767,7 +769,7 @@ const Nazareth = (() => {
     setupLife(api);
     if (typeof VGCave !== "undefined" && api.player.name === "Mary") try { VGCave.install(api, { loadV, saveV, owned }); } catch (e) { console.warn("cave", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
@@ -1281,6 +1283,11 @@ const Nazareth = (() => {
     const ring = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push([48 + Math.cos(a) * 4.2, 38 + Math.sin(a) * 4.2, i === 3 ? 1.2 : 0]); }
     person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#d8a050" }, boy: { tint: { white: "#e2c48e" } }, x: 52.2, z: 38, scale: 0.58, walk: 3.0, route: ring, greet: ["Race you!", "Ha ha!", "Can't catch me!"], talk: ["We're playing chase! You're too slow, Mary, you've got a jar!"] });
     person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#8ab0c8" }, girl: {}, x: 48, z: 42.2, scale: 0.54, walk: 2.9, route: ring.slice(2).concat(ring.slice(0, 2)), greet: ["Wait for me!", "Ha ha!"] });
+    // two more children by the well, waiting their turn at chase (hide and seek needs four; Bobby, 2026-12-13)
+    if (!o.noJoseph) {
+      person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#7a9a5a" }, boy: { tint: { white: "#a4b47a" } }, x: 44.6, z: 42.6, face: 0.9, scale: 0.55, act: "chat", greet: ["My turn next!", "Hi, Mary!"], talk: ["They never let me be the fastest."] });
+      person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#c88a9a" }, girl: { tint: { white: "#e2bcc4" } }, x: 45.6, z: 43.4, face: -2.3, scale: 0.5, act: "chat", greet: ["Hello, Mary!"], talk: ["I'm the best hider in all Nazareth. Everybody says so."] });
+    }
     person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", broom: true, greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
     person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["My grandfather planted those olive trees. Olive trees outlive us all."] });
     person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", talk: ["He says that about every tree in Nazareth."] });
@@ -1356,6 +1363,7 @@ const Nazareth = (() => {
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
         if (typeof VGLost !== "undefined") try { VGLost.install(api, { loadV, saveV, owned, inv, addInv, headJar, jarOn: () => jar && jar.visible, mainBusy: () => ["fetch", "carry"].includes(st.stage) || !!st.empty, kidDone: () => st.kid === "done" }); } catch (e) { console.warn("lost", e); }
+        if (typeof VGHide !== "undefined") try { VGHide.install(api, { loadV, saveV, jarOn: () => jar && jar.visible, busy: () => ["fetch", "carry", "dusk", "angel", "road", "leaving", "done"].includes(st.stage) || !!st.empty || !!api.state.cine }); } catch (e) { console.warn("hide", e); }
         st.onJarBought = () => {
           newJar(jar); newJar(doorJar);
           if (st.stage === "buy") { doorJar.visible = true; jar.visible = true; st.stage = "fetch"; Sound.sfx("chime"); api.quest("main", { step: "Fetch water at the village well", at: null }); api.goal("Fetch water at the village well"); api.flash("Your new jar! The well is just west of the market.", 3.5); }
@@ -1443,7 +1451,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
-        updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
+        updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (typeof VGHide !== "undefined") VGHide.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(JAR.x, 2.35 + Math.sin(api.t * 4) * 0.12, JAR.z); st.jarGlow.position.set(JAR.x, 1.45, JAR.z); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
@@ -1723,7 +1731,7 @@ const Nazareth = (() => {
       const stats = [
         { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
         ...ch.collections(api).map((c) => ({ ...c, icon: icons[c.label] || "•", label: short[c.label] || c.label, n: c.label === "Pages of the account" ? got.size : c.n, of: c.label === "Pages of the account" ? ch.pages.length : c.of })),
-        { icon: "🏅", label: "Badges", n: BADGES.filter((b) => !b.secret && badges.includes(b.id)).length, of: BADGES.filter((b) => !b.secret).length },
+        { icon: "🏅", label: "Badges", n: BADGES.filter((b) => !b.secret && !b.bonus && badges.includes(b.id)).length, of: BADGES.filter((b) => !b.secret && !b.bonus).length },
       ];
       let items = []; try { items = ch.items(api).map((it) => ({ icon: it.icon, name: it.name, have: !!it.have })); } catch (e) { items = []; }
       VGEnding.close(api, {

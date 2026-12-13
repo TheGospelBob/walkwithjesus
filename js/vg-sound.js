@@ -45,7 +45,7 @@ const VGSound = (() => {
     const ask = o.ask != null ? o.ask : rnd() < 0.35;          // a rising end, like a question
     let tt = t;
     for (let i = 0; i < n; i++) {
-      const last = i === n - 1, dur = (last ? 0.2 : 0.11) + rnd() * 0.12;
+      const last = i === n - 1, dur = o.short ? 0.05 + rnd() * 0.03 : (last ? 0.2 : 0.11) + rnd() * 0.12;
       const f0 = base * (i === 0 ? 1 : 0.97 + rnd() * 0.08), f1 = last ? f0 * (ask ? 1.16 : 0.84) : f0 * (0.97 + rnd() * 0.05);
       const osc = ac.createOscillator(); osc.type = "triangle";
       osc.frequency.setValueAtTime(f0, tt); osc.frequency.exponentialRampToValueAtTime(f1, tt + dur);
@@ -211,6 +211,8 @@ const VGSound = (() => {
     }
   }
   // a person says something: a hum from where they stand (o: { pitch, n, ask })
+  // a child's giggle, "hee-hee-hee", from where the child is (hide and seek, js/vg-hide.js)
+  function giggle(e, r = 16) { if (!on || !ready()) return; const sp = spatial(e.x, e.z, r); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), { pitch: pitchFor(e) * 1.35, n: 3 + ((rnd() * 2) | 0), short: true, ask: false, level: 0.075 }); }
   function say(e, o, near) { if (!on || !ready()) return; const sp = near ? { g: 1, pan: 0 } : spatial(e.x, e.z, 14); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), o); }
   // pitch from how someone looks: men low, women higher, children highest
   function pitchFor(e) {
@@ -218,5 +220,5 @@ const VGSound = (() => {
     const l = e.look || {}, kid = (e.scale || 0.8) < 0.7, man = !!l.beard;
     return (e.voiceP = (kid ? 290 : man ? 112 : 200) * (0.9 + rnd() * 0.2));
   }
-  return { play, say, pitchFor, addLoop, addEmitter, update, start, stop, clear, get on() { return on; } };
+  return { play, say, giggle, pitchFor, addLoop, addEmitter, update, start, stop, clear, get on() { return on; } };
 })();

@@ -497,6 +497,33 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-row{display:flex;align-items:center;justify-content:space-between;gap:22px;height:86px}.vp-row+.vp-row{border-top:2px solid rgba(120,80,40,.14)}
 .vp-row b{font:900 21px Nunito,sans-serif}.vp-row i{display:block;margin-top:4px;font:700 15px Nunito,sans-serif;font-style:normal;color:#8a6a48}
 .vp-seg{display:flex;gap:11px}.vp-seg .vp-clay{height:56px;padding:0 15px 3px;font-size:19px}.vp-seg .vp-clay::after{content:"";position:absolute;inset:-3px -2px}
+/* calm pause, layout A (2026-12-13): Your Nazareth home, 4-button rail, Settings page */
+#vg-pause .vp-rail{gap:16px}#vg-pause .vp-rail .vp-clay{flex:none;height:61px;max-height:none}
+#vg-qlog.vp-top .vp-tabs{display:none}
+#vg-qlog .vp-home{flex:.7;font-size:22px}#vg-qlog .vp-home span{font-size:26px;margin-right:2px}
+.vp-nz{display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:1fr auto;column-gap:24px;row-gap:18px;min-height:448px}
+.vp-nzl{display:flex;flex-direction:column;align-items:center;gap:12px}
+.vp-ring{width:162px;height:162px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f0a828 calc(var(--p)*1%),#dcc8a2 0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 5px 11px rgba(40,20,5,.3)}
+.vp-ring>div{width:118px;height:118px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#fdf6e6,#efdfbf);box-shadow:inset 0 4px 6px rgba(120,80,40,.25)}
+.vp-ring b{font:400 42px/1 "Lilita One",Nunito,sans-serif;color:#e0901a;-webkit-text-stroke:1.2px #6a3a12;paint-order:stroke fill;text-shadow:0 3px 0 #8a4c0c}
+.vp-ring span{margin-top:4px;font:900 11px Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a48}
+.vp-left{text-align:center;font:800 14.5px/1.25 Nunito,sans-serif;color:#5a4028}.vp-left b{color:#b0701c;font-weight:900}
+.vp-coins{display:flex;align-items:center;gap:7px;padding:6px 14px 8px;border-radius:12px;background:rgba(255,255,255,.55);box-shadow:inset 0 -3px 0 rgba(120,80,40,.14);font:900 16px Nunito,sans-serif}
+.vp-coins .coin{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffe28a,#d99214);box-shadow:inset 0 0 0 2px #b07010}
+.vp-nzr{min-width:0}.vp-nzr .vp-h2{margin-top:18px}
+.vp-goal{display:flex;gap:11px;align-items:flex-start;padding:11px 13px 13px;border-radius:12px;background:rgba(255,255,255,.5);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12)}
+.vp-goal .s{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#ffdd7a,#f0a828);font-size:17px;color:#6a3a08}
+.vp-goal b{display:block;font:900 19px/1.15 Nunito,sans-serif}.vp-goal span{display:block;margin-top:3px;font:700 16px/1.25 Nunito,sans-serif;color:#5a4028}.vp-goal span:empty{display:none}
+.vp-st{display:grid;grid-template-columns:24px minmax(0,1fr) 52px 86px;align-items:center;column-gap:9px;height:38px;border-top:2px solid rgba(120,80,40,.12)}.vp-st:first-child{border-top:0}
+.vp-st .ic{font-size:16px;text-align:center}.vp-st .lb{font:800 16px Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vp-st .n{text-align:right;font:900 16px Nunito,sans-serif;color:#8a5a18}
+.vp-st i{display:block;height:12px;border-radius:12px;background:#d8c4a0;box-shadow:inset 0 2px 3px rgba(80,50,20,.3);overflow:hidden}.vp-st i em{display:block;height:100%;border-radius:12px;background:linear-gradient(180deg,#ffd770,#e8981e)}
+.vp-tiles{grid-column:1/3;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px}
+.vp-tile{height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16.5px;border-radius:14px;white-space:nowrap}
+.vp-tile .e{font-size:32px;line-height:1}
+.vp-tile small{position:absolute;top:-8px;right:-5px;padding:2px 7px 3px;border-radius:8px;background:#3b2a1c;color:#ffe2a0;font:900 12px Nunito,sans-serif}
+.vp-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.vp-acts .vp-clay{height:54px;text-align:left;padding:0 10px 3px 50px;font-size:18px;white-space:nowrap}
+[data-pane="st"] .vp-row{height:66px}[data-pane="st"] .vp-seg .vp-clay{height:50px}
 .vg-confirm{position:absolute;left:50%;top:50%;z-index:40;transform:translate(-50%,-50%);width:420px;padding:22px 26px 24px;text-align:center;border:0;border-radius:18px;color:#3b2a1c;
  background:linear-gradient(180deg,#fbf2de,#ecdcbc);box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5),0 0 0 100vmax rgba(20,12,6,.35)}
 .vg-confirm h2{margin:0 0 8px;font:400 28px/1.1 "Lilita One",Nunito,sans-serif;color:#e0901a;-webkit-text-stroke:1.2px #6a3a12;paint-order:stroke fill;text-shadow:0 3px 0 #8a4c0c}
@@ -576,22 +603,26 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 <div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
   <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
   <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
-  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
   <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
-  <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
-  <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
-  <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
-  <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
-  <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
+  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
+  <button type="button" class="vp-clay" id="vg-p-set"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Settings</button>
   <small class="vg-build"></small></div>
   <div class="vp-main" id="vg-qlog"><div class="vp-tabs" role="tablist">
-    <button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="lf" id="vg-p-lost">Lost &amp; Found</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="vw">View</button></div>
+    <button type="button" class="vp-clay vp-tab vp-home" role="tab" data-tab="nz" id="vg-p-home" aria-label="Back to Your Nazareth"><span aria-hidden="true">‹</span> 🏡</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="lf" id="vg-p-lost">Lost &amp; Found</button></div>
     <div class="vp-card">
+      <div class="vp-pane" data-pane="nz"><div class="vp-nz" id="vg-q-nz"></div></div>
       <div class="vp-pane" data-pane="jr"><div class="vp-jr"><div id="vg-q-list"></div><div id="vg-q-col"></div></div></div>
       <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
       <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
       <div class="vp-pane" data-pane="lf"><div class="vp-gw"><div class="vp-lf" id="vg-q-lf"></div><div class="vp-info" id="vg-q-lfd"></div></div></div>
-      <div class="vp-pane" data-pane="vw">
+      <div class="vp-pane" data-pane="st"><h4>Settings</h4>
+        <div class="vp-acts">
+        <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
+        <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
+        <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
+        <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
+        <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
+        </div>
         <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
         <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
         <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
@@ -1885,7 +1916,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // ---------------------------------------------------------------- pause and map
   function openPause() {
     paused = true; ui.pause.hidden = false; ui.qlog.hidden = false; Sound.sfx("select");
-    renderLog(); renderItems(); renderLost(); renderView(); pauseTab(pauseTabId || "jr");
+    renderLog(); renderItems(); renderLost(); renderView(); renderHome(); pauseTab("nz");   // Bobby 2026-12-13: pause opens on Your Nazareth
     setTimeout(() => $("#vg-p-resume").focus(), 30);
   }
   function closePause() { paused = false; ui.pause.hidden = true; ui.qlog.hidden = true; Input.clear(); }
@@ -1989,12 +2020,69 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     ui.shop.querySelector("#vg-shop-close").onclick = close;
   }
   // the pause menu's tabs: Journal, Badges, Items, View (tap them, or LB / RB, PgUp / PgDn)
-  let pauseTabId = "jr";
+  // Bobby picked the calm layout "A" (2026-12-13): pause opens on Your Nazareth (ring, coins, the goal now, 4 tiles).
+  // A tile opens Journal / Badges / Items / Lost & Found with the tabs on top; Settings holds everything else.
+  // B / Esc steps back to Your Nazareth first, then resumes.
+  let pauseTabId = "nz";
+  const PAGE_IDS = ["nz", "jr", "bd", "it", "lf"];
   function pauseTab(id, focus) {
     pauseTabId = id;
+    ui.qlog.classList.toggle("vp-top", id === "nz" || id === "st");
+    { const sb = $("#vg-p-set"); if (sb) sb.classList.toggle("on", id === "st"); }
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
     ui.pause.querySelectorAll(".vp-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === id));
-    if (focus) ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).focus();
+    ui.pause.querySelector(".vp-card").scrollTop = 0;
+    if (focus === "first") { const b = ui.pause.querySelector(`.vp-pane[data-pane="${id}"] button`); if (b) b.focus(); }
+    else if (focus) { const t = ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`); if (t && id !== "nz") t.focus(); else { const tl = ui.pause.querySelector(".vp-tile"); if (tl) tl.focus(); } }
+  }
+  // one step back inside the pause menu; false when already on the home page
+  function pauseBack() {
+    if (pauseTabId === "nz") return false;
+    const from = pauseTabId; pauseTab("nz"); Sound.sfx("back");
+    const el = from === "st" ? $("#vg-p-set") : ui.pause.querySelector(`.vp-tile[data-go="${from}"]`);
+    if (el) el.focus();
+    return true;
+  }
+  function pctOf(stats) { const l = stats.filter((x) => x.of > 0); return l.length ? Math.round(100 * l.reduce((a, x) => a + Math.min(1, x.n / x.of), 0) / l.length) : 100; }
+  function renderHome() {
+    const box = ui.qlog.querySelector("#vg-q-nz"); if (!box) return;
+    const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const side = quests.filter((q) => !q.main), main = quests.filter((q) => q.main);
+    const got = vload().badges || [], bAll = (chapter.badges || []).filter((b) => !b.secret);
+    const icons = { "Pages of the account": "❖", "Nazareth notes": "✦", "Red anemones": "🌺", "Villagers greeted": "👋", "Keepsakes for Mary's home": "🏺" };
+    let cols = []; try { cols = chapter.collections ? chapter.collections(api) : []; } catch (e) { cols = []; }
+    const stats = [
+      { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
+      ...cols.map((c) => ({ icon: c.icon || icons[c.label] || "•", label: c.label, n: c.n, of: c.of })),
+      { icon: "🏅", label: "Badges", n: bAll.filter((b) => got.includes(b.id)).length, of: bAll.length },
+    ];
+    const pct = pctOf(stats), place = chapter.place || "Nazareth";
+    const cur = main.find((q) => !q.done) || side.find((q) => !q.done) || null;
+    // "Almost there": the two collections nearest to done (started, not finished)
+    const near = stats.filter((x) => x.of > 0 && x.n > 0 && x.n < x.of).sort((a, b) => b.n / b.of - a.n / a.of).slice(0, 2);
+    const rows = (near.length ? near : stats.filter((x) => x.of > 0 && x.n < x.of).slice(0, 2)).map((x) => `<div class="vp-st"><span class="ic">${esc(x.icon)}</span><span class="lb">${esc(x.label)}</span><span class="n">${x.n} / ${x.of}</span><i><em style="width:${Math.round(100 * Math.min(1, x.n / x.of))}%"></em></i></div>`).join("");
+    let items = []; try { items = chapter.items ? chapter.items(api) : []; } catch (e) { items = []; }
+    let lost = null; try { lost = chapter.finds ? chapter.finds(api) : null; } catch (e) { lost = null; }
+    const lostOpen = lost ? lost.sections.reduce((a, s) => a + s.list.filter((it) => it.found || it.now).length, 0) : 0;
+    const tile = (go, icon, label, tag) => `<button type="button" class="vp-clay vp-tile" data-go="${go}"><span class="e">${icon}</span>${label}${tag != null && tag !== "" ? `<small>${esc(tag)}</small>` : ""}</button>`;
+    box.innerHTML = `
+      <div class="vp-nzl">
+        <div class="vp-ring" style="--p:${pct}"><div><b>${pct}%</b><span>${esc(place)}</span></div></div>
+        <div class="vp-left">${pct >= 100 ? `You found everything in ${esc(place)}!` : `<b>${100 - pct}%</b> of ${esc(place)}<br>left to find`}</div>
+        <div class="vp-coins"><span class="coin"></span>${coins()} coins</div>
+      </div>
+      <div class="vp-nzr">
+        <h4>Now</h4>
+        <div class="vp-goal"><span class="s">★</span><div><b>${esc(cur ? cur.title : "Free to explore")}</b><span>${esc(cur ? cur.step || "" : "Finish side tasks and find what's left.")}</span></div></div>
+        ${rows ? `<h4 class="vp-h2">Almost there</h4><div class="vp-sts">${rows}</div>` : ""}
+      </div>
+      <div class="vp-tiles">
+        ${tile("jr", "📜", "Journal", side.length ? `${side.filter((q) => q.done).length}/${side.length}` : "")}
+        ${tile("bd", "🏅", "Badges", bAll.length ? `${stats[stats.length - 1].n}/${bAll.length}` : "")}
+        ${tile("it", "🏺", "Items", items.filter((it) => it.have).length)}
+        ${lost ? tile("lf", "🧺", "Lost &amp; Found", lostOpen || "") : ""}
+      </div>`;
+    box.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => { Sound.sfx("select"); pauseTab(b.dataset.go, true); }));
   }
   // a grid of clay tiles with a details card beside it (badges and items)
   function tileGrid(grid, info, list, has, render, first) {
@@ -2212,7 +2300,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
-    ui.pause.addEventListener("tabpage", (e) => { const ids = ["jr", "bd", "it", "lf", "vw"].filter((id) => !ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).hidden); Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); });
+    if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { if (pauseTabId === "st") return; const ids = PAGE_IDS.filter((id) => !ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).hidden); Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); }); }
+    $("#vg-p-set").onclick = () => { Sound.sfx("select"); if (pauseTabId === "st") pauseBack(); else pauseTab("st", "first"); };
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
     $("#vg-p-map").onclick = () => { closePause(); openMap(); };
     $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };
@@ -2228,7 +2317,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
     $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
-    ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); } else closePause(); } };
+    ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#vg-p-quit").focus(); } else if (!pauseBack()) closePause(); } };
     ui.confirm.onkeydown = ui.pause.onkeydown;
     ui.help.textContent = helpText();
     document.addEventListener("inputdevice", onDev);
@@ -2284,9 +2373,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // Start or B on a controller (and Esc) close the pause menu again; the controller sends Escape to the document
   function pauseKey(e) {
     if (!running || !paused || e.key !== "Escape") return;
-    if (!ui.confirm.hidden) { ui.confirm.hidden = true; $("#vg-p-quit").focus(); return; }
+    if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#vg-p-quit").focus(); return; }
     if (document.querySelector("#options-screen:not([hidden])")) return;
-    closePause();
+    if (!pauseBack()) closePause();
   }
   function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
   // leaving the page (app switched away, tab closed, phone locked): save the spot right then

@@ -264,6 +264,13 @@ const VGLost = (() => {
       out.lostProps = { c, b, w, bd, gy, sb, st };
     }
     const P = out.lostProps; S.cist = P.c; S.bram = P.b; S.whorl = P.w; S.bird = P.bd;
+    // Bobby's clay bramble texture (2026-12-13), modelled in Blender: swap it in for the block bush once it loads
+    if (!P.glb && typeof Figures !== "undefined" && Figures.FILES.bramble) Promise.resolve(Figures.load("bramble")).then(() => {
+      const m = Figures.propMesh("bramble", 1.05); if (!m || P.glb) return; P.glb = true;
+      m.traverse((k) => { if (k.isMesh && k.material && k.material.map) { k.material = k.material.clone(); k.material.color.setScalar(1.3); } });
+      while (P.b.children.length) P.b.remove(P.b.children[0]);
+      m.rotation.y = 0.5; P.b.add(m);
+    }).catch(() => {});
     P.c.userData.glint.visible = state("ring") === 0; P.c.userData.rope.visible = false;
     if (S.cut) { P.b.scale.set(0.25, 0.2, 0.25); P.b.position.x = BRAM.x - 0.8; } else { P.b.scale.set(1, 1, 1); P.b.position.x = BRAM.x; }
     P.w.visible = state("whorl") === 0;

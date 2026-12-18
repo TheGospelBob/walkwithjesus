@@ -680,6 +680,38 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
     scene.add(sun); scene.add(sun.target);
+    pmrem = new THREE.PMREMGenerator(renderer);
+  }
+
+  // ---------------------------------------------------------------- studio light for the clay figures
+  // Bobby 2026-12-18 wanted the figures to look like their Blender renders. The renders are lit by a soft studio
+  // all around; here a tiny sky (warm dome, bounce from the ground, a soft glow on the sun's side and a faint
+  // rim behind) is blurred into an environment map once per time of day (Figures.setEnv). It costs nothing per frame.
+  let pmrem = null, envRT = null, envScene = null; const _envGrey = new THREE.Color();
+  function makeEnv(L) {
+    if (!pmrem || typeof Figures === "undefined" || !Figures.setEnv) return;
+    if (!envScene) {
+      envScene = new THREE.Scene();
+      const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+        uniforms: { sky: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() } },
+        vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: `uniform vec3 sky, hor, gnd, sun, dir; varying vec3 vD;
+          void main(){ vec3 d = normalize(vD); float y = d.y;
+            vec3 c = y > 0.0 ? mix(hor, sky, pow(y, 0.6)) : mix(hor, gnd, pow(-y, 0.4));
+            float k = max(dot(d, dir), 0.0), r = max(dot(d, normalize(vec3(-dir.x, 0.6, -dir.z))), 0.0);
+            c += sun * (1.6 * pow(k, 6.0) + 0.35 * pow(k, 1.5)) + sky * 0.35 * pow(r, 8.0);
+            gl_FragColor = vec4(c, 1.0); }` });
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m));
+      envScene.userData.m = m;
+    }
+    const U = envScene.userData.m.uniforms, d = L.dir || [-14, 22, 10];
+    // half way to a neutral studio grey, as in the renders, so the clay keeps its own colours (skin not orange)
+    const grey = _envGrey.setRGB(0.8, 0.8, 0.82);
+    U.sky.value.set(L.sky).lerp(grey, 0.5); U.gnd.value.set(L.ground).multiplyScalar(0.55); U.hor.value.set(L.fog || L.sky).lerp(U.sky.value, 0.4).lerp(grey, 0.4);
+    U.sun.value.set(L.sun).multiplyScalar((L.sunI || 2.5) / 3); U.dir.value.set(d[0], d[1], d[2]).normalize();
+    const old = envRT; envRT = pmrem.fromScene(envScene, 0.04);
+    Figures.setEnv(envRT.texture, L.env != null ? L.env : 0.35); Figures.__env = envRT.texture;
+    if (old) old.dispose();
   }
 
   // ---------------------------------------------------------------- lighting presets
@@ -689,9 +721,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
     dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
     noon: { sky: "#fffaf0", ground: "#8a7a5a", hemi: 0.95, sun: "#fff6e6", sunI: 3.1, dir: [-2, 28, 9], bg: "#cbb89c", fog: "#ece0ca", exp: 1.06 },
-    night: { sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
-    interior: { sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
-    interiorNight: { sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
+    night: { env: 0.3, sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
+    interior: { env: 0.35, sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
+    interiorNight: { env: 0.2, sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
@@ -718,7 +750,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (scene.background && scene.background.isColor) scene.background.lerpColors(F.bg, _lc.set(T.bg), k);
     if (scene.fog && T.fog) scene.fog.color.lerpColors(F.fog || F.bg, _lc.set(T.fog), k);
     renderer.toneMappingExposure = F.exp + (T.exp - F.exp) * k;
-    if (!b.half && x >= 0.5) { b.half = true; for (const m of Object.values(maps)) if (m.onLight) m.onLight(b.name); }
+    if (!b.half && x >= 0.5) { b.half = true; makeEnv(T); for (const m of Object.values(maps)) if (m.onLight) m.onLight(b.name); }
     if (x >= 1) { blend = null; if (!T.fog) scene.fog = null; }
   }
   // a small ribbon that names the hour (kicker / title / sub), waiting until nobody is talking
@@ -744,6 +776,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     scene.background = new THREE.Color(L.bg);
     scene.fog = L.fog ? new THREE.Fog(L.fog, 48, 95) : null;
     renderer.toneMappingExposure = L.exp;
+    makeEnv(L);
     for (const m of Object.values(maps)) if (m.onLight) m.onLight(name);
   }
 
@@ -1716,8 +1749,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // animate at a lower rate, then the picture is drawn at a lower resolution (the browser scales it up).
   // After a long smooth stretch it tries one step up again, and goes back if that step was too slow.
   const QUALITY = [
-    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20 },
-    { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14 },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20, post: true },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14, post: true },
     { scale: 0.85, shadowMap: 2048, shadowEvery: 2, figShadow: 10, animFar: 12 },
     { scale: 0.72, shadowMap: 1536, shadowEvery: 2, figShadow: 8, animFar: 10 },
     { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
@@ -1797,12 +1830,89 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
     if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
+    postSize();
+  }
+
+  // ---------------------------------------------------------------- the finish: a soft glow and a gentle grade
+  // Bobby 2026-12-18 ("look like the renders"): Blender's renders glow a little where the sun is brightest and
+  // darken softly at the corners. At the top two quality levels the frame is drawn into an off-screen picture
+  // first, then a glow from its brightest parts (worked out at a quarter size, so it's cheap), a touch of warmth
+  // and colour, and a soft vignette go on top. Lower levels draw straight to the screen as before. Nothing moves:
+  // the glow and vignette are fixed, so they can't make anyone motion sick. ?post=0 / ?post=1 forces it off or on.
+  const POST = { rt: null, a: null, b: null, quad: null, cam: null, bright: null, blur: null, out: null, w: 0, h: 0, ok: null,
+    force: (() => { const m = /[?&]post=([01])/.exec(location.search); return m ? m[1] === "1" : null; })() };
+  function postOn() {
+    if (!renderer) return false;
+    if (POST.ok === null) {
+      const gl = renderer.getContext();
+      POST.ok = renderer.capabilities.isWebGL2 && !!(renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float"));
+      POST.ok = POST.ok && !!gl;
+    }
+    if (!POST.ok) return false;
+    return POST.force != null ? POST.force : !!QUALITY[perf.level].post && !perf.software;
+  }
+  function postSize() {
+    if (!postOn()) return;
+    const w = ui.gl.width, h = ui.gl.height; if (POST.rt && POST.w === w && POST.h === h) return;
+    POST.w = w; POST.h = h;
+    const opt = { type: THREE.HalfFloatType, depthBuffer: false };
+    if (!POST.rt) {
+      POST.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+      POST.a = new THREE.WebGLRenderTarget(1, 1, opt); POST.b = new THREE.WebGLRenderTarget(1, 1, opt);
+      const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+      POST.bright = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        // four taps of the full picture per glow pixel, keeping only what is brighter than sunlit plaster
+        fragmentShader: `uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+          vec3 b(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; float l = dot(c, vec3(.3,.59,.11)); return c * smoothstep(1.05, 2.2, l); }
+          void main(){ gl_FragColor = vec4((b(vec2(-1.,-1.)) + b(vec2(1.,-1.)) + b(vec2(-1.,1.)) + b(vec2(1.,1.))) * .25, 1.); }` });
+      POST.blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+          void main(){ vec3 c = texture2D(t, vUv).rgb * .2270;
+            c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
+            c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
+            gl_FragColor = vec4(c, 1.); }` });
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; varying vec2 vUv;
+          void main(){
+            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * .45;
+            gl_FragColor = vec4(c, 1.);
+            #include <tonemapping_fragment>
+            vec3 g = gl_FragColor.rgb;
+            float l = dot(g, vec3(.2126,.7152,.0722));
+            g = mix(vec3(l), g, 1.04);                                   // a little more colour
+            vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - .16 * smoothstep(.5, 1.1, length(v));    // soft corners
+            gl_FragColor.rgb = clamp(g, 0., 1.);
+            #include <colorspace_fragment>
+          }` });
+      POST.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), POST.bright); POST.quad.frustumCulled = false;
+      POST.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    }
+    POST.rt.setSize(w, h);
+    const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    POST.a.setSize(qw, qh); POST.b.setSize(qw, qh);
+    POST.bright.uniforms.px.value.set(1 / w, 1 / h); POST.out.uniforms.aspect.value = w / h;
+  }
+  function postPass(mat, target) { POST.quad.material = mat; renderer.setRenderTarget(target); renderer.render(POST.quad, POST.cam); }
+  function postFinish() {
+    const qw = POST.a.width, qh = POST.a.height, sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    POST.bright.uniforms.t.value = POST.rt.texture; postPass(POST.bright, POST.a);
+    POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(1 / qw, 0); postPass(POST.blur, POST.b);
+    POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
+    POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
+    POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
+    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; postPass(POST.out, null);
+    renderer.shadowMap.autoUpdate = sa;
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
     // a mini-game with its own little 3D room (js/vg-spin.js) is drawn instead of the village while it runs
     if (api.stageScene) { renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
+    const pp = postOn() && (postSize(), POST.rt);
+    if (pp) renderer.setRenderTarget(POST.rt);
+    try { drawScene(); } finally { if (pp) postFinish(); }
+  }
+  function drawScene() {
     if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
     const o = chapter && chapter.hole ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);

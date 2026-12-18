@@ -25,9 +25,10 @@ const Figures = (() => {
     g.scene.traverse((n) => {
       if (!n.isMesh) return;
       const old = n.material, m = new THREE.MeshStandardMaterial({ map: old.map || null, roughness: 0.66, metalness: 0, color: old.map || !old.color ? 0xffffff : old.color.clone() });          // untextured props (the staff) keep their colour
-      if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
+      if (m.map) { m.map.userData.ao = !!n.geometry.attributes._ao; m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
       // a glowing part (Gabriel's gold halo) keeps its emissive gold and a little metal sheen
       if (old.emissive && (old.emissive.r + old.emissive.g + old.emissive.b) > 0.01) { if (typeof VG !== "undefined" && VG.clayTex) { m.map = VG.clayTex("gold"); m.color.set(0xffffff); } m.emissive.copy(old.emissive); m.emissiveIntensity = old.emissiveIntensity || 1; m.emissiveMap = old.emissiveMap || null; m.metalness = old.metalness || 0; m.roughness = Math.min(m.roughness, old.roughness != null ? old.roughness : 0.66); }
+      clayLook(m, !!n.geometry.attributes._ao);
       n.material = m; n.castShadow = true; n.receiveShadow = true;
       // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
       n.geometry.computeBoundingSphere(); const sp = n.geometry.boundingSphere.clone(); sp.radius *= 1.35; n.geometry.userData.cull = sp;
@@ -35,6 +36,39 @@ const Figures = (() => {
     g.scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g.scene); g.height = box.max.y - box.min.y || 1.95;
   }
+  // ---- the render look (Bobby 2026-12-18: "make the models look like the renders").
+  // Two things Blender's renders have that a plain game material lacks: a soft studio light that wraps around
+  // the clay from every side (an environment map, set by the village for each time of day: setEnv), and dark
+  // creases where light can't reach (ambient occlusion baked per vertex by tools/bake_ao.mjs into an _AO
+  // attribute). The occlusion dims only the soft fill light (sky, bounce, studio), plus a little of the sun,
+  // so creases read without the figure turning muddy.
+  const clayMats = new Set(), LOOK = { env: null, envI: 0.35, ao: { value: 1 } };
+  function clayLook(m, hasAo) {
+    m.envMap = LOOK.env; m.envMapIntensity = LOOK.envI; m.userData.ao = hasAo; clayMats.add(m);
+    if (!hasAo) return m;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uClayAo = LOOK.ao;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float _ao;\nvarying float vClayAo;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvClayAo = _ao;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vClayAo;\nuniform float uClayAo;")
+        .replace("#include <aomap_fragment>", `#include <aomap_fragment>
+          float clayAo = mix(1.0, smoothstep(0.02, 0.8, vClayAo), uClayAo);
+          reflectedLight.indirectDiffuse *= clayAo;
+          reflectedLight.indirectSpecular *= clayAo * clayAo;
+          reflectedLight.directDiffuse *= mix(1.0, clayAo, 0.3 * uClayAo);`);
+    };
+    m.customProgramCacheKey = () => "clayAo";
+    return m;
+  }
+  // the studio light for every clay material: a PMREM texture from the village (or null), and how strong it is
+  function setEnv(tex, intensity) {
+    if (intensity != null) LOOK.envI = intensity;
+    const swap = (LOOK.env === null) !== (tex === null); LOOK.env = tex;
+    for (const m of clayMats) { m.envMap = tex; m.envMapIntensity = LOOK.envI; if (swap) m.needsUpdate = true; }
+  }
+  // 0..1: how much of the baked creases show (0 = the old look, for side-by-side checks)
+  function setAo(k) { LOOK.ao.value = k; }
+
   // A static prop (pots, jars): its meshes with a matrix that stands it on y = 0, centred, 1 unit tall.
   const parts = {};
   function prop(name) {
@@ -52,7 +86,7 @@ const Figures = (() => {
     const g = new THREE.Group();
     for (const p of P) {
       let m = p.material;
-      if (tint) { const k = name + tint; m = tintMats[k] || (tintMats[k] = (() => { const t = p.material.clone(); t.color = new THREE.Color(0xffffff).lerp(new THREE.Color(tint), 0.35); return t; })()); }
+      if (tint) { const k = name + tint; m = tintMats[k] || (tintMats[k] = (() => { const t = clayLook(p.material.clone(), p.material.userData.ao); t.color = new THREE.Color(0xffffff).lerp(new THREE.Color(tint), 0.35); return t; })()); }
       const k = new THREE.Mesh(p.geometry, m); k.matrixAutoUpdate = false; k.matrix.copy(p.matrix); k.castShadow = true; k.receiveShadow = true; g.add(k);
     }
     g.scale.setScalar(height); return g;
@@ -99,7 +133,7 @@ const Figures = (() => {
     g.putImageData(d, 0, 0);
     // a new texture (Texture.clone would share the image source and repaint the original too)
     const tex = new THREE.CanvasTexture(cv); tex.flipY = map.flipY; tex.wrapS = map.wrapS; tex.wrapT = map.wrapT; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    return (tints[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.66, metalness: 0 }));
+    return (tints[key] = clayLook(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.66, metalness: 0 }), map.userData.ao));
   }
 
   function character(name, o = {}) {
@@ -233,5 +267,5 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, get, prop, propMesh, character, animate, setShadow, hold, creature, animateCreature, FILES };
+  return { load, ready, get, prop, propMesh, character, animate, setShadow, hold, creature, animateCreature, setEnv, setAo, FILES };
 })();

@@ -12,7 +12,9 @@ const VGTower = (() => {
   const TABLE = { x: 75.1, z: 4.9, y: 2, top: 2.7 };
   const PHRASES = ["fenced it", "gathered out the stones thereof", "planted it with the choicest vine", "built a tower in the midst of it"];
   // where each stone lies (0 starts on the table). y is the ground under it.
-  const SPOTS = [null, { x: 58, z: 4.6, y: 2.62, ry: 0.4, cairn: true }, { x: 41.2, z: 11.25, y: 1, ry: 0, dz: 0 }, { x: 65.6, z: 2.3, y: 2, ry: 0.9 }];
+  // (2026-12-13 fix, Bobby: the vineyard stone sat in a gap too narrow to walk and hidden by the leaves, and the one by the
+  // back rocks was inside the rocks' blockers. Both now lie in the open.)
+  const SPOTS = [null, { x: 58, z: 4.6, y: 2.62, ry: 0.4, cairn: true }, { x: 51.0, z: 10.6, y: 1, ry: 0.2 }, { x: 61.0, z: 3.6, y: 2, ry: 0.9 }];
   const ISA = { title: "A song of the vineyard", text: "Now will I sing to my wellbeloved a song of my beloved touching his vineyard. My wellbeloved hath a vineyard in a very fruitful hill: And he fenced it, and gathered out the stones thereof, and planted it with the choicest vine, and built a tower in the midst of it, and also made a winepress therein.", tag: "Isaiah 5:1-2 (KJV)" };
   const HAB = "“I will stand upon my watch, and set me upon the tower” (Habakkuk 2:1)";
   const ROOM = { w: 3.8, d: 3.8 };

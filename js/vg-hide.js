@@ -19,8 +19,12 @@ const VGHide = (() => {
     [27.0, 32.1, Math.PI], [44.0, 25.6, Math.PI],                                      // behind olive and fig trunks
   ];
   const BASE = [[46.4, 40.6], [47.4, 41.0], [48.6, 41.0], [49.6, 40.6]];              // where found children wait
-  const INVITE = [["Mary! Your hands are free! Play hide and seek with us?", "You count to ten by the well. No peeking!"],
-    ["Again? Yes! You count, Mary!", "We'll find even better places this time!"]];
+  // the children ask; Mary chooses (Bobby, 2026-12-13: "give the player the option to say yes or another time")
+  const ASK = ["Mary! Mary! Will you play hide and seek with us? You can be the one who counts!"];
+  const ASK_AGAIN = ["Mary, play again? Please? We've thought of even better places!"];
+  const YES = { label: "Gladly! I'll count. Go and hide!", say: "Gladly! Go on, hide. I'll count to ten." };
+  const NO = { label: "Not just now. Another time.", say: "Not just now, little ones. Another time, I promise." };
+  const AWW = ["Aww. Later then, Mary!", "Promise? We'll be right here!"];
   const FOUND = ["Aww! You found me!", "How did you see me?", "No fair, I sneezed!", "Ha! You got me!"];
   const CALL = ["You'll never find me!", "Mary! Over here! …no, wait!", "Hee hee hee!", "I'm SO hidden!"];
   let H = null, S = null, G = null;
@@ -39,7 +43,14 @@ const VGHide = (() => {
 .hs-pill{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:4;pointer-events:none;background:rgba(40,26,12,.8);color:#fbefd4;border-radius:22px;padding:6px 14px 6px 12px;font:700 15px system-ui,sans-serif;display:flex;gap:8px;align-items:center;white-space:nowrap}
 .hs-pill i{font-style:normal;display:inline-flex;width:26px;height:26px;border-radius:50%;background:#6a5238;border:2px solid #a07a4e;align-items:center;justify-content:center;font-size:14px;opacity:.55}
 .hs-pill i.on{background:#fff4d2;border-color:#f2c14e;opacity:1;box-shadow:0 0 0 2px #f2c14e}
-.hs-pill .t{font-weight:600;opacity:.8;margin-left:4px}`;
+.hs-pill .t{font-weight:600;opacity:.8;margin-left:4px}
+.hs-choice{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:7;min-width:380px;background:linear-gradient(#fbf3e0,#f0e1c0);border:3px solid #8a5a2e;border-radius:16px;box-shadow:0 5px 0 #5b3a1c,0 10px 24px rgba(0,0,0,.45);padding:10px 14px 8px;display:flex;flex-direction:column;gap:6px;font-family:Georgia,'Times New Roman',serif;color:#3b2a1a}
+.hs-choice .q{font-size:15px;line-height:1.3;max-width:420px;padding:2px 2px 6px;border-bottom:2px dashed #c8a878;margin-bottom:2px}.hs-choice .q b{font:700 11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#7a5530}
+.hs-choice .who{font:700 11px system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a0522d}
+.hs-choice button{all:unset;cursor:pointer;font-size:17px;padding:7px 12px 7px 30px;border-radius:10px;position:relative;background:#efe0bd;border:2px solid transparent}
+.hs-choice button.on{background:#fff7e0;border-color:#f2c14e;box-shadow:0 0 0 2px #f2c14e55}
+.hs-choice button.on:before{content:"▶";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#a0522d}
+.hs-choice .how{font:600 11px system-ui,sans-serif;color:#7a5530;text-align:right}`;
     document.head.appendChild(s);
   }
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -173,9 +184,47 @@ const VGHide = (() => {
       if (G) return G.phase === "seek" ? ["Shh! You're still looking, Mary!"] : t0 && (typeof t0 === "function" ? t0(ee) : t0);
       if (H.jarOn() || api.held) return typeof t0 === "function" ? t0(ee) : t0 || ["Put that down and come play with us, Mary!"];
       if (H.busy()) return ["Mama's calling us home soon. Play with us tomorrow, Mary!"];
-      ee.hsGo = true; return INVITE[V().plays ? 1 : 0];
+      ee.hsGo = true; return V().plays ? ASK_AGAIN : ASK;
     };
-    e.onTalked = (ee) => { if (ee.hsGo) { ee.hsGo = false; start(api); return; } if (o0) o0(ee); };
+    e.onTalked = (ee) => { if (ee.hsGo) { ee.hsGo = false; offer(api, ee); return; } if (o0) o0(ee); };
+  }
+
+  // ---------------------------------------------------------------- Mary's answer: two choices under the children's question
+  // Left/right (or up/down) picks, A or Act chooses, B means "another time"; a tap or click works too.
+  function choose(api, opts, q) {
+    css();
+    return new Promise((resolve) => {
+      const el = document.createElement("div"); el.className = "hs-choice";
+      el.innerHTML = (q ? `<div class="q"><b>${q.who}</b> ${q.text}</div>` : "") + `<div class="who">Mary</div>` + opts.map((o, i) => `<button type="button" data-i="${i}">${o.label}</button>`).join("") + `<div class="how"></div>`;
+      api.ui.screen.appendChild(el);
+      const btns = [...el.querySelectorAll("button")], how = el.querySelector(".how");
+      let sel = 0, done = false;
+      const show = () => { btns.forEach((b, i) => b.classList.toggle("on", i === sel)); const g = (n) => (Input.glyph ? Input.glyph(n) : ""); const dev = Input.device ? Input.device() : "kbd";
+        how.textContent = dev === "touch" ? "Tap to choose" : dev === "kbd" ? `↑ ↓ pick · ${g("act")} choose` : `${g("jump")} choose · ${g("back")} another time`; };
+      const finish = (i) => { if (done) return; done = true; el.remove(); api.mgInput = false; api.lock(false); try { Sound.sfx(i === 0 ? "select" : "back"); } catch (e) { /* */ } resolve(i); };
+      btns.forEach((b, i) => { b.onclick = () => finish(i); b.onpointerenter = () => { sel = i; show(); }; });
+      api.lock(true); api.mgInput = true;
+      for (const n of ["left", "right", "up", "down", "act", "jump", "hop", "back"]) Input.pressed(n);         // drop the press that ended the talk
+      show();
+      (async () => {
+        while (!done) {
+          await api.frame();
+          if (done) break;
+          const upP = Input.pressed("up");          // the up arrow also sends "jump": it moves, it doesn't choose
+          if (upP) Input.pressed("jump");
+          if (Input.pressed("left") || upP) { sel = (sel + btns.length - 1) % btns.length; show(); try { Sound.sfx("move"); } catch (e) { /* */ } }
+          if (Input.pressed("right") || Input.pressed("down")) { sel = (sel + 1) % btns.length; show(); try { Sound.sfx("move"); } catch (e) { /* */ } }
+          if (Input.pressed("act") | Input.pressed("jump") | Input.pressed("hop")) finish(sel);
+          else if (Input.pressed("back")) finish(btns.length - 1);
+        }
+      })();
+    });
+  }
+  async function offer(api, kid) {
+    if (G || S.busy) return;
+    const i = await choose(api, [YES, NO], { who: "Child:", text: V().plays ? ASK_AGAIN[0] : ASK[0] });
+    if (i === 0) { api.pop(api.player, YES.say, 2.2); await api.wait(900); if (!G && !H.busy()) start(api); }
+    else { api.pop(api.player, NO.say, 2.6); setTimeout(() => api.pop(kid, AWW[(rnd() * AWW.length) | 0], 2.2), 1600); }
   }
 
   // ---------------------------------------------------------------- install

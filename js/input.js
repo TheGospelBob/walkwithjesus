@@ -366,7 +366,28 @@ const Input = (() => {
       menuInput(s, edge, now);
     }
   }
-  (function loop(t) { poll(t); requestAnimationFrame(loop); })(0);
+  // One bad frame must never stop the controller for good: before, any error inside poll() ended this loop
+  // and the pad went dead until a reload. Now the error is reported once and the next frame polls again.
+  let pollErr = 0;
+  (function loop(t) {
+    requestAnimationFrame(loop);
+    try { poll(t); } catch (e) { if (!pollErr++) { console.error("gamepad poll", e); try { if (window.Sentry) Sentry.captureException(e); } catch (_) {} } }
+  })(0);
+  // Some browsers only list a pad after this event has a listener, and a pad that wakes up should be picked up at once.
+  window.addEventListener("gamepadconnected", (e) => { const g = e.gamepad; if (g) { delete rest[g.index]; if (activeIdx < 0) activeIdx = g.index; } });
+  window.addEventListener("gamepaddisconnected", (e) => { const g = e.gamepad; if (g && g.index === activeIdx) activeIdx = -1; });
+  // Controller readout anywhere (title, menus): F3 or ` shows what each pad reports, so a pad that "does nothing" can be checked.
+  // (In the village the FPS panel already shows the same text.)
+  let dbgEl = null, dbgT = 0;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "F3" && e.key !== "`") return;
+    if (typeof VG !== "undefined" && VG.isRunning && VG.isRunning()) return;
+    e.preventDefault();
+    if (!dbgEl) { dbgEl = document.createElement("pre"); dbgEl.id = "pad-debug"; dbgEl.style.cssText = "position:fixed;left:8px;top:8px;z-index:99999;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#ffe9a8;font:12px/1.35 monospace;border-radius:8px;pointer-events:none;white-space:pre"; dbgEl.hidden = true; document.body.appendChild(dbgEl); }
+    dbgEl.hidden = !dbgEl.hidden;
+    clearInterval(dbgT);
+    if (!dbgEl.hidden) { const upd = () => { const t = Input.debug(); dbgEl.textContent = "Controllers (F3 hides)\n" + (t.trim().startsWith("stick") ? "no controller seen yet: press a button on it\n" : "") + t; }; upd(); dbgT = setInterval(upd, 150); }
+  });
 
   // ---- touch (the on-screen thumbstick and buttons in js/touch.js feed these)
   const tAxis = { x: 0, y: 0 }, tDir = { left: false, right: false, up: false, down: false };

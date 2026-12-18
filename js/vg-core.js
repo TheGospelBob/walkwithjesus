@@ -138,7 +138,7 @@ const VG = (() => {
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLite: { value: 0 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
   // Bobby's village textures (2026-12-12, galilee_blocky_clay_pack/textures: limewash mudbrick, packed clay and straw roof,
   // rough timber, packed earth floor, fieldstone drystack): photo-scale tiles, so they repeat less often than the old painted ones
@@ -149,7 +149,7 @@ const VG = (() => {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
     for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble", "hill"]) {
-      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
+      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = perfLite() ? 1 : 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf; DETAIL.uDirt.value = PHT.dirt; DETAIL.uCobble.value = PHT.cobble;
     return PHT;
@@ -191,10 +191,10 @@ const VG = (() => {
     // grass or dirt is decided from a blurrier sample of the painted ground, so patches don't flicker
     // between turf and dirt as the camera moves (Bobby's report, 2026-12-11)
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble;
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLite = DETAIL.uLite; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); vec3 dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); vec3 tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform float uLite;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); vec3 dcol; if (uLite > 0.5) dcol = texture2D(uDirt, dq).rgb; else { float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); } float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); vec3 tc; if (uLite > 0.5) tc = texture2D(uTurf, tq).rgb; else { float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); } float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob; if (uLite > 0.5) cob = texture2D(uCobble, cw / 2.8).rgb * 0.94; else cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
     };
     m.customProgramCacheKey = () => "vgground4";
     return m;
@@ -698,13 +698,15 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function initGL() {
     if (renderer) return;
     buildUI();
-    renderer = new THREE.WebGLRenderer({ canvas: ui.gl, antialias: true });
+    // Performance mode skips the edge smoothing (multisampling), which weak graphics chips pay for on every pixel.
+    // It is chosen when the renderer is made, so switching it on takes full effect the next time the game starts.
+    renderer = new THREE.WebGLRenderer({ canvas: ui.gl, antialias: !perfLite(), powerPreference: "high-performance" });
     ui.gl.classList.toggle("painted", !LOOKS.classic); if (typeof Blocky !== "undefined" && Blocky.setToy) Blocky.setToy(!LOOKS.classic);
     renderer.setPixelRatio(1); renderer.setSize(1280, 720, false);
     // which graphics chip draws the game (shown in the F3 readout); a software renderer means the browser isn't using the graphics card
     try { const gl = renderer.getContext(), ex = gl.getExtension("WEBGL_debug_renderer_info"); perf.gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (_) { perf.gpu = "unknown"; }
     perf.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(perf.gpu);
-    if (perf.software && localStorage.getItem("wwj.quality") == null) perf.level = 4;
+    if (perf.software && localStorage.getItem("wwj.quality") == null) perf.level = QUALITY.length - 1;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -888,7 +890,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (old.parent) old.parent.add(e.mesh); if (old.parent) old.parent.remove(old);
     e.mesh.position.copy(old.position); e.mesh.rotation.y = old.rotation.y; e.c.turn = e.mesh.rotation.y;
   }
-  function removeEnt(e) { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); }
+  function removeEnt(e) { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); if (e.blob && e.blob.parent) e.blob.parent.remove(e.blob); if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); }
   const STEP = 0.34;
   // Move by (dx, dz) with sliding. Returns true if it moved at all.
   function moveEnt(e, dx, dz) {
@@ -1766,7 +1768,29 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
 
   // ---------------------------------------------------------------- per frame
+  // Performance mode turns the sun's shadows off; a soft round shadow under each person and animal keeps them
+  // standing on the ground instead of floating. One shared texture and material, so they cost almost nothing.
+  let blobGeo = null, blobMat = null;
+  function blobUpdate(e) {
+    const want = QUALITY[perf.level].noShadow && (e.kind === "player" || e.kind === "npc" || e.kind === "animal") && e.mesh.visible && e.pose !== 2 && maps[e.map];
+    if (!want) { if (e.blob) e.blob.visible = false; return; }
+    if (!e.blob) {
+      if (!blobMat) {
+        // drawn in the shader (darkest in the middle, fading to nothing at the rim), so no texture is needed
+        blobMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+          vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+          fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.06, 0.04, 0.02, 0.62 * (1.0 - smoothstep(0.4, 1.0, d))); }" });
+        blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      }
+      e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.castShadow = false; e.blob.receiveShadow = false; e.blob.renderOrder = 1;
+    }
+    const b = e.blob, par = maps[e.map].group; if (b.parent !== par) par.add(b);
+    const gy = e.ground ? e.y : maps[e.map].grid.maxAt(e.x, e.z, 0.05), up = Math.max(0, e.y - gy);
+    const r = (e.r || 0.32) * 4.4 * Math.max(0.5, 1 - up * 0.35);
+    b.visible = true; b.position.set(e.x, (gy > 50 ? e.y : gy) + 0.08, e.z); b.scale.set(r, 1, r);
+  }
   function animateEnt(e, dt) {
+    if (e.mesh && (e.blob || QUALITY[perf.level].noShadow)) blobUpdate(e);
     if (!e.mesh || e.pose === 2) return;          // pose 2: a cutscene moves the mesh by hand
     e.mesh.position.set(e.x, e.y, e.z);
     if (e.c && (!e.pose || e.c.glb)) {
@@ -1793,13 +1817,21 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     { scale: 0.72, shadowMap: 1536, shadowEvery: 2, figShadow: 8, animFar: 10 },
     { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
     { scale: 0.5, shadowMap: 1024, shadowEvery: 4, figShadow: 5, animFar: 6 },
+    // Performance (Bobby 2026-12-18: "Low still runs like garbage" on an Intel UHD 630 PC). Everything a weak
+    // graphics chip struggles with goes: no sun shadows at all (soft round shadows under people instead, so nobody
+    // floats), one texture copy per ground pixel instead of three, no edge smoothing, a smaller picture drawn from
+    // Standard size whatever the Resolution setting, and far figures animate less often. If it still can't keep
+    // up, it holds a steady 30 fps rather than jumping between speeds, which looks smoother.
+    { scale: 0.55, shadowMap: 512, shadowEvery: 8, figShadow: 0, animFar: 5, noShadow: true, lite: true, base720: true, cap: true },
   ];
   // Options > Graphics: "Detail" pins a level (or Auto adapts), "Resolution" sets the size the levels scale from
-  const FIXED = { high: 0, medium: 2, low: 4 };
+  const FIXED = { high: 0, medium: 2, low: 4, performance: 6 };
   const gset = (k) => (typeof Settings !== "undefined" && Settings.get(k)) || "auto";
   const touchy = () => matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600;
   let BASE_W = 1280, BASE_H = 720;
+  function perfLite() { return gset("graphics") === "performance"; }
   function baseSize() {
+    if (QUALITY[perf.level].base720) { BASE_W = 1280; BASE_H = 720; return; }
     let r = gset("resolution");
     if (r === "auto") r = touchy() ? "720" : "1080";
     if (r === "screen") {
@@ -1809,7 +1841,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
     else { BASE_W = 1280; BASE_H = 720; }
   }
-  const perf = { acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
+  const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
   try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
   perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
@@ -1820,13 +1852,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     perf.acc += perf.rawDt || dt; perf.n++;
     if (perf.show && perf.el && perf.frame % 6 === 0) {
       const a = Input.axis(), i = renderer.info.render;
-      perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length} · ${Math.round(BASE_W * Q.scale)}x${Math.round(BASE_H * Q.scale)}\n${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris · cpu ${perf.ms.toFixed(1)} ms\n${perf.gpu.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}${perf.software ? " (SOFTWARE: no graphics card)" : ""}\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : "");
+      perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length} · ${Math.round(BASE_W * Q.scale)}x${Math.round(BASE_H * Q.scale)}${Q.lite ? " · performance" : ""}${perf.cap ? " · 30 cap" : ""}\n${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris · cpu ${perf.ms.toFixed(1)} ms\n${perf.gpu.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}${perf.software ? " (SOFTWARE: no graphics card)" : ""}\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : "");
     }
     if (perf.acc < 0.5) return;
     perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
     if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.className = "vg-fps"; perf.el.style.cssText = "position:absolute;left:calc(env(safe-area-inset-left, 0px) + 8px);top:calc(env(safe-area-inset-top, 0px) + 8px);font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
+    // Performance mode: when the screen's full rate can't be held, settle on an even 30 (every other refresh)
+    if (Q.cap && !perf.cap && perf.lock == null && perf.fps < 50) { if (++perf.capLow >= 4) { perf.cap = true; perf.capLow = 0; } } else if (!perf.cap) perf.capLow = 0;
+    if (perf.cap) return;
     if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
     if (perf.fps < 48) {
       perf.high = 0;
@@ -1865,6 +1900,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     baseSize();
     const Q = QUALITY[perf.level];
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    if (!Q.cap) perf.cap = false;
+    sun.castShadow = !Q.noShadow; DETAIL.uLite.value = Q.lite ? 1 : 0;
+    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
     if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
@@ -1972,6 +2010,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     NAV.used = 0;
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    // the 30 fps hold: skip every other screen refresh (time still adds up, so walking speed doesn't change)
+    if (perf.cap) { if (now - perf.capAt < 1000 / 30 - 4) return; perf.capAt = now; }
     const c0 = performance.now();
     try { loopBody(now); }
     catch (err) {
@@ -2018,7 +2058,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
       const ref = cine || player;          // under a scripted camera, people near the shot are drawn
       const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
-      if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; }
+      if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; if (e.blob) e.blob.visible = false; }
       else if (!far && e._culled) { e.mesh.visible = true; e._culled = false; }
     }
     for (const e of ents) if (e.map === cur.id && !e._culled) animateEnt(e, dt);

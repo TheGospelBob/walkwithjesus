@@ -91,6 +91,54 @@ const Input = (() => {
     for (let i = 0; i < n; i++) if (axisOk(gp, i) && Math.abs(gp.axes[i] || 0) > 0.6) return true;
     return false;
   }
+  // ---- Button layouts. Browsers give most pads the "standard" layout (Xbox positions: 0 bottom, 1 right,
+  // 2 left, 3 top, 4/5 bumpers, 6/7 triggers, 8 View/Share/-, 9 Start/Options/+, 12-15 d-pad, 16 home).
+  // When the browser doesn't know a pad (often over Bluetooth on Windows, or in Firefox) it reports the raw
+  // layout instead. These tables turn the common raw layouts back into standard positions.
+  //   btn[standard index] = raw button index
+  const RAW = {
+    // PlayStation DualShock 4 / DualSense (Square, Cross, Circle, Triangle, L1, R1, L2, R2, Share, Options, L3, R3, PS, pad)
+    ps: { btn: [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, null, null, null, null, 12], lx: 0, ly: 1, rx: 2, ry: 5 },
+    // Switch Pro and Joy-Con pair (B, A, Y, X, L, R, ZL, ZR, -, +, LS, RS, Home, Capture): already by position
+    switch: { btn: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, null, null, null, null, 12], lx: 0, ly: 1, rx: 2, ry: 3 },
+    // Xbox One S / Series over Bluetooth HID (A, B, -, X, Y, -, LB, RB, -, -, View, Menu, Xbox, LS, RS)
+    xbox: { btn: [0, 1, 3, 4, 6, 7, null, null, 10, 11, 13, 14, null, null, null, null, 12], lx: 0, ly: 1 },
+    // anything else: the common DirectInput order (four face buttons, bumpers, triggers, Select, Start, sticks)
+    generic: { btn: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, null, null, null, null, 12], lx: 0, ly: 1 },
+  };
+  const STD = { btn: [...Array(17).keys()], lx: 0, ly: 1, rx: 2, ry: 3, hat: null };
+  const layouts = {};
+  function layoutOf(gp) {
+    if (gp.mapping === "standard") return STD;
+    const key = gp.index + "|" + gp.id;
+    if (layouts[key]) return layouts[key];
+    const id = gp.id.toLowerCase();
+    // Xbox pads in raw mode: the Bluetooth HID layout has 15+ buttons; an XInput-style raw pad (some
+    // Firefox builds) has the standard order already
+    const base = /054c|playstation|dualshock|dualsense|wireless controller \(/.test(id) && !/045e|xbox/.test(id) ? RAW.ps
+      : /057e|nintendo|switch|joy-con|pro controller/.test(id) ? RAW.switch
+      : /045e|xbox|xinput/.test(id) ? (gp.buttons.length >= 15 && !/xinput/.test(id) ? RAW.xbox : RAW.generic)
+      : RAW.generic;
+    const L = { btn: base.btn.slice(), lx: base.lx, ly: base.ly, rx: base.rx, ry: base.ry, hat: null, dx: null, dy: null };
+    // the hat: an axis that rests above 1 (centred hats read about 1.29), usually axis 9
+    const rest0 = gp.axes.map((v) => v || 0);
+    for (let i = 0; i < rest0.length; i++) if (Math.abs(rest0[i]) > 1.05) { L.hat = i; break; }
+    if (L.hat == null && gp.axes.length > 9) L.hat = 9;
+    // the right stick, when the table doesn't name it: the next two axes after the left stick that rest
+    // near the centre (triggers rest at -1 and are skipped), and are not the hat
+    if (L.rx == null) {
+      const free = [];
+      for (let i = 2; i < gp.axes.length && free.length < 2; i++) if (i !== L.hat && Math.abs(rest0[i]) < 0.5) free.push(i);
+      if (free.length === 2) { L.rx = free[0]; L.ry = free[1]; }
+    }
+    // a pad with no hat and no d-pad buttons often sends the d-pad as the last two axes
+    if (L.hat == null && gp.buttons.length < 13 && gp.axes.length >= 6) {
+      const n = gp.axes.length; if (L.rx !== n - 2 && L.ry !== n - 1 && L.rx !== n - 1 && L.ry !== n - 2) { L.dx = n - 2; L.dy = n - 1; }
+    }
+    // d-pad buttons only exist in raw layouts that list 16+ buttons with no hat (rare): leave 12-15 empty otherwise
+    layouts[key] = L;
+    return L;
+  }
   function readPad() {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
     const list = pads.filter((p) => p && p.connected);
@@ -104,15 +152,18 @@ const Input = (() => {
     if (!gp) { activeIdx = -1; pad = null; analog.x = analog.y = 0; analog2.x = analog2.y = 0; dpad.x = dpad.y = 0; return null; }   // pad gone (asleep, unplugged): never keep walking
     activeIdx = gp.index;
     {
-      const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
-      const ax = (i) => (axisOk(gp, i) ? gp.axes[i] || 0 : 0);
-      const [lx, ly] = stick(ax(0), ax(1));
-      const [rx, ry] = gp.mapping === "standard" ? stick(ax(2), ax(3)) : [0, 0];
+      const L = layoutOf(gp);
+      const b = (i) => { const j = L.btn[i]; const x = j == null ? null : gp.buttons[j]; return !!(x && (x.pressed || x.value > 0.5)); };
+      const ax = (i) => (i != null && axisOk(gp, i) ? gp.axes[i] || 0 : 0);
+      const [lx, ly] = stick(ax(L.lx), ax(L.ly));
+      const [rx, ry] = L.rx != null ? stick(ax(L.rx), ax(L.ry)) : [0, 0];
       // menus move with the left stick and d-pad; the right stick is kept for scrolling long text (Bobby, 2026-12-11)
       const x = lx, y = ly;
-      // some pads report the d-pad as a hat axis (axes[9]) instead of buttons 12-15
-      const hat = gp.mapping !== "standard" && gp.axes.length > 9 ? gp.axes[9] : 2;
-      const hatDir = hat > 1.1 || hat < -1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
+      // a d-pad reported as a hat axis (one axis that steps through 8 directions, about 1.29 when centred)
+      const hat = L.hat != null ? gp.axes[L.hat] : 2;
+      const hatDir = hat == null || hat > 1.1 || hat < -1.1 ? {} : { up: hat < -0.6 || hat > 0.9, right: hat > -0.6 && hat < -0.1, down: hat > -0.1 && hat < 0.4, left: hat > 0.4 && hat < 0.9 };
+      // or as two plain axes (some generic pads)
+      if (L.dx != null) { const dx = gp.axes[L.dx] || 0, dy = gp.axes[L.dy] || 0; if (dx < -0.5) hatDir.left = true; if (dx > 0.5) hatDir.right = true; if (dy < -0.5) hatDir.up = true; if (dy > 0.5) hatDir.down = true; }
       if (activePad !== gp.id) { activePad = gp.id; padType = kind(gp.id); }
       pad = gp;
       analog.x = lx; analog.y = ly; analog.t = performance.now(); analog2.x = rx; analog2.y = ry;

@@ -176,7 +176,7 @@ const Input = (() => {
   }
   // the save journals' screens sit on the title (js/journal-ui.js); while one is open the title list is not in charge
   const jrOpen = () => !!document.querySelector("#jr-layer:not([hidden])");
-  function key(k) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }
+  function key(k, code) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: code || "", bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
   const SCOPES = "#vg-chooser:not([hidden]), #vg-close:not([hidden]), #vg-credits:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
@@ -200,6 +200,12 @@ const Input = (() => {
     if (!list.length) return;
     const cur = document.activeElement;
     if (!list.includes(cur)) { list[0].focus(); return; }
+    // a control can name where a direction goes: data-nav-up="sel1 || sel2" (first visible match wins), "none" stays put
+    const hook = cur.dataset && cur.dataset["nav" + d[0].toUpperCase() + d.slice(1)];
+    if (hook) {
+      if (hook === "none") return;
+      for (const sel of hook.split("||")) { const t = document.querySelector(sel.trim()); if (t && t.offsetParent !== null) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: "nearest" }); return; } }
+    }
     const scope = scopeEl();
     if (scope && scope.hasAttribute("data-linear") && (d === "left" || d === "right")) {   // a simple row of choices
       const i = list.indexOf(cur); list[(i + (d === "right" ? 1 : -1) + list.length) % list.length].focus(); return;
@@ -303,7 +309,7 @@ const Input = (() => {
     }
     if (edge.back || edge.pause) {          // B goes back; X and Y do nothing in menus
       if (titleMenu && edge.pause) key("Enter");
-      else key("Escape");
+      else key("Escape", edge.pause && !edge.back ? "PadStart" : "");     // Start is told apart, so the village pause can always resume on it
     }
     if (edge.lb || edge.rb) page(edge.rb ? 1 : -1);
   }

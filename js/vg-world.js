@@ -1116,7 +1116,7 @@ const NazWorld = (() => {
     g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
     const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
     g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fbf1dc"; g.fillText(touch ? "Tap  ✕  to close the map" : Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
+    g.fillStyle = "#fbf1dc"; g.fillText(info.fromPause ? (touch ? "Tap  ✕  to go back to the menu" : Input.device() === "pad" ? `${Input.padGlyph("back")}   BACK TO MENU` : "Esc  or  M   BACK TO MENU") : touch ? "Tap  ✕  to close the map" : Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
     void bar;
   }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up

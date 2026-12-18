@@ -386,7 +386,7 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 
 /* Loading card (village chapters): the title painting, softened, with a clay card and a progress bar */
 .vg-loading { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; background: #2a1e14; }
-.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/title-day-poster.jpg?v=1) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
+.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/title-wide-poster.jpg?v=1) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
 .vg-loading .ld-card { position: relative; width: 420px; padding: 20px 26px 22px; border-radius: 18px; text-align: center; color: #3b2a1c;
   background: linear-gradient(180deg, rgba(251, 242, 222, .96), rgba(236, 220, 188, .96)); box-shadow: inset 0 -6px 0 rgba(120, 80, 40, .25), 0 10px 30px rgba(0, 0, 0, .45); }
 .vg-loading .ld-place { font: 400 34px/1 "Lilita One", Nunito, sans-serif; color: #e0901a; -webkit-text-stroke: 1.5px #6a3a12; paint-order: stroke fill; text-shadow: 0 3px 0 #8a4c0c; letter-spacing: 1px; }
@@ -523,7 +523,7 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #ti-video, #ti-vfill { display: none; position: absolute; pointer-events: none; }
 #stage.vidtitle #ti-art { display: none; }
 #stage.vidtitle #scene { z-index: 0; }  /* keeps the video under the menu */
-#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-day-poster.jpg?v=1) center / cover; filter: blur(18px) brightness(.85); }
+#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-wide-poster.jpg?v=1) center / cover; filter: blur(18px) brightness(.85); }
 #stage.vidtitle #ti-video { display: block; z-index: 4; object-fit: cover; background: transparent; }
 #stage.vidtitle #title-screen .ti-title, #stage.vidtitle #title-screen .verse-panel { display: none; }
 /* Real buttons (Bobby sent the video without drawn buttons, 2026-12-12): chunky wooden planks in a column on the
@@ -558,3 +558,30 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
   left: 50%; width: calc(var(--vw) * .4); margin-left: calc(var(--vw) * -.2);
   top: max(calc(var(--vy) + var(--vh) * .01), calc(var(--st) + 6px)); }
 .ti-sign .ts-logo { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 14px rgba(40, 20, 0, .45)); }
+
+/* ---- Start screen buttons in a clay row along the bottom (Bobby, 2026-12-18: "buttons on the bottom now").
+   Terracotta pills; the selected one turns cream with a gold ring and lifts. New Game, Continue, Load Game, Options. */
+#stage.vidtitle #title-screen .menu { left: 50%; right: auto; width: auto; min-width: 0; height: auto; transform: translateX(-50%);
+  top: auto; bottom: max(calc(var(--sb) + 12px), calc(100% - var(--vy) - var(--vh) * .925)); flex-direction: row; align-items: center; justify-content: center; gap: calc(var(--vw) * .013); }
+#stage.vidtitle #title-screen .menu-item { width: auto; height: max(46px, calc(var(--vh) * .072)); padding: 0 calc(var(--vw) * .02) 3px calc(var(--vw) * .045);
+  border-radius: 999px; font: 900 max(18px, calc(var(--vh) * .033))/1 Nunito, sans-serif; color: #fff4e2; text-shadow: 0 2px 0 rgba(90, 30, 10, .5);
+  align-items: flex-start; background: linear-gradient(180deg, #d07a44, #a8522a);
+  box-shadow: inset 0 -6px 0 rgba(90, 30, 10, .4), inset 0 3px 0 rgba(255, 210, 170, .45), 0 8px 14px rgba(40, 15, 0, .45); }
+#stage.vidtitle #title-screen .menu-item[data-action="start"] { order: 1; }
+#stage.vidtitle #title-screen .menu-item[data-action="continue"] { order: 2; }
+#stage.vidtitle #title-screen .menu-item[data-action="load"] { order: 3; }
+#stage.vidtitle #title-screen .menu-item[data-action="options"] { order: 4; }
+#stage.vidtitle #title-screen .menu-item.selected, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover {
+  background: linear-gradient(180deg, #fff1cf, #f0d49a); color: #6a3412; text-shadow: none;
+  box-shadow: inset 0 -6px 0 rgba(150, 90, 30, .3), 0 0 0 4px #ffe8a8, 0 0 24px rgba(255, 220, 130, .7), 0 8px 14px rgba(40, 15, 0, .45);
+  transform: translateY(-6px); }
+#stage.vidtitle #title-screen .menu-item:active { transform: translateY(-2px) scale(.98); }
+#stage.vidtitle #title-screen .menu-item:disabled { color: #f2dcc4; opacity: 1; background: linear-gradient(180deg, #b88a6a, #94684a); box-shadow: inset 0 -5px 0 rgba(70, 30, 10, .35), 0 6px 10px rgba(40, 15, 0, .35); }
+#stage.vidtitle #title-screen .menu-item .ico { left: calc(var(--vw) * .017); width: max(18px, calc(var(--vh) * .033)); height: max(18px, calc(var(--vh) * .033)); margin-top: max(-10px, calc(var(--vh) * -.018)); }
+#stage.vidtitle #title-screen .menu-item .ico:not(.gear), #stage.vidtitle #title-screen .menu-item:disabled .ico:not(.gear) { background: #fff4e2; }
+#stage.vidtitle #title-screen .menu-item.selected .ico:not(.gear), #stage.vidtitle #title-screen .menu-item:not(:disabled):hover .ico:not(.gear) { background: #a8522a; }
+#stage.vidtitle #title-screen .menu-item .note { margin: 3px 0 0; font: 800 max(11px, calc(var(--vh) * .02))/1.1 Nunito, sans-serif; color: #ffe2c4; text-shadow: none; }
+#stage.vidtitle #title-screen .menu-item.selected .note { color: #8a5a2a; }
+#stage.vidtitle #title-screen .menu-item.long { font-size: max(16px, calc(var(--vh) * .028)); }
+#stage.vidtitle #title-screen .menu-item .ico.gear { background: radial-gradient(circle, transparent 26%, #fff4e2 27% 60%, transparent 61%), conic-gradient(#fff4e2 0 10%, transparent 0 15%, #fff4e2 0 35%, transparent 0 40%, #fff4e2 0 60%, transparent 0 65%, #fff4e2 0 85%, transparent 0 90%, #fff4e2 0); }
+#stage.vidtitle #title-screen .menu-item.selected .ico.gear, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover .ico.gear { background: radial-gradient(circle, transparent 26%, #a8522a 27% 60%, transparent 61%), conic-gradient(#a8522a 0 10%, transparent 0 15%, #a8522a 0 35%, transparent 0 40%, #a8522a 0 60%, transparent 0 65%, #a8522a 0 85%, transparent 0 90%, #a8522a 0); }

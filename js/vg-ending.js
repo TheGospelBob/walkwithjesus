@@ -225,14 +225,14 @@ const VGEnding = (() => {
     const bobP = typeof Figures === "undefined" ? Promise.resolve() : Promise.resolve(Figures.load("gospelbob")).then(() => { if (el.isConnected && !bob) { bob = bobFigure(api); if (bob) bob.place(42.2, 41.9, Math.PI / 2); } }).catch(() => {});
     const el = document.createElement("div"); el.className = "vg-credits"; el.id = "vg-credits";
     const roll = CREDITS.map((c) => {
-      if (c.logo) return '<div class="cr-logo"><small>Walk with</small><b>Jesus</b></div>';
+      if (c.logo) return '<div class="cr-logo"><small>A Day in</small><b>Nazareth</b></div>';
       if (c.verse) return `<div class="cr-verse"><p>${esc(c.verse)}</p><cite>${esc(c.ref)}</cite></div>`;
       return `<div class="cr-blk"><h5>${esc(c.h)}</h5>${c.big ? `<div class="big">${esc(c.big)}</div>` : ""}${c.l.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
     }).join("");
     el.innerHTML = `<div class="cr-bar t"></div><div class="cr-bar b"></div><div class="cr-side"><div class="cr-roll">${roll}</div></div>
       <div class="cr-cap"><span></span></div><div class="cr-pray" hidden><b>Gospel Bob</b><p></p></div><div class="cr-black"></div>
       <button type="button" class="vp-clay cr-skip">Skip</button>
-      <div class="cr-end" hidden><div class="cr-logo"><small>Walk with</small><b>Jesus</b></div><p class="ty">Thank you for playing.</p><blockquote class="cr-psalm">${esc(PSALM.text)}<cite>${esc(PSALM.ref)}</cite></blockquote><p class="soon">Mary's journey continues in the next chapter.</p>
+      <div class="cr-end" hidden><div class="cr-logo"><small>A Day in</small><b>Nazareth</b></div><p class="ty">Thank you for playing.</p><blockquote class="cr-psalm">${esc(PSALM.text)}<cite>${esc(PSALM.ref)}</cite></blockquote><p class="soon">Mary's journey continues in the next chapter.</p>
         <div class="row"><button type="button" class="vp-clay vp-gold" data-a="title"><span class="vp-ico">${ICON.title}</span>Back to title</button><button type="button" class="vp-clay" data-a="back"><span class="vp-ico">${ICON.home}</span>Back to village</button>${o.onNext ? `<button type="button" class="vp-clay" data-a="next"><span class="vp-ico">${ICON.play}</span>Next chapter</button>` : ""}</div></div>`;
     api.ui.screen.appendChild(el);
     const rollEl = el.querySelector(".cr-roll"), cap = el.querySelector(".cr-cap"), capT = cap.querySelector("span"), black = el.querySelector(".cr-black"), endEl = el.querySelector(".cr-end");

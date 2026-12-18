@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Walk with Jesus">
+  <meta name="apple-mobile-web-app-title" content="A Day in Nazareth">
   <meta name="theme-color" content="#141118">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="data/icons/icon4-180.png">
@@ -14,14 +14,14 @@
   <link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon4-192.png">
   <link rel="icon" type="image/png" sizes="32x32" href="data/icons/icon4-32.png">
   <link rel="icon" type="image/png" sizes="48x48" href="data/icons/icon4-48.png">
-  <title>Walk with Jesus</title>
+  <title>A Day in Nazareth</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026-12-18c">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-18d">
   <link rel="stylesheet" href="css/touch.css?v=4">
-  <link rel="stylesheet" href="css/journals.css?v=2026-12-18c">
-  <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-18c">
+  <link rel="stylesheet" href="css/journals.css?v=2026-12-18d">
+  <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-18d">
   <link rel="stylesheet" href="css/vg-ending.css?v=3">
 </head>
 <body>
@@ -47,20 +47,32 @@
         <div class="ta-grade"></div>
         <div class="ta-motes" id="ta-motes"></div>
       </div>
-      <!-- Animated title (Bobby's video, 2026-12-12, no drawn buttons): plays over the painting; the real menu sits on top.
-           title.js fit() sizes it and sets --vy/--vw/--vh so the menu lines up with it. -->
+      <!-- Animated title: a looping clip of the real village at the well (A Day in Nazareth, 2026-12-18), recorded
+           from the game with the new Mary. The wooden sign logo and the menu are real elements on top.
+           title.js fit() sizes it and sets --vy/--vw/--vh so the logo and menu line up with it. -->
       <div id="ti-vfill"></div>
       <video id="ti-video" muted loop playsinline autoplay preload="auto" disablepictureinpicture
-        poster="data/title/title-loop-poster.jpg?v=2" src="data/title/title-loop.mp4?v=2"></video>
+        poster="data/title/title-day-poster.jpg?v=1" src="data/title/title-day.mp4?v=1"></video>
     </div>
 
     <!-- Title screen -->
     <section id="title-screen" class="screen" aria-label="Title screen">
       <header class="ti-title">
         <div class="ti-kicker">An orderly account of the Gospels</div>
-        <h1>WALK WITH JESUS</h1>
+        <h1>A DAY IN NAZARETH</h1>
         <div class="ti-rule" aria-hidden="true"><span></span><i></i><span></span></div>
       </header>
+
+      <!-- The game's name on a hanging wooden sign (Bobby picked mockup A, 2026-12-18) -->
+      <div class="ti-sign" aria-hidden="true">
+        <div class="ts-rays"></div>
+        <i class="ts-rope l"></i><i class="ts-rope r"></i>
+        <div class="ts-board"><div class="ts-t1">A DAY IN</div><div class="ts-t2">Nazareth</div></div>
+        <svg class="ts-sprig l" viewBox="0 0 150 60"><use href="#ts-sprig"/></svg>
+        <svg class="ts-sprig r" viewBox="0 0 150 60"><use href="#ts-sprig"/></svg>
+        <svg class="ts-jar" viewBox="0 0 100 130"><path d="M36 8h28v10q-2 6 6 12 22 16 20 50-2 32-24 44H34Q12 112 10 80 8 46 30 30q8-6 6-12z" fill="#c46a34" stroke="#7a3814" stroke-width="4"/><path d="M33 8h34" stroke="#7a3814" stroke-width="7" stroke-linecap="round"/><path d="M18 66q32 10 64 0" stroke="#f0c890" stroke-width="5" fill="none"/><path d="M22 80q28 8 56 0" stroke="#f0c890" stroke-width="3" fill="none"/><ellipse cx="34" cy="54" rx="6" ry="14" fill="#e8955a" opacity=".7"/></svg>
+        <svg width="0" height="0" style="position:absolute"><symbol id="ts-sprig" viewBox="0 0 150 60"><path d="M4 50Q70 40 146 8" stroke="#5a6a2a" stroke-width="4" fill="none" stroke-linecap="round"/><g fill="#7c9a3c" stroke="#4e6624" stroke-width="2"><ellipse cx="30" cy="38" rx="16" ry="6" transform="rotate(-30 30 38)"/><ellipse cx="38" cy="54" rx="16" ry="6" transform="rotate(20 38 54)"/><ellipse cx="66" cy="26" rx="16" ry="6" transform="rotate(-40 66 26)"/><ellipse cx="76" cy="42" rx="16" ry="6" transform="rotate(10 76 42)"/><ellipse cx="104" cy="14" rx="15" ry="6" transform="rotate(-45 104 14)"/><ellipse cx="112" cy="30" rx="15" ry="6"/></g><circle cx="54" cy="44" r="5" fill="#3e4a22"/><circle cx="92" cy="30" r="5" fill="#3e4a22"/></symbol></svg>
+      </div>
 
       <nav class="panel menu" aria-label="Main menu">
         <button type="button" class="menu-item" data-action="continue" hidden><span class="ico play" aria-hidden="true"></span>Continue <span class="note"></span></button>
@@ -351,47 +363,47 @@
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
-  <script>window.WWJ_BUILD = "2026-12-18c";</script>
-  <script src="js/vendor/three.min.js?v=2026-12-18c"></script>
-  <script src="js/bible.js?v=2026-12-18c"></script>
-  <script src="js/settings.js?v=2026-12-18c"></script>
-  <script src="js/journals.js?v=2026-12-18c"></script>
+  <script>window.WWJ_BUILD = "2026-12-18d";</script>
+  <script src="js/vendor/three.min.js?v=2026-12-18d"></script>
+  <script src="js/bible.js?v=2026-12-18d"></script>
+  <script src="js/settings.js?v=2026-12-18d"></script>
+  <script src="js/journals.js?v=2026-12-18d"></script>
   <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
-  <script src="js/report.js?v=2026-12-18c"></script>
-  <script src="js/narration.js?v=2026-12-18c"></script>
-  <script src="js/input.js?v=2026-12-18c"></script>
-  <script src="js/touch.js?v=4"></script>
-  <script src="js/audio.js?v=2026-12-18c"></script>
-  <script src="js/vendor/GLTFLoader.js?v=2026-12-18c"></script>
-  <script src="js/vendor/SkeletonUtils.js?v=2026-12-18c"></script>
-  <script src="js/figures.js?v=2026-12-18c"></script>
-  <script src="js/blocky.js?v=2026-12-18c"></script>
-  <script src="js/player.js?v=2026-12-18c"></script>
-  <script src="js/creator.js?v=2026-12-18c"></script>
-  <script src="js/titlescene.js?v=2026-12-18c"></script>
-  <script src="js/proto3d.js?v=2026-12-18c"></script>
-  <script src="js/backdrop.js?v=2026-12-18c"></script>
-  <script src="js/world3d.js?v=2026-12-18c"></script>
-  <script src="js/journey.js?v=2026-12-18c"></script>
-  <script src="js/fishing.js?v=2026-12-18c"></script>
-  <script src="js/written.js?v=2026-12-18c"></script>
-  <script src="js/story.js?v=2026-12-18c"></script>
-  <script src="js/levels.js?v=2026-12-18c"></script>
-  <script src="js/prologue.js?v=2026-12-18c"></script>
-  <script src="js/vg-core.js?v=2026-12-18c"></script>
+  <script src="js/report.js?v=2026-12-18d"></script>
+  <script src="js/narration.js?v=2026-12-18d"></script>
+  <script src="js/input.js?v=2026-12-18d"></script>
+  <script src="js/touch.js?v=5"></script>
+  <script src="js/audio.js?v=2026-12-18d"></script>
+  <script src="js/vendor/GLTFLoader.js?v=2026-12-18d"></script>
+  <script src="js/vendor/SkeletonUtils.js?v=2026-12-18d"></script>
+  <script src="js/figures.js?v=2026-12-18d"></script>
+  <script src="js/blocky.js?v=2026-12-18d"></script>
+  <script src="js/player.js?v=2026-12-18d"></script>
+  <script src="js/creator.js?v=2026-12-18d"></script>
+  <script src="js/titlescene.js?v=2026-12-18d"></script>
+  <script src="js/proto3d.js?v=2026-12-18d"></script>
+  <script src="js/backdrop.js?v=2026-12-18d"></script>
+  <script src="js/world3d.js?v=2026-12-18d"></script>
+  <script src="js/journey.js?v=2026-12-18d"></script>
+  <script src="js/fishing.js?v=2026-12-18d"></script>
+  <script src="js/written.js?v=2026-12-18d"></script>
+  <script src="js/story.js?v=2026-12-18d"></script>
+  <script src="js/levels.js?v=2026-12-18d"></script>
+  <script src="js/prologue.js?v=2026-12-18d"></script>
+  <script src="js/vg-core.js?v=2026-12-18d"></script>
   <script src="js/vg-hud.js?v=1"></script>
-  <script src="js/vg-ending.js?v=2026-12-18c"></script>
-  <script src="js/vg-cave.js?v=2026-12-18c"></script>
-  <script src="js/vg-tower.js?v=2026-12-18c"></script>
-  <script src="js/vg-lost.js?v=2026-12-18c"></script>
-  <script src="js/vg-hide.js?v=2026-12-18c"></script>
-  <script src="js/vg-edges.js?v=2026-12-18c"></script>
-  <script src="js/vg-world.js?v=2026-12-18c"></script>
-  <script src="js/vg-sound.js?v=2026-12-18c"></script>
-  <script src="js/vg-spin.js?v=2026-12-18c"></script>
-  <script src="js/vg-bread.js?v=2026-12-18c"></script>
-  <script src="js/vg-nazareth.js?v=2026-12-18c"></script>
-  <script src="js/journal-ui.js?v=2026-12-18c"></script>
-  <script src="js/title.js?v=2026-12-18c"></script>
+  <script src="js/vg-ending.js?v=2026-12-18d"></script>
+  <script src="js/vg-cave.js?v=2026-12-18d"></script>
+  <script src="js/vg-tower.js?v=2026-12-18d"></script>
+  <script src="js/vg-lost.js?v=2026-12-18d"></script>
+  <script src="js/vg-hide.js?v=2026-12-18d"></script>
+  <script src="js/vg-edges.js?v=2026-12-18d"></script>
+  <script src="js/vg-world.js?v=2026-12-18d"></script>
+  <script src="js/vg-sound.js?v=2026-12-18d"></script>
+  <script src="js/vg-spin.js?v=2026-12-18d"></script>
+  <script src="js/vg-bread.js?v=2026-12-18d"></script>
+  <script src="js/vg-nazareth.js?v=2026-12-18d"></script>
+  <script src="js/journal-ui.js?v=2026-12-18d"></script>
+  <script src="js/title.js?v=2026-12-18d"></script>
 </body>
 </html>

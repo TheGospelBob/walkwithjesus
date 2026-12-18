@@ -18,7 +18,7 @@ const Narration = (() => {
 
   async function load() {
     if (manifest) return manifest;
-    const res = await fetch("data/audio/index.json");
+    const res = await fetch("data/audio/index.json?v=" + (window.WWJ_BUILD || 1));
     if (!res.ok) throw new Error(`Could not load narration list (${res.status})`);
     return (manifest = await res.json());
   }

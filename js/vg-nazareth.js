@@ -771,7 +771,8 @@ const Nazareth = (() => {
     const st = api.state, v = loadV();
     // villagers greeted and places visited are kept in the journal (Bobby 2026-12-15: progress reset on Continue)
     const mine = api.player.name === "Mary";
-    st.talked = new Set(mine ? v.talked || [] : []); st.areas = new Set(mine ? v.areas || [] : []); st.flowerObjs = [];
+    // older saves keyed by a wandering spot are re-counted
+    st.talked = new Set(mine ? (v.talked || []).filter((k) => /@.*,.*@/.test(k)) : []); st.areas = new Set(mine ? v.areas || [] : []); st.flowerObjs = [];
     const got = new Set(v.flowers || []);
     FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
     setupLife(api);
@@ -834,7 +835,7 @@ const Nazareth = (() => {
     },
     onTalk(e, api) {
       if (e.kind !== "npc" || !e.look) return; const t = api.state.talked, n0 = t.size;
-      t.add(e.name + "@" + Math.round(e.x) + "," + Math.round(e.z));
+      t.add(e.spawnKey || e.name + "@" + Math.round(e.x) + "," + Math.round(e.z));          // each villager counts once, however far they wander
       if (t.size !== n0 && t.size <= 10 && api.player.name === "Mary") saveV("t", (v) => { v.talked = [...t].slice(0, 10); });
       if (t.size >= 10) api.badge("hello");
     },

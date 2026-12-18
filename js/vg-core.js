@@ -791,7 +791,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function makeEnt(o) {
     const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
     if (e.look) { e.c = makeFigure(e, e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
-    e.turn = e.face;
+    e.turn = e.face; e.spawnKey = (e.name || e.kind) + "@" + Math.round(e.x) + "," + Math.round(e.z) + (e.map ? "@" + e.map : "");          // who this is, wherever they wander
     if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
     if (e.map) place(e, e.map, e.x, e.z, e.face);
     ents.push(e);

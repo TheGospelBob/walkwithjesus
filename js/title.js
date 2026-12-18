@@ -316,9 +316,11 @@
   const title = $("#title-screen"), options = $("#options-screen");
   // Options can also be opened from the pause menu in a level; onBack returns there.
   let optionsBack = null;
-  window.WWJ = { openOptions: (onBack) => { optionsBack = onBack; openOptions(true); } };
+  let optionsQuit = null;   // set when Options is opened from inside the game: shows "Quit game"
+  window.WWJ = { openOptions: (onBack, onQuit) => { optionsBack = onBack; optionsQuit = onQuit || null; openOptions(true); } };
   function openOptions(fromGame) {
-    if (fromGame !== true) optionsBack = null;
+    if (fromGame !== true) { optionsBack = null; optionsQuit = null; }
+    { const qb = $("#opt-quit"); if (qb) qb.hidden = !optionsQuit; }
     title.hidden = true; options.hidden = false;
     renderOptions();
     showTab($('.op-tab[aria-selected="true"]').dataset.tab, true);
@@ -448,6 +450,8 @@
   });
   $("#opt-back").addEventListener("click", closeOptions);
   $("#opt-report").addEventListener("click", () => { if (window.Report) Report.open({ onClose: () => $("#opt-report").focus() }); });
+  // Quit game (only shown when Options was opened from inside the game): back to the game's pause menu, which asks first
+  $("#opt-quit").addEventListener("click", () => { const q = optionsQuit; if (!q) return; optionsQuit = null; closeOptions(); setTimeout(q, 30); });
   $("#opt-reset").addEventListener("click", async () => {
     Settings.reset();
     applyVolumes();

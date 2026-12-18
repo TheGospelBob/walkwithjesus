@@ -522,8 +522,42 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-tile .e{font-size:32px;line-height:1}
 .vp-tile small{position:absolute;top:-8px;right:-5px;padding:2px 7px 3px;border-radius:8px;background:#3b2a1c;color:#ffe2a0;font:900 12px Nunito,sans-serif}
 .vp-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
-.vp-acts .vp-clay{height:54px;text-align:left;padding:0 10px 3px 50px;font-size:18px;white-space:nowrap}
+.vp-acts #vg-p-quit{grid-column:1/3}.vp-acts .vp-clay{height:54px;text-align:left;padding:0 10px 3px 50px;font-size:18px;white-space:nowrap}
 [data-pane="st"] .vp-row{height:66px}[data-pane="st"] .vp-seg .vp-clay{height:50px}
+/* drawer layout (2026-12-13): fixed rail, fixed tile row, drawers open above the tiles, ‹ Back top-left, hints bottom-right */
+#vg-pause{padding-bottom:50px}
+#vg-pause .vp-card{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:16px 20px 16px}
+.vp-up{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:2px 4px 6px}
+.vp-card.vp-open .vp-up,.vp-card.vp-set .vp-up{padding-left:62px}
+.vp-back{position:absolute!important;left:14px;top:14px;z-index:2;width:50px;height:50px;border-radius:50%!important;padding:0 0 4px!important;font:900 32px/1 Nunito,sans-serif!important;display:grid;place-items:center}
+.vp-back[hidden]{display:none}
+.vp-back small{position:absolute;right:-6px;bottom:-5px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;display:grid;place-items:center;background:#d8503a;color:#fff;font:900 11px/1 Nunito,sans-serif}
+.vp-back small:empty{display:none}
+.vp-tilerow{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;margin-top:12px;padding-top:8px}
+.vp-card.vp-set .vp-tilerow{display:none}
+.vp-tilerow .vp-tile{height:82px}
+.vp-tile.open{background:linear-gradient(180deg,#ffdd7a,#f0a828)!important;transform:translateY(-5px)}
+.vp-tile.open::before{content:"";position:absolute;left:32%;right:32%;top:-11px;height:6px;border-radius:6px;background:#f0a828}
+.vp-nz{min-height:0;grid-template-rows:auto}
+.vp-jr2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.vp-qlist{display:flex;flex-direction:column;gap:8px}
+.vp-q{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px 10px;border-radius:11px;cursor:pointer;background:rgba(255,255,255,.5);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12);-webkit-tap-highlight-color:transparent}
+.vp-q .s{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e2cfaa;color:#6a3a08;font:900 15px Nunito,sans-serif}.vp-q.main .s{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vp-q .t{flex:1;min-width:0}.vp-q b{display:block;font:900 16.5px/1.15 Nunito,sans-serif;color:#3b2a1c}.vp-q i{display:block;margin-top:2px;font:700 13.5px/1.2 Nunito,sans-serif;font-style:normal;color:#6a5038}
+.vp-q em{flex:none;font:900 11px Nunito,sans-serif;font-style:normal;color:#fff;background:#5a9a3a;border-radius:7px;padding:3px 7px}
+.vp-q.done{opacity:.55}
+.vp-q.sel{background:#fff6dc;box-shadow:0 0 0 3px #f0a828}
+.vp-q:focus{outline:none}body.nav-pad .vp-q:focus,.vp-q:focus-visible{box-shadow:0 0 0 3px #f0a828,0 0 0 7px rgba(255,243,204,.9)}
+.vp-acts2{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.vp-act{height:48px;padding:0 16px 3px;font-size:17px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.vp-info .vp-act{margin-top:10px}
+.vp-pane .vp-gw{gap:16px}
+.vp-pane .vp-grid{grid-template-columns:repeat(4,58px);grid-auto-rows:58px;gap:10px}.vp-pane .vp-grid .vp-clay{font-size:26px}
+.vp-lf .vp-grid{grid-template-columns:repeat(5,46px);grid-auto-rows:46px;gap:8px}.vp-lf .vp-grid .vp-clay{font-size:21px}
+.vp-hints{position:absolute;right:34px;bottom:11px;display:flex;gap:16px;align-items:center;font:800 14px Nunito,sans-serif;color:#fff1d6;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.vp-hints[hidden]{display:none}
+.vp-hints i{font-style:normal;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-right:6px;border-radius:12px;background:rgba(255,248,230,.93);color:#3b2a1c;font:900 12px Nunito,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.vp-hints i.a{background:#5aa83a;color:#fff}.vp-hints i.b{background:#d8503a;color:#fff}
 .vg-confirm{position:absolute;left:50%;top:50%;z-index:40;transform:translate(-50%,-50%);width:420px;padding:22px 26px 24px;text-align:center;border:0;border-radius:18px;color:#3b2a1c;
  background:linear-gradient(180deg,#fbf2de,#ecdcbc);box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5),0 0 0 100vmax rgba(20,12,6,.35)}
 .vg-confirm h2{margin:0 0 8px;font:400 28px/1.1 "Lilita One",Nunito,sans-serif;color:#e0901a;-webkit-text-stroke:1.2px #6a3a12;paint-order:stroke fill;text-shadow:0 3px 0 #8a4c0c}
@@ -607,11 +641,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
   <button type="button" class="vp-clay" id="vg-p-set"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Settings</button>
   <small class="vg-build"></small></div>
-  <div class="vp-main" id="vg-qlog"><div class="vp-tabs" role="tablist">
-    <button type="button" class="vp-clay vp-tab vp-home" role="tab" data-tab="nz" id="vg-p-home" aria-label="Back to Your Nazareth"><span aria-hidden="true">‹</span> 🏡</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="jr" id="vg-p-log">Journal</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="bd">Badges</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="it" id="vg-p-items">Items</button><button type="button" class="vp-clay vp-tab" role="tab" data-tab="lf" id="vg-p-lost">Lost &amp; Found</button></div>
-    <div class="vp-card">
+  <div class="vp-hints" id="vg-p-hints"></div>
+  <div class="vp-main" id="vg-qlog">
+    <div class="vp-card" role="tabpanel">
+      <button type="button" class="vp-clay vp-back" id="vg-p-back" aria-label="Back">‹<small></small></button>
+      <div class="vp-up" id="vg-p-up">
       <div class="vp-pane" data-pane="nz"><div class="vp-nz" id="vg-q-nz"></div></div>
-      <div class="vp-pane" data-pane="jr"><div class="vp-jr"><div id="vg-q-list"></div><div id="vg-q-col"></div></div></div>
+      <div class="vp-pane" data-pane="jr"><div class="vp-jr2"><div class="vp-qlist" id="vg-q-list"></div><div class="vp-info" id="vg-q-qd"></div></div></div>
       <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
       <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
       <div class="vp-pane" data-pane="lf"><div class="vp-gw"><div class="vp-lf" id="vg-q-lf"></div><div class="vp-info" id="vg-q-lfd"></div></div></div>
@@ -621,12 +657,14 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
         <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
         <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
         <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
-        <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit to title</button>
+        <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit game</button>
         </div>
         <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
         <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
         <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
       </div>
+      </div>
+      <div class="vp-tilerow" id="vg-q-tiles"></div>
     </div></div></div>
 <div class="panel vg-confirm" id="vg-confirm" data-linear hidden><h2 id="vg-c-h"></h2><p id="vg-c-p"></p><div class="row-btns">
   <button type="button" class="btn-back" id="vg-c-no">Stay</button><button type="button" class="pill" id="vg-c-yes">Leave</button></div></div>
@@ -1965,7 +2003,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     else if (talkQ) talkUpdate(dt);
     else if (!lock) {
       if (Input.pressed("pause")) { openPause(); return; }
-      if (Input.pressed("map")) { openMap(); return; }
+      if (Input.pressed("map")) { mapFrom = null; openMap(); return; }
     } else { Input.pressed("pause"); Input.pressed("map"); }
     controlPlayer(dt);
     // people and animals
@@ -2024,10 +2062,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function closeNote() { const o = noteOpen; noteOpen = null; ui.note.hidden = true; lock = Math.max(0, lock - 1); Input.clear(); if (o && o.onClose) o.onClose(); }
 
   // ---------------------------------------------------------------- pause and map
-  function openPause() {
+  function openPause(focusId) {
     paused = true; ui.pause.hidden = false; ui.qlog.hidden = false; Sound.sfx("select");
     renderLog(); renderItems(); renderLost(); renderView(); renderHome(); pauseTab("nz");   // Bobby 2026-12-13: pause opens on Your Nazareth
-    setTimeout(() => $("#vg-p-resume").focus(), 30);
+    setTimeout(() => $("#" + (focusId || "vg-p-resume")).focus(), 30);
   }
   function closePause() { paused = false; ui.pause.hidden = true; ui.qlog.hidden = true; Input.clear(); }
   // ---------------------------------------------------------------- tasks (quests), badges, the meter, toasts
@@ -2135,15 +2173,27 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // B / Esc steps back to Your Nazareth first, then resumes.
   let pauseTabId = "nz";
   const PAGE_IDS = ["nz", "jr", "bd", "it", "lf"];
+  // Bobby 2026-12-13 (drawer): the rail never moves, the 4 tiles never move. A tile opens its drawer in the space above
+  // the tiles (the tile stays gold underneath). Back (the ‹ button, B or Esc) closes it onto the same tile. Settings,
+  // from the rail, uses the whole card. Start always resumes.
+  const DRAWERS = ["jr", "bd", "it", "lf"];
   function pauseTab(id, focus) {
     pauseTabId = id;
-    ui.qlog.classList.toggle("vp-top", id === "nz" || id === "st");
+    const card = ui.pause.querySelector(".vp-card");
+    card.classList.toggle("vp-open", DRAWERS.includes(id)); card.classList.toggle("vp-set", id === "st");
     { const sb = $("#vg-p-set"); if (sb) sb.classList.toggle("on", id === "st"); }
-    ui.pause.querySelectorAll(".vp-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+    ui.pause.querySelectorAll(".vp-tile").forEach((t) => { t.classList.toggle("open", t.dataset.go === id);
+      // up from a tile goes into the open drawer (its picked entry first); on the home page it stays on the tiles
+      t.dataset.navUp = DRAWERS.includes(id) ? ".vp-pane.on .vp-q.sel || .vp-pane.on .vp-clay.sel || .vp-pane.on button" : "none"; });
     ui.pause.querySelectorAll(".vp-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === id));
-    ui.pause.querySelector(".vp-card").scrollTop = 0;
-    if (focus === "first") { const b = ui.pause.querySelector(`.vp-pane[data-pane="${id}"] button`); if (b) b.focus(); }
-    else if (focus) { const t = ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`); if (t && id !== "nz") t.focus(); else { const tl = ui.pause.querySelector(".vp-tile"); if (tl) tl.focus(); } }
+    $("#vg-p-back").hidden = id === "nz";
+    $("#vg-p-up").scrollTop = 0;
+    if (focus) {
+      const pane = ui.pause.querySelector(`.vp-pane[data-pane="${id}"]`);
+      const el = (focus === "first" && pane && (pane.querySelector("button.sel, button.on:not(.vp-act)") || pane.querySelector("button"))) || (id === "nz" ? ui.pause.querySelector(".vp-tile") : null);
+      if (el) el.focus();
+    }
+    renderHints();
   }
   // one step back inside the pause menu; false when already on the home page
   function pauseBack() {
@@ -2152,6 +2202,19 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const el = from === "st" ? $("#vg-p-set") : ui.pause.querySelector(`.vp-tile[data-go="${from}"]`);
     if (el) el.focus();
     return true;
+  }
+  // button hints, always in the bottom-right corner (hidden on touch, where the ‹ button is the way back)
+  function renderHints() {
+    const h = $("#vg-p-hints"); if (!h || !ui.pause || ui.pause.hidden && !paused) return;
+    const dev = Input.device(); h.hidden = dev === "touch";
+    const pad = dev === "pad", g = (n) => (pad ? Input.padGlyph(n) : { act: "Enter", back: "Esc", pause: "" }[n]) || "";
+    const cls = (t) => (/^(A|✕|Ⓐ)$/.test(t) ? "a" : /^(B|○|Ⓑ)$/.test(t) ? "b" : "");
+    const k = (t) => `<i class="${cls(t)}">${t}</i>`;
+    const open = pauseTabId !== "nz";
+    const bits = [`<span>${k(pad ? "✥" : "↑↓←→")}Move</span>`, `<span>${k(g("act"))}${open ? "Choose" : "Open"}</span>`, `<span>${k(g("back"))}${open ? "Back" : "Resume"}</span>`];
+    if (pad && open) bits.push(`<span>${k(Input.padGlyph("pause") || "☰")}Resume</span>`);
+    h.innerHTML = bits.join("");
+    const bb = $("#vg-p-back small"); if (bb) bb.textContent = pad ? Input.padGlyph("back") : dev === "touch" ? "" : "Esc";
   }
   function pctOf(stats) { const l = stats.filter((x) => x.of > 0); return l.length ? Math.round(100 * l.reduce((a, x) => a + Math.min(1, x.n / x.of), 0) / l.length) : 100; }
   function renderHome() {
@@ -2186,13 +2249,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
         <div class="vp-goal"><span class="s">★</span><div><b>${esc(cur ? cur.title : "Free to explore")}</b><span>${esc(cur ? cur.step || "" : "Finish side tasks and find what's left.")}</span></div></div>
         ${rows ? `<h4 class="vp-h2">Almost there</h4><div class="vp-sts">${rows}</div>` : ""}
       </div>
-      <div class="vp-tiles">
-        ${tile("jr", "📜", "Journal", side.length ? `${side.filter((q) => q.done).length}/${side.length}` : "")}
-        ${tile("bd", "🏅", "Badges", bAll.length ? `${stats[stats.length - 1].n}/${bAll.length}` : "")}
-        ${tile("it", "🏺", "Items", items.filter((it) => it.have).length)}
-        ${lost ? tile("lf", "🧺", "Lost &amp; Found", lostOpen || "") : ""}
-      </div>`;
-    box.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => { Sound.sfx("select"); pauseTab(b.dataset.go, true); }));
+`;
+    const row = ui.qlog.querySelector("#vg-q-tiles");
+    row.innerHTML = tile("jr", "📜", "Journal", side.length ? `${side.filter((q) => q.done).length}/${side.length}` : "") +
+      tile("bd", "🏅", "Badges", bAll.length ? `${stats[stats.length - 1].n}/${bAll.length}` : "") +
+      tile("it", "🏺", "Items", items.filter((it) => it.have).length) +
+      (lost ? tile("lf", "🧺", "Lost &amp; Found", lostOpen || "") : "");
+    row.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => {
+      if (pauseTabId === b.dataset.go) { pauseTab(b.dataset.go, "first"); return; }      // already open: step into it
+      Sound.sfx("select"); pauseTab(b.dataset.go, Input.device() === "touch" ? false : "first");
+      if (Input.device() === "touch") b.focus();
+    }));
   }
   // a grid of clay tiles with a details card beside it (badges and items)
   function tileGrid(grid, info, list, has, render, first) {
@@ -2203,7 +2270,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       if (it.count && has(it)) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
       b.setAttribute("aria-label", it.name || it.title);
       b.onfocus = b.onmouseenter = () => pick(b, it);
-      b.onclick = () => { if (it.have && it.use) { it.use(); Sound.sfx("select"); } pick(b, it); };
+      b.onclick = () => { Sound.sfx("move"); pick(b, it); };
       grid.appendChild(b); if (i === first) pick(b, it);
     });
   }
@@ -2216,15 +2283,20 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       el.querySelector(".big").textContent = it.icon;
       el.querySelector("h5").textContent = it.name + (it.have && it.count != null ? ` (${it.count})` : "");
       el.querySelector(".what").textContent = it.have ? it.desc : "Where to find it: " + it.hint;
-      el.querySelector(".era").textContent = (it.era || "") + (it.have && it.useLabel ? `  (${Input.glyph("act") || "Tap"}: ${it.useLabel()})` : "");
+      el.querySelector(".era").textContent = it.era || "";
       const tg = el.querySelector(".tag"); tg.textContent = it.have ? "Found" : "Not found yet"; tg.classList.toggle("got", !!it.have);
       if (it.verse) { const q = document.createElement("blockquote"); q.textContent = "“" + it.verse.text + "”"; const c = document.createElement("cite"); c.textContent = it.verse.ref + " (KJV)" + (it.verse.note ? " · " + it.verse.note : ""); q.appendChild(c); el.insertBefore(q, tg); }
+      if (it.have && it.use) {
+        const ub = document.createElement("button"); ub.type = "button"; ub.className = "vp-clay vp-gold vp-act"; ub.textContent = it.useLabel ? it.useLabel() : "Use";
+        ub.onclick = () => { it.use(); Sound.sfx("select"); ub.textContent = it.useLabel ? it.useLabel() : "Use"; renderHome(); };
+        el.insertBefore(ub, el.querySelector(".era"));
+      }
     }, Math.max(0, items.findIndex((it) => it.have)));
   }
   // Lost & Found (js/vg-lost.js): lost things, tools and the trading road, each a row of tiles sharing one details card
   function renderLost() {
-    const tab = ui.pause.querySelector("#vg-p-lost"), f = chapter.finds ? chapter.finds(api) : null;
-    tab.hidden = !f; if (!f) return;
+    const f = chapter.finds ? chapter.finds(api) : null;
+    if (!f) return;
     const box = ui.qlog.querySelector("#vg-q-lf"), info = ui.qlog.querySelector("#vg-q-lfd"); box.innerHTML = "";
     let first = null;
     const render = (it, el) => {
@@ -2252,23 +2324,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     set("vg-p-look", LOOKS.classic ? "classic" : "painted"); set("vg-p-view", VIEW.k); set("vg-p-fps", perf.counter ? "on" : "off");
   }
   function renderLog() {
-    const ql = ui.qlog.querySelector("#vg-q-list"); ql.innerHTML = "";
-    const main = quests.filter((q) => q.main), side = quests.filter((q) => !q.main);
-    const sec = (title, list, empty) => {
-      const h = document.createElement("h4"); h.textContent = title; ql.appendChild(h);
-      if (!list.length) { const d = document.createElement("div"); d.className = "q empty"; d.innerHTML = "<span></span>"; d.firstChild.textContent = empty; ql.appendChild(d); }
-      for (const q of [...list].sort((a, b) => a.done - b.done)) { const d = document.createElement("div"); d.className = "q" + (q.done ? " done" : "") + (q.main ? " main" : ""); d.innerHTML = "<div><b></b><span></span></div>"; d.querySelector("b").textContent = q.title; d.querySelector("span").textContent = q.done ? "" : q.step || ""; ql.appendChild(d); }
-    };
-    sec("Main story", main, "—");
-    sec("Side tasks", side, "Look for villagers with a ! over their head.");
-    // collections with progress bars
-    const col = ui.qlog.querySelector("#vg-q-col"); col.innerHTML = "";
-    const items = chapter.collections ? chapter.collections(api) : [];
-    if (items.length) {
-      const h = document.createElement("h4"); h.textContent = "Collections"; col.appendChild(h);
-      const g = document.createElement("div"); g.className = "col"; col.appendChild(g);
-      for (const it of items) { const a = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), em = document.createElement("em"); a.className = "lb"; a.textContent = it.label; a.title = it.label; b.className = "n"; b.textContent = `${it.n} / ${it.of}`; em.style.width = Math.round(100 * Math.min(1, it.n / Math.max(1, it.of))) + "%"; i.appendChild(em); g.append(a, b, i); }
-    }
+    renderJournal();
     // badges: their own tab
     const got = vload().badges || [], all = chapter.badges || [];
     const n = all.filter((b) => got.includes(b.id)).length;
@@ -2284,13 +2340,47 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }, Math.max(0, all.findIndex((b) => !got.includes(b.id))));
   }
 
+  function questAt(q) {
+    let at = q.at;
+    if (q.main && chapter.mapExtra) { try { const ex = chapter.mapExtra(); if (ex && ex.goalAt) at = { map: "out", ...ex.goalAt }; } catch (e) { /* */ } }
+    if (at && at.map && at.map !== "out") { const d = maps.out && (maps.out.doors || []).find((o) => o.to && o.to.map === at.map); at = d ? { x: d.x, z: d.z } : null; }
+    return at;
+  }
+  function renderJournal(selId) {
+    const ql = ui.qlog.querySelector("#vg-q-list"), info = ui.qlog.querySelector("#vg-q-qd"); ql.innerHTML = "";
+    const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null;
+    const list = [...quests].sort((a, b) => a.done - b.done || (b.main ? 1 : 0) - (a.main ? 1 : 0));
+    if (!list.length) { info.textContent = "No tasks yet. Look for villagers with a ! over their head."; return; }
+    const show = (q, btn) => {
+      ql.querySelectorAll(".vp-q").forEach((x) => x.classList.toggle("sel", x === btn));
+      const at = q.done ? null : questAt(q), following = q.id === fid;
+      info.innerHTML = '<h5></h5><p></p><div class="vp-acts2"></div>';
+      info.querySelector("h5").textContent = q.title; info.querySelector("p").textContent = q.done ? "Done. Well done!" : q.step || "";
+      const acts = info.querySelector(".vp-acts2");
+      const act = (label, ico, fn, gold) => { const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay vp-act" + (gold ? " vp-gold" : ""); b.innerHTML = `<span>${ico}</span>`; b.append(label); b.onclick = fn; acts.appendChild(b); return b; };
+      if (!q.done) act(following ? "Following" : "Follow", "🧭", () => { if (typeof VGHud !== "undefined" && VGHud.follow) VGHud.follow(q.id); Sound.sfx("select"); renderJournal(q.id); const f = ql.querySelector(".vp-q.sel"); const fb = info.querySelector(".vp-act"); (fb || f).focus(); }, !following);
+      if (at) act("Map", "🗺️", () => { mapFrom = "pause"; closePause(); openMap(); mapView.zt = 2.2; mapFocus(at.x, at.z); });
+    };
+    let first = null;
+    for (const q of list) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "vp-q" + (q.done ? " done" : "") + (q.main ? " main" : "");
+      b.innerHTML = '<span class="s"></span><span class="t"><b></b><i></i></span>' + (q.id === fid && !q.done ? '<em>Following</em>' : "");
+      b.querySelector(".s").textContent = q.main ? "★" : q.done ? "✓" : "•"; b.querySelector("b").textContent = q.title; b.querySelector("i").textContent = q.done ? "Done" : q.step || "";
+      b.onfocus = b.onmouseenter = () => show(q, b);
+      b.onclick = () => { Sound.sfx("move"); show(q, b); const a = info.querySelector(".vp-act"); if (a && Input.device() !== "touch") a.focus(); };
+      ql.appendChild(b);
+      if ((selId && q.id === selId) || (!selId && !first && q.id === fid)) first = [q, b];
+    }
+    first = first || [list[0], ql.firstChild];
+    show(first[0], first[1]);
+  }
   function confirm(h, p, yes) {
     ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
     ui.confirm.hidden = false; ui.qlog.hidden = true; $("#vg-c-no").focus();
     $("#vg-c-no").onclick = () => { ui.confirm.hidden = true; if (paused) ui.qlog.hidden = false; $("#vg-p-quit").focus(); };
     $("#vg-c-yes").onclick = () => { ui.confirm.hidden = true; yes(); };
   }
-  let mapOpen = false;
+  let mapOpen = false, mapFrom = null;      // mapFrom "pause": B / Esc goes back to the pause menu, not to the game
   function openMap() {
     if (!chapter.drawMap) return;
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
@@ -2319,7 +2409,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
-    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
+    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, fromPause: mapFrom === "pause", inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
   }
   function mapUpdate(dt) {
     mapT += dt;
@@ -2340,8 +2430,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     v.zoom += (v.zt - v.zoom) * k; if (Math.abs(v.zt - v.zoom) < 0.002) v.zoom = v.zt;
     v.cx += (v.tx - v.cx) * k; v.cz += (v.tz - v.cz) * k;
     drawMapNow();
-    const close = Input.pressed("map") || Input.pressed("pause") || Input.pressed("back") || (Input.pressed("act") && Input.device() !== "pad");
-    if (close) { mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear(); }
+    const pm = Input.pressed("map"), pp = Input.pressed("pause"), pb = Input.pressed("back"), pa = Input.pressed("act") && Input.device() !== "pad";
+    if (pm || pp || pb || pa) {
+      mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear();
+      const toMenu = mapFrom === "pause" && !(pp && Input.device() === "pad");   // pad Start goes straight back to the game
+      mapFrom = null;
+      if (toMenu) openPause("vg-p-map");
+    }
   }
 
 
@@ -2400,7 +2495,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // Every run starts with the fade lifted and no leftover cinema bars.
     ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; mapOpen = false; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    paused = false; mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
@@ -2414,10 +2509,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
-    if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { if (pauseTabId === "st") return; const ids = PAGE_IDS.filter((id) => !ui.pause.querySelector(`.vp-tab[data-tab="${id}"]`).hidden); Sound.sfx("move"); pauseTab(ids[(ids.indexOf(pauseTabId) + e.detail + ids.length) % ids.length], true); }); }
+    if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { if (pauseTabId === "st") return; const ids = DRAWERS.filter((id) => ui.pause.querySelector(`.vp-tile[data-go="${id}"]`)); if (!ids.length) return; const i = ids.indexOf(pauseTabId); Sound.sfx("move"); const nx = i < 0 ? ids[e.detail > 0 ? 0 : ids.length - 1] : ids[(i + e.detail + ids.length) % ids.length]; pauseTab(nx, "first"); }); }
+    $("#vg-p-back").onclick = () => pauseBack();
     $("#vg-p-set").onclick = () => { Sound.sfx("select"); if (pauseTabId === "st") pauseBack(); else pauseTab("st", "first"); };
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
-    $("#vg-p-map").onclick = () => { closePause(); openMap(); };
+    $("#vg-p-map").onclick = () => { mapFrom = "pause"; closePause(); openMap(); };
     $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
     seg("vg-p-look", (v) => setLookMode(v === "painted"));
@@ -2427,7 +2523,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
       Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
-    $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true; window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }); };
+    $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true;
+      // Options opened from the game has its own Quit game button (Bobby 2026-12-13); it comes back here and asks first
+      window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }, () => { $("#vg-p-quit").click(); }); };
     // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
     $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
@@ -2487,11 +2585,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // Start or B on a controller (and Esc) close the pause menu again; the controller sends Escape to the document
   function pauseKey(e) {
     if (!running || !paused || e.key !== "Escape") return;
-    if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#vg-p-quit").focus(); return; }
     if (document.querySelector("#options-screen:not([hidden])")) return;
+    if (e.code === "PadStart") { ui.confirm.hidden = true; closePause(); return; }     // Start always resumes (Bobby 2026-12-13)
+    if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#vg-p-quit").focus(); return; }
     if (!pauseBack()) closePause();
   }
-  function onDev() { if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
+  function onDev() { if (ui && paused) renderHints(); if (ui) { ui.help.textContent = helpText(); if (keysT > 0) { if (Input.device() === "touch") hideKeys(); else ui.keys.innerHTML = keysHtml(); } } }
   // leaving the page (app switched away, tab closed, phone locked): save the spot right then
   const saveNow = () => { if (running && chapter && chapter.save) { try { chapter.save(api); } catch (e) { /* */ } } };
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });

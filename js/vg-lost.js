@@ -282,7 +282,7 @@ const VGLost = (() => {
     out.spots.push({ lost: true, x: BRAM.x, z: BRAM.z, r: 1.7, prio: 1, label: () => (S.cut ? "Pick up" : hasTool("hook") ? "Cut the brambles" : "Brambles"), when: () => !S.busy && !(S.cut && state("whorl") > 0), act: () => brambles(api) });
     out.spots.push({ lost: true, x: TREE.x, z: TREE.z + 0.9, r: 1.7, prio: 0.8, label: () => (hasTool("staff") ? "Reach with the staff" : "Something in the tree"), when: () => !S.busy && state("bird") === 0, act: () => tree(api) });
     // the well: fill the widow's jar
-    out.spots.push({ lost: true, x: WELL.x, z: WELL.z, r: 1.9, prio: 5, label: "Fill the widow's jar", when: () => S.ww === "fill" && !H.mainBusy(), act: () => fillWidow(api) });
+    out.spots.push({ lost: true, x: WELL.x, z: WELL.z, r: 1.9, prio: 5, label: "Fill the widow's jar", when: () => { if (!S.ww) { const q = api.quests().find((x) => x.id === "widow" && !x.done); if (q) S.ww = "fill"; } return S.ww === "fill" && !H.mainBusy(); }, act: () => fillWidow(api) });
 
     // ---- the villagers
     // the sweeper lends a broom
@@ -342,6 +342,8 @@ const VGLost = (() => {
       S.widow = e;
       wrap(e, () => {
         const st = api.state;
+        // a journal picked up later: her water task's state comes back from the saved task list
+        if (!S.ww) { const q = api.quests().find((x) => x.id === "widow"); if (q) S.ww = q.done ? "done" : "fill"; }
         if (S.ww === "carry") return { lines: ["Water! Cool and clear. Oh, Mary, my knees thank you, and so do I.", "I have no coin to give you, child. But the LORD sees what you do for a widow.", "May he bless you more than you know."], done: () => {
           S.ww = "done"; if (S.wpot) S.wpot.visible = false; api.questDone("widow"); api.badge("kind"); } };
         if (st.barley === "done" && !S.ww) return { lines: ["Bless you again for the flour, Mary.", "My water jar is empty, and the walk to the well is long for these old knees. Would you fill it for me?"], done: () => {
@@ -416,5 +418,5 @@ const VGLost = (() => {
     if ((known("bird") || S.seenTree) && state("bird") === 0) m.push({ x: TREE.x, z: TREE.z });
     return m;
   }
-  return { install, update, finds, marks, teardown, TOOLS, LOST, TRADE };
+  return { install, update, finds, marks, teardown, TOOLS, LOST, TRADE, carrying: () => !!(S && S.ww === "carry") };
 })();

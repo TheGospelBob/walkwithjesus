@@ -183,7 +183,7 @@ const VGHide = (() => {
       ee.hsGo = false;
       if (G) return G.phase === "seek" ? ["Shh! You're still looking, Mary!"] : t0 && (typeof t0 === "function" ? t0(ee) : t0);
       if (H.jarOn() || api.held) return typeof t0 === "function" ? t0(ee) : t0 || ["Put that down and come play with us, Mary!"];
-      if (H.busy()) return ["Mama's calling us home soon. Play with us tomorrow, Mary!"];
+      if (H.busy()) return ["Come and play with us when you are free, Mary!"];
       ee.hsGo = true; return V().plays ? ASK_AGAIN : ASK;
     };
     e.onTalked = (ee) => { if (ee.hsGo) { ee.hsGo = false; offer(api, ee); return; } if (o0) o0(ee); };

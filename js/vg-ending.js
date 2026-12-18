@@ -330,8 +330,12 @@ const VGEnding = (() => {
     document.addEventListener("keydown", onKey, true);
     el.querySelector(".cr-skip").onclick = () => { Sound.sfx("select"); finish(); };
     setTimeout(() => { const b = el.querySelector(".cr-skip"); if (b && !done) b.focus(); }, 60);
-    const go = () => v.play().then(() => {
-      started = true;
+    // Bobby 2026-12-15 (iPhone): the film never started. iOS often won't load a video before play() is called, and
+    // Low Power Mode blocks autoplay, so play() is tried at once, again when the video can play, and if it still
+    // won't start, a "Play the credits" button gives the tap iOS needs. Only a broken video falls back to the close screen.
+    const begin = () => {
+      if (started) return;
+      started = true; tap.hidden = true;
       try { Narration.clip(FILM.audio); audio = Narration.el ? Narration.el() : null; } catch (e) { audio = null; }
       // keep the picture on the song: if the video stalls or drifts, it jumps back in step
       (function sync() {
@@ -340,8 +344,18 @@ const VGEnding = (() => {
         if (audio && !audio.paused && !v.seeking && v.readyState >= 2 && now - lastSync > 2000 && audio.currentTime > 0.5 && Math.abs(v.currentTime - audio.currentTime) > 0.35) { lastSync = now; try { v.currentTime = audio.currentTime + 0.1; } catch (e) { /* */ } }
         requestAnimationFrame(sync);
       })();
-    }).catch(() => fail());
-    if (v.readyState >= 2) go(); else { v.addEventListener("canplay", go, { once: true }); setTimeout(() => { if (!started && !done) fail(); }, 15000); }
+    };
+    const tap = document.createElement("button"); tap.type = "button"; tap.className = "vp-clay vp-gold cr-play"; tap.textContent = "▶ Play the credits"; tap.hidden = true;
+    tap.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;padding:12px 26px;z-index:3";
+    el.appendChild(tap);
+    const askTap = () => { if (started || done) return; tap.hidden = false; setTimeout(() => { if (!tap.hidden) tap.focus(); }, 30); };
+    tap.onclick = () => { Sound.sfx("select"); v.play().then(begin).catch(() => fail()); };
+    let tries = 0;
+    const go = () => { if (started || done) return; tries++; v.play().then(begin).catch(() => { if (tries >= 2) askTap(); }); };
+    go();
+    v.addEventListener("canplay", go, { once: true });
+    v.addEventListener("playing", begin);
+    setTimeout(askTap, 6000);
   }
 
   return { close, credits, film, prefetchFilm, CREDITS, SHOTS };

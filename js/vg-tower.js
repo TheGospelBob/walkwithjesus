@@ -161,6 +161,8 @@ const VGTower = (() => {
     api.questDone("tower");
     api.lock(false); S.busy = false;
     api.flash("The watchtower door creaks open.", 3);
+    // the badge comes with opening the door (Bobby 2026-12-15: unlocking the tower gave no badge)
+    setTimeout(() => api.badge("tower"), 1200);
   }
   function readTable(api) {
     api.showNote({ title: "A stone table", text: `Four hollows are cut into the top. The first stone is already set: “And he fenced it…”. ${S.placed > 1 ? "You've set " + (S.placed - 1) + " more. " : ""}Other flat stones with words cut in them must be lying somewhere on the terraces.`, tag: "Isaiah 5:2 is the vinedresser's verse" }, () => task(api));
@@ -244,6 +246,8 @@ const VGTower = (() => {
     room.spots.push({ tower: true, x: 0.5, z: ROOM.d - 1.7, r: 1.0, label: "Read the page", prio: 2, act: () => readPage(api) });
     room.spots.push({ tower: true, x: 0.8, z: 1.1, r: 0.9, label: "Climb to the lookout", prio: 2, act: () => lookout(api) });
     if (S.placed > 1 && !S.open) task(api, true);
+    // journals that opened the door before the badge came with it get it now
+    if (S.open && api.hasBadge && !api.hasBadge("tower")) setTimeout(() => { if (S) api.badge("tower"); }, 4000);
   }
   function update(dt, api) {
     if (!S) return;

@@ -237,6 +237,8 @@ const Nazareth = (() => {
     if (o.name === "Joseph") return { fig: "joseph" };
     const elder = L.hair && new THREE.Color(L.hair).getHSL({}).l > 0.6;
     if (L.beard) return elder ? { fig: "elder" } : { fig: "joseph", tint: { blue: L.robe, hair: L.hair && new THREE.Color(L.hair).getHSL({}).l < 0.15 ? "dark" : null } };
+    // grown women (shawl, no belt): Bobby's clay village woman (2026-12-18), dyed to each villager's robe and headcloth
+    if (L.shawl || L.sashStyle === "none") return { fig: "woman", tint: { blue: L.robe, white: L.headcloth || "#e0d2b4", hair: elder ? "grey" : null } };
     return { fig: "mary", tint: { blue: isBlue(L.robe) ? "#8a6a4a" : L.robe, white: L.headcloth || "#e0d2b4", hair: elder ? "grey" : null } };
   }
   function person(o) {
@@ -615,7 +617,8 @@ const Nazareth = (() => {
   // in the afternoon, and at evening the sellers pack up, the ovens smoke for supper and the flock is gathered in.
   // (Invented village life; resting in the heat of the day, Genesis 18:1; sheep into the fold at night, John 10.)
   function dayPhase(st) {
-    if (["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) return "dusk";
+    if (st.stage === "road") return "morning";          // the next morning (Luke 1:39): stalls open again
+    if (["dusk", "angel", "done", "leaving"].includes(st.stage)) return "dusk";
     return ["morning", "morning", "noon", "afternoon", "dusk"][Math.min(4, st.chores || 0)];
   }
   function shadeSpot(api, x, z, taken) {
@@ -709,7 +712,7 @@ const Nazareth = (() => {
     VGSound.addLoop("murmur", 48, 38.5, 13, 1.4);                               // talk at the well
     VGSound.addLoop("breeze", 48, 36, 999, 0.6);
     VGSound.addEmitter("rooster", henX, henZ, 30, [9, 20], 1.2, () => dayPhase(st) === "morning");
-    for (const [x, z] of [[17, 62], [9, 57], [26, 60], [44, 44], [62, 52], [76, 40], [30, 40], [56, 28]]) VGSound.addEmitter("cricket", x, z, 12, [0.7, 2.2], 1, () => dayPhase(st) === "dusk");
+    // no evening crickets: their high trills beeped over the village song (Bobby 2026-12-15: "we only want the overworld sound")
     VGSound.start();
     for (const [xa, xb, z, top, col] of AIRING) {
       const m = new THREE.MeshStandardMaterial({ map: VG.clayTex(col), roughness: 0.95 }), w = xb - xa, cx = (xa + xb) / 2;
@@ -768,7 +771,10 @@ const Nazareth = (() => {
   function flowersLeft() { const got = new Set(loadV().flowers || []); return FLOWERS.filter((_, i) => !got.has(i)); }
   function setupExtras(api) {
     const st = api.state, v = loadV();
-    st.talked = new Set(); st.areas = new Set(); st.flowerObjs = [];
+    // villagers greeted and places visited are kept in the journal (Bobby 2026-12-15: progress reset on Continue)
+    const mine = api.player.name === "Mary";
+    // older saves keyed by a wandering spot are re-counted
+    st.talked = new Set(mine ? (v.talked || []).filter((k) => /@.*,.*@/.test(k)) : []); st.areas = new Set(mine ? v.areas || [] : []); st.flowerObjs = [];
     const got = new Set(v.flowers || []);
     FLOWERS.forEach(([x, z], i) => { if (got.has(i)) return; const m = flowerMesh(); const y = Math.max(0, api.maps.out.grid.maxAt(x, z, 0.1)); m.position.set(x, y > 50 ? 0 : y, z); api.maps.out.group.add(m); st.flowerObjs.push({ i, x, z, m }); });
     setupLife(api);
@@ -805,12 +811,12 @@ const Nazareth = (() => {
         { icon: "🏺", name: "Mary's water jar", have: !!st.jarBought || (!!mary && st.stage && !["start", "jar", "buy"].includes(st.stage)), hint: "Mary's old jar is cracked. The potter's wife sells new ones for 3 prutah.", desc: "A clay jar carried on the head, filled each morning at the village well or spring.", era: "Drawing water was daily work, usually done by the women and girls of the house in the cool of the morning or evening.", verse: { ref: "John 4:28", text: "The woman then left her waterpot, and went her way into the city, and saith to the men," } },
         { icon: "◉", name: "Bronze prutah", have: (v.coinsEver || 0) > 0 || (v.coins || 0) > 0, count: v.coins || 0, hint: "Find coins swept from the dust, give back what neighbours have lost (see Lost & Found in the pause menu), and finish tasks and badges.", desc: "The smallest bronze coin in Judea and Galilee, minted by the rulers of the land. A day's wage was many of these.", era: "Villagers bought bread, oil and wool at market with coins like these, or traded goods directly.", verse: { ref: "Mark 12:42", text: "And there came a certain poor widow, and she threw in two mites, which make a farthing.", note: "The \u201cmite\u201d (lepton) was a tiny coin like the prutah" } },
         { icon: "🌺", name: "Red anemone", have: fl > 0, count: fl, hint: "Twenty grow hidden around Nazareth, some in very sneaky places.", desc: "Bright red wildflowers that cover the hills of Galilee every spring.", era: "Many think the \u201clilies of the field\u201d in Jesus' teaching may have included flowers like these. That is a guess, not something the text says.", verse: { ref: "Matthew 6:28", text: "And why take ye thought for raiment? Consider the lilies of the field, how they grow; they toil not, neither do they spin:" } },
-        { icon: "🌾", name: "Barley flour", have: inv("flour") > 0, count: inv("flour"), hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
+        { icon: "🌾", name: "Barley flour", have: hadInv("flour"), count: inv("flour"), hint: "The widow by the south lane needs help.", desc: "Barley ground between two round millstones in a hand mill.", era: "Grinding grain for the day's bread was done at home, often by two women working one mill together.", verse: { ref: "Matthew 24:41", text: "Two women shall be grinding at the mill; the one shall be taken, and the other left." } },
         { icon: "🪔", name: "Clay oil lamp", have: owned("lamp"), hint: "Sold at the potter's stall in the market.", desc: "A small clay lamp with a wick that burns olive oil.", era: "Every home had lamps like this. A single lamp could light a whole one-room house.", verse: { ref: "Psalm 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." } },
-        { icon: "🫓", name: "Barley loaves", have: owned("bread") || inv("bread") > 0, count: inv("bread"), hint: "Bake the widow's flour at a clay oven, or buy loaves at the bread stall.", desc: "Round, flat loaves baked in a clay oven.", era: "Barley bread was the everyday food of ordinary families. Wheat bread cost more.", verse: { ref: "John 6:9", text: "There is a lad here, which hath five barley loaves, and two small fishes: but what are they among so many?" } },
-        { icon: "🟤", name: "Dried figs", have: owned("figs") || inv("figs") > 0, count: inv("figs"), hint: "Sold at the fig stall. Goats love them.", desc: "Figs dried in the sun and pressed into cakes or threaded on a cord.", era: "Dried figs kept for months and were a common food for journeys and lean seasons.", verse: { ref: "1 Samuel 25:18", text: "Then Abigail made haste, and took two hundred loaves, and two bottles of wine, and five sheep ready dressed, and five measures of parched corn, and an hundred clusters of raisins, and two hundred cakes of figs, and laid them on asses." } },
-        { icon: "☁️", name: "Raw wool", have: inv("wool") > 0, count: inv("wool"), hint: "The shepherd boy might trade some for something to eat.", desc: "A tuft of fresh-shorn wool, still smelling of sheep.", era: "Sheep were sheared in spring, and shearing time was a festive season (1 Samuel 25:7-8). Wool was spun into yarn at home.", verse: { ref: "Proverbs 31:13", text: "She seeketh wool, and flax, and worketh willingly with her hands." } },
-        { icon: "🧶", name: "Skein of yarn", have: inv("yarn") > 0, count: inv("yarn"), hint: "Spin raw wool on the weaver's spindle.", desc: "Even, strong yarn spun on a drop spindle, ready for the loom.", era: "Girls learned to spin young. The spindle hung and turned while the fingers drew out fibres from a distaff.", verse: { ref: "Proverbs 31:19", text: "She layeth her hands to the spindle, and her hands hold the distaff." } },
+        { icon: "🫓", name: "Barley loaves", have: hadInv("bread"), count: inv("bread"), hint: "Bake the widow's flour at a clay oven, or buy loaves at the bread stall.", desc: "Round, flat loaves baked in a clay oven.", era: "Barley bread was the everyday food of ordinary families. Wheat bread cost more.", verse: { ref: "John 6:9", text: "There is a lad here, which hath five barley loaves, and two small fishes: but what are they among so many?" } },
+        { icon: "🟤", name: "Dried figs", have: hadInv("figs"), count: inv("figs"), hint: "Sold at the fig stall. Goats love them.", desc: "Figs dried in the sun and pressed into cakes or threaded on a cord.", era: "Dried figs kept for months and were a common food for journeys and lean seasons.", verse: { ref: "1 Samuel 25:18", text: "Then Abigail made haste, and took two hundred loaves, and two bottles of wine, and five sheep ready dressed, and five measures of parched corn, and an hundred clusters of raisins, and two hundred cakes of figs, and laid them on asses." } },
+        { icon: "☁️", name: "Raw wool", have: hadInv("wool"), count: inv("wool"), hint: "The shepherd boy might trade some for something to eat.", desc: "A tuft of fresh-shorn wool, still smelling of sheep.", era: "Sheep were sheared in spring, and shearing time was a festive season (1 Samuel 25:7-8). Wool was spun into yarn at home.", verse: { ref: "Proverbs 31:13", text: "She seeketh wool, and flax, and worketh willingly with her hands." } },
+        { icon: "🧶", name: "Skein of yarn", have: hadInv("yarn"), count: inv("yarn"), hint: "Spin raw wool on the weaver's spindle.", desc: "Even, strong yarn spun on a drop spindle, ready for the loom.", era: "Girls learned to spin young. The spindle hung and turned while the fingers drew out fibres from a distaff.", verse: { ref: "Proverbs 31:19", text: "She layeth her hands to the spindle, and her hands hold the distaff." } },
         { icon: "🫒", name: "Olive oil", have: owned("oil"), hint: "Sold at the olive stall.", desc: "Oil pressed from olives grown on the terraces around the village.", era: "Olive oil was used for cooking, for lamps, for medicine and for anointing.", verse: { ref: "Psalm 104:15", text: "And wine that maketh glad the heart of man, and oil to make his face to shine, and bread which strengtheneth man's heart." } },
         { icon: "🧣", name: "Madder-red shawl", have: owned("shawl"), hint: "Sold at the wool stall.", desc: "A woollen shawl dyed red with the root of the madder plant.", era: "Women spun and wove wool at home. Dyes came from plants like madder (red) and from shellfish for the costly purple.", verse: { ref: "Proverbs 31:13", text: "She seeketh wool, and flax, and worketh willingly with her hands." }, ...wearable("shawl", "wear it") },
         { icon: "✨", name: "Festival robe", have: owned("festival"), hint: "The reward for finishing every task and earning every badge in Nazareth.", desc: "A bright robe with golden trim, kept for feast days.", era: "Families kept their best garments for the pilgrim feasts and weddings.", verse: { ref: "Psalm 122:1", text: "I was glad when they said unto me, Let us go into the house of the LORD." }, ...wearable("festival", "wear it") },
@@ -825,12 +831,20 @@ const Nazareth = (() => {
         { label: "Pages of the account", n: (st.pages || []).length, of: (st.pageObjs || []).length },
         { label: "Nazareth notes", n: st.notes ? st.notes.size : 0, of: NOTES.length },
         { label: "Red anemones", n: (v.flowers || []).length, of: FLOWERS.length },
-        { label: "Villagers greeted", n: Math.min(10, st.talked ? st.talked.size : 0), of: 10 },
+        { label: "Villagers greeted", n: (v.badges || []).includes("hello") ? 10 : Math.min(10, st.talked ? st.talked.size : 0), of: 10 },
         { label: "Keepsakes for Mary's home", n: KEEPSAKES.filter(owned).length, of: KEEPSAKES.length },
       ];
     },
-    onTalk(e, api) { if (e.kind !== "npc" || !e.look) return; api.state.talked.add(e.name + "@" + Math.round(e.x) + "," + Math.round(e.z)); if (api.state.talked.size >= 10) api.badge("hello"); },
-    onArea(name, api) { const st = api.state; if (!st.areas) return; st.areas.add(name); const all = new Set(NazWorld.L.areas.map((a) => a.name)); if ([...all].every((n) => st.areas.has(n))) api.badge("explorer"); },
+    onTalk(e, api) {
+      if (e.kind !== "npc" || !e.look) return; const t = api.state.talked, n0 = t.size;
+      t.add(e.spawnKey || e.name + "@" + Math.round(e.x) + "," + Math.round(e.z));          // each villager counts once, however far they wander
+      if (t.size !== n0 && t.size <= 10 && api.player.name === "Mary") saveV("t", (v) => { v.talked = [...t].slice(0, 10); });
+      if (t.size >= 10) api.badge("hello");
+    },
+    onArea(name, api) {
+      const st = api.state; if (!st.areas) return;
+      if (!st.areas.has(name)) { st.areas.add(name); if (api.player.name === "Mary") saveV("a", (v) => { v.areas = [...st.areas]; }); }
+      const all = new Set(NazWorld.L.areas.map((a) => a.name)); if ([...all].every((n) => st.areas.has(n))) api.badge("explorer"); },
   };
 
   // the widow's barley: a hand mill (quern) at home; rotate the stick to turn the upper stone
@@ -853,7 +867,9 @@ const Nazareth = (() => {
     };
     // the mill in Mary's room
     const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.task);
-    home.spots.push({ task: true, x: 7.6, z: 5.8, r: 1.5, prio: 0.5, label: () => (st.barley === "grind" ? "Grind the barley" : "The hand mill"), act: () => {
+    home.spots.push({ task: true, x: 7.6, z: 5.8, r: 1.5, prio: 0.5, label: () => (st.barley === "grind" ? "Grind the barley" : st.barley === "done" ? "Grind barley for bread" : "The hand mill"), act: () => {
+      // after the widow's barley, the family's own barley can be ground any time, so Mary can bake again (Bobby 2026-12-15)
+      if (st.barley === "done") { grind(api, () => addInv(api, "flour", 1, "Ground at home. Bake it at a clay oven")); return; }
       if (st.barley !== "grind") { api.flash(st.barley === "offer" || !st.barley ? "The family's hand mill. Two round stones that grind grain into flour." : "The mill is swept clean."); return; }
       grind(api, () => { st.barley = "flour"; api.quest("barley", { step: "Bring the flour to the widow by the south lane.", at: { map: "out", x: 41.6, z: 53.2 } }); });
     } });
@@ -955,8 +971,20 @@ const Nazareth = (() => {
   // Consumables live in the save as v.inv: { figs, flour, bread, wool, yarn }
   const INV = { figs: { icon: "🟤", name: "dried figs" }, flour: { icon: "🌾", name: "barley flour" }, bread: { icon: "🫓", name: "barley loaf" }, wool: { icon: "☁️", name: "raw wool" }, yarn: { icon: "🧶", name: "skein of yarn" } };
   function inv(id) { return (loadV().inv || {})[id] || 0; }
+  // Bobby 2026-12-15: items that get used up (flour, loaves, wool, yarn) went grey again in Items once used.
+  // An item stays "found" once Mary has had it; older journals are judged by the badges and steps behind each one.
+  function hadInv(id) {
+    const v = loadV(), b = v.badges || [], d = v.day || {};
+    if ((v.invEver || {})[id] || (v.inv || {})[id] > 0) return true;
+    if (id === "flour") return b.includes("helper") || b.includes("baker");
+    if (id === "bread") return b.includes("baker") || (v.owned || []).includes("bread");
+    if (id === "wool") return !!d.woolGiven || b.includes("spinner");
+    if (id === "yarn") return b.includes("spinner");
+    if (id === "figs") return (v.owned || []).includes("figs") || ((v.lost || {}).trade || 0) > 0;
+    return false;
+  }
   function addInv(api, id, n, why) {
-    let c = 0; saveV("i", (v) => { v.inv = v.inv || {}; v.inv[id] = Math.max(0, (v.inv[id] || 0) + n); c = v.inv[id]; });
+    let c = 0; saveV("i", (v) => { v.inv = v.inv || {}; v.inv[id] = Math.max(0, (v.inv[id] || 0) + n); c = v.inv[id]; if (n > 0) { v.invEver = v.invEver || {}; v.invEver[id] = true; } });
     const it = INV[id]; if (why !== null && it) api.toast(it.icon, n > 0 ? `+${n} ${it.name}` : `${n} ${it.name}`, why || (n > 0 ? "Added to your items" : "Given away"));
     return c;
   }
@@ -1055,7 +1083,7 @@ const Nazareth = (() => {
     out.spots = out.spots.filter((s) => !s.econ);
     // ovens: bake the widow's flour
     for (const [x, z] of OVENS) out.spots.push({ econ: true, x, z: z + 1.0, r: 1.5, prio: 0.3, label: () => (inv("flour") > 0 ? "Bake bread" : "Clay oven"), act: async () => {
-      if (inv("flour") <= 0) { api.flash("A clay oven (tannur). Flat loaves are pressed onto its hot inside wall to bake.", 4); return; }
+      if (inv("flour") <= 0) { api.flash(st.barley === "done" ? "A clay oven (tannur). You need barley flour to bake: grind some at the hand mill in your house." : "A clay oven (tannur). Flat loaves are pressed onto its hot inside wall to bake.", 4); return; }
       if (hooks.jarOn && hooks.jarOn()) { api.flash("Set your water jar down at home first. You can't bake with a jar on your head!"); return; }
       api.faceTo(api.player, x, z); api.player.face = api.player.turn;
       const res = typeof VGBread !== "undefined" ? await VGBread.bake(api) : { loaves: await bake(api) }; if (!res) return; const loaves = res.loaves;
@@ -1070,11 +1098,13 @@ const Nazareth = (() => {
     if (boy) {
       const t0 = boy.talk, o0 = boy.onTalked;
       boy.talk = (e) => {
+        // he trades again whenever Mary brings bread and has no wool left to spin (Bobby 2026-12-15: replay the spinning)
+        if (st.kid !== "offer" && inv("bread") > 0 && st.woolGiven && inv("wool") <= 0 && inv("yarn") <= 0) { st.boyTrade = true; return ["More barley bread? You're the kindest girl in Nazareth!", "Here, another fleece. The ewes have plenty to spare."]; }
         if (st.kid !== "offer" && inv("bread") > 0 && !st.woolGiven) { st.boyTrade = true; return ["Is that barley bread? Still warm? I've been out with the flock since before dawn!", "Trade you! We sheared the ewes yesterday. Take this wool, it's the softest of the lot."]; }
         return typeof t0 === "function" ? t0(e) : t0;
       };
       boy.onTalked = (e) => {
-        if (st.boyTrade) { st.boyTrade = false; st.woolGiven = true; addInv(api, "bread", -1, null); addInv(api, "wool", 1, "The shepherd boy's trade"); api.quest("wool", { title: "Wool for the weaver", step: "Spin the wool into yarn. The weaver will lend you her spindle.", at: { map: "out", x: 56, z: 33.6 } }); return; }
+        if (st.boyTrade) { st.boyTrade = false; const again = st.woolGiven; st.woolGiven = true; addInv(api, "bread", -1, null); addInv(api, "wool", 1, "The shepherd boy's trade"); if (again && api.quests().some((q) => q.id === "wool" && q.done)) return; api.quest("wool", { title: "Wool for the weaver", step: "Spin the wool into yarn. The weaver will lend you her spindle.", at: { map: "out", x: 56, z: 33.6 } }); return; }
         if (o0) o0(e);
       };
     }
@@ -1088,12 +1118,15 @@ const Nazareth = (() => {
         bx(0.06, 1.0, 0.06, 0, 0.5, 0, wood); bx(0.3, 0.26, 0.3, 0, 1.08, 0, wool); bx(0.05, 0.42, 0.05, 0.32, 0.21, 0.06, wood); bx(0.18, 0.05, 0.18, 0.32, 0.06, 0.06, VG.mat("clay"));
         sg.position.set(3.9, 0.5, 1.2); wr.group.add(sg); st.spindle = sg;
       }
-      wr.spots.push({ econ: true, x: 3.9, z: 1.7, y: 0.5, r: 1.5, prio: 0.4, label: () => (inv("wool") > 0 ? "Spin the wool" : "Spindle and distaff"), act: async () => {
+      const spunBefore = () => (loadV().badges || []).includes("spinner");
+      wr.spots.push({ econ: true, x: 3.9, z: 1.7, y: 0.5, r: 1.5, prio: 0.4, label: () => (inv("wool") > 0 ? "Spin the wool" : spunBefore() ? "Practise spinning" : "Spindle and distaff"), act: async () => {
+        // once Mary has spun, she can always practise on the weaver's own wool (no yarn for that; Bobby 2026-12-15)
+        if (inv("wool") <= 0 && spunBefore()) { const r = await VGSpin.play(api); if (r && r.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3); else if (r) api.flash("The weaver keeps the practice yarn. For your own, trade the shepherd boy a loaf for wool.", 4); return; }
         if (inv("wool") <= 0) { api.flash("A drop spindle and a distaff. “She layeth her hands to the spindle, and her hands hold the distaff” (Proverbs 31:19).", 5); return; }
         const res = await VGSpin.play(api); if (!res) return;
         if (res.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3);
         addInv(api, "wool", -1, null); addInv(api, "yarn", 1, "Spun on the weaver's spindle"); api.badge("spinner");
-        api.quest("wool", { title: "Wool for the weaver", step: "Give the yarn to the weaver.", at: { map: "weaver", x: 2.2, z: 4.55 } });
+        if (!api.quests().some((q) => q.id === "wool" && q.done)) api.quest("wool", { title: "Wool for the weaver", step: "Give the yarn to the weaver.", at: { map: "weaver", x: 2.2, z: 4.55 } });
       } });
       const w = api.ents.find((e) => e.name === "Weaver");
       if (w) {
@@ -1196,9 +1229,12 @@ const Nazareth = (() => {
     findMeshes = [];
     const st = api.state; st.pages = []; st.notes = new Set(loadV().notes || []);
     const pagesObjs = [];
+    // pages found before stay found (Bobby 2026-12-15: after the ending, the three pages reset in the village)
+    const had = new Set(((loadV().pages || {})[ch.id]) || []);
     ch.pages.forEach((pg, i) => {
       const m = pageMesh(); m.position.set(pg.x, (pg.y || 0) + 0.9, pg.z); api.maps[pg.map].group.add(m); findMeshes.push(m);
-      pagesObjs.push({ ...pg, i, m, got: false });
+      const got = had.has(i); if (got) { m.visible = false; st.pages.push(i); }
+      pagesObjs.push({ ...pg, i, m, got });
     });
     st.pageObjs = pagesObjs;
     const out = api.maps.out;
@@ -1352,9 +1388,10 @@ const Nazareth = (() => {
   function maryChapter() {
     const MH = NazWorld.L.houses.find((h) => h.id === "mary"), HOME = { x: MH.door, z: MH.z1 + 0.7 }, slosh = makeSlosh();
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
+    const extraOK = () => { const st = A && A.state; return !!(st && st.waterDone && ["home", "road"].includes(st.stage) && !st.extra && !(typeof VGLost !== "undefined" && VGLost.carrying && VGLost.carrying())); };
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -1370,7 +1407,7 @@ const Nazareth = (() => {
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
         if (typeof VGLost !== "undefined") try { VGLost.install(api, { loadV, saveV, owned, inv, addInv, headJar, jarOn: () => jar && jar.visible, mainBusy: () => ["fetch", "carry"].includes(st.stage) || !!st.empty, kidDone: () => st.kid === "done" }); } catch (e) { console.warn("lost", e); }
-        if (typeof VGHide !== "undefined") try { VGHide.install(api, { loadV, saveV, jarOn: () => jar && jar.visible, busy: () => ["fetch", "carry", "dusk", "angel", "road", "leaving", "done"].includes(st.stage) || !!st.empty || !!api.state.cine }); } catch (e) { console.warn("hide", e); }
+        if (typeof VGHide !== "undefined") try { VGHide.install(api, { loadV, saveV, jarOn: () => jar && jar.visible, busy: () => ["fetch", "carry", "angel", "leaving", "done"].includes(st.stage) || !!st.extra || !!st.empty || !!api.state.cine }); } catch (e) { console.warn("hide", e); }
         st.onJarBought = () => {
           newJar(jar); newJar(doorJar);
           if (st.stage === "buy") { doorJar.visible = true; jar.visible = true; st.stage = "fetch"; Sound.sfx("chime"); api.quest("main", { step: "Fetch water at the village well", at: null }); api.goal("Fetch water at the village well"); api.flash("Your new jar! The well is just west of the market.", 3.5); }
@@ -1420,7 +1457,12 @@ const Nazareth = (() => {
         // the well: draw water, refill
         const out = api.maps.out;
         for (const d of out.doors) { d.onTry = null; d.onEnter = null; }
-        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, get prio() { return st.stage === "fetch" || (carrying && slosh.pct() < 97) ? 3 : 1.2; }, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : st.stage === "fetch" ? "Draw water" : "Look into the well"), act: () => { if (st.stage !== "fetch" && st.stage !== "carry") { if (st.waterDone) { api.flash("Deep and cool. The household jar at home is already full."); return; } api.flash(st.stage === "buy" ? "Deep and cool. You need a jar that doesn't leak first." : "Deep and cool. You'd need a jar to carry any home."); return; } drawWater(api); } });
+        out.spots.push({ chapter: true, x: 48, z: 38, r: 3.6, get prio() { return st.stage === "fetch" || (carrying && slosh.pct() < 97) ? 3 : 1.2; }, label: () => (carrying ? (slosh.pct() < 97 ? "Refill your jar" : "Look into the well") : st.stage === "fetch" ? "Draw water" : extraOK() ? "Draw water again" : "Look into the well"), act: () => {
+          // after the water chore, Mary can carry another jar home any time (Bobby 2026-12-15: every badge must stay
+          // reachable, and "Steady hands" was a one-try chance)
+          if (!carrying && extraOK()) { if (api.held) { api.flash("Set down what you're carrying first."); return; } st.extra = true; jar.visible = true; jar.userData.water.visible = false; drawWater(api); return; }
+          if (carrying) { drawWater(api); return; }
+          if (st.stage !== "fetch" && st.stage !== "carry") { if (st.waterDone) { api.flash("Deep and cool. The household jar at home is already full."); return; } api.flash(st.stage === "buy" ? "Deep and cool. You need a jar that doesn't leak first." : "Deep and cool. You'd need a jar to carry any home."); return; } drawWater(api); } });
         // at dusk, with the day's work done, Mary goes home: Gabriel comes (the hour is our choice; Luke doesn't say)
         const md = out.doors.find((d) => d.house && d.house.id === "mary");
         if (md) md.onEnter = () => { if (st.stage === "dusk") { st.stage = "angel"; setTimeout(() => annunciation(api), 900); } };
@@ -1429,7 +1471,7 @@ const Nazareth = (() => {
         st.roadMark.visible = st.roadGlow.visible = false;
         // Mary's big jar at home
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
-        home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" ? "Pour the water" : "The household jar"), act: () => pour(api) });
+        home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" || (st.extra && carrying) ? "Pour the water" : "The household jar"), act: () => pour(api) });
         // Gabriel waits, unseen
         // Bobby's clay Gabriel (his own clips: a hovering Idle with wing beats). Wings, halo and staff are tradition, not Luke 1.
         // figH 1.06: the model is 2.07 tall with the halo, so his body matches the villagers' height. Blocky stand-in if it didn't load.
@@ -1502,7 +1544,7 @@ const Nazareth = (() => {
       const raw = (ax + az * 0.7) * 22, a = Math.sign(raw) * Math.max(0, Math.abs(raw) - 120);
       if (p.ground && p.speed > 1) { stepT += dt * p.speed * 0.6; if (stepT > 1) { stepT = 0; slosh.kick((x) => (rnd() - 0.5) * 0.06 * Math.sin((x - 0.5) * Math.PI)); } }
       if (!refilling && slosh.level > 0) slosh.step(Math.min(dt, 1 / 20), a, 0);
-      if (!refilling && api.state.stage === "carry" && slosh.pct() < 6 && !api.state.empty) {
+      if (!refilling && (api.state.stage === "carry" || api.state.extra) && slosh.pct() < 6 && !api.state.empty) {
         slosh.level = 0; api.state.empty = true; Sound.sfx("denied");
         api.flash("The jar is empty! Go back to the well and fill it again."); api.goal("The jar is empty: refill it at the well");
       }
@@ -1535,12 +1577,14 @@ const Nazareth = (() => {
         st.stage = "carry"; Sound.sfx("chime");
         api.goal("Carry the water home to the big jar");
         api.flash("Walk smoothly: quick turns, hops and drops throw water out.", 4);
-      } else { api.goal("Carry the water home to the big jar"); api.flash("The jar is full again. Gently now!"); }
+      } else if (st.extra && from < 0.01) { api.goal("Carry the water home to the big jar"); api.flash("Another jar for the house. Carry it home smoothly: 90% or more earns Steady hands.", 4); }
+      else { api.goal("Carry the water home to the big jar"); api.flash("The jar is full again. Gently now!"); }
     }
     async function pour(api) {
       const st = api.state, p = api.player;
       if (st.stage === "fetch") { api.flash("The big jar is nearly empty. Fetch water from the well first."); return; }
-      if (st.stage !== "carry") { api.flash("The household jar is full, thanks to you."); return; }
+      if (st.stage !== "carry" && !(st.extra && carrying)) { api.flash("The household jar is full, thanks to you."); return; }
+      if (st.extra && (st.empty || slosh.pct() < 6)) { carrying = false; st.extra = false; st.empty = false; api.ui.jar.hidden = true; jar.visible = false; api.goal(""); api.flash("You set the empty jar down."); return; }
       if (st.empty || slosh.pct() < 6) { api.flash("Your jar is empty. Go back to the well."); return; }
       api.lock(true); api.faceTo(p, 2.2, 5.7); p.face = p.turn;
       try {
@@ -1551,7 +1595,9 @@ const Nazareth = (() => {
       const stars = pct >= 85 ? 3 : pct >= 55 ? 2 : 1;
       if (pct >= 90) api.badge("steady");
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
-      Sound.sfx("chime"); st.stage = "home"; st.waterDone = true; api.goal("");
+      Sound.sfx("chime");
+      if (st.extra) { st.extra = false; st.empty = false; api.goal(""); return; }
+      st.stage = "home"; st.waterDone = true; api.goal("");
       } finally { refilling = false; api.lock(false); }          // Bobby: Mary froze here (the lock was never let go)
       await api.wait(1200);
       api.flash("The household jar is full. Now for the rest of the day's work.", 4);
@@ -1573,16 +1619,16 @@ const Nazareth = (() => {
     function daySave(api, force) {
       const st = api.state;
       if (["angel", "done", "leaving"].includes(st.stage)) return;
-      let d;
-      if (st.stage === "road") {          // after Gabriel: the next morning, free to roam or take the south road
-        const prev = loadV().day || {};
-        d = { ...prev, v: 1, road: true, water: true, stage: "home", kid: "done", pos: dayPos(api) };
-      } else d = {
-        v: 1, water: !!st.waterDone, stage: st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
-        barley: st.barley || "offer", kid: st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
+      const road = st.stage === "road";          // after Gabriel: the next morning, free to roam or take the south road
+      // Bobby 2026-12-15: side tasks finished in free roam after the ending were lost on the next Continue, because
+      // the road save only copied the old day. Now every step is saved the same way, morning or road.
+      const d = {
+        v: 1, water: road || !!st.waterDone, stage: road || st.waterDone ? "home" : st.stage === "start" ? "start" : "jar", jarBought: !!st.jarBought,
+        barley: st.barley || "offer", kid: road || st.kid === "done" ? "done" : st.kid === "seek" ? "seek" : "offer", woolGiven: !!st.woolGiven,
         quests: api.quests().filter((q) => !q.main).map((q) => ({ id: q.id, title: q.title, step: q.step, done: !!q.done, at: q.done ? null : q.at || null })),
         pos: dayPos(api),
       };
+      if (road) d.road = true;
       // steps are saved at once; a new spot alone is saved at most every 10 s, quietly (no "Saved" tag)
       const j = JSON.stringify(d); if (j === daySaved) return;
       const steps = JSON.stringify({ ...d, pos: 0 }), now = performance.now(), posOnly = steps === daySteps;
@@ -1776,7 +1822,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

@@ -109,13 +109,21 @@ const Report = (() => {
 #wwj-report .row button{height:56px;min-width:150px;font-size:19px}
 #wwj-report #wr-send{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
 #wwj-report .fine{margin:10px 0 0;font:700 12px/1.3 Nunito,sans-serif;color:#8a6a48}
-#wwj-report .done{font:900 20px Nunito,sans-serif;color:#3b6a1c;margin:16px 0}`;
+#wwj-report .done{font:900 20px Nunito,sans-serif;color:#3b6a1c;margin:16px 0}
+#wwj-report #wr-type{display:none;margin:-4px auto 10px}#wwj-report.pad #wr-type{display:block}
+#wr-kb{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:0 0 6px}#wr-kb[hidden]{display:none}
+#wwj-report #wr-kb button{height:38px;padding:0 0 3px;font-size:17px;min-width:0}
+#wwj-report #wr-kb .wide{grid-column:span 4}#wwj-report #wr-kb .mid{grid-column:span 3}
+#wwj-report.kb #wr-kinds,#wwj-report.kb #wr-shotrow,#wwj-report.kb .fine,#wwj-report.kb #wr-form>p,#wwj-report.kb #wr-form>h2,#wwj-report.kb .row,#wwj-report.kb #wr-type{display:none!important}
+#wwj-report.kb textarea{height:56px}`;
     document.head.appendChild(st);
     const d = document.createElement("div");
     d.id = "wwj-report"; d.className = "panel"; d.hidden = true; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Report a problem");
     d.innerHTML = `<div id="wr-form"><h2>Report a problem</h2><p>What went wrong? Pick one, and add a few words if you like.</p>
 <div class="k" id="wr-kinds">${KINDS.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join("")}</div>
 <textarea id="wr-note" maxlength="500" placeholder="What happened? (optional)"></textarea>
+<button type="button" id="wr-type">🎮 Type a note with the controller</button>
+<div id="wr-kb" hidden>${["qwertyuiop", "asdfghjkl'", "zxcvbnm,.?"].map((r) => [...r].map((c) => `<button type="button" data-c="${c}">${c.toUpperCase()}</button>`).join("")).join("")}<button type="button" data-c=" " class="wide">Space</button><button type="button" data-c="del" class="mid">⌫ Delete</button><button type="button" data-c="done" class="mid">Done ✓</button></div>
 <div class="shot" id="wr-shotrow"><img id="wr-img" alt=""><button type="button" id="wr-shot" class="on">Send this picture</button></div>
 <div class="row"><button type="button" id="wr-cancel">Cancel</button><button type="button" id="wr-send">Send</button></div>
 <div class="fine">Sent without your name or any personal details. It helps us fix the game.</div></div>
@@ -127,11 +135,25 @@ const Report = (() => {
       kind = b.dataset.k; d.querySelectorAll("#wr-kinds button").forEach((x) => x.classList.toggle("on", x === b)); sfx("move");
     }));
     ui.shotBtn.onclick = () => { withShot = !withShot; ui.shotBtn.classList.toggle("on", withShot); ui.shotBtn.textContent = withShot ? "Send this picture" : "No picture"; ui.img.style.opacity = withShot ? 1 : 0.3; sfx("move"); };
+    // Bobby 2026-12-15: a controller couldn't get into the note box (and iOS only opens its keyboard for a touch),
+    // so the controller gets its own keyboard: D-pad to a key, A types it, Done (or B) goes back to Send
+    const kb = q("wr-kb");
+    const kbOpen = (on) => { kb.hidden = !on; d.classList.toggle("kb", on); setTimeout(() => { const b = on ? kb.querySelector('[data-c="q"]') : ui.send; if (b) b.focus(); }, 20); };
+    ui.kbOpen = kbOpen; ui.kb = kb;
+    q("wr-type").onclick = () => { sfx("select"); kbOpen(true); };
+    kb.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      const c = b.dataset.c, t = ui.note.value;
+      if (c === "done") { sfx("select"); kbOpen(false); return; }
+      if (c === "del") { ui.note.value = t.slice(0, -1); sfx("back"); return; }
+      if (t.length >= 500 || (c === " " && (!t || t.endsWith(" ")))) return;
+      const cap = !t.trim() || /[.?!]\s*$/.test(t);          // a capital to start each sentence
+      ui.note.value = t + (cap ? c.toUpperCase() : c); ui.note.scrollTop = ui.note.scrollHeight; sfx("move");
+    }));
     q("wr-cancel").onclick = () => close();
     q("wr-ok").onclick = () => close();
     ui.send.onclick = submit;
     // B on a controller and Esc close this before anything under it sees the key
-    window.addEventListener("keydown", (e) => { if (!d.hidden && e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
+    window.addEventListener("keydown", (e) => { if (!d.hidden && e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); if (!kb.hidden) kbOpen(false); else close(); } }, true);
     // typing a note must not move the player or page the menu
     ui.note.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });
     return ui;
@@ -148,7 +170,8 @@ const Report = (() => {
     if (shot) shrink(shot).then((s) => { shot = s; ui.img.src = s; });
     ui.shotRow.hidden = !shot; ui.img.removeAttribute("src"); ui.img.style.opacity = 1; ui.shotBtn.classList.add("on"); ui.shotBtn.textContent = "Send this picture";
     ui.note.value = ""; ui.d.querySelectorAll("#wr-kinds button").forEach((x) => x.classList.remove("on"));
-    ui.form.hidden = false; ui.done.hidden = true; ui.send.disabled = false; ui.d.hidden = false;
+    ui.form.hidden = false; ui.done.hidden = true; ui.send.disabled = false; ui.d.hidden = false; ui.kb.hidden = true; ui.d.classList.remove("kb");
+    { let pad = false; try { pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].some((g) => g && g.connected); } catch (_) {} ui.d.classList.toggle("pad", pad); }
     sfx("select");
     setTimeout(() => { const b = ui.d.querySelector("#wr-kinds button"); if (b) b.focus(); }, 30);
   }

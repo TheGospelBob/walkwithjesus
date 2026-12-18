@@ -487,7 +487,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-gw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px}
 .vp-grid{display:grid;grid-template-columns:repeat(4,66px);grid-auto-rows:66px;gap:13px;align-content:start;padding:4px}
 .vp-grid .vp-clay{padding:0;font-size:30px;display:grid;place-items:center;border-radius:14px}
-.vp-grid .vp-clay.no{filter:grayscale(1);opacity:.5}.vp-grid .vp-clay.sel{box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 0 0 4px #f0a828,0 5px 11px rgba(40,20,5,.4)}
+.vp-grid .vp-clay.no{filter:grayscale(1);opacity:.5}.vp-grid .vp-clay.got::after{content:"✓";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:#3f8a3a;color:#fff;font:900 12px/18px Nunito,sans-serif;text-align:center;box-shadow:0 1px 0 rgba(0,0,0,.3)}.vp-grid .vp-clay.sel{box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 0 0 4px #f0a828,0 5px 11px rgba(40,20,5,.4)}
 .vp-grid .vp-clay small{position:absolute;right:5px;bottom:6px;font:900 12px Nunito,sans-serif;background:#3b2a1c;color:#ffe2a0;border-radius:7px;padding:1px 5px}
 .vp-info{padding:15px;border-radius:12px;background:rgba(255,255,255,.45);box-shadow:inset 0 -3px 0 rgba(120,80,40,.12);align-self:start;font:700 15px/1.35 Nunito,sans-serif;color:#5a4028}
 .vp-info .big{font-size:36px;line-height:1}.vp-info h5{margin:8px 0 0;font:900 20px/1.15 Nunito,sans-serif;color:#3b2a1c}.vp-info p{margin:6px 0 0}
@@ -829,7 +829,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function makeEnt(o) {
     const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
     if (e.look) { e.c = makeFigure(e, e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
-    e.turn = e.face;
+    e.turn = e.face; e.spawnKey = (e.name || e.kind) + "@" + Math.round(e.x) + "," + Math.round(e.z) + (e.map ? "@" + e.map : "");          // who this is, wherever they wander
     if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
     if (e.map) place(e, e.map, e.x, e.z, e.face);
     ents.push(e);
@@ -2156,8 +2156,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     grid.innerHTML = "";
     const pick = (b, it) => { grid.querySelectorAll(".vp-clay").forEach((x) => x.classList.toggle("sel", x === b)); render(it, info); };
     list.forEach((it, i) => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay" + (has(it) ? "" : " no"); b.textContent = it.icon;
-      if (it.count != null && has(it)) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
+      const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay" + (has(it) ? " got" : " no"); b.textContent = it.icon;          // earned or found: a green tick (Bobby 2026-12-15)
+      if (it.count && has(it)) { const sm = document.createElement("small"); sm.textContent = it.count; b.appendChild(sm); }
       b.setAttribute("aria-label", it.name || it.title);
       b.onfocus = b.onmouseenter = () => pick(b, it);
       b.onclick = () => { Sound.sfx("move"); pick(b, it); };
@@ -2381,6 +2381,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     ui.screen.hidden = false;
     ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;
     ui.dream.classList.remove("on");
+    // Bobby 2026-12-15: after the south road's fade to black and the credits film, Continue showed a black screen.
+    // Every run starts with the fade lifted and no leftover cinema bars.
+    ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
     paused = false; mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];

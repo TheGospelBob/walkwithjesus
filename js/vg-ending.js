@@ -225,14 +225,14 @@ const VGEnding = (() => {
     const bobP = typeof Figures === "undefined" ? Promise.resolve() : Promise.resolve(Figures.load("gospelbob")).then(() => { if (el.isConnected && !bob) { bob = bobFigure(api); if (bob) bob.place(42.2, 41.9, Math.PI / 2); } }).catch(() => {});
     const el = document.createElement("div"); el.className = "vg-credits"; el.id = "vg-credits";
     const roll = CREDITS.map((c) => {
-      if (c.logo) return '<div class="cr-logo"><small>Walk with</small><b>Jesus</b></div>';
+      if (c.logo) return '<div class="cr-logo"><small>A Day in</small><b>Nazareth</b></div>';
       if (c.verse) return `<div class="cr-verse"><p>${esc(c.verse)}</p><cite>${esc(c.ref)}</cite></div>`;
       return `<div class="cr-blk"><h5>${esc(c.h)}</h5>${c.big ? `<div class="big">${esc(c.big)}</div>` : ""}${c.l.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
     }).join("");
     el.innerHTML = `<div class="cr-bar t"></div><div class="cr-bar b"></div><div class="cr-side"><div class="cr-roll">${roll}</div></div>
       <div class="cr-cap"><span></span></div><div class="cr-pray" hidden><b>Gospel Bob</b><p></p></div><div class="cr-black"></div>
       <button type="button" class="vp-clay cr-skip">Skip</button>
-      <div class="cr-end" hidden><div class="cr-logo"><small>Walk with</small><b>Jesus</b></div><p class="ty">Thank you for playing.</p><blockquote class="cr-psalm">${esc(PSALM.text)}<cite>${esc(PSALM.ref)}</cite></blockquote><p class="soon">Mary's journey continues in the next chapter.</p>
+      <div class="cr-end" hidden><div class="cr-logo"><small>A Day in</small><b>Nazareth</b></div><p class="ty">Thank you for playing.</p><blockquote class="cr-psalm">${esc(PSALM.text)}<cite>${esc(PSALM.ref)}</cite></blockquote><p class="soon">Mary's journey continues in the next chapter.</p>
         <div class="row"><button type="button" class="vp-clay vp-gold" data-a="title"><span class="vp-ico">${ICON.title}</span>Back to title</button><button type="button" class="vp-clay" data-a="back"><span class="vp-ico">${ICON.home}</span>Back to village</button>${o.onNext ? `<button type="button" class="vp-clay" data-a="next"><span class="vp-ico">${ICON.play}</span>Next chapter</button>` : ""}</div></div>`;
     api.ui.screen.appendChild(el);
     const rollEl = el.querySelector(".cr-roll"), cap = el.querySelector(".cr-cap"), capT = cap.querySelector("span"), black = el.querySelector(".cr-black"), endEl = el.querySelector(".cr-end");
@@ -330,8 +330,12 @@ const VGEnding = (() => {
     document.addEventListener("keydown", onKey, true);
     el.querySelector(".cr-skip").onclick = () => { Sound.sfx("select"); finish(); };
     setTimeout(() => { const b = el.querySelector(".cr-skip"); if (b && !done) b.focus(); }, 60);
-    const go = () => v.play().then(() => {
-      started = true;
+    // Bobby 2026-12-15 (iPhone): the film never started. iOS often won't load a video before play() is called, and
+    // Low Power Mode blocks autoplay, so play() is tried at once, again when the video can play, and if it still
+    // won't start, a "Play the credits" button gives the tap iOS needs. Only a broken video falls back to the close screen.
+    const begin = () => {
+      if (started) return;
+      started = true; tap.hidden = true;
       try { Narration.clip(FILM.audio); audio = Narration.el ? Narration.el() : null; } catch (e) { audio = null; }
       // keep the picture on the song: if the video stalls or drifts, it jumps back in step
       (function sync() {
@@ -340,8 +344,18 @@ const VGEnding = (() => {
         if (audio && !audio.paused && !v.seeking && v.readyState >= 2 && now - lastSync > 2000 && audio.currentTime > 0.5 && Math.abs(v.currentTime - audio.currentTime) > 0.35) { lastSync = now; try { v.currentTime = audio.currentTime + 0.1; } catch (e) { /* */ } }
         requestAnimationFrame(sync);
       })();
-    }).catch(() => fail());
-    if (v.readyState >= 2) go(); else { v.addEventListener("canplay", go, { once: true }); setTimeout(() => { if (!started && !done) fail(); }, 15000); }
+    };
+    const tap = document.createElement("button"); tap.type = "button"; tap.className = "vp-clay vp-gold cr-play"; tap.textContent = "▶ Play the credits"; tap.hidden = true;
+    tap.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;padding:12px 26px;z-index:3";
+    el.appendChild(tap);
+    const askTap = () => { if (started || done) return; tap.hidden = false; setTimeout(() => { if (!tap.hidden) tap.focus(); }, 30); };
+    tap.onclick = () => { Sound.sfx("select"); v.play().then(begin).catch(() => fail()); };
+    let tries = 0;
+    const go = () => { if (started || done) return; tries++; v.play().then(begin).catch(() => { if (tries >= 2) askTap(); }); };
+    go();
+    v.addEventListener("canplay", go, { once: true });
+    v.addEventListener("playing", begin);
+    setTimeout(askTap, 6000);
   }
 
   return { close, credits, film, prefetchFilm, CREDITS, SHOTS };

@@ -386,7 +386,7 @@ body[data-dev="switch"] .p3-prompt .key { background: #3a3a3a; color: #fff; }
 
 /* Loading card (village chapters): the title painting, softened, with a clay card and a progress bar */
 .vg-loading { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; background: #2a1e14; }
-.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/art.jpg?v=4) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
+.vg-loading::before { content: ""; position: absolute; inset: -20px; background: url(../data/title/title-day-poster.jpg?v=1) center / cover; filter: blur(6px) brightness(.62) saturate(1.1); }
 .vg-loading .ld-card { position: relative; width: 420px; padding: 20px 26px 22px; border-radius: 18px; text-align: center; color: #3b2a1c;
   background: linear-gradient(180deg, rgba(251, 242, 222, .96), rgba(236, 220, 188, .96)); box-shadow: inset 0 -6px 0 rgba(120, 80, 40, .25), 0 10px 30px rgba(0, 0, 0, .45); }
 .vg-loading .ld-place { font: 400 34px/1 "Lilita One", Nunito, sans-serif; color: #e0901a; -webkit-text-stroke: 1.5px #6a3a12; paint-order: stroke fill; text-shadow: 0 3px 0 #8a4c0c; letter-spacing: 1px; }
@@ -523,7 +523,7 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #ti-video, #ti-vfill { display: none; position: absolute; pointer-events: none; }
 #stage.vidtitle #ti-art { display: none; }
 #stage.vidtitle #scene { z-index: 0; }  /* keeps the video under the menu */
-#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-loop-poster.jpg?v=2) center / cover; filter: blur(18px) brightness(.85); }
+#stage.vidtitle #ti-vfill { display: block; inset: -40px; z-index: 3; background: #8aa45a url(../data/title/title-day-poster.jpg?v=1) center / cover; filter: blur(18px) brightness(.85); }
 #stage.vidtitle #ti-video { display: block; z-index: 4; object-fit: cover; background: transparent; }
 #stage.vidtitle #title-screen .ti-title, #stage.vidtitle #title-screen .verse-panel { display: none; }
 /* Real buttons (Bobby sent the video without drawn buttons, 2026-12-12): chunky wooden planks in a column on the
@@ -550,3 +550,33 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 /* Mary's day finished: the longer "Return to Nazareth" label fits the plank */
 #title-screen .menu-item.long { font-size: 19px; white-space: nowrap; }
 #stage.vidtitle #title-screen .menu-item.long { font-size: 19px; }
+
+/* ---- A Day in Nazareth: the name on a hanging wooden sign over the well clip (Bobby picked mockup A, 2026-12-18).
+   Sized from the video (--vw/--vh) like the menu, and kept below the notch on wide phones. */
+#title-screen .ti-sign { display: none; }
+#stage.vidtitle #title-screen .ti-sign { display: block; position: absolute; z-index: 2; pointer-events: none;
+  left: 50%; width: calc(var(--vw) * .44); margin-left: calc(var(--vw) * -.22);
+  top: max(calc(var(--vy) + var(--vh) * .045), calc(var(--st) + 14px)); transform: rotate(-1.2deg); }
+.ti-sign .ts-rays { position: absolute; left: 50%; top: calc(var(--vw) * -.25); width: calc(var(--vw) * .64); height: calc(var(--vw) * .64);
+  margin-left: calc(var(--vw) * -.32); border-radius: 50%; z-index: -1;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 232, 160, .3) 0 5deg, rgba(255, 232, 160, 0) 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%); mask: radial-gradient(circle, #000 18%, transparent 62%);
+}
+.ti-sign .ts-rope { position: absolute; top: calc(var(--vw) * -.05); width: calc(var(--vw) * .005); height: calc(var(--vw) * .055); border-radius: 4px;
+  background: repeating-linear-gradient(160deg, #c9a46a 0 5px, #9a7440 5px 8px); }
+.ti-sign .ts-rope.l { left: 16%; } .ti-sign .ts-rope.r { right: 16%; }
+.ti-sign .ts-board { position: relative; padding: calc(var(--vw) * .012) calc(var(--vw) * .025) calc(var(--vw) * .018); border-radius: calc(var(--vw) * .016); text-align: center;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .05) 0 3px, rgba(0, 0, 0, 0) 3px 23px), linear-gradient(180deg, #b9824a, #94602e 60%, #7c4c22);
+  box-shadow: inset 0 4px 0 rgba(255, 220, 170, .4), inset 0 -8px 0 rgba(60, 30, 10, .35), 0 12px 24px rgba(40, 20, 0, .45); }
+.ti-sign .ts-board::before, .ti-sign .ts-board::after { content: ""; position: absolute; top: 12%; width: calc(var(--vw) * .01); height: calc(var(--vw) * .01); border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8c3a0, #6a5236); }
+.ti-sign .ts-board::before { left: 3%; } .ti-sign .ts-board::after { right: 3%; }
+.ti-sign .ts-t1 { font: 400 calc(var(--vw) * .029) 'Lilita One', sans-serif; color: #fff3dc; letter-spacing: .06em;
+  -webkit-text-stroke: calc(var(--vw) * .0044) #5a3412; paint-order: stroke fill; text-shadow: 0 calc(var(--vw) * .003) 0 #4a2a0e; }
+.ti-sign .ts-t2 { font: 400 calc(var(--vw) * .08)/1 'Lilita One', sans-serif; letter-spacing: .02em; margin-top: -2px;
+  background: linear-gradient(180deg, #fff2b0 0%, #ffd45a 38%, #e79a22 75%, #c77612 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 -2px 0 #5a3412) drop-shadow(2px 0 0 #5a3412) drop-shadow(-2px 0 0 #5a3412) drop-shadow(0 5px 0 #4a2a0e) drop-shadow(0 9px 7px rgba(0, 0, 0, .35)); }
+.ti-sign .ts-sprig { position: absolute; bottom: calc(var(--vw) * -.016); width: calc(var(--vw) * .094); height: calc(var(--vw) * .038); }
+.ti-sign .ts-sprig.l { left: calc(var(--vw) * -.025); transform: scaleX(-1); } .ti-sign .ts-sprig.r { right: calc(var(--vw) * -.025); }
+.ti-sign .ts-jar { position: absolute; right: calc(var(--vw) * -.035); top: 26%; width: calc(var(--vw) * .06); height: calc(var(--vw) * .078); transform: rotate(8deg);
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, .35)); }

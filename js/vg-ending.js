@@ -104,7 +104,7 @@ const VGEnding = (() => {
     const setReading = (on) => { rl.textContent = on ? "Stop reading" : "Read it to me"; rb.innerHTML = on ? ICON.stop : ICON.speak; if (!on) el.querySelectorAll(".vc-verses p.on").forEach((p) => p.classList.remove("on")); };
     const read = () => {
       if (Narration.active()) { Narration.stop(); setReading(false); return; }
-      if (!segs.length) { api.flash("Find a page of the account to hear it read.", 3); return; }
+      if (!segs.length) { api.flash("Find a page of the account to hear it read.", true); return; }
       show(0);
       const go = () => {
         const ok = Narration.playList(TR, segs, {
@@ -114,7 +114,7 @@ const VGEnding = (() => {
         });
         setReading(!!ok);
       };
-      Narration.load().then(go).catch(() => api.flash("The narration couldn't load.", 3));
+      Narration.load().then(go).catch(() => api.flash("The narration couldn't load.", true));
     };
     const done = (fn) => { Narration.stop(); document.removeEventListener("keydown", onKey, true); stopVista(); el.remove(); fn(); };
     const act = {

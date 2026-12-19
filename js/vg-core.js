@@ -133,12 +133,16 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
+  // Concept look prototype (Bobby's warm village concept, 2026-12-19): a warm low sun with long soft shadows, soft
+  // contact shadows under people, a gentle tilt-shift blur at the top and bottom of the frame, and warmer terracotta
+  // ground where the cobbles break up into dirt. Mockup only for now: ?look2=1 turns it on.
+  const LOOK2 = /[?&]look2=1/.test(location.search);
   const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLite: { value: 0 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLite: { value: 0 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null }, uWarm: { value: LOOK2 ? 1 : 0 } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
   // Bobby's village textures (2026-12-12, galilee_blocky_clay_pack/textures: limewash mudbrick, packed clay and straw roof,
   // rough timber, packed earth floor, fieldstone drystack): photo-scale tiles, so they repeat less often than the old painted ones
@@ -191,10 +195,10 @@ const VG = (() => {
     // grass or dirt is decided from a blurrier sample of the painted ground, so patches don't flicker
     // between turf and dirt as the camera moves (Bobby's report, 2026-12-11)
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLite = DETAIL.uLite; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble;
+      sh.uniforms.uDetail = DETAIL.uDetail; sh.uniforms.uDetail2 = DETAIL.uDetail2; sh.uniforms.uPave = DETAIL.uPave; sh.uniforms.uPlaza = DETAIL.uPlaza; sh.uniforms.uDetailOn = DETAIL.uDetailOn; sh.uniforms.uLite = DETAIL.uLite; sh.uniforms.uLanes = DETAIL.uLanes; sh.uniforms.uLaneSize = DETAIL.uLaneSize; sh.uniforms.uTurf = DETAIL.uTurf; sh.uniforms.uDirt = DETAIL.uDirt; sh.uniforms.uCobble = DETAIL.uCobble; sh.uniforms.uWarm = DETAIL.uWarm;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGdW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform float uLite;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); vec3 dcol; if (uLite > 0.5) dcol = texture2D(uDirt, dq).rgb; else { float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); } float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); vec3 tc; if (uLite > 0.5) tc = texture2D(uTurf, tq).rgb; else { float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); } float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob; if (uLite > 0.5) cob = texture2D(uCobble, cw / 2.8).rgb * 0.94; else cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform float uLite;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;\nuniform float uWarm;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\n\n#ifdef USE_MAP\nif (uWarm > 0.5 && uLaneSize.x > 0.0) { vec2 wo = (vec2(texture2D(uDetail2, vGdW.xz / 7.0).r, texture2D(uDetail2, vGdW.xz / 7.0 + 0.5).r) - 0.5) * 2.6 + (vec2(texture2D(uDetail2, vGdW.xz / 2.1 + 0.2).r, texture2D(uDetail2, vGdW.xz / 2.1 + 0.7).r) - 0.5) * 0.9; dm = max(diffuse * texture2D(map, vMapUv + wo / uLaneSize, 2.5).rgb, vec3(0.001)); }\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); vec3 dcol; if (uLite > 0.5) dcol = texture2D(uDirt, dq).rgb; else { float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); } float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; if (uWarm > 0.5) { vec3 dmn = texture2D(uDirt, dq, 7.0).rgb; dcol = mix(dmn, dcol, 0.55) * vec3(1.08, 0.92, 0.8) * (0.96 + 0.16 * texture2D(uDetail2, vGdW.xz / 17.0 + 0.31).r); } diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); vec3 tc; if (uLite > 0.5) tc = texture2D(uTurf, tq).rgb; else { float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); } float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob; if (uLite > 0.5) cob = texture2D(uCobble, cw / 2.8).rgb * 0.94; else cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; float cbk = 1.0; if (uWarm > 0.5) { float cs = max(cob.r, max(cob.g, cob.b)) - min(cob.r, min(cob.g, cob.b)); cob = mix(cob, cob * vec3(1.08, 0.9, 0.78), smoothstep(0.07, 0.15, cs)) * 1.05; float cn = texture2D(uDetail2, vGdW.xz / 9.0 + 0.17).r * 0.65 + texture2D(uDetail2, vGdW.xz / 3.7 + 0.6).r * 0.35; cbk = smoothstep(0.24, 0.36, cn); } if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); pm *= cbk; if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lw = uWarm > 0.5 ? (texture2D(uDetail2, vGdW.xz / 6.0 + 0.4).r - 0.5) * 0.9 : 0.0; float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35 + lw); lm *= cbk; if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
     };
     m.customProgramCacheKey = () => "vgground4";
     return m;
@@ -744,7 +748,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (perf.software && localStorage.getItem("wwj.quality2") == null) perf.level = QUALITY.length - 1;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = LOOK2 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // look2: PCF with a wider radius = softer edges
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(30, 16 / 9, 1, 160);
     hemi = new THREE.HemisphereLight("#fff4e0", "#8a7458", 1.15); scene.add(hemi);
@@ -753,7 +757,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
     const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 170;
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; if (LOOK2) sun.shadow.radius = 2.6; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
     scene.add(sun); scene.add(sun.target);
     pmrem = new THREE.PMREMGenerator(renderer);
   }
@@ -800,6 +804,13 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     interior: { env: 0.35, sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
     interiorNight: { env: 0.2, sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
+  // look2: the same times of day with the sun lower (longer shadows), warmer, and a terracotta bounce from the ground
+  if (LOOK2) Object.assign(LIGHT, {
+    morning: { ...LIGHT.morning, sky: "#fff0d8", ground: "#a87a58", hemi: 1.0, sun: "#ffdcae", sunI: 3.3, dir: [-16, 13, 11], fog: "#f0d4ac", exp: 1.06 },
+    day: { ...LIGHT.day, sky: "#fff4e2", ground: "#a47c5a", hemi: 1.02, sun: "#ffe4ba", sunI: 3.3, dir: [-10, 16, 12], fog: "#eed8b8", exp: 1.08 },
+    afternoon: { ...LIGHT.afternoon, sky: "#ffeacc", ground: "#a07250", hemi: 1.0, sun: "#ffd29c", sunI: 3.2, dir: [17, 12, 10], fog: "#ecd0a8", exp: 1.07 },
+    noon: { ...LIGHT.noon, sky: "#fff6e8", ground: "#a47c5a", hemi: 1.02, sun: "#ffeac4", sunI: 3.3, dir: [-5, 19, 11], exp: 1.08 },
+  });
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
   // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
@@ -2015,25 +2026,25 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
   // standing on the ground instead of floating. One shared texture and material, so they cost almost nothing.
   let blobGeo = null, blobMat = null;
   function blobUpdate(e) {
-    const want = QUALITY[perf.level].noShadow && (e.kind === "player" || e.kind === "npc" || e.kind === "animal") && e.mesh.visible && e.pose !== 2 && maps[e.map];
+    const want = (QUALITY[perf.level].noShadow || LOOK2) && (e.kind === "player" || e.kind === "npc" || e.kind === "animal") && e.mesh.visible && e.pose !== 2 && maps[e.map];
     if (!want) { if (e.blob) e.blob.visible = false; return; }
     if (!e.blob) {
       if (!blobMat) {
         // drawn in the shader (darkest in the middle, fading to nothing at the rim), so no texture is needed
-        blobMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+        blobMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: QUALITY[perf.level].noShadow ? 0.62 : 0.4 }, s: { value: QUALITY[perf.level].noShadow ? 0.4 : 0.0 } },
           vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-          fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.06, 0.04, 0.02, 0.62 * (1.0 - smoothstep(0.4, 1.0, d))); }" });
+          fragmentShader: "uniform float a, s; varying vec2 vUv; void main(){ float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.1, 0.04, 0.02, a * (1.0 - smoothstep(s, 1.0, d))); }" });
         blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       }
       e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.castShadow = false; e.blob.receiveShadow = false; e.blob.renderOrder = 1;
     }
     const b = e.blob, par = maps[e.map].group; if (b.parent !== par) par.add(b);
     const gy = e.ground ? e.y : maps[e.map].grid.maxAt(e.x, e.z, 0.05), up = Math.max(0, e.y - gy);
-    const r = (e.r || 0.32) * 4.4 * Math.max(0.5, 1 - up * 0.35);
+    const r = (e.r || 0.32) * (QUALITY[perf.level].noShadow ? 4.4 : 3.0) * Math.max(0.5, 1 - up * 0.35); if (blobMat) { const ns = !!QUALITY[perf.level].noShadow; blobMat.uniforms.a.value = ns ? 0.62 : 0.4; blobMat.uniforms.s.value = ns ? 0.4 : 0.0; }
     b.visible = true; b.position.set(e.x, (gy > 50 ? e.y : gy) + 0.08, e.z); b.scale.set(r, 1, r);
   }
   function animateEnt(e, dt) {
-    if (e.mesh && (e.blob || QUALITY[perf.level].noShadow)) blobUpdate(e);
+    if (e.mesh && (e.blob || QUALITY[perf.level].noShadow || LOOK2)) blobUpdate(e);
     if (!e.mesh || e.pose === 2) return;          // pose 2: a cutscene moves the mesh by hand
     e.mesh.position.set(e.x, e.y, e.z);
     if (e.c && (!e.pose || e.c.glb)) {
@@ -2199,15 +2210,18 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
             c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
             c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
             gl_FragColor = vec4(c, 1.); }` });
-      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
-        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; varying vec2 vUv;
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, soft: { value: null }, warm: { value: LOOK2 ? 1 : 0 }, aspect: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow, soft; uniform float aspect, warm; varying vec2 vUv;
           void main(){
-            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * .45;
+            vec3 c = texture2D(t, vUv).rgb;
+            if (warm > .5) c = mix(c, texture2D(soft, vUv).rgb, smoothstep(.8, 1., vUv.y) * .85 + smoothstep(.12, 0., vUv.y) * .6);   // tilt-shift: fixed bands, nothing moves
+            c += texture2D(glow, vUv).rgb * (.45 + warm * .2);
             gl_FragColor = vec4(c, 1.);
             #include <tonemapping_fragment>
             vec3 g = gl_FragColor.rgb;
             float l = dot(g, vec3(.2126,.7152,.0722));
-            g = mix(vec3(l), g, 1.04);                                   // a little more colour
+            g = mix(vec3(l), g, 1.04 + warm * .06);                      // a little more colour
+            if (warm > .5) { g += vec3(.018, .008, -.006) * (1. - l); g = mix(g, g * g * (3. - 2. * g), .08); }   // warm shadows, a touch of contrast
             vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - .16 * smoothstep(.5, 1.1, length(v));    // soft corners
             gl_FragColor.rgb = clamp(g, 0., 1.);
             #include <colorspace_fragment>
@@ -2218,6 +2232,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     POST.rt.setSize(w, h);
     const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
     POST.a.setSize(qw, qh); POST.b.setSize(qw, qh);
+    if (LOOK2) { const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1); if (!POST.c) { POST.c = new THREE.WebGLRenderTarget(1, 1, opt); POST.d = new THREE.WebGLRenderTarget(1, 1, opt); } POST.c.setSize(hw, hh); POST.d.setSize(hw, hh); }
     POST.bright.uniforms.px.value.set(1 / w, 1 / h); POST.out.uniforms.aspect.value = w / h;
   }
   function postPass(mat, target) { POST.quad.material = mat; renderer.setRenderTarget(target); renderer.render(POST.quad, POST.cam); }
@@ -2228,6 +2243,14 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
     POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
+    if (POST.c) {          // look2: a half-size soft copy of the frame for the tilt-shift bands
+      const hw = POST.c.width, hh = POST.c.height;
+      POST.blur.uniforms.t.value = POST.rt.texture; POST.blur.uniforms.dir.value.set(1.2 / hw, 0); postPass(POST.blur, POST.c);
+      POST.blur.uniforms.t.value = POST.c.texture; POST.blur.uniforms.dir.value.set(0, 1.2 / hh); postPass(POST.blur, POST.d);
+      POST.blur.uniforms.t.value = POST.d.texture; POST.blur.uniforms.dir.value.set(2.4 / hw, 0); postPass(POST.blur, POST.c);
+      POST.blur.uniforms.t.value = POST.c.texture; POST.blur.uniforms.dir.value.set(0, 2.4 / hh); postPass(POST.blur, POST.d);
+      POST.out.uniforms.soft.value = POST.d.texture;
+    }
     POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; postPass(POST.out, null);
     renderer.shadowMap.autoUpdate = sa;
   }

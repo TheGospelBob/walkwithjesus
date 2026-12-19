@@ -111,20 +111,24 @@ const Sound = (() => {
     g.gain.exponentialRampToValueAtTime(0.0005, t + len);
     o.connect(g).connect(sfxBus); o.start(t); o.stop(t + len + 0.02);
   }
-  // Recorded-style clay sounds for the title buttons (Bobby, 2026-12-19): a thumb pressing into soft clay, and a soft knock on
-  // firm clay when a button is highlighted. Short files, decoded once, slightly varied in pitch each time so they never sound canned.
-  const CLAY_PRESS = "data/audio/sfx/clay-press.mp3?v=1", CLAY_TAP = "data/audio/sfx/clay-tap.mp3?v=1";
-  function sample(url, level) {
+  // Title button clicks (Bobby's pick, 2026-12-19): "sd-squelchy" from Josh W. Comeau's Button Sounds (MIT, see data/audio/CREDITS.md),
+  // real Steam Deck d-pad recordings. One file holds 6 presses and 6 releases: press N starts at N s (0.19 s long), its release at
+  // N + 0.2 s (0.79 s). A random sample and a small pitch change every time, so repeated clicks never sound canned.
+  const BTN_SPRITE = "data/audio/sfx/sd-squelchy.mp3?v=1", BTN_SAMPLES = 6;
+  function btnSound(kind, level) {
+    const url = BTN_SPRITE;
     if (!bufCache[url]) bufCache[url] = fetch(url).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)));
     bufCache[url].then((buf) => {
+      const n = 1 + Math.floor(Math.random() * BTN_SAMPLES), down = kind === "down";
       const s = ac.createBufferSource(), g = ac.createGain();
       s.buffer = buf; s.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = level;
-      s.connect(g).connect(sfxBus); s.start();
+      s.connect(g).connect(sfxBus); s.start(0, down ? n : n + 0.2, down ? 0.19 : 0.79);
     }).catch(() => { delete bufCache[url]; });
   }
   const SFX = {
-    clay: () => { sample(CLAY_PRESS, 0.9); sample(CLAY_TAP, 0); },
-    clayTap: () => { sample(CLAY_TAP, 0.3); sample(CLAY_PRESS, 0); },
+    btnDown: () => btnSound("down", 0.9),
+    btnUp: () => btnSound("up", 0.9),
+    btnHover: () => btnSound("down", 0.22),
     move: () => blip(880, 0.06, "square", 0.04),
     select: () => { blip(hz(74), 0.5, "triangle", 0.12); setTimeout(() => blip(hz(81), 0.7, "triangle", 0.1), 90); },
     back: () => blip(660, 0.12, "triangle", 0.08, 440),

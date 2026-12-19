@@ -179,12 +179,20 @@
     const list = enabled();
     const prev = sel;
     sel = (i + list.length) % list.length;
-    if (!quiet && sel !== prev) Sound.sfx("clayTap");   // soft knock on clay (Bobby, 2026-12-19)
+    if (!quiet && sel !== prev) Sound.sfx("btnHover");   // a soft click when a plank is highlighted (Bobby, 2026-12-19)
     items.forEach((b) => b.classList.toggle("selected", b === list[sel]));
+  }
+  // Button click sounds: a mouse or finger plays the press on pointerdown and the release on pointerup, like a real button;
+  // keys and the controller play both together when they activate it.
+  let pointerPress = 0;
+  function btnClick(btn) { if (performance.now() - pointerPress < 800) return; Sound.sfx("btnDown"); setTimeout(() => Sound.sfx("btnUp"), 70); }
+  function wireClick(b) {
+    b.addEventListener("pointerdown", () => { if (b.disabled) return; pointerPress = performance.now(); Sound.sfx("btnDown"); });
+    b.addEventListener("pointerup", () => { if (!b.disabled) Sound.sfx("btnUp"); });
   }
   function activate(btn) {
     const a = btn.dataset.action;
-    Sound.sfx("clay");   // pressing into the clay
+    btnClick(btn);   // press + release click (sd-squelchy)
     btn.classList.add("pressed"); setTimeout(() => btn.classList.remove("pressed"), 160);
     if (a === "options") openOptions();
     else if (a === "start") JournalUI.openNew(() => playJournal(), backToTitle);
@@ -211,8 +219,9 @@
     b.addEventListener("click", () => activate(b));
   });
   select(0, true);
-  // the corner planks (Chapters, sound) press into the clay too
-  ["ti-chapters", "ti-sound"].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener("click", () => Sound.sfx("clay")); });
+  // the menu planks and the corner planks (Chapters, sound) click like real buttons
+  items.forEach(wireClick);
+  ["ti-chapters", "ti-sound"].forEach((id) => { const b = document.getElementById(id); if (b) { wireClick(b); b.addEventListener("click", () => btnClick(b)); } });
 
   // ---- Title theme (Bobby's song, 2026-12-10): loops while the title backdrop shows (title, Options, creator),
   // under the Music slider. Leaving for a level fades it out, unless that level already started its own song.

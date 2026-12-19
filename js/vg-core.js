@@ -1816,11 +1816,14 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // the picture is drawn at the screen's own size
     { scale: 1.0, shadowMap: 4096, shadowEvery: 1, figShadow: 40, animFar: 60, post: true, aniso: 16, native: true },
     { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20, post: true },
-    { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14, post: true },
-    { scale: 0.85, shadowMap: 2048, shadowEvery: 2, figShadow: 10, animFar: 12 },
-    { scale: 0.72, shadowMap: 1536, shadowEvery: 2, figShadow: 8, animFar: 10 },
-    { scale: 0.6, shadowMap: 1536, shadowEvery: 3, figShadow: 7, animFar: 8 },
-    { scale: 0.5, shadowMap: 1024, shadowEvery: 4, figShadow: 5, animFar: 6 },
+    // Every level redraws the shadows every frame: refreshing them less often made moving people's shadows lag
+    // behind and jump after them (Bobby's iPhone 16 Pro on Low, 2026-12-18). Lower levels use a smaller shadow
+    // map instead, which is what saves the time.
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 12, animFar: 14, post: true },
+    { scale: 0.85, shadowMap: 1536, shadowEvery: 1, figShadow: 10, animFar: 12 },
+    { scale: 0.72, shadowMap: 1536, shadowEvery: 1, figShadow: 8, animFar: 10 },
+    { scale: 0.6, shadowMap: 1024, shadowEvery: 1, figShadow: 7, animFar: 8 },
+    { scale: 0.5, shadowMap: 1024, shadowEvery: 1, figShadow: 5, animFar: 6 },
     // Performance (Bobby 2026-12-18: "Low still runs like garbage" on an Intel UHD 630 PC). Everything a weak
     // graphics chip struggles with goes: no sun shadows at all (soft round shadows under people instead, so nobody
     // floats), one texture copy per ground pixel instead of three, no edge smoothing, a smaller picture drawn from

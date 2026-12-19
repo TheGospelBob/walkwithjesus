@@ -542,10 +542,10 @@ const NazWorld = (() => {
     b.box("wood", x - 1.4, 2.2, z - 0.1, x + 1.4, 2.38, z + 0.1);
     b.cbox("woodD", x, 1.9, z, 0.5, 0.35, 0.35);
     b.box("woodD", x + 1.35, 1.9, z - 0.05, x + 1.7, 2.0, z + 0.05);          // the crank
-    b.build(out.group);
+    b.build(out.group, { solid: true });          // never cut by the see-through circle (it flickered on the posts and beam)
     // the bucket on its rope (animated when water is drawn)
-    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), VG.mat("ropeV")); rope.position.set(x, 1.4, z); out.group.add(rope);
-    const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.mat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
+    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), VG.solidMat("ropeV")); rope.position.set(x, 1.4, z); out.group.add(rope);
+    const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.solidMat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
     g.circle(x, z, 1.35, VG.SOLID);
     jar(b, x + 1.9, 0, z - 0.9, 1.0); jar(b, x - 1.8, 0, z + 1.2, 0.9, "clayL"); b.build(out.group);
     g.rect(x + 1.6, z - 1.2, x + 2.2, z - 0.6, VG.SOLID); g.rect(x - 2.1, z + 0.9, x - 1.5, z + 1.5, VG.SOLID);

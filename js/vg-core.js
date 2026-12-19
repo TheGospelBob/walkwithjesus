@@ -241,6 +241,13 @@ const VG = (() => {
     if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }
+  // The same material without the see-through circle, for small open things the hero is never hidden behind
+  // (the well's frame): the circle's dotted edge crawled over its thin posts and beam as Mary walked by (Bobby's video, 2026-12-19).
+  function solidMat(key) {
+    const sk = key + "~solid";
+    if (!MATS[sk]) { const src = mat(key), c = src.clone(); c.userData = Object.assign({}, src.userData); MATS[sk] = c; }
+    return MATS[sk];
+  }
 
   // ---------------------------------------------------------------- merged box builder (world-unit UVs)
   // Each box adds 6 faces. Horizontal faces map texture by x,z; walls by their run and y. 1 texture tile = S units.
@@ -302,7 +309,7 @@ const VG = (() => {
         g.setAttribute("uv", new THREE.Float32BufferAttribute(st.uv, 2));
         g.setAttribute("bev", new THREE.Float32BufferAttribute(st.bev, 4));
         g.setIndex(st.idx); g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, typeof k === "string" ? (o.own ? mat(k).clone() : mat(k)) : k);
+        const m = new THREE.Mesh(g, typeof k === "string" ? (o.solid ? solidMat(k) : o.own ? mat(k).clone() : mat(k)) : k);
         m.castShadow = o.cast !== false; m.receiveShadow = true;
         parent.add(m); out.push(m);
       }
@@ -3085,7 +3092,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

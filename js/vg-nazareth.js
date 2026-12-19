@@ -125,11 +125,29 @@ const Nazareth = (() => {
     g.traverse((n) => { if (n.isMesh) n.castShadow = true; });
     return g;
   }
+  // Water that looks like water (Bobby, 2026-12-19): a clear blue with soft moving glints, shiny and a little
+  // see-through. One shared material for the jar, the bucket, the pour and the well; update() drifts the glints.
+  let WATER = null;
+  function waterMat() {
+    if (WATER) return WATER;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d");
+    g.fillStyle = "#3c84b8"; g.fillRect(0, 0, 128, 128);
+    let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 46; i++) { const x = r() * 128, y = r() * 128, rr = 3 + r() * 11; for (const [ox, oy] of [[0, 0], [128, 0], [-128, 0], [0, 128], [0, -128]]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, "rgba(215,240,255,0.6)"); gr.addColorStop(1, "rgba(215,240,255,0)"); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    WATER = new THREE.MeshStandardMaterial({ map: t, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.9, emissive: "#0c3150", emissiveIntensity: 0.35 });
+    return WATER;
+  }
+  function waterTick(t) { if (WATER) { WATER.map.offset.set(t * 0.04, t * 0.025); } }
   // a clay water jar for the head (Blocky tenths inside a group in world units)
   function headJar(kind = "pot") {
     const g = new THREE.Group(), B = Blocky.box;
     const fm = typeof Figures !== "undefined" && Figures.propMesh(kind, 4.6 * Blocky.V);          // Bobby's terracotta pot, or Mary's cracked one (same size as the old block jar)
-    if (fm) { g.add(fm); g.userData.model = fm; g.userData.kind = kind; g.userData.water = B(g, -0.5, 4.18, -0.5, 0.5, 4.26, 0.5, "#8ec4e6", false); return g; }
+    if (fm) {
+      g.add(fm); g.userData.model = fm; g.userData.kind = kind;
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.62 * Blocky.V, 0.62 * Blocky.V, 0.06 * Blocky.V, 22), waterMat()); w.position.y = 4.2 * Blocky.V; g.add(w); g.userData.water = w;
+      return g;
+    }
     B(g, -1.9, 0, -1.9, 1.9, 3.4, 1.9, "#b8704a"); B(g, -1.1, 3.4, -1.1, 1.1, 4.4, 1.1, "#a8603a");
     B(g, -2.0, 1.5, -2.0, 2.0, 2.0, 2.0, "#8a4a2a"); B(g, -1.35, 4.2, -1.35, 1.35, 4.6, 1.35, "#c88058");
     g.userData.water = B(g, -0.95, 4.4, -0.95, 0.95, 4.5, 0.95, "#8ec4e6", false);
@@ -1475,6 +1493,7 @@ const Nazareth = (() => {
           else api.flash("A new water jar. It will be waiting by your door.", 3);
         };
         // the jar on Mary's head (empty to start)
+        { const wm = VG.mat("water"); if (wm && wm.map !== waterMat().map) { wm.map = waterMat().map; wm.color.set("#ffffff"); wm.roughness = 0.05; wm.needsUpdate = true; } }
         jar = headJar(st.jarBought ? "pot" : "pot_cracked"); jar.position.set(0, Blocky.HEAD_TOP - 0.02, 0); api.player.c.rig.add(jar); jar.userData.water.visible = false; jar.visible = false;
         api.player.carryPose = (e) => { if (!jar.visible) return; e.c.arms[0].rotation.x = -2.75; e.c.arms[0].rotation.z = 0.35; const tilt = VG.clamp(slosh.slope() * 0.5, -0.25, 0.25); jar.rotation.z = carrying ? -tilt : 0; };
         hudCv = api.ui.jar.querySelector("canvas"); api.ui.jar.hidden = true; slosh.reset(0); carrying = false; hudDrops = [];
@@ -1568,7 +1587,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
-        updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (typeof VGHide !== "undefined") VGHide.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
+        waterTick(api.t); updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (typeof VGHide !== "undefined") VGHide.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(JAR.x, 2.35 + Math.sin(api.t * 4) * 0.12, JAR.z); st.jarGlow.position.set(JAR.x, 1.45, JAR.z); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
         updateDrops(dt, api);
@@ -1618,7 +1637,7 @@ const Nazareth = (() => {
         slosh.level = 0; api.state.empty = true; Sound.sfx("denied");
         api.flash("The jar is empty! Go back to the well and fill it again."); api.goal("The jar is empty: refill it at the well");
       }
-      jar.userData.water.visible = slosh.level > 0.45;
+      { const w = jar.userData.water, k = Math.max(0, Math.min(1, slosh.level / slosh.FULL)); w.visible = slosh.level > 0.05; w.position.y = (2.9 + 1.3 * k) * Blocky.V; }
       const sp = api.toScreen(p.x, api.headY(p) + 1.05, p.z);
       api.ui.jar.style.left = sp.x + "px"; api.ui.jar.style.top = sp.y + "px";
       const pct = slosh.pct(); api.ui.jar.querySelector("b").textContent = api.state.empty ? "Empty" : pct + "%";
@@ -1640,7 +1659,7 @@ const Nazareth = (() => {
       Sound.sfx("splash");
       if (!carrying) { carrying = true; api.ui.jar.hidden = false; slosh.reset(0); }
       const from = slosh.level; slosh.h.fill(0); slosh.v.fill(0); pouring = 1.2;
-      await api.tween(1200, (u) => { slosh.level = from + (slosh.FULL - from) * u; });
+      await pourFromBucket(api, parts, from);
       slosh.reset(); refilling = false; st.empty = false; jv.x = jv.z = lastV.x = lastV.z = 0;
       api.lock(false);
       if (st.stage === "fetch") {
@@ -1649,6 +1668,58 @@ const Nazareth = (() => {
         api.flash("Walk smoothly: quick turns, hops and drops throw water out.", 4);
       } else if (st.extra && from < 0.01) { api.goal("Carry the water home to the big jar"); api.flash("Another jar for the house. Carry it home smoothly: 90% or more earns Steady hands.", 4); }
       else { api.goal("Carry the water home to the big jar"); api.flash("The jar is full again. Gently now!"); }
+    }
+    // Filling the jar you can see (Bobby, 2026-12-19): the bucket comes up full, Mary sets her jar on the well's rim,
+    // the bucket swings over and tips, a stream of water runs into the jar with a few splashes, then the jar goes
+    // back on her head.
+    async function pourFromBucket(api, parts, from) {
+      const p = api.player, out = api.maps.out, W = NazWorld.L.well, V = Blocky.V, T = THREE;
+      const bucket = parts.bucket, rope = parts.rope, b0 = bucket.position.clone(), r0 = { p: rope.position.clone(), s: rope.scale.y, q: rope.quaternion.clone() };
+      let bw = bucket.userData.water;
+      if (!bw) { bw = new T.Mesh(new T.CylinderGeometry(0.14, 0.14, 0.03, 16), waterMat()); bw.position.y = 0.13; bucket.add(bw); bucket.userData.water = bw; }
+      bw.visible = true; bw.scale.set(1, 1, 1);
+      // the jar: from her head to the rim between her and the well
+      const head = { parent: jar.parent, pos: jar.position.clone(), rot: jar.rotation.clone(), sc: jar.scale.clone() };
+      // a little to her side on the rim, so you can see it past her (the camera looks over her shoulder)
+      const dx = p.x - W.x, dz = p.z - W.z, dl = Math.hypot(dx, dz) || 1, a0 = Math.atan2(dz, dx) + 0.62, ux = Math.cos(a0), uz = Math.sin(a0);
+      const rim = new T.Vector3(W.x + ux * 1.02, 0.86, W.z + uz * 1.02);
+      out.group.attach(jar);
+      const j0 = jar.position.clone(), jq0 = jar.quaternion.clone();
+      await api.tween(380, (u) => { jar.position.lerpVectors(j0, rim, u); jar.position.y += Math.sin(u * Math.PI) * 0.15; jar.quaternion.slerpQuaternions(jq0, new T.Quaternion(), u); });
+      const mouth = jar.localToWorld(new T.Vector3(0, 4.3 * V, 0));
+      // the bucket swings over the jar, the rope following from the axle
+      const axle = new T.Vector3(W.x, 1.9, W.z), over = new T.Vector3(mouth.x - ux * 0.2, mouth.y + 0.5, mouth.z - uz * 0.2), up = new T.Vector3(0, 1, 0), tmp = new T.Vector3();
+      const ropeTo = (top) => { tmp.subVectors(axle, top); const L = tmp.length(); rope.position.copy(top).addScaledVector(tmp, 0.5); rope.scale.y = L; rope.quaternion.setFromUnitVectors(up, tmp.normalize()); };
+      const btop = () => bucket.position.clone().add(new T.Vector3(0, 0.15, 0));
+      await api.tween(420, (u) => { bucket.position.lerpVectors(b0, over, u); ropeTo(btop()); });
+      // tip it toward the jar
+      const tilt = new T.Vector3(uz, 0, -ux);           // the axis across the pour
+      await api.tween(260, (u) => { bucket.quaternion.setFromAxisAngle(tilt, u * 1.15); ropeTo(btop()); });
+      // the stream and splashes
+      const stream = new T.Mesh(new T.CylinderGeometry(0.035, 0.05, 1, 10, 1, true), waterMat()); out.group.add(stream);
+      const lip = new T.Vector3(over.x + ux * 0.16, over.y + 0.02, over.z + uz * 0.16), drops = [];
+      const dropGeo = new T.SphereGeometry(0.03, 6, 4);
+      Sound.sfx("splash");
+      await api.tween(1200, (u) => {
+        slosh.level = from + (slosh.FULL - from) * u;
+        const L = lip.y - mouth.y, wob = Math.sin(api.t * 40) * 0.006;
+        stream.position.set((lip.x + mouth.x) / 2 + wob, (lip.y + mouth.y) / 2, (lip.z + mouth.z) / 2);
+        stream.scale.set(1 - u * 0.4, L, 1 - u * 0.4);
+        stream.quaternion.setFromUnitVectors(up, tmp.subVectors(lip, mouth).normalize());
+        bw.scale.set(1 - u * 0.7, 1, 1 - u * 0.7); bw.position.y = 0.13 - u * 0.1;
+        if (Math.random() < 0.5) { const d = new T.Mesh(dropGeo, waterMat()); d.position.copy(mouth); d.userData.v = new T.Vector3((Math.random() - 0.5) * 1.2, 1 + Math.random() * 0.8, (Math.random() - 0.5) * 1.2); d.userData.t = 0.45; out.group.add(d); drops.push(d); }
+        for (const d of drops) { d.userData.v.y -= 9.8 / 60; d.position.addScaledVector(d.userData.v, 1 / 60); d.userData.t -= 1 / 60; d.visible = d.userData.t > 0; }
+      });
+      out.group.remove(stream); stream.geometry.dispose(); for (const d of drops) out.group.remove(d);
+      bw.visible = false;
+      // the bucket back over the well, the jar back on her head
+      await api.tween(240, (u) => { bucket.quaternion.setFromAxisAngle(tilt, (1 - u) * 1.15); ropeTo(btop()); });
+      await api.tween(400, (u) => { bucket.position.lerpVectors(over, b0, u); ropeTo(btop()); });
+      bucket.quaternion.identity(); rope.position.copy(r0.p); rope.scale.y = r0.s; rope.quaternion.copy(r0.q);
+      head.parent.attach(jar);
+      const k0 = jar.position.clone(), kq0 = jar.quaternion.clone(), kq1 = new T.Quaternion().setFromEuler(head.rot);
+      await api.tween(380, (u) => { jar.position.lerpVectors(k0, head.pos, u); jar.position.y += Math.sin(u * Math.PI) * 0.15; jar.quaternion.slerpQuaternions(kq0, kq1, u); });
+      jar.position.copy(head.pos); jar.rotation.copy(head.rot); jar.scale.copy(head.sc);
     }
     async function pour(api) {
       const st = api.state, p = api.player;

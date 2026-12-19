@@ -2364,12 +2364,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function renderHints() {
     const h = $("#vg-p-hints"); if (!h || !ui.pause || ui.pause.hidden && !paused) return;
     const dev = Input.device(); h.hidden = dev === "touch";
-    const pad = dev === "pad", g = (n) => (pad ? Input.padGlyph(n) : { act: "Enter", back: "Esc", pause: "" }[n]) || "";
+    const pad = dev === "pad", g = (n) => (pad ? Input.padGlyph(n) : { select: "Enter", back: "Esc", pause: "" }[n]) || "";
     const cls = (t) => (/^(A|✕|Ⓐ)$/.test(t) ? "a" : /^(B|○|Ⓑ)$/.test(t) ? "b" : "");
     const k = (t) => `<i class="${cls(t)}">${t}</i>`;
     const open = pauseTabId !== "nz";
-    const bits = [`<span>${k(pad ? "✥" : "↑↓←→")}Move</span>`, `<span>${k(g("act"))}${open ? "Choose" : "Open"}</span>`, `<span>${k(g("back"))}${open ? "Back" : "Resume"}</span>`];
-    if (pad && open) bits.push(`<span>${k(Input.padGlyph("pause") || "☰")}Resume</span>`);
+    const bits = [`<span>${k(pad ? "✥" : "↑↓←→")}Move</span>`, `<span>${k(g("select"))}${open ? "Choose" : "Open"}</span>`, `<span>${k(g("back"))}${open ? "Back" : "Resume"}</span>`];
+    // LB / RB switch between the tiles (Bobby 2026-12-19: show it when a controller is in use)
+    bits.splice(1, 0, `<span>${k(pad ? Input.padGlyph("lb") : "PgUp")}${k(pad ? Input.padGlyph("rb") : "PgDn")}${SETS.includes(pauseTabId) ? "Section" : "Tiles"}</span>`);
     h.innerHTML = bits.join("");
     const bb = $("#vg-p-back small"); if (bb) bb.textContent = pad ? Input.padGlyph("back") : dev === "touch" ? "" : "Esc";
   }

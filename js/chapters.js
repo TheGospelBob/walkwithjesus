@@ -36,13 +36,12 @@
     el.hidden = false; el.classList.remove("go", "leave");
     if (!first) { el.classList.add("enter"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter"))); }
     title.hidden = true; scene.hidden = true;            // the title's video pauses while this is up
-    // Bobby's "Walk with Jesus - Main Menu" song plays here, and only here (his request, 2026-12-19)
+    // Bobby's "Walk with Jesus - Main Menu" song plays here, and only here; no beeps on this screen (his request, 2026-12-19)
     try { if (typeof Sound !== "undefined") { Sound.trackLevel(1); Sound.track(MENU_SONG); } } catch (_) { /* */ }
     setTimeout(() => { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); }, 30);
   }
   function choose(card) {
     if (busy || !card || card.disabled) return; busy = true;
-    try { if (typeof Sound !== "undefined") Sound.sfx("select"); } catch (_) { /* */ }
     card.classList.add("picked"); el.classList.add("go");          // card pops, light blooms from it
     setTimeout(() => {
       try { if (typeof Sound !== "undefined") Sound.track(null); } catch (_) { /* */ }   // the menu song fades; Mary's title starts its own
@@ -64,7 +63,7 @@
     const k = e.key;
     if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|w|s|a|d)$/.test(k)) {
       const d = /^(ArrowUp|ArrowLeft|w|a)$/.test(k) ? -1 : 1;
-      if (list.length) { list[(Math.max(0, i) + (i < 0 ? 0 : d) + list.length) % list.length].focus(); try { if (list.length > 1) Sound.sfx("move"); } catch (_) { /* */ } }
+      if (list.length) { list[(Math.max(0, i) + (i < 0 ? 0 : d) + list.length) % list.length].focus(); }
     } else if (k === "Enter" || k === " ") choose(i >= 0 ? list[i] : list[0]);
     else if (k !== "Escape" && k !== "Tab") return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -76,13 +75,12 @@
     if (vis("options-screen") || document.querySelector("#jr-layer:not([hidden])") || (window.Creator && Creator.isOpen && Creator.isOpen())) return;
     if (document.querySelector("#vg-screen:not([hidden]), .vg-screen:not([hidden])")) return;
     e.preventDefault();
-    try { if (typeof Sound !== "undefined") Sound.sfx("back"); } catch (_) { /* */ }
     show(false);
   });
 
   // the "< Chapters" button on the chapter's title screen (the only way back on a phone)
   const back = document.getElementById("ti-chapters");
-  if (back) back.addEventListener("click", () => { if (open) return; try { if (typeof Sound !== "undefined") Sound.sfx("back"); } catch (_) { /* */ } show(false); });
+  if (back) back.addEventListener("click", () => { if (open) return; show(false); });
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
   window.WWJChapters = { show, isOpen: () => open };
   show(true);

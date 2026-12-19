@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", woman: "data/models/village_woman.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb", desert_house: "data/models/desert_house.glb", gospelbob: "data/models/gospelbob.glb", bramble: "data/models/bramble.glb" };
+  const FILES = { mary: "data/models/mary.glb", mary_golden: "data/models/mary_golden.glb", woman: "data/models/village_woman.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb", desert_house: "data/models/desert_house.glb", gospelbob: "data/models/gospelbob.glb", bramble: "data/models/bramble.glb" };
   // buildings bring a walkable height grid (from Blender) along with the model
   const HEIGHTS = { marys_house: "data/models/marys_house_height.json", desert_house: "data/models/desert_house_heights.json" };
   const cache = {}, pending = {};
@@ -28,6 +28,9 @@ const Figures = (() => {
       if (m.map) { m.map.userData.ao = !!n.geometry.attributes._ao; m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 4; }
       // a glowing part (Gabriel's gold halo) keeps its emissive gold and a little metal sheen
       if (old.emissive && (old.emissive.r + old.emissive.g + old.emissive.b) > 0.01) { if (typeof VG !== "undefined" && VG.clayTex) { m.map = VG.clayTex("gold"); m.color.set(0xffffff); } m.emissive.copy(old.emissive); m.emissiveIntensity = old.emissiveIntensity || 1; m.emissiveMap = old.emissiveMap || null; m.metalness = old.metalness || 0; m.roughness = Math.min(m.roughness, old.roughness != null ? old.roughness : 0.66); }
+      // a model that brings its own metal/rough and normal maps (Mary's golden festival robe: the gold thread
+      // shines, the embroidery has relief) keeps them; every other figure stays matte clay
+      if (old.metalnessMap && old.normalMap) { m.metalnessMap = m.roughnessMap = old.metalnessMap; m.metalness = 0.5; m.roughness = old.roughness; m.normalMap = old.normalMap; m.normalScale.copy(old.normalScale); m.userData.envK = 2.6; }          // half metal and more studio light: full metal read dark olive under the village sky
       clayLook(m, !!n.geometry.attributes._ao);
       n.material = m; n.castShadow = true; n.receiveShadow = true;
       // a culling sphere from the bind pose, with room for hops and raised arms, so off-screen figures aren't drawn
@@ -44,7 +47,7 @@ const Figures = (() => {
   // so creases read without the figure turning muddy.
   const clayMats = new Set(), LOOK = { env: null, envI: 0.35, ao: { value: 1 } };
   function clayLook(m, hasAo) {
-    m.envMap = LOOK.env; m.envMapIntensity = LOOK.envI; m.userData.ao = hasAo; clayMats.add(m);
+    m.envMap = LOOK.env; m.envMapIntensity = LOOK.envI * (m.userData.envK || 1); m.userData.ao = hasAo; clayMats.add(m);
     if (!hasAo) return m;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uClayAo = LOOK.ao;
@@ -64,7 +67,7 @@ const Figures = (() => {
   function setEnv(tex, intensity) {
     if (intensity != null) LOOK.envI = intensity;
     const swap = (LOOK.env === null) !== (tex === null); LOOK.env = tex;
-    for (const m of clayMats) { m.envMap = tex; m.envMapIntensity = LOOK.envI; if (swap) m.needsUpdate = true; }
+    for (const m of clayMats) { m.envMap = tex; m.envMapIntensity = LOOK.envI * (m.userData.envK || 1); if (swap) m.needsUpdate = true; }
   }
   // 0..1: how much of the baked creases show (0 = the old look, for side-by-side checks)
   function setAo(k) { LOOK.ao.value = k; }
@@ -152,7 +155,7 @@ const Figures = (() => {
     if (walk) { walk.play(); walk.setEffectiveWeight(0); walk.time = Math.random() * 0.8; }
     if (idle) { idle.play(); idle.setEffectiveWeight(1); idle.time = Math.random() * 2; }
     const P = () => new THREE.Object3D();
-    return { glb: true, name, group, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true, touched: [],
+    return { glb: true, name, group, clips: g.animations, shot: null, shotW: 0, rig, model, meshes, k, H: g.height * k, bones, mixer, walk, idle, walkW: 0, acc: 0, tick: (Math.random() * 6) | 0, shadow: true, touched: [],
       head: P(), body: P(), arms: [P(), P()], fore: [P(), P()], legs: [P(), P()], phase: 0, face: 0, turn: 0, squash: 0 };
   }
 
@@ -235,6 +238,15 @@ const Figures = (() => {
     const runK = c.runK || 0;
     if (c.walk) { c.walk.setEffectiveWeight(c.walkW); c.walk.timeScale = Math.max(0.75, Math.min(1.8 + 0.3 * runK, v / 2.0)); }
     if (c.idle) c.idle.setEffectiveWeight(1 - c.walkW);
+    // a one-off clip (play()) fades in over the idle and walk, and back out at its end
+    if (c.shot) {
+      const sh = c.shot, a = sh.action, d = a.getClip().duration; sh.t += dt;
+      c.shotW = Math.min(1, sh.t / sh.fade, Math.max(0, (d - sh.t) / sh.fade));
+      a.setEffectiveWeight(c.shotW);
+      if (c.walk) c.walk.setEffectiveWeight(c.walkW * (1 - c.shotW));
+      if (c.idle) c.idle.setEffectiveWeight((1 - c.walkW) * (1 - c.shotW));
+      if (sh.t >= d) { a.stop(); c.shot = null; c.shotW = 0; sh.done(); }
+    }
     const B = c.bones;
     if (!c.bind) { c.bind = {}; for (const n of ["thigh.L", "thigh.R", "shin.L", "shin.R"]) if (B[n]) c.bind[n] = B[n].quaternion.clone(); }
     c.mixer.update(dt);
@@ -267,5 +279,13 @@ const Figures = (() => {
     c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
-  return { load, ready, get, prop, propMesh, character, animate, setShadow, hold, creature, animateCreature, setEnv, setAo, FILES };
+  // play a named clip of the figure's once (Mary's "Admire"), blended in and out over fade seconds; resolves when it ends
+  function play(c, name, fade = 0.4) {
+    const clip = c.clips && c.clips.find((a) => a.name === name);
+    if (!clip) return Promise.resolve(false);
+    if (c.shot) { c.shot.action.stop(); c.shot.done(); }
+    const a = c.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveWeight(0); a.play();
+    return new Promise((res) => { c.shot = { action: a, t: 0, fade, done: () => res(true) }; });
+  }
+  return { load, ready, get, prop, propMesh, character, animate, play, setShadow, hold, creature, animateCreature, setEnv, setAo, FILES };
 })();

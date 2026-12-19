@@ -557,18 +557,46 @@ const Nazareth = (() => {
   }
   const L = () => NazWorld.L;
   // the top award: every task done and every badge earned in Nazareth
+  // Bobby 2026-12-19: at 100% the robe never came. The main story's "done" isn't in the saved day (only side
+  // tasks are), so after any Continue the check failed, and it only ran when a task or badge was finished.
+  // Now the story counts as done once Mary's chapter is (or it's the next morning), a side task counts by its
+  // badge as well, and the check also runs when a saved game loads (checkGrandSoon).
+  const GRAND_TASKS = { barley: "helper", kid: "found", lost: "finder", bread: "baker", wool: "spinner" };
+  function grandReady(api) {
+    const v = loadV(), qs = api.quests(), got = v.badges || [], st = api.state || {};
+    const done = (id) => !!qs.find((q) => q.id === id && q.done);
+    const story = done("main") || (v.done || []).includes("mary") || ["road", "leaving"].includes(st.stage);
+    return story && Object.keys(GRAND_TASKS).every((id) => done(id) || got.includes(GRAND_TASKS[id])) && BADGES.every((b) => b.secret || b.bonus || got.includes(b.id));
+  }
   function checkGrand(api) {
-    if (api.player.name !== "Mary" || loadV().grand) return;
-    const need = ["main", "barley", "kid", "lost", "bread", "wool"], qs = api.quests();
-    if (!need.every((id) => qs.find((q) => q.id === id && q.done))) return;
-    const got = loadV().badges || []; if (!BADGES.every((b) => b.secret || b.bonus || got.includes(b.id))) return;
+    if (api.player.name !== "Mary" || loadV().grand || !grandReady(api)) return;
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
+    if (typeof Figures !== "undefined") Figures.load("mary_golden").catch(() => {});          // ready by the time the card is closed
     setTimeout(() => {
       api.addCoins(10, "Friend of Nazareth");
       api.end({ title: "Friend of Nazareth", sub: "Every task done, every badge earned. Nazareth will remember your kindness.",
-        html: "<p style='text-align:center;font-size:42px;margin:4px 0'>✨🏅✨</p><p style='text-align:center'>Reward: the <b>Festival robe</b> (wear it from Items in the pause menu) and 10 prutah.</p>",
-        buttons: [{ label: "Wear the festival robe", fn: () => wearId(api, "festival") }, { label: "Keep exploring", fn: () => {} }] });
+        html: "<p style='text-align:center;font-size:42px;margin:4px 0'>✨🏅✨</p><p style='text-align:center'>Reward: Mary's golden <b>Festival robe</b>, kept for feast days, and 10 prutah.<br><small>You can take it off or put it on again from Items in the pause menu.</small></p>",
+        buttons: [{ label: "Put on the festival robe", fn: () => robeMoment(api) }, { label: "Later", fn: () => api.flash("The festival robe is in Items in the pause menu.", 3) }] });
     }, 1800);
+  }
+  // a saved game that's already at 100% gets the award once the welcome card is gone
+  function checkGrandSoon(api) { setTimeout(() => checkGrand(api), 1200); }
+  // the robe is put on: the screen fades, Mary comes back in the golden model, and she looks herself over.
+  // The camera stays where it is the whole time (Bobby gets motion sick from camera moves).
+  async function robeMoment(api) {
+    const p = api.player; if (p.name !== "Mary") return;
+    api.lock(true);
+    await api.fade(true, 700);
+    try { if (typeof Figures !== "undefined") await Figures.load("mary_golden"); } catch (e) { console.warn("golden robe", e); }
+    wearId(api, "festival");
+    p.face = p.turn = 0; if (p.mesh) p.mesh.rotation.y = 0; if (p.c) p.c.turn = 0;          // facing the camera
+    await api.wait(250);
+    await api.fade(false, 800);
+    Sound.sfx("chime");
+    const c = p.c, shown = c && c.glb && typeof Figures !== "undefined" ? Figures.play(c, "Admire", 0.5) : Promise.resolve(false);
+    await shown;
+    api.toast("✨", "Festival robe", "Kept for feast days");          // after her look, so it doesn't cover her
+    api.lock(false);
   }
   function gritBreak(api, pr) {
     const st = api.state; st.broken = (st.broken || 0) + 1; if (st.broken >= 5) api.badge("oops");
@@ -1216,7 +1244,14 @@ const Nazareth = (() => {
     if (KEEPSAKES.every(owned)) api.badge("home");
   }
   const OUTFITS = { plain: { robe: LOOK.mary.robe, trim: LOOK.mary.trim, shawl: LOOK.mary.shawl, headcloth: LOOK.mary.headcloth }, shawl: { shawl: "#a8323a", headcloth: "#e8d0b0" }, festival: { robe: "#f4ecd8", trim: "#d8a840", shawl: "#c89a3a", headcloth: "#fff6e0" } };
-  function wear(api, outfit, wearJar) { if (api.player.name !== "Mary") return; api.setLook(api.player, { ...LOOK.mary, ...outfit }); if (wearJar) wearJar(); }
+  // the festival robe is its own clay model (Bobby's golden robe Mary); the other outfits keep her usual model
+  function wear(api, outfit, wearJar) {
+    const p = api.player; if (p.name !== "Mary") return;
+    const gold = outfit === OUTFITS.festival, ok = typeof Figures !== "undefined";
+    if (gold && ok && !Figures.ready("mary_golden")) { Figures.load("mary_golden").then(() => { if (loadV().outfit === "festival") wear(api, outfit, wearJar); }, () => {}); }
+    p.fig = gold && ok && Figures.ready("mary_golden") ? "mary_golden" : "mary";
+    api.setLook(p, { ...LOOK.mary, ...outfit }); if (wearJar) wearJar();
+  }
   function wearId(api, id) { saveV("w", (v) => { v.outfit = id; }); wear(api, OUTFITS[id], api.state.wearJar); }
   function placeKeepsakes(api) {
     const room = api.maps.mary, st = api.state; if (!room) return;
@@ -1498,12 +1533,14 @@ const Nazareth = (() => {
           const hi = who ? `Welcome back, ${who}.` : "Welcome back.";
           if (st.stage === "road" && st.left) api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "Back in Nazareth", sub: `${hi} Mary's day is complete. Explore, finish side tasks and find what's left.` }).then(() => {
             api.goal("Free roam: finish side tasks, find pages, notes and flowers. The south road leaves when you're ready.");
+            checkGrandSoon(api);
           });
           else if (st.stage === "road") api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "The next morning", sub: `${hi} Mary sets out in haste (Luke 1:39).` }).then(() => {
             api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
             api.goal("Set out on the south road to the hill country");
+            checkGrandSoon(api);
           });
-          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: n ? HOURS[Math.min(n, 3)][0] : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); });
+          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: n ? HOURS[Math.min(n, 3)][0] : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); checkGrandSoon(api); });
         } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
@@ -1843,6 +1880,7 @@ const Nazareth = (() => {
       await api.wait(200); await api.fade(false, 700); api.lock(false);
       Sound.track(MORNING);
       api.goal("Free roam: finish side tasks, find pages, notes and flowers. Take the south road when you're ready.");
+      checkGrandSoon(api);
     }
     function endCard(api) {
       const side = api.quests().filter((q) => !q.main), left = side.filter((q) => !q.done).length;

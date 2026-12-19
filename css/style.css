@@ -657,11 +657,11 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #wwj-chapters .ch-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 #wwj-chapters .ch-shine::before { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; opacity: 0;
   background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); transform: translate3d(-120%, 0, 0) skewX(-12deg); }
-#wwj-chapters .ch-card:not([disabled]):focus, #wwj-chapters .ch-card:not([disabled]):hover {
+#wwj-chapters .ch-card:not(.soon):focus, #wwj-chapters .ch-card:not(.soon):hover {
   transform: translate3d(0, calc(var(--u) * -.8), 0) scale(1.05); background: linear-gradient(180deg, rgba(255, 252, 242, .95), rgba(252, 236, 204, .92));
   box-shadow: 0 0 0 calc(var(--u) * .35) #e8a53a, 0 0 0 calc(var(--u) * .9) rgba(255, 215, 112, .55), 0 calc(var(--u) * 1.8) calc(var(--u) * 3.4) rgba(80, 45, 10, .35); }
 #wwj-chapters .ch-card:focus .ch-glow, #wwj-chapters .ch-card:hover .ch-glow { opacity: 1; animation: ch-breathe 2.4s ease-in-out infinite; }
-#wwj-chapters .ch-card:focus .ch-logo, #wwj-chapters .ch-card:hover .ch-logo { animation: ch-float 3.2s ease-in-out infinite; }
+#wwj-chapters .ch-card:not(.soon):focus .ch-logo-wrap, #wwj-chapters .ch-card:not(.soon):hover .ch-logo-wrap { animation: ch-float 3.2s ease-in-out infinite; }
 #wwj-chapters .ch-card:focus .ch-shine::before, #wwj-chapters .ch-card:hover .ch-shine::before { animation: ch-sweep 2.8s ease-in-out .2s infinite; }
 /* the "coming soon" card: dimmer, with a small clay padlock */
 #wwj-chapters .ch-card.soon { cursor: default; background: rgba(255, 246, 228, .42); box-shadow: 0 0 0 calc(var(--u) * .25) rgba(184, 117, 42, .3); padding: calc(var(--u) * 1.4) calc(var(--u) * 2); }
@@ -693,13 +693,41 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
 @keyframes ch-pick { 0% { transform: translate3d(0, calc(var(--u) * -.8), 0) scale(1.05); } 25% { transform: translate3d(0, 0, 0) scale(.96); } 60% { transform: translate3d(0, calc(var(--u) * -1), 0) scale(1.12); } 100% { transform: translate3d(0, calc(var(--u) * -1), 0) scale(1.1); } }
 @keyframes ch-bloom { from { transform: scale(1); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
 @keyframes ch-flash { 0% { opacity: 0; } 70% { opacity: 1; } 100% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #wwj-chapters .ch-bg, #wwj-chapters .ch-card:focus .ch-logo, #wwj-chapters .ch-card:hover .ch-logo { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #wwj-chapters .ch-bg, #wwj-chapters .ch-card:focus .ch-logo-wrap, #wwj-chapters .ch-card:hover .ch-logo-wrap, #wwj-chapters .ch-rays, #wwj-chapters .ch-sun-glow, #wwj-chapters .ch-lock.wiggle { animation: none; } }
 /* the art keeps the Walk with Jesus sign in view: a smaller, gentler drift than the village shot */
 .logo-loader.art .ll-bg, #wwj-chapters .ch-bg { inset: -3%; animation-name: ch-drift; transform: translate3d(-.9%, .3%, 0) scale(1); }
 @keyframes ch-drift { from { transform: translate3d(-.9%, .3%, 0) scale(1); } to { transform: translate3d(.9%, -.3%, 0) scale(1.03); } }
 /* wide phones (wider than 16:9): keep the top of the art, where the Walk with Jesus sign is */
 .logo-loader.art .ll-bg, #wwj-chapters .ch-bg { background-position: center top; }
 @media (pointer: coarse) and (hover: none) { #wwj-chapters .ch-hint { visibility: hidden; } }
+
+/* ---- living chapter select (js/chapters-fx.js, Bobby 2026-12-19 after the mockup video). The painting is a WebGL canvas
+   inside .ch-bg (so it rides the same slow drift); the background image stays underneath as the fallback. */
+#wwj-chapters .ch-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* the Nazareth sun: its rays turn slowly behind the sun and a warm glow breathes (rays fade out at the horizon) */
+#wwj-chapters .ch-logo-wrap { position: relative; display: block; width: 92%; margin: calc(var(--u) * .6) 0 calc(var(--u) * .3); will-change: transform; }
+#wwj-chapters .ch-logo-wrap .ch-logo { position: relative; width: 100%; margin: 0; }
+#wwj-chapters .ch-sun { position: absolute; left: 32.5%; top: -1.52%; width: 35%; height: 57.93%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 51.4%); mask-image: linear-gradient(180deg, #000 45%, transparent 51.4%); }
+#wwj-chapters .ch-rays { position: absolute; inset: 0; width: 100%; height: 100%; animation: ch-turn 90s linear infinite; will-change: transform;
+  filter: drop-shadow(0 calc(var(--u) * .3) calc(var(--u) * .4) rgba(60, 30, 0, .3)); }
+#wwj-chapters .ch-sun-glow { position: absolute; inset: -10%; border-radius: 50%; will-change: opacity;
+  background: radial-gradient(circle, rgba(255, 215, 120, .8) 0, rgba(255, 215, 120, .38) 38%, rgba(255, 215, 120, 0) 68%); animation: ch-sunglow 2.6s ease-in-out infinite alternate; }
+@keyframes ch-turn { to { transform: rotate(360deg); } }
+@keyframes ch-sunglow { from { opacity: .5; } to { opacity: 1; } }
+/* the card you're on lifts and brightens; the other one dims a little */
+#wwj-chapters .ch-card { transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease, background .35s ease, opacity .35s ease, filter .35s ease; }
+#wwj-chapters .ch-list:has(.ch-card:focus) .ch-card:not(:focus) { opacity: .82; filter: brightness(.88); }
+/* Chapter 2 (coming soon): it can be picked now, so it lifts a little, the lock wiggles and "Coming soon" shimmers */
+#wwj-chapters .ch-card.soon:focus, #wwj-chapters .ch-card.soon:hover { transform: translate3d(0, calc(var(--u) * -.4), 0) scale(1.03);
+  background: rgba(255, 250, 238, .66); box-shadow: 0 0 0 calc(var(--u) * .3) rgba(200, 140, 60, .6), 0 calc(var(--u) * 1.2) calc(var(--u) * 2.6) rgba(80, 45, 10, .25); }
+#wwj-chapters .ch-lock.wiggle { animation: ch-wiggle 1.4s linear both; transform-origin: 50% 20%; }
+@keyframes ch-wiggle { 0% { transform: rotate(0); } 7% { transform: rotate(7.6deg); } 14% { transform: rotate(-.6deg); } 21% { transform: rotate(-3.9deg); } 28% { transform: rotate(.3deg); }
+  35% { transform: rotate(2deg); } 42% { transform: rotate(-.2deg); } 49% { transform: rotate(-1deg); } 63% { transform: rotate(.5deg); } 80% { transform: rotate(-.2deg); } 100% { transform: rotate(0); } }
+#wwj-chapters .ch-card.soon:focus .ch-sub, #wwj-chapters .ch-card.soon:hover .ch-sub {
+  background: linear-gradient(100deg, rgba(122, 74, 28, .75) 40%, #fff3d0 50%, rgba(122, 74, 28, .75) 60%) 0 0 / 260% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: ch-shimmer 1.9s ease-in-out infinite; }
+@keyframes ch-shimmer { 0% { background-position: 100% 0; } 58%, 100% { background-position: 0 0; } }
 
 /* "< Chapters" on the chapter's title screen (top left, opposite the sound button): back to the chapter select */
 .ti-chapters { position: absolute; left: max(var(--sl), 3.5%); top: max(var(--st), 22px); z-index: 2; width: auto; height: 61px; padding: 0 22px 0 14px; border-radius: 999px;

@@ -6,7 +6,7 @@
 // Everything animates with transform and opacity only, so the compositor keeps it at 60 fps.
 (() => {
   const CHAPTERS = [
-    { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story · Luke 1:26" },
+    { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story · Luke 1:26" },
     { id: "soon", n: 2, soon: true, name: "More chapters", sub: "Coming soon" },
   ];
   const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
@@ -18,17 +18,25 @@
     <div class="ch-side">
       <h2 class="ch-head"><span class="ch-rule"></span>Chapters<span class="ch-rule"></span></h2>
       <div class="ch-list">${CHAPTERS.map((c) => c.soon
-        ? `<button type="button" class="ch-card soon" data-ch="${c.id}" disabled aria-label="${c.name}, ${c.sub}">
+        ? `<button type="button" class="ch-card soon" data-ch="${c.id}" aria-disabled="true" aria-label="${c.name}, ${c.sub}">
              <span class="ch-num">Chapter ${c.n}</span><span class="ch-lock" aria-hidden="true"></span>
              <span class="ch-name">${c.name}</span><span class="ch-sub">${c.sub}</span></button>`
         : `<button type="button" class="ch-card" data-ch="${c.id}" aria-label="Chapter ${c.n}: ${c.name}">
              <span class="ch-glow" aria-hidden="true"></span><span class="ch-shine" aria-hidden="true"></span>
-             <span class="ch-num">Chapter ${c.n}</span><img class="ch-logo" src="${c.logo}" alt="" decoding="async">
+             <span class="ch-num">Chapter ${c.n}</span><span class="ch-logo-wrap"><span class="ch-sun" aria-hidden="true"><span class="ch-sun-glow"></span><img class="ch-rays" src="${c.rays}" alt="" decoding="async"></span><img class="ch-logo" src="${c.logo}" alt="" decoding="async"></span>
              <span class="ch-sub">${c.sub}</span></button>`).join("")}</div>
       <div class="ch-hint"><span class="ch-key" data-k="ok">Enter</span> Choose</div>
     </div><div class="ch-flash" aria-hidden="true"></div>`;
   document.body.appendChild(el);
-  const cards = () => [...el.querySelectorAll(".ch-card:not([disabled])")];
+  const cards = () => [...el.querySelectorAll(".ch-card")];
+  // the living painting (js/chapters-fx.js): trees, clouds, light, figures, birds, the sign pressing in
+  const fx = () => window.ChapterFX;
+  // Chapter 2 is not ready: its lock gives a small wiggle when it's picked or chosen (and "Coming soon" shimmers in CSS)
+  function wiggle(card) {
+    const lock = card && card.querySelector(".ch-lock"); if (!lock) return;
+    lock.classList.remove("wiggle"); void lock.offsetWidth; lock.classList.add("wiggle");
+  }
+  el.addEventListener("focusin", (e) => { const c = e.target.closest && e.target.closest(".ch-card.soon"); if (c) wiggle(c); });
   let open = false, busy = false;
 
   function show(first) {
@@ -36,24 +44,27 @@
     el.hidden = false; el.classList.remove("go", "leave");
     if (!first) { el.classList.add("enter"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter"))); }
     title.hidden = true; scene.hidden = true;            // the title's video pauses while this is up
+    try { if (fx()) fx().open(el.querySelector(".ch-bg")); } catch (_) { /* */ }
     // Bobby's "Walk with Jesus - Main Menu" song plays here, and only here; no beeps on this screen (his request, 2026-12-19)
     try { if (typeof Sound !== "undefined") { Sound.trackLevel(1); Sound.track(MENU_SONG); } } catch (_) { /* */ }
     setTimeout(() => { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); }, 30);
   }
   function choose(card) {
-    if (busy || !card || card.disabled) return; busy = true;
+    if (!card) return;
+    if (card.classList.contains("soon")) { wiggle(card); return; }
+    if (busy || card.disabled) return; busy = true;
     card.classList.add("picked"); el.classList.add("go");          // card pops, light blooms from it
     setTimeout(() => {
       try { if (typeof Sound !== "undefined") Sound.track(null); } catch (_) { /* */ }   // the menu song fades; Mary's title starts its own
       scene.hidden = false; title.hidden = false;                   // Mary's title screen, unchanged
       el.classList.add("leave");
       const first = title.querySelector(".menu-item:not([hidden]):not([disabled])"); if (first) first.focus();
-      setTimeout(() => { el.hidden = true; open = false; busy = false; card.classList.remove("picked"); el.classList.remove("go", "leave"); }, 620);
+      setTimeout(() => { el.hidden = true; open = false; try { if (fx()) fx().close(); } catch (_) { /* */ } busy = false; card.classList.remove("picked"); el.classList.remove("go", "leave"); }, 620);
     }, 720);
   }
   el.addEventListener("click", (e) => { const c = e.target.closest(".ch-card"); if (c) choose(c); });
   // the pointer hovering a card gives it focus, so the mouse, the keyboard and a controller all light the same card
-  el.addEventListener("pointerover", (e) => { const c = e.target.closest(".ch-card:not([disabled])"); if (c && document.activeElement !== c) c.focus({ preventScroll: true }); });
+  el.addEventListener("pointerover", (e) => { const c = e.target.closest(".ch-card"); if (c && document.activeElement !== c) c.focus({ preventScroll: true }); });
 
   // keys (and a controller's stick and buttons, which arrive as keys) while this screen is up never reach the title under it
   window.addEventListener("keydown", (e) => {
@@ -84,5 +95,5 @@
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
   window.WWJChapters = { show, isOpen: () => open };
   show(true);
-  document.addEventListener("logoloaderdone", () => { if (open) { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); } });
+  document.addEventListener("logoloaderdone", () => { if (open && fx()) fx().replay(); if (open) { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); } });
 })();

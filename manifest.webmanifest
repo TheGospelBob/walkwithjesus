@@ -1,6 +1,6 @@
 {
-  "name": "A Day in Nazareth",
-  "short_name": "Nazareth",
+  "name": "Walk with Jesus",
+  "short_name": "Walk with Jesus",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -9,18 +9,18 @@
   "theme_color": "#141118",
   "icons": [
     {
-      "src": "data/icons/icon4-192.png",
+      "src": "data/icons/icon5-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "data/icons/icon4-512.png",
+      "src": "data/icons/icon5-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "data/icons/icon4-512.png",
+      "src": "data/icons/icon5-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

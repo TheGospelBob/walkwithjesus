@@ -328,9 +328,13 @@ const NazWorld = (() => {
       b.box("stone", g0, y0 - 0.3, z0 - 0.1, g1, y0 + 0.42, z1 - 0.04, { s: 1.4, skip: "s" }); }
     b.box(col, x0, y0 + 0.42, z0, x1, top, z1, { skip: "b" });
     if (h.upper) { const u = h.upper; b.box(col, u.x0, top, u.z0, u.x1, top + u.h, u.z1, { skip: "b" }); b.box("roof", u.x0 + 0.2, top + u.h, u.z0 + 0.2, u.x1 - 0.2, top + u.h + 0.05, u.z1 - 0.2); }
-    // parapet with a gap where the stairs arrive
+    // grid: the footprint is the roof (people can walk on roofs they can reach). Set first, so the parapets, roof
+    // jars and baskets below stay on the grid: it used to be written last and wiped them, so Mary could walk straight
+    // off a roof (Bobby, 2026-12-19)
+    grid.rect(x0, z0, x1, z1, top);
+    // parapet with a gap where the stairs arrive (1.6 m on the grid: higher than a hop, so nobody hops over it)
     const pw = 0.24, ph = 0.36, gapZ = h.stairs ? [z0, z0 + 1.3] : null;
-    const par = (ax, az, bx, bz) => { b.box(col, ax, top, az, bx, top + ph, bz); grid.rect(ax, az, bx, bz, top + 1.2); };
+    const par = (ax, az, bx, bz) => { b.box(col, ax, top, az, bx, top + ph, bz); grid.rect(ax, az, bx, bz, top + 1.6); };
     par(x0, z0, x1, z0 + pw); par(x0, z1 - pw, x1, z1);
     if (h.stairs === "w") { par(x0, z0 + 1.3, x0 + pw, z1); } else par(x0, z0, x0 + pw, z1);
     if (h.stairs === "e") { par(x1 - pw, z0 + 1.3, x1, z1); } else par(x1 - pw, z0, x1, z1);
@@ -370,6 +374,9 @@ const NazWorld = (() => {
       grid.rect(sx0, z0, sx1, zTop, top);
       // the stair edge: solid past the back so no one walks off the landing into the wall
       grid.rect(sx0, z0 - 0.3, sx1, z0, top + 1.2);
+      // the ramp rounds out to whole 0.5 m cells and spilled over the roof's edge, so you could step off the roof
+      // onto the stairs anywhere along that side: put the parapet back on top of it (only the landing stays open)
+      grid.rect(e ? x1 - pw : x0, zTop, e ? x1 : x0 + pw, z1, top + 1.6);
     }
     // roof clutter: a mat of drying figs or flax, jars, a basket
     const rb = (z0 + z1) / 2;
@@ -387,8 +394,6 @@ const NazWorld = (() => {
       b.box("roof", x0 + 0.5, y0 + 2.6, z1, x1 - 0.5, y0 + 2.8, z1 + 1.5);
       b.box("stone", x0, y0, z1, x1, y0 + 0.18, z1 + 1.6);
     }
-    // grid: the footprint is the roof (people can walk on roofs they can reach)
-    grid.rect(x0, z0, x1, z1, top);
     if (h.upper) grid.rect(h.upper.x0, h.upper.z0, h.upper.x1, h.upper.z1, top + h.upper.h);
     const hg = new THREE.Group(); hg.add(pivot);
     const meshes = b.build(hg, { own: true }); meshes.push(panel);

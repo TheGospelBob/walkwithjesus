@@ -2232,7 +2232,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     POST.rt.setSize(w, h);
     const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
     POST.a.setSize(qw, qh); POST.b.setSize(qw, qh);
-    if (LOOK2) { const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1); if (!POST.c) { POST.c = new THREE.WebGLRenderTarget(1, 1, opt); POST.d = new THREE.WebGLRenderTarget(1, 1, opt); } POST.c.setSize(hw, hh); POST.d.setSize(hw, hh); }
+    if (LOOK2) { const sh2 = /[?&]cheap=1/.test(location.search) ? 2 : 1, hw = Math.max(1, w >> sh2), hh = Math.max(1, h >> sh2);   /* cheap=1: tilt-shift blur at quarter size */ if (!POST.c) { POST.c = new THREE.WebGLRenderTarget(1, 1, opt); POST.d = new THREE.WebGLRenderTarget(1, 1, opt); } POST.c.setSize(hw, hh); POST.d.setSize(hw, hh); }
     POST.bright.uniforms.px.value.set(1 / w, 1 / h); POST.out.uniforms.aspect.value = w / h;
   }
   function postPass(mat, target) { POST.quad.material = mat; renderer.setRenderTarget(target); renderer.render(POST.quad, POST.cam); }

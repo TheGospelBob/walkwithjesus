@@ -21,7 +21,7 @@
   const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const FS = `precision highp float;
 uniform sampler2D uImg,uMask,uLet,uCloud;
-uniform vec2 uA,uB;uniform float uBH,uT,uPress,uSweep,uStaff,uMorn,uDusk,uFlick;uniform vec4 uBlink;
+uniform vec2 uA,uB;uniform float uBH,uT,uPress,uSweep,uStaff,uFlick,uHaze,uLamp,uRayK,uStar;uniform vec4 uBlink;uniform vec3 uG,uGa,uL,uHazeC,uTopC,uRayC;
 const vec2 SZ=vec2(1920.,1080.);
 vec3 img(vec2 p){return texture2D(uImg,clamp(p,vec2(.5),SZ-.5)/SZ).rgb;}
 float gs(float x){return exp(-x*x);}
@@ -58,18 +58,19 @@ void main(){
       vec2 q=(p-ce-vec2(0.,-4.*k))/s+ce;float aw=texture2D(uMask,q/SZ).b;
       vec2 so=vec2(0.,8.+14.*k);float sh=(texture2D(uMask,(q-so)/SZ).b+texture2D(uMask,(q-so+vec2(10.,8.))/SZ).b+texture2D(uMask,(q-so-vec2(10.,-8.))/SZ).b)/3.*.35*k;
       c*=1.-sh*.8;c=mix(c,min(img(q)*(1.+.07*k),1.),aw);}}
-  float mo=uMorn,du=uDusk,af=1.-mo-du;
-  if(af<.999){
-    c=af*c+mo*crv(c,vec3(.93,1.03,1.10),vec3(.97,.92,.90),vec3(0.,.0235,.039))+du*crv(c,vec3(.94,.76,.64),vec3(1.08,1.16,1.18),vec3(0.,0.,.0235));
-    c=mix(c,vec3(.925,.965,1.),.12*mo);
-    c+=clamp(1.-p.y/650.,0.,1.)*.12*vec3(.588,.275,.549)*du;
-    if(du>0.){vec2 l1=p-vec2(946.,594.),l2=p-vec2(150.,674.);
-      c+=(exp(-dot(l1,l1)/4608.)+exp(-dot(l2,l2)/4608.))*du*uFlick*vec3(1.,.588,.235)*.8;}}
-  if(p.x>680.){
+  c=crv(c,uG,uGa,uL);c=mix(c,uHazeC,uHaze);c+=clamp(1.-p.y/650.,0.,1.)*uTopC;
+  if(uStar>0.&&m.g>.05&&p.y<480.){
+    vec2 cell=floor(p/5.);float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+    if(h>.985){vec2 f=fract(p/5.)-.5;float tw=.6+.4*sin(t*(1.+h*3.)+h*40.);c+=uStar*m.g*tw*smoothstep(.35,0.,length(f))*vec3(.9,.93,1.);}
+    vec2 mv=p-vec2(880.,78.);float md=length(mv);
+    c=mix(c,vec3(1.,.98,.9),uStar*m.g*smoothstep(25.,23.,md));c+=uStar*m.g*exp(-md*md/9000.)*vec3(.25,.28,.35);}
+  if(uLamp>0.){vec2 l1=p-vec2(946.,594.),l2=p-vec2(150.,674.);
+    c+=(exp(-dot(l1,l1)/4608.)+exp(-dot(l2,l2)/4608.))*uLamp*uFlick*vec3(1.,.588,.235)*.6;}
+  if(p.x>680.&&uRayK>0.){
     vec2 o=p-vec2(2250.,-300.);float a=atan(o.y,o.x),rr=length(o);
     float I=pow(.5+.5*sin(a*23.+t*.21),6.)*.9+pow(.5+.5*sin(a*37.-t*.15+1.3),8.)*.7+pow(.5+.5*sin(a*11.+t*.09+2.1),4.)*.5;
     I*=smoothstep(680.,1160.,p.x)*(.55+.45*(1.-smoothstep(600.,1500.,rr)))*(.85+.15*sin(t*.7));
-    vec3 rc=mix(vec3(1.,.843,.588),vec3(1.,.667,.47),du);c+=I*.3*(1.-.6*du)*(rc-c*.55);}
+    c+=I*uRayK*(uRayC-c*.55);}
   gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }`;
 
@@ -98,7 +99,7 @@ void main(){
     gl.useProgram(prog);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ["uImg", "uMask", "uLet", "uCloud", "uA", "uB", "uBH", "uT", "uPress", "uSweep", "uStaff", "uMorn", "uDusk", "uFlick", "uBlink"]) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uImg", "uMask", "uLet", "uCloud", "uA", "uB", "uBH", "uT", "uPress", "uSweep", "uStaff", "uFlick", "uBlink", "uHaze", "uLamp", "uRayK", "uStar", "uG", "uGa", "uL", "uHazeC", "uTopC", "uRayC"]) U[n] = gl.getUniformLocation(prog, n);
     const [im, mk, lt, cl, oc] = await Promise.all(["data/chapters/walk-with-jesus.webp?v=1", "data/chapters/fx-masks.png" + V, "data/chapters/fx-letters.png" + V,
       "data/chapters/fx-clouds.png" + V, "data/chapters/fx-occluder.png" + V].map(loadImg));
     [im, mk, lt, cl].forEach((i, k) => tex(i, k));
@@ -121,13 +122,20 @@ void main(){
     gl.uniform2f(U.uA, 1 / (k * sc), 1 / (k * sc)); gl.uniform2f(U.uB, -ox / sc, -oy / sc); gl.uniform1f(U.uBH, glc.height);
   }
   // time of day (morning / afternoon / evening with lamps) is built but switched off: always afternoon
+  // looks: g/ga/l = per-channel gain, gamma, lift; haze; top = warm/cool tint at the top; lamp; rays; star (stars + moon); dark = leaves; motes
+  const LOOKS = {
+    morning:   { g: [.93, 1.03, 1.10], ga: [.97, .92, .90], l: [0, .024, .039], hc: [.925, .965, 1], h: .12, top: [0, 0, 0], lamp: 0, rc: [1, .95, .86], rk: .22, star: 0, dark: 0, motes: .8 },
+    afternoon: { g: [1, 1, 1], ga: [1, 1, 1], l: [0, 0, 0], hc: [1, 1, 1], h: 0, top: [0, 0, 0], lamp: 0, rc: [1, .843, .588], rk: .3, star: 0, dark: 0, motes: 1 },
+    golden:    { g: [1.07, .97, .80], ga: [.95, 1.0, 1.12], l: [.02, .005, 0], hc: [1, .82, .55], h: .07, top: [.06, .025, 0], lamp: 0, rc: [1, .74, .40], rk: .48, star: 0, dark: .05, motes: 1.2 },
+    evening:   { g: [.98, .90, .82], ga: [1.04, 1.07, 1.10], l: [0, 0, .012], hc: [1, 1, 1], h: 0, top: [.03, .014, .027], lamp: 1, rc: [1, .667, .47], rk: .12, star: 0, dark: .2, motes: .5 },
+    night:     { g: [.40, .50, .74], ga: [1.25, 1.18, 1.04], l: [0, .01, .045], hc: [1, 1, 1], h: 0, top: [0, .01, .05], lamp: 1.4, rc: [.7, .8, 1], rk: 0, star: 1, dark: .6, motes: 0 },
+  };
+  let look = { ...LOOKS.afternoon }, lookT = LOOKS.afternoon;
   function readClock(snap) {
     const q = (location.search.match(/[?&]tod=(\w+)/) || [])[1];
-    const h = new Date().getHours();
-    // Bobby, 2026-12-19: time of day is OFF; the screen always shows the golden afternoon (?tod= still previews the others)
-    const mode = q || "afternoon"; void h;
-    sched.todT = { m: mode === "morning" ? 1 : 0, d: mode === "evening" ? 1 : 0 };
-    if (snap) sched.tod = { ...sched.todT };
+    // time of day is built but switched OFF on the live site (Bobby, 2026-12-19): always afternoon unless ?tod= previews a look
+    lookT = LOOKS[q] || LOOKS.afternoon;
+    if (snap) look = JSON.parse(JSON.stringify(lookT));
   }
   setInterval(() => { if (running) readClock(false); }, 60000);
 
@@ -159,11 +167,14 @@ void main(){
     if (sched.flock && t > sched.flock.s + sched.flock.f.d) { sched.flock = null; sched.nextFlock = t + rnd(16, 28); }
     const k = to < 1.5 ? 1 - eoc((to - .15) / 1.35) : 0;
     let sweep = -1e4; const su = to - 2; if (su > 0) { const u = (su % 7) / 1.5; if (u <= 1) sweep = -120 + eio(u) * 820; }
-    for (const n of ["m", "d"]) sched.tod[n] += (sched.todT[n] - sched.tod[n]) * Math.min(1, 1 / 60 / 1.5 * 3);
-    const du = sched.tod.d, flick = 1 + .08 * Math.sin(t * 9.1) + .05 * Math.sin(t * 15.7);
+    const kk = 1 / 30;
+    for (const n in look) { if (Array.isArray(look[n])) look[n] = look[n].map((v, i) => v + (lookT[n][i] - v) * kk); else look[n] += (lookT[n] - look[n]) * kk; }
+    const du = look.lamp, flick = 1 + .08 * Math.sin(t * 9.1) + .05 * Math.sin(t * 15.7);
     // painting
     gl.uniform1f(U.uT, t % 3600); gl.uniform1f(U.uPress, k); gl.uniform1f(U.uSweep, sweep); gl.uniform1f(U.uStaff, staff);
-    gl.uniform1f(U.uMorn, sched.tod.m); gl.uniform1f(U.uDusk, du); gl.uniform1f(U.uFlick, flick);
+    gl.uniform1f(U.uFlick, flick);
+    gl.uniform3fv(U.uG, look.g); gl.uniform3fv(U.uGa, look.ga); gl.uniform3fv(U.uL, look.l); gl.uniform3fv(U.uHazeC, look.hc); gl.uniform3fv(U.uTopC, look.top); gl.uniform3fv(U.uRayC, look.rc);
+    gl.uniform1f(U.uHaze, look.h); gl.uniform1f(U.uLamp, look.lamp); gl.uniform1f(U.uRayK, look.rk); gl.uniform1f(U.uStar, look.star);
     const b = sched.blink.map((s) => blinkAmt(t - s)); gl.uniform4f(U.uBlink, b[0], b[1], b[2], b[3]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // overlay, in painting pixels
@@ -188,7 +199,7 @@ void main(){
       sched.nextLeaf = t + rnd(.4, .8);
     }
     sched.leaves = sched.leaves.filter((L) => t - L.t0 <= L.life);
-    const dk = 1 - .35 * du;
+    const dk = 1 - .6 * look.dark;
     for (const L of sched.leaves) {
       const u = t - L.t0;
       const x = L.x + L.vx * u + L.amp * Math.sin(TAU * u / L.per + L.ph), y = L.y + L.vy * u + 4 * Math.sin(TAU * u / L.per * 2 + L.ph);
@@ -201,7 +212,7 @@ void main(){
     ctx.globalAlpha = 1;
     // evening: two small clay oil lamps on the walls
     if (du > .01) {
-      ctx.globalAlpha = du;
+      ctx.globalAlpha = Math.min(1, du);
       for (const [x, y] of [[946, 606], [150, 686]]) {
         const fh = 9 * flick;
         ctx.fillStyle = "rgb(150,88,48)"; ctx.beginPath(); ctx.ellipse(x, y + 4, 15, 7, 0, 0, TAU); ctx.fill();
@@ -217,7 +228,7 @@ void main(){
     for (const m of motes) {
       const x = ((m.x + m.vx * t + m.a * Math.sin(TAU * t / m.p + m.ph) - 620) % 1300 + 1300) % 1300 + 620;
       const y = ((m.y + m.vy * t + .5 * m.a * Math.cos(TAU * t / m.p + m.ph)) % 1080 + 1080) % 1080;
-      const br = (.45 + .55 * (.5 + .5 * Math.sin(t * m.tw * 2 + m.ph))) * (.45 + .9 * rayI(x, y, t)) * (1 - .5 * du);
+      const br = (.45 + .55 * (.5 + .5 * Math.sin(t * m.tw * 2 + m.ph))) * (.45 + .9 * rayI(x, y, t)) * look.motes;
       ctx.globalAlpha = Math.min(1, br * .9); const r = m.s * 3.2; ctx.drawImage(moteSpr, x - r, y - r, r * 2, r * 2);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";

@@ -1564,6 +1564,7 @@ const Nazareth = (() => {
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
+      drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       save(api) { daySaved = ""; daySave(api || A, true); },
       teardown() { try { daySave(A, true); } catch (e) { /* */ } if (drops && drops.parent) drops.parent.remove(drops); A.ui.jar.hidden = true; teardownExtras(A); },
@@ -1943,6 +1944,7 @@ const Nazareth = (() => {
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const s = A.state.stage; return { signs: signList(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? maryDoor() : null, heroColor: "#8a6a44" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
+      drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       teardown() { teardownExtras(A); },
     };

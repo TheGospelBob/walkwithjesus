@@ -887,16 +887,18 @@ const NazWorld = (() => {
   // the map art: a still of the real village from above once it has been taken (on first opening the map), else the painted map
   let snap = null, outMap = null;
   const mapArt = () => snap || toyMapCanvas();
+  // a touch brighter and softer than the raw render, closer to the clay concept map (no ctx.filter: Safari ignores it)
+  function mapTone(raw) {
+    const g = raw.getContext("2d"), im = g.getImageData(0, 0, raw.width, raw.height), a = im.data;
+    for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], b = a[i + 2], l = 0.3 * r + 0.59 * gg + 0.11 * b; a[i] = (l + (r - l) * 0.95) * 1.05; a[i + 1] = (l + (gg - l) * 0.95) * 1.05; a[i + 2] = (l + (b - l) * 0.95) * 1.06; }
+    g.putImageData(im, 0, 0); return raw;
+  }
+  function mapHide() { const A = VG.api; return [...(A.ents || []).map((e) => e.mesh), A.player && A.player.mesh, A.held && A.held.mesh]; }
   function snapMap() {
     if (snap || !outMap || !VG.snapTop) return;
     try {
       if (outMap.allTrees) outMap.allTrees();
-      const A = VG.api, hide = [...(A.ents || []).map((e) => e.mesh), A.player && A.player.mesh, A.held && A.held.mesh];
-      const raw = VG.snapTop({ x0: 0, z0: 0, w: W, d: D, px: 20, tilt: 0.38, show: outMap.group, hide });
-      // a touch brighter and softer than the raw render, closer to the clay concept map (no ctx.filter: Safari ignores it)
-      const g = raw.getContext("2d"), im = g.getImageData(0, 0, raw.width, raw.height), a = im.data;
-      for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], b = a[i + 2], l = 0.3 * r + 0.59 * gg + 0.11 * b; a[i] = (l + (r - l) * 0.95) * 1.05; a[i + 1] = (l + (gg - l) * 0.95) * 1.05; a[i + 2] = (l + (b - l) * 0.95) * 1.06; }
-      g.putImageData(im, 0, 0); snap = raw;
+      snap = mapTone(VG.snapTop({ x0: 0, z0: 0, w: W, d: D, px: 20, tilt: 0.38, show: outMap.group, hide: mapHide() }));
     } catch (e) { console.warn("map still failed", e); snap = null; }
   }
   function toyMapCanvas() {
@@ -1000,6 +1002,112 @@ const NazWorld = (() => {
     g.fillStyle = "#2a1414"; g.beginPath(); g.arc(0, -3 * k, 2.2 * k, 0, 7); g.fill();
     g.restore();
   }
+  // the names on the map: [text, x, z, nudge down in 2D-map pixels, height above the ground in the diorama]
+  const PLACES = [["MARY'S HOUSE", 12.1, 25.6, 26, 4], ["JOSEPH'S HOUSE", 35, 24, 24, 4], ["CARPENTER'S SHOP", 43, 17.6, -14, 3.5], ["SYNAGOGUE", 63, 15, -6, 5.5], ["VILLAGE WELL", 48, 41.5, 20, 2.6],
+    ["MARKETPLACE", 63.5, 51.5, 16, 2.5], ["SHEEP PASTURE", 86, 47, -10, 1.5], ["OLIVE GROVE", 17, 62, 0, 3], ["TERRACED HILLS", 58, 6.5, 0, 4], ["THRESHING FLOOR", 11, 35.5, 0, 1.5], ["SOUTH ROAD", 48, 69, 0, 1],
+    ["THE BROW", 6, 44, 0, 1.5], ["FARMHOUSE", 17, 48, 20, 4], ["FIELDS", 83, 60, 0, 1], ["POTTER", 31.8, 46.5, 22, 3.5], ["WEAVER", 56, 33.5, 22, 3.5]];
+  const SPOTS = [["Neighbour's house", 23, 15.5, 14, 3.5], ["Baking house", 32.2, 32.5, 22, 3.5], ["The family house", 68, 30, 20, 3.5], ["Olive press", 26, 50.5, 18, 2], ["Watchtower", 73, 3, 26, 6],
+    ["Clay ovens", 22, 45.6, 18, 1.6], ["Vineyard", 40, 9.5, 0, 2], ["Sheepfold gate", 79, 38, 0, 1.5], ["Wheat field", 83, 56, 0, 1], ["Ploughed field", 56.7, 66.5, 0, 1], ["Vegetable garden", 67.2, 66.5, 0, 1], ["Market stalls", 63, 45, -12, 3]];
+  // ------------------------------------------------------------ the living diorama map (Bobby's pick, 2026-12-19)
+  // vg-core draws the real village live through the map camera; this paints what sits on top of it:
+  // place names, people, pins, the objective, a compass, an overview inset and the button bar.
+  // info.proj(x, z, y) gives canvas pixels; info.view is the ground under the four screen corners.
+  function drawDiorama(g, Wc, Hc, info, extra = {}) {
+    snapMap();
+    g.clearRect(0, 0, Wc, Hc);
+    const P = info.proj, zoom = info.zoom || 1, fade = (a, b) => Math.max(0, Math.min(1, (zoom - a) / (b - a)));
+    // a soft warm vignette and a thin wooden frame, so it reads as a map and not as play
+    const vg = g.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.45, Wc / 2, Hc / 2, Hc * 1.05); vg.addColorStop(0, "rgba(40,20,0,0)"); vg.addColorStop(1, "rgba(40,20,0,.42)");
+    g.fillStyle = vg; g.fillRect(0, 0, Wc, Hc);
+    g.strokeStyle = "#4a2e1c"; g.lineWidth = 28; g.strokeRect(0, 0, Wc, Hc); g.strokeStyle = "#c89a58"; g.lineWidth = 4; g.strokeRect(16, 16, Wc - 32, Hc - 32);
+    const boxes = [], hit = (r) => boxes.some((o) => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
+    const on = (p, m = 40) => p.vis && p.x > -m && p.x < Wc + m && p.y > -m && p.y < Hc + m;
+    // you are here and the goal claim their space first
+    const you = P(info.x, info.z, 2.2), goal = extra.goalAt ? P(extra.goalAt.x, extra.goalAt.z, 1.6) : null;
+    if (on(you)) boxes.push({ x0: you.x - 32, y0: you.y - 110, x1: you.x + 32, y1: you.y + 10 });
+    if (goal && on(goal)) boxes.push({ x0: goal.x - 22, y0: goal.y - 60, x1: goal.x + 22, y1: goal.y });
+    const tag = (text, p, small, alpha) => {
+      g.save(); g.globalAlpha = alpha; g.font = small ? "800 18px Nunito, sans-serif" : "700 23px Cinzel, serif"; g.textAlign = "center";
+      const w = g.measureText(text).width + 22; let cx = p.x, cy = p.y;
+      for (const [dx, dy] of [[0, 0], [0, -30], [0, 30], [w * 0.5, 0], [-w * 0.5, 0], [0, -60]]) { const r = { x0: cx + dx - w / 2, y0: cy + dy - 22, x1: cx + dx + w / 2, y1: cy + dy + 12 }; if (!hit(r)) { cx += dx; cy += dy; break; } }
+      boxes.push({ x0: cx - w / 2, y0: cy - 22, x1: cx + w / 2, y1: cy + 12 });
+      g.fillStyle = "rgba(50,30,14,.35)"; VG.roundRect(g, cx - w / 2 + 4, cy - 15, w, 28, 11); g.fill();
+      g.fillStyle = "#5a3a22"; VG.roundRect(g, cx - w / 2 - 3, cy - 22, w + 6, 34, 13); g.fill();
+      g.fillStyle = "#fbf0d4"; VG.roundRect(g, cx - w / 2, cy - 19, w, 28, 11); g.fill();
+      g.fillStyle = small ? "#5a3a1a" : "#4a2e1a"; g.fillText(text, cx, cy + (small ? 2 : 4)); g.restore();
+    };
+    // place names; closer in, the smaller spots, then the people by name
+    for (const [t, x, z, , y] of PLACES) { const p = P(x, z, y); if (on(p)) tag(t, p, false, 1); }
+    const near = fade(1.8, 2.4); if (near > 0) for (const [t, x, z, , y] of SPOTS) { const p = P(x, z, y); if (on(p)) tag(t, p, true, near); }
+    const ppl = fade(3.2, 4); if (ppl > 0) for (const pe of extra.people || []) {
+      if (!pe.name) continue; const p = P(pe.x, pe.z, 2.3); if (!on(p)) continue;
+      g.save(); g.globalAlpha = ppl; g.font = "800 19px Nunito, sans-serif"; g.textAlign = "center"; g.lineWidth = 5; g.strokeStyle = "rgba(250,240,214,.95)"; g.strokeText(pe.name, p.x, p.y); g.fillStyle = "#3a2210"; g.fillText(pe.name, p.x, p.y); g.restore();
+    }
+    const ks = Math.min(1.6, 0.9 + zoom * 0.08);
+    for (const [fx, fz] of extra.flowers || []) { const p = P(fx, fz, 0.3); if (on(p)) flowerMark(g, p.x, p.y, 1.4 * ks); }
+    for (const sg of extra.signs || []) { const p = P(sg.x, sg.z, 1.6); if (on(p)) signMark(g, p.x, p.y, 1.5 * ks, sg.read); }
+    for (const m of extra.marks || []) {
+      if (m.main && goal) { if (m.label && on(goal)) taskTag(g, m.label, goal.x, goal.y + 22, m.on, info.t); continue; }
+      const p = P(m.x, m.z, 1.8); if (!on(p)) continue; const k = (m.on ? 1.25 + Math.sin(info.t * 4) * 0.1 : 1) * ks;
+      if (m.on) { g.fillStyle = "rgba(240,150,40,.3)"; g.beginPath(); g.ellipse(p.x, p.y + 18, 20 * k, 10 * k, 0, 0, 7); g.fill(); }
+      g.fillStyle = m.color || "#f0c040"; g.strokeStyle = "#5a3a10"; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y - 4 * k, 13 * k, 0, 7); g.fill(); g.stroke();
+      g.font = `900 ${Math.round(18 * k)}px Nunito, sans-serif`; g.textAlign = "center"; g.fillStyle = "#3a2210"; g.fillText("!", p.x, p.y + 2 * k);
+      if (m.label) taskTag(g, m.label, p.x, p.y + 16 * k, m.on, info.t);
+    }
+    if (goal && on(goal)) { const pulse = 1 + Math.sin(info.t * 4) * 0.12; star(g, goal.x, goal.y - 20, 17 * pulse * ks, "#3ac060", "#1a6a30"); }
+    // you are here: a gold pin over her (or over the door of the house she's in)
+    if (on(you, 0)) {
+      g.fillStyle = "rgba(240,190,60,.35)"; const gp = P(info.x, info.z, 0); g.beginPath(); g.ellipse(gp.x, gp.y, 22 * ks, 11 * ks, 0, 0, 7); g.fill();
+      g.save(); g.translate(you.x, you.y - 40 + Math.sin(info.t * 3) * 3); g.scale(ks, ks);
+      g.fillStyle = "#f0c040"; g.strokeStyle = "#7a4a10"; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 24, Math.PI * 0.85, Math.PI * 2.15); g.lineTo(0, 40); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = extra.heroColor || "#3f6fae"; g.beginPath(); g.arc(0, -1, 15, 0, 7); g.fill(); g.fillStyle = "#f0d0b0"; g.fillRect(-7, -6, 14, 12); g.fillStyle = "#141414"; g.fillRect(-5, -2, 3, 3); g.fillRect(2, -2, 3, 3);
+      g.font = "800 17px Nunito, sans-serif"; g.textAlign = "center"; const tw = g.measureText("YOU").width + 16;
+      g.fillStyle = "#3a2210"; VG.roundRect(g, -tw / 2, -54, tw, 24, 8); g.fill(); g.fillStyle = "#ffe08a"; g.fillText("YOU", 0, -36);
+      g.restore();
+    } else edgeArrow(g, Wc, Hc, you, extra.heroColor || "#3f6fae");
+    // objective, top left
+    g.save(); g.textAlign = "left";
+    const ow = 420; g.fillStyle = "rgba(58,36,20,.9)"; VG.roundRect(g, 44, 44, ow, info.inside ? 150 : 124, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
+    g.font = "800 17px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText("NAZARETH  ·  " + (extra.hourName || "OBJECTIVE"), 66, 76);
+    g.font = "700 23px Cinzel, serif"; g.fillStyle = "#fbf1dc"; wrap(g, (info.goal || "Explore the village").toUpperCase(), 66, 108, ow - 44, 28, 2);
+    if (info.inside) { g.font = "italic 700 17px Nunito, sans-serif"; g.fillStyle = "#e8d8b8"; g.fillText(`Now inside: ${info.inside}`, 66, 174); }
+    g.restore();
+    // compass (bottom left, clear of the sound button), and the overview inset top right once zoomed in
+    compass(g, 124, Hc - 156, 50);
+    const ins = fade(1.25, 1.6);
+    if (ins > 0) {
+      const mw = 280, mh = mw * D / W, mx = Wc - mw - 44, my = 150;
+      g.save(); g.globalAlpha = ins;
+      g.fillStyle = "#4a2e1c"; VG.roundRect(g, mx - 5, my - 5, mw + 10, mh + 10, 12); g.fill();
+      g.drawImage(mapArt(), mx, my, mw, mh);
+      const sx = mw / W, c = info.view || [];
+      if (c.length === 4) { g.save(); g.beginPath(); g.rect(mx, my, mw, mh); g.clip(); g.strokeStyle = "#ffe08a"; g.lineWidth = 3; g.beginPath(); c.forEach((q, i) => (i ? g.lineTo : g.moveTo).call(g, mx + q.x * sx, my + q.z * sx)); g.closePath(); g.stroke(); g.restore(); }
+      g.fillStyle = extra.heroColor || "#3f6fae"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(mx + info.x * sx, my + info.z * sx, 5, 0, 7); g.fill(); g.stroke();
+      g.restore();
+    }
+    // zoom level, bottom right
+    g.save(); g.textAlign = "center"; g.font = "800 18px Nunito, sans-serif"; const zt = `ZOOM ${zoom > 1.04 ? zoom.toFixed(1).replace(".0", "") : "1"}×`;
+    const zw = 150; g.fillStyle = "rgba(58,36,20,.9)"; VG.roundRect(g, Wc - zw - 44, Hc - 150, zw, 40, 12); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 2; g.stroke();
+    g.fillStyle = "#fbf1dc"; g.fillText(zt, Wc - zw / 2 - 44, Hc - 124); g.restore();
+    controlBar(g, Wc, Hc, info);
+  }
+  // an arrow at the screen edge pointing to where she is, when she's out of view
+  function edgeArrow(g, Wc, Hc, p, col) {
+    const cx = Wc / 2, cy = Hc / 2; let dx = p.x - cx, dy = p.y - cy; if (!p.vis) { dx = -dx; dy = -dy; }
+    const m = Math.max(Math.abs(dx) / (Wc / 2 - 70), Math.abs(dy) / (Hc / 2 - 70)) || 1, x = cx + dx / m, y = cy + dy / m, a = Math.atan2(dy, dx);
+    g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = "#f0c040"; g.strokeStyle = "#7a4a10"; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-12, -16); g.lineTo(-12, 16); g.closePath(); g.fill(); g.stroke();
+    g.rotate(-a); g.fillStyle = col; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); g.restore();
+  }
+  // the bottom bar: each button as the device in use shows it (B / ○ / A on pads, key caps and the mouse on a computer)
+  function controlBar(g, Wc, Hc, info) {
+    const dev = Input.device(), pad = dev === "pad", touch = dev === "touch", back = info.fromPause ? "Back to menu" : "Back to game";
+    const pt = pad ? Input.padType() : "kbd";
+    const PAD = { xbox: { b: "B", x: "X", y: "Y", lb: "LB", rb: "RB" }, ps: { b: "○", x: "□", y: "△", lb: "L1", rb: "R1" }, switch: { b: "A", x: "Y", y: "X", lb: "L", rb: "R" } }[pt] || { b: "B", x: "X", y: "Y", lb: "LB", rb: "RB" };
+    const items = touch ? [["tap", "✕", back], ["key", "Drag", "Move map"], ["key", "Pinch", "Zoom"]] : pad
+      ? [["face", PAD.b, back, true], ["stick", "L", "Move map"], ["stick", "R", "Zoom"], ["pair", PAD.lb + " " + PAD.rb, "Zoom steps"], ["face", PAD.x, "Find me"], ["face", PAD.y, "Goal"]]
+      : [["key", "Esc", back, true], ["key", "Drag", "Move map", false, true], ["key", "Wheel", "Zoom", false, true], ["key", "C", "Find me"], ["key", "G", "Goal"], ["key", "M", "Close"]];
+    buttonBar(g, Wc / 2, Hc - 76, items, pt);
+  }
   function drawMap(g, Wc, Hc, info, extra = {}) {
     snapMap();
     g.clearRect(0, 0, Wc, Hc);
@@ -1042,15 +1150,11 @@ const NazWorld = (() => {
       g.fillStyle = small ? "#5a3a1a" : "#4a2e1a"; g.fillText(text, cx, cy + (small ? 2 : 4));
       g.restore();
     };
-    label("MARY'S HOUSE", 12.1, 25.6, 26); label("JOSEPH'S HOUSE", 35, 24, 24); label("CARPENTER'S SHOP", 43, 17.6, -14);
-    label("SYNAGOGUE", 63, 15, -6); label("VILLAGE WELL", 48, 41.5, 20); label("MARKETPLACE", 63.5, 51.5, 16); label("SHEEP PASTURE", 86, 47, -10);
-    label("OLIVE GROVE", 17, 62, 0); label("TERRACED HILLS", 58, 6.5, 0); label("THRESHING FLOOR", 11, 35.5, 0); label("SOUTH ROAD", 48, 69, 0);
-    label("THE BROW", 6, 44, 0); label("FARMHOUSE", 17, 48, 20); label("FIELDS", 83, 60, 0); label("POTTER", 31.8, 46.5, 22); label("WEAVER", 56, 33.5, 22);
+    for (const [t, x, z, dy] of PLACES) label(t, x, z, dy);
     // closer in, smaller places appear, then the people of the village
     const near = Math.max(0, Math.min(1, (zoom - 1.5) / 0.4));
     if (near > 0) {
-      for (const [t, x, z, dy] of [["Neighbour's house", 23, 15.5, 14], ["Baking house", 32.2, 32.5, 22], ["The family house", 68, 30, 20], ["Olive press", 26, 50.5, 18], ["Watchtower", 73, 3, 26],
-        ["Clay ovens", 22, 45.6, 18], ["Vineyard", 40, 9.5, 0], ["Sheepfold gate", 79, 38, 0], ["Wheat field", 83, 56, 0], ["Ploughed field", 56.7, 66.5, 0], ["Vegetable garden", 67.2, 66.5, 0], ["Market stalls", 63, 45, -12]]) label(t, x, z, dy, true, near);
+      for (const [t, x, z, dy] of SPOTS) label(t, x, z, dy, true, near);
     }
     const close2 = Math.max(0, Math.min(1, (zoom - 2.3) / 0.4));
     if (close2 > 0) for (const pe of extra.people || []) {
@@ -1107,19 +1211,51 @@ const NazWorld = (() => {
     if (extra.signs) { const left = extra.signs.filter((x) => !x.read).length; signMark(g, SX + 36, 366, 1.4, false); g.textAlign = "left"; g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#f0dcb0"; g.fillText(left ? `${left} sign${left > 1 ? "s" : ""} to read` : "All signs read", SX + 60, 366); }
     compass(g, SX + SW / 2, 540, 62);
     g.fillStyle = "rgba(90,56,32,.92)"; VG.roundRect(g, SX, 660, SW, 172, 14); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    const pad = Input.device() === "pad";
-    g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText(`ZOOM  ${zoom > 1 ? zoom.toFixed(1).replace(".0", "") + "x" : "1x"}`, SX + 20, 694);
+    const dev = Input.device(), pad = dev === "pad", touch = dev === "touch";
+    g.textAlign = "left"; g.font = "800 19px Nunito, sans-serif"; g.fillStyle = "#f0c75e"; g.fillText(`ZOOM  ${zoom > 1.04 ? zoom.toFixed(1).replace(".0", "") + "x" : "1x"}  (up to 10x)`, SX + 20, 694);
+    // zoom meter
+    const zm = Math.log(zoom) / Math.log(10); g.fillStyle = "rgba(0,0,0,.35)"; VG.roundRect(g, SX + 20, 708, SW - 40, 12, 6); g.fill(); g.fillStyle = "#f0c75e"; VG.roundRect(g, SX + 20, 708, Math.max(12, (SW - 40) * zm), 12, 6); g.fill();
     g.font = "700 18px Nunito, sans-serif"; g.fillStyle = "#fbf1dc";
-    const touch = Input.device() === "touch";
-    const lines = touch ? ["Pinch   zoom in / out", "Drag   look around", "◎  find you     ★  find goal"] : pad ? ["Right stick   zoom in / out", "RB or A  in     LB  out", "Left stick   look around", "X  find you     Y  find goal"] : ["Mouse wheel or + / -   zoom", "Arrows   look around", "C  find you     G  find goal"];
-    lines.forEach((ln, i) => g.fillText(ln, SX + 20, 726 + i * 26));
+    const tips = touch ? ["Pinch to zoom, drag to look around", "Tap ◎ to find you, ★ for the goal"] : pad ? ["Zoom in close to see every pot,", "cobble and doorway."] : ["Drag with the mouse to move the map.", "Wheel zooms where you point.", "Double-click to zoom in."];
+    tips.forEach((ln, i) => g.fillText(ln, SX + 20, 752 + i * 26));
     if (extra.footnote) { g.font = "italic 600 16px Nunito, sans-serif"; g.fillStyle = "#6a4a2a"; wrap(g, extra.footnote, SX, 866, SW, 20, 3); }
-    g.textAlign = "center"; g.font = "700 26px Nunito, sans-serif";
-    const bar = `${info.glyph("back")}  BACK      View / ${info.glyph("act")}  CLOSE`;
-    g.fillStyle = "#5a3820"; VG.roundRect(g, Wc / 2 - 330, Hc - 104, 660, 56, 16); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fbf1dc"; g.fillText(info.fromPause ? (touch ? "Tap  ✕  to go back to the menu" : Input.device() === "pad" ? `${Input.padGlyph("back")}   BACK TO MENU` : "Esc  or  M   BACK TO MENU") : touch ? "Tap  ✕  to close the map" : Input.device() === "pad" ? `View  or  ${Input.padGlyph("back")}   CLOSE MAP` : "M,  E  or  Esc   CLOSE MAP", Wc / 2, Hc - 66);
-    void bar;
+    controlBar(g, Wc, Hc, info);
+    return { k0, vx, vy, vw, vh };
   }
+  // a row of button glyphs with what they do: round face buttons coloured like the pad's own, key caps for the keyboard
+  const FACE = { xbox: { A: "#6fd36a", B: "#ff6a5e", X: "#5aa8ff", Y: "#ffd24a" }, ps: { "✕": "#8ab4f8", "○": "#ff6a6a", "□": "#e88ad8", "△": "#5ad8b0" }, switch: {} };
+  function buttonBar(g, cx, cy, items, pt) {
+    g.save(); g.textBaseline = "middle";
+    const parts = items.map(([kind, k, text, hot, mouse]) => {
+      g.font = "900 19px Nunito, sans-serif"; const kw = kind === "face" || kind === "stick" || kind === "tap" ? 42 : g.measureText(k).width + (mouse ? 46 : 26);
+      g.font = "800 22px Nunito, sans-serif"; return { kind, k, text, hot, mouse, kw, w: kw + 12 + g.measureText(text).width };
+    });
+    const gap = 34, total = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1) + 56, h = 64, x0 = cx - total / 2;
+    g.fillStyle = "rgba(0,0,0,.3)"; VG.roundRect(g, x0 + 4, cy - h / 2 + 6, total, h, 20); g.fill();
+    g.fillStyle = "#4a2e1a"; VG.roundRect(g, x0, cy - h / 2, total, h, 20); g.fill(); g.strokeStyle = "#c89a58"; g.lineWidth = 3; g.stroke();
+    let x = x0 + 28;
+    for (const p of parts) {
+      if (p.kind === "face" || p.kind === "stick" || p.kind === "tap") {
+        const r = 20, gx = x + r;
+        const gr = g.createRadialGradient(gx - 6, cy - 7, 2, gx, cy, r); gr.addColorStop(0, "#4a4650"); gr.addColorStop(1, "#1c1a20"); g.fillStyle = gr;
+        g.beginPath(); g.arc(gx, cy, r, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.14)"; g.lineWidth = 1.5; g.stroke();
+        if (p.kind === "stick") { g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2; g.beginPath(); g.arc(gx, cy, r - 6, 0, 7); g.stroke(); }
+        g.fillStyle = p.kind === "face" ? ((FACE[pt] || {})[p.k] || "#fff") : "#fff"; g.font = `900 ${p.kind === "stick" ? 15 : 20}px Nunito, sans-serif`; g.textAlign = "center"; g.fillText(p.k, gx, cy + 1);
+      } else if (p.kind === "pair") {
+        const [l, r] = p.k.split(" "); let px = x;
+        for (const t of [l, r]) { g.font = "900 15px Nunito, sans-serif"; const w = Math.max(34, g.measureText(t).width + 16); g.fillStyle = "#26232a"; VG.roundRect(g, px, cy - 16, w, 32, 11); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText(t, px + w / 2, cy + 1); px += w + 6; }
+        p.kw = px - x - 6; 
+      } else {
+        g.fillStyle = "#9a8a6a"; VG.roundRect(g, x, cy - 17, p.kw, 38, 8); g.fill(); g.fillStyle = "#f3e6c8"; VG.roundRect(g, x, cy - 19, p.kw, 36, 8); g.fill();
+        g.fillStyle = "#2a2018"; g.font = "900 18px Nunito, sans-serif"; g.textAlign = "center";
+        if (p.mouse) { mouseIcon(g, x + 16, cy - 1); g.fillText(p.k, x + 16 + (p.kw - 16) / 2 + 2, cy); } else g.fillText(p.k, x + p.kw / 2, cy);
+      }
+      g.textAlign = "left"; g.font = "800 22px Nunito, sans-serif"; g.fillStyle = p.hot ? "#ffd9a0" : "#fbf1dc"; g.fillText(p.text, x + p.kw + 12, cy + 1);
+      x += p.w + gap;
+    }
+    g.restore();
+  }
+  function mouseIcon(g, x, y) { g.save(); g.strokeStyle = "#2a2018"; g.lineWidth = 2; VG.roundRect(g, x - 6, y - 10, 12, 20, 6); g.stroke(); g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x, y - 3); g.stroke(); g.restore(); }
   // ------------------------------------------------------------ the corner minimap: a close view around the player, north up
   // a small name tag under a task pin on the map (the guided task's tag is gold)
   function taskTag(g, text, x, y, on) {
@@ -1188,5 +1324,5 @@ const NazWorld = (() => {
     g.fillText("N", x, y - r - 16); g.fillText("S", x, y + r + 30); g.fillText("E", x + r + 26, y + 8); g.fillText("W", x - r - 26, y + 8);
   }
 
-  return { build, L, drawMap, drawMini, F, jar, paintGround };
+  return { build, L, drawMap, drawDiorama, drawMini, F, jar, paintGround };
 })();

@@ -572,7 +572,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-confirm .row-btns button:focus{outline:none}body.nav-pad .vg-confirm .row-btns button:focus,.vg-confirm .row-btns button:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
 .vg-chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;padding:18px;display:flex;flex-direction:column;gap:6px}
 .vg-chooser h2{margin:0 0 4px;font:700 24px Cinzel,serif;color:#f0c75e;text-align:center}.vg-chooser p{margin:0 0 8px;text-align:center;color:#d8c8a8;font-size:14px}
-.vg-map{position:absolute;inset:0;background:rgba(6,4,8,.7)}.vg-map canvas{position:absolute;inset:0;width:100%;height:100%}
+.vg-map{position:absolute;inset:0;background:rgba(6,4,8,.7);cursor:grab;touch-action:none}.vg-map.dio{background:none}.vg-map.drag{cursor:grabbing}.vg-map canvas{position:absolute;inset:0;width:100%;height:100%}
 .vg-zzz{position:absolute;transform:translate(-50%,-100%);font:800 22px Nunito,sans-serif;color:#e8e4ff;text-shadow:0 0 10px #8a8aff;pointer-events:none;animation:vgZ 2.2s ease-out forwards}
 @keyframes vgZ{from{opacity:0;transform:translate(-50%,-60%) scale(.6)}20%{opacity:1}to{opacity:0;transform:translate(-10%,-260%) scale(1.3)}}
 .vg-dream{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 50% 40%,rgba(255,244,210,.0) 20%,rgba(60,50,140,.55) 70%,rgba(10,8,40,.92) 100%)}
@@ -2081,8 +2081,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     try { drawScene(); } finally { if (pp) postFinish(); }
   }
   function drawScene() {
-    if (player) setHole(0, player.x, player.y, player.z); else setHole(0);
-    const o = chapter && chapter.hole ? chapter.hole(api) : null;
+    if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole && !dio ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
     renderer.render(scene, camera);
     if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
@@ -2532,22 +2532,137 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     yesB.onclick = () => done(o.onYes); noB.onclick = () => done(o.onNo);
   }
   let mapOpen = false, mapFrom = null;      // mapFrom "pause": B / Esc goes back to the pause menu, not to the game
+  // ---------------------------------------------------------------- the village map: a living diorama
+  // (Bobby's pick, 2026-12-19) The map is the real village seen from above through its own camera, drawn live:
+  // people keep walking their routines, the light is the hour's light. Zoom flies the camera down toward the
+  // lanes; the labels, pins and buttons are drawn on the 2D canvas over it. Calm: eased, never overshoots.
+  // 1x shows the whole village; pan with the left stick, arrows or a mouse drag; zoom with the right stick,
+  // RB/LB, A, + / - or the mouse wheel (toward the pointer).
+  const ZMAX = 10, ZSTOPS = [1, 2, 4, 7, 10], mapView = { zoom: 1, zt: 1, cx: 48, cz: 36, tx: 48, tz: 36 };
+  const VW = 96, VD = 72;               // the village, metres
+  let mapCam = null, dio = null;        // dio: what the map changed, put back when it closes
+  const mapAt = () => (cur.interior && cur.outside ? cur.outside : player);
+  function dioAspect() { const s = renderer.getSize(new THREE.Vector2()); return s.x / Math.max(1, s.y); }
+  // the camera for a zoom: 1x stands far off to the south and high (about 49 degrees down), 10x close over the lanes (42)
+  function mapCamFor(cx, cz, zoom) {
+    const asp = dioAspect(), t = Math.log(zoom) / Math.log(ZMAX);
+    const far = 122 * Math.max(1, (16 / 9) / asp), dist = far / zoom, pitch = (49 - 7 * t) * Math.PI / 180;
+    mapCam.aspect = asp; mapCam.updateProjectionMatrix();
+    mapCam.position.set(cx, Math.sin(pitch) * dist, cz + 2 + Math.cos(pitch) * dist); mapCam.lookAt(cx, 0, cz + 2); mapCam.updateMatrixWorld();
+    return dist;
+  }
+  // the ground (y = 0) under a point of the map canvas (canvas pixels)
+  const _ray = { v: null, o: null };
+  function groundAt(px, py) {
+    const cv = ui.map.querySelector("canvas"), v = _ray.v || (_ray.v = new THREE.Vector3());
+    v.set(px / cv.width * 2 - 1, 1 - py / cv.height * 2, 0.5).unproject(mapCam).sub(mapCam.position).normalize();
+    if (v.y > -0.02) v.y = -0.02;
+    const k = -mapCam.position.y / v.y; return { x: mapCam.position.x + v.x * k, z: mapCam.position.z + v.z * k };
+  }
+  // world point -> map canvas pixels (vis false when behind the camera)
+  const _pv = { v: null };
+  function mapProj(x, z, y = 0) {
+    const cv = ui.map.querySelector("canvas"), v = _pv.v || (_pv.v = new THREE.Vector3());
+    v.set(x, y, z).project(mapCam); return { x: (v.x + 1) / 2 * cv.width, y: (1 - v.y) / 2 * cv.height, vis: v.z < 1 };
+  }
+  function dioBegin() {
+    initGL();
+    if (!mapCam) mapCam = new THREE.PerspectiveCamera(30, 16 / 9, 1, 700);
+    const out = maps.out || cur, sc = sun.shadow.camera;
+    dio = { out, inside: cur !== out ? cur : null, box: [sc.left, sc.right, sc.top, sc.bottom, sc.far] };
+    if (dio.inside) {         // looking at the village from indoors: show it in the day's own light
+      dio.inside.group.visible = false; out.group.visible = true;
+      applyLight(chapter.light ? chapter.light() : "morning");
+    }
+    const f = scene.fog; dio.fog = f && { near: f.near, far: f.far, density: f.density };
+    if (out.allTrees) out.allTrees();          // every tree, not just the ones near her
+    for (const e of ents) if (e.map === out.id && e._culled && e.mesh) { e.mesh.visible = true; e._culled = false; if (e.blob) e.blob.visible = true; }
+    // the overlay canvas takes the screen's own shape, so labels sit where they belong on any screen
+    const cv = ui.map.querySelector("canvas"), asp = dioAspect(); cv.width = Math.round(1080 * asp); cv.height = 1080;
+    ui.map.classList.add("dio");
+  }
+  function dioEnd() {
+    if (!dio) return;
+    const f = scene.fog, sc = sun.shadow.camera;
+    if (f && dio.fog) { if (f.isFogExp2) f.density = dio.fog.density; else { f.near = dio.fog.near; f.far = dio.fog.far; } }
+    [sc.left, sc.right, sc.top, sc.bottom, sc.far] = dio.box; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
+    if (dio.inside) { dio.out.group.visible = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
+    const cv = ui.map.querySelector("canvas"); cv.width = 1920; cv.height = 1080;
+    ui.map.classList.remove("dio"); dio = null;
+  }
+  // draw the village through the map camera: fog pushed back to suit the height, the sun's shadow box over the view
+  function dioRender() {
+    const v = mapView, dist = mapCamFor(v.cx, v.cz, v.zoom), f = scene.fog;
+    if (f && dio.fog) { if (f.isFogExp2) f.density = dio.fog.density * Math.min(1, 30 / dist); else { f.near = Math.max(dio.fog.near, dist * 1.1); f.far = Math.max(dio.fog.far, dist * 3); } }
+    const sc = sun.shadow.camera, B = clamp(dist * 0.62, 18, 70);
+    if (sc.right !== B) { sc.left = -B; sc.right = B; sc.top = B; sc.bottom = -B; sc.far = 300; sc.updateProjectionMatrix(); }
+    const d = sun.userData.dir || [-14, 22, 10], kk = 3, tz = v.cz + 2;
+    sun.target.position.set(v.cx, 0, tz); sun.position.set(v.cx + d[0] * kk, d[1] * kk, tz + d[2] * kk); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true;
+    const keep = camera; camera = mapCam;
+    try { renderFrame(); } finally { camera = keep; }
+  }
   function openMap() {
     if (!chapter.drawMap) return;
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
-    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; ui.map.addEventListener("wheel", (e) => { if (mapOpen) { e.preventDefault(); const v = mapView; if (v.zt < 1.05 && e.deltaY < 0) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * (e.deltaY < 0 ? 1.18 : 1 / 1.18), 1, 4.2); } }, { passive: false }); }
-    const at = cur.interior && cur.outside ? cur.outside : player; mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = at.x; mapView.cz = mapView.tz = at.z;
-    mapT = 0; drawMapNow();
+    if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; mapMouse(); }
+    if (chapter.drawDiorama) dioBegin();
+    mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = VW / 2; mapView.cz = mapView.tz = VD / 2;
+    mapT = 0; mapClampT(); drawMapNow();
   }
-  // map zoom: 1x shows the whole village; closer views glide in, pan with the left stick or arrows,
-  // zoom smoothly with the right stick (up = in), RB/LB, A, +/- or the mouse wheel
-  const ZSTOPS = [1, 1.8, 3, 4.2], mapView = { zoom: 1, zt: 1, cx: 48, cz: 36, tx: 48, tz: 36 };
+  function closeMap() { mapOpen = false; ui.map.hidden = true; dioEnd(); }
   function mapFocus(x, z) { mapView.tx = x; mapView.tz = z; }
   function mapZoom(dir) {
     const z = mapView.zt;
-    if (dir > 0) { const nx = ZSTOPS.find((s) => s > z + 0.05); if (!nx) { mapView.zt = 1; Sound.sfx("back"); return; } if (z < 1.05) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } mapView.zt = nx; }
+    if (dir > 0) { const nx = ZSTOPS.find((s) => s > z + 0.05); if (!nx) { mapView.zt = 1; Sound.sfx("back"); return; } if (z < 1.05) { const at = mapAt(); mapFocus(at.x, at.z); } mapView.zt = nx; }
     else { const pv = [...ZSTOPS].reverse().find((s) => s < z - 0.05); if (!pv) return; mapView.zt = pv; }
     Sound.sfx("select");
+  }
+  // the 2D map's window as drawMap last laid it out (canvas pixels): { k0: px a metre at 1x, vx, vy, vw, vh }
+  let mapLay = null;
+  // screen point (client px) -> canvas px of the map canvas
+  function mapCanvasPt(e) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+  // keep the view inside the village
+  function mapClampT() { const v = mapView, hw = VW / 2 / v.zt, hd = VD / 2 / v.zt; v.tx = clamp(v.tx, hw, VW - hw); v.tz = clamp(v.tz, hd, VD - hd); }
+  // zoom to zt, keeping the ground under canvas point (px, py) where it is (mouse wheel, pinch)
+  function mapZoomAt(zt, px, py) {
+    const v = mapView; zt = clamp(zt, 1, ZMAX);
+    if (px != null && dio && mapCam) {
+      mapCamFor(v.tx, v.tz, v.zt); const g = groundAt(px, py), s = 1 - v.zt / zt;      // the camera flies toward that spot
+      v.tx += (g.x - v.tx) * s; v.tz += (g.z - 2 - v.tz) * s;
+    } else if (px != null && mapLay) {
+      const L = mapLay, k1 = L.k0 * v.zt, k2 = L.k0 * zt, mx = L.vx + L.vw / 2, my = L.vy + L.vh / 2;
+      const wx = v.tx + (px - mx) / k1, wz = v.tz + (py - my) / k1;
+      v.tx = wx - (px - mx) / k2; v.tz = wz - (py - my) / k2;
+    }
+    v.zt = zt; mapClampT();
+  }
+  // pan so the ground under canvas point a moves to canvas point b (a mouse drag or a finger)
+  function mapDrag(ax, ay, bx, by) {
+    const v = mapView;
+    if (dio && mapCam) { mapCamFor(v.cx, v.cz, v.zoom); const g0 = groundAt(ax, ay), g1 = groundAt(bx, by); v.tx -= g1.x - g0.x; v.tz -= g1.z - g0.z; }
+    else if (mapLay) { const k = mapLay.k0 * v.zoom; v.tx -= (bx - ax) / k; v.tz -= (by - ay) / k; }
+    mapClampT(); v.cx = v.tx; v.cz = v.tz;          // follows the pointer exactly, no glide
+  }
+  // mouse: drag pans the map (the ground follows the pointer), the wheel zooms toward the pointer, double-click zooms in
+  function mapMouse() {
+    const el = ui.map; let drag = null;
+    el.addEventListener("wheel", (e) => {
+      if (!mapOpen) return; e.preventDefault();
+      const p = mapCanvasPt(e), step = Math.pow(1.0018, -e.deltaY * (e.deltaMode === 1 ? 30 : 1));
+      mapZoomAt(mapView.zt * clamp(step, 0.72, 1.35), p.x, p.y);
+    }, { passive: false });
+    el.addEventListener("pointerdown", (e) => {
+      if (!mapOpen || e.pointerType === "touch" || e.button !== 0) return;
+      drag = { id: e.pointerId, ...mapCanvasPt(e) }; el.setPointerCapture(e.pointerId); el.classList.add("drag"); e.preventDefault();
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const p = mapCanvasPt(e); mapDrag(drag.x, drag.y, p.x, p.y); drag.x = p.x; drag.y = p.y;
+    });
+    const up = (e) => { if (drag && e.pointerId === drag.id) { drag = null; el.classList.remove("drag"); } };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("dblclick", (e) => { if (!mapOpen) return; const p = mapCanvasPt(e), nx = ZSTOPS.find((s) => s > mapView.zt + 0.05) || ZMAX; mapZoomAt(nx, p.x, p.y); Sound.sfx("select"); });
   }
   let mapT = 0, miniT = 0;
   // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
@@ -2560,30 +2675,47 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
-    chapter.drawMap(g, cv.width, cv.height, { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, fromPause: mapFrom === "pause", inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz });
+    const info = { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, fromPause: mapFrom === "pause", inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz };
+    if (dio) {
+      mapCamFor(mapView.cx, mapView.cz, mapView.zoom);
+      const cvw = cv.width, cvh = cv.height, corners = [[0, 0], [cvw, 0], [cvw, cvh], [0, cvh]].map(([x, y]) => groundAt(x, y));
+      chapter.drawDiorama(g, cvw, cvh, { ...info, proj: mapProj, view: corners, maxZoom: ZMAX });     // first, as it may take the overview still
+      dioRender();
+      return;
+    }
+    const lay = chapter.drawMap(g, cv.width, cv.height, info);
+    if (lay && lay.k0) mapLay = lay;
   }
   function mapUpdate(dt) {
     mapT += dt;
-    const v = mapView, at = cur.interior && cur.outside ? cur.outside : player;
+    const v = mapView, at = mapAt();
     if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
     if (Input.pressed("zout")) mapZoom(-1);
-    if (Input.pressed("padx")) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(at.x, at.z); Sound.sfx("select"); }
-    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; const on = questMarks().find((m) => m.on && !m.main); if (on) ex.goalAt = on; if (ex.goalAt) { if (v.zt < 1.5) v.zt = 2.2; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
+    if (Input.pressed("padx")) { if (v.zt < 3) v.zt = 4; mapFocus(at.x, at.z); Sound.sfx("select"); }
+    if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; const on = questMarks().find((m) => m.on && !m.main); if (on) ex.goalAt = on; if (ex.goalAt) { if (v.zt < 3) v.zt = 4; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
     const r = Input.axis2();
-    if (r.y) { if (v.zt < 1.05 && r.y < 0) mapFocus(v.cx > 1 && v.zoom > 1.05 ? v.cx : at.x, v.zoom > 1.05 ? v.cz : at.z); v.zt = clamp(v.zt * Math.pow(2.6, -r.y * dt), 1, 4.2); }
+    if (r.y) { if (v.zt < 1.05 && r.y < 0) mapFocus(at.x, at.z); v.zt = clamp(v.zt * Math.pow(2.6, -r.y * dt), 1, ZMAX); }
     if (v.zt > 1.02) {
-      const a = Input.axis(), sp = 28 / v.zoom;
+      const a = Input.axis(), sp = 30 / v.zoom;
       v.tx += a.x * sp * dt; v.tz += a.y * sp * dt;
     }
-    const hw = 48 / v.zt, hd = 36 / v.zt;          // keep the view inside the village (96 x 72)
-    v.tx = clamp(v.tx, hw, 96 - hw); v.tz = clamp(v.tz, hd, 72 - hd);
-    const k = Math.min(1, dt * 7);
+    mapClampT();
+    // eased glide, no overshoot (calm camera)
+    const k = 1 - Math.exp(-dt * 6);
     v.zoom += (v.zt - v.zoom) * k; if (Math.abs(v.zt - v.zoom) < 0.002) v.zoom = v.zt;
     v.cx += (v.tx - v.cx) * k; v.cz += (v.tz - v.cz) * k;
+    // the village lives on under the map: people walk their routines (not her; nothing new starts)
+    if (dio) {
+      for (const e of ents) {
+        if (e === player || e.map !== dio.out.id || (e.kind !== "npc" && e.kind !== "animal")) continue;
+        try { if (e.update) e.update(e, dt); if (!e.fly) gravity(e, dt); animateEnt(e, dt); } catch (err) { e.nav = null; }
+      }
+      propsUpdate(dt); lightUpdate(dt);
+    }
     drawMapNow();
     const pm = Input.pressed("map"), pp = Input.pressed("pause"), pb = Input.pressed("back"), pa = Input.pressed("act") && Input.device() !== "pad";
     if (pm || pp || pb || pa) {
-      mapOpen = false; ui.map.hidden = true; Sound.sfx("back"); Input.clear();
+      closeMap(); Sound.sfx("back"); Input.clear();
       const toMenu = mapFrom === "pause" && !(pp && Input.device() === "pad");   // pad Start goes straight back to the game
       mapFrom = null;
       if (toMenu) openPause("vg-p-map");
@@ -2647,7 +2779,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // Every run starts with the fade lifted and no leftover cinema bars.
     ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    paused = false; if (mapOpen) closeMap(); mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
@@ -2784,8 +2916,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
     mapTouch: {
       open: () => mapOpen,
-      pan(dx, dy, w) { const v = mapView, k = 96 / v.zoom / Math.max(1, w); v.tx -= dx * k; v.tz -= dy * k; v.cx -= dx * k; v.cz -= dy * k; },
-      zoom(mul) { const v = mapView; if (v.zt < 1.05 && mul > 1) { const at = cur.interior && cur.outside ? cur.outside : player; mapFocus(at.x, at.z); } v.zt = clamp(v.zt * mul, 1, 4.2); },
+      pan(dx, dy) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(), sx = cv.width / r.width, sy = cv.height / r.height, mx = cv.width / 2, my = cv.height / 2; mapDrag(mx, my, mx + dx * sx, my + dy * sy); },
+      zoom(mul, cx, cy) { const v = mapView; if (cx != null) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(); mapZoomAt(v.zt * mul, (cx - r.left) * cv.width / r.width, (cy - r.top) * cv.height / r.height); return; } if (v.zt < 1.05 && mul > 1) { const at = mapAt(); mapFocus(at.x, at.z); } v.zt = clamp(v.zt * mul, 1, ZMAX); },
     },
   };
 })();

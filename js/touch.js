@@ -127,7 +127,7 @@
     p.x = e.clientX; p.y = e.clientY;
     if (pts.size >= 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) mt.zoom(d / pinch);
+      if (pinch) mt.zoom(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
       pinch = d;
     }
   });

@@ -516,6 +516,9 @@ const Nazareth = (() => {
     { id: "weaver", icon: "spindle", x: 61.8, z: 34, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
+  // the player's own map pins (points of interest), kept with the village save: [{ x, z, c: colour index, n: number }]
+  function pinsGet() { const p = loadV().pins; return Array.isArray(p) ? p : []; }
+  function pinsSet(list) { saveV("pins", (v) => { v.pins = list; }); }
   function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
   let findMeshes = [];
   // ------------------------------------------------------------ things to pick up, throw and break (invented fun, not from Scripture)
@@ -1562,7 +1565,8 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      pins: pinsGet, setPins: pinsSet,
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
@@ -1942,7 +1946,8 @@ const Nazareth = (() => {
       ...sharedHooks,
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const s = A.state.stage; return { signs: signList(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? maryDoor() : null, heroColor: "#8a6a44" }; },
+      mapExtra() { const s = A.state.stage; return { signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? maryDoor() : null, heroColor: "#8a6a44" }; },
+      pins: pinsGet, setPins: pinsSet,
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },

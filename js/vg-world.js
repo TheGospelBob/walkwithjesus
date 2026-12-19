@@ -1002,6 +1002,22 @@ const NazWorld = (() => {
     g.fillStyle = "#2a1414"; g.beginPath(); g.arc(0, -3 * k, 2.2 * k, 0, 7); g.fill();
     g.restore();
   }
+  // the player's own pins: a round-headed map pin in one of six colours, numbered
+  const PIN_COLS = ["#e0483c", "#3f8fd8", "#3ab86a", "#e8a030", "#a060d0", "#e070a8"];
+  function pinMark(g, x, y, n, c, k = 1, alpha = 1) {
+    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(k, k);
+    g.fillStyle = "rgba(30,15,5,.35)"; g.beginPath(); g.ellipse(3, 2, 9, 4, 0, 0, 7); g.fill();
+    g.strokeStyle = "#3a2210"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -22); g.stroke();
+    g.fillStyle = PIN_COLS[c % PIN_COLS.length]; g.strokeStyle = "#3a2210"; g.lineWidth = 3; g.beginPath(); g.arc(0, -32, 14, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.arc(-5, -37, 4.5, 0, 7); g.fill();
+    g.fillStyle = "#fff"; g.font = "900 15px Nunito, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 0, -31);
+    g.restore();
+  }
+  function pinPop(g, info, P) {          // a ring that grows (dropped) or a pin that fades (taken away)
+    const fx = info.pinFx; if (!fx) return; const a = (info.t - fx.t) / 0.6; if (a < 0 || a > 1) return;
+    const p = P(fx.x, fx.z); g.save(); g.globalAlpha = 1 - a; g.strokeStyle = fx.gone ? "#fbf0d4" : "#ffe08a"; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(p.x, p.y, 12 + a * 40, 6 + a * 20, 0, 0, 7); g.stroke(); g.restore();
+  }
   // the names on the map: [text, x, z, nudge down in 2D-map pixels, height above the ground in the diorama]
   const PLACES = [["MARY'S HOUSE", 12.1, 25.6, 26, 4], ["JOSEPH'S HOUSE", 35, 24, 24, 4], ["CARPENTER'S SHOP", 43, 17.6, -14, 3.5], ["SYNAGOGUE", 63, 15, -6, 5.5], ["VILLAGE WELL", 48, 41.5, 20, 2.6],
     ["MARKETPLACE", 63.5, 51.5, 16, 2.5], ["SHEEP PASTURE", 86, 47, -10, 1.5], ["OLIVE GROVE", 17, 62, 0, 3], ["TERRACED HILLS", 58, 6.5, 0, 4], ["THRESHING FLOOR", 11, 35.5, 0, 1.5], ["SOUTH ROAD", 48, 69, 0, 1],
@@ -1046,6 +1062,13 @@ const NazWorld = (() => {
     const ks = Math.min(1.6, 0.9 + zoom * 0.08);
     for (const [fx, fz] of extra.flowers || []) { const p = P(fx, fz, 0.3); if (on(p)) flowerMark(g, p.x, p.y, 1.4 * ks); }
     for (const sg of extra.signs || []) { const p = P(sg.x, sg.z, 1.6); if (on(p)) signMark(g, p.x, p.y, 1.5 * ks, sg.read); }
+    for (const pn of extra.pins || []) { const p = P(pn.x, pn.z, 0); if (on(p, 60)) pinMark(g, p.x, p.y, pn.n, pn.c, ks * 1.25); }
+    pinPop(g, info, (x, z) => P(x, z, 0));
+    if (info.cross) {          // the drop point for A / Space: a small crosshair in the middle
+      const cx = Wc / 2, cy = Hc / 2; g.save(); g.strokeStyle = "rgba(58,34,16,.75)"; g.lineWidth = 5;
+      for (const c of ["rgba(58,34,16,.7)", "#fbf0d4"]) { g.strokeStyle = c; g.lineWidth = c === "#fbf0d4" ? 2 : 5; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.moveTo(cx - 20, cy); g.lineTo(cx - 6, cy); g.moveTo(cx + 6, cy); g.lineTo(cx + 20, cy); g.moveTo(cx, cy - 20); g.lineTo(cx, cy - 6); g.moveTo(cx, cy + 6); g.lineTo(cx, cy + 20); g.stroke(); }
+      g.restore();
+    }
     for (const m of extra.marks || []) {
       if (m.main && goal) { if (m.label && on(goal)) taskTag(g, m.label, goal.x, goal.y + 22, m.on, info.t); continue; }
       const p = P(m.x, m.z, 1.8); if (!on(p)) continue; const k = (m.on ? 1.25 + Math.sin(info.t * 4) * 0.1 : 1) * ks;
@@ -1082,6 +1105,7 @@ const NazWorld = (() => {
       g.drawImage(mapArt(), mx, my, mw, mh);
       const sx = mw / W, c = info.view || [];
       if (c.length === 4) { g.save(); g.beginPath(); g.rect(mx, my, mw, mh); g.clip(); g.strokeStyle = "#ffe08a"; g.lineWidth = 3; g.beginPath(); c.forEach((q, i) => (i ? g.lineTo : g.moveTo).call(g, mx + q.x * sx, my + q.z * sx)); g.closePath(); g.stroke(); g.restore(); }
+      for (const pn of extra.pins || []) { g.fillStyle = PIN_COLS[pn.c % 6]; g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.beginPath(); g.arc(mx + pn.x * sx, my + pn.z * sx, 4, 0, 7); g.fill(); g.stroke(); }
       g.fillStyle = extra.heroColor || "#3f6fae"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(mx + info.x * sx, my + info.z * sx, 5, 0, 7); g.fill(); g.stroke();
       g.restore();
     }
@@ -1102,10 +1126,10 @@ const NazWorld = (() => {
   function controlBar(g, Wc, Hc, info) {
     const dev = Input.device(), pad = dev === "pad", touch = dev === "touch", back = info.fromPause ? "Back to menu" : "Back to game";
     const pt = pad ? Input.padType() : "kbd";
-    const PAD = { xbox: { b: "B", x: "X", y: "Y", lb: "LB", rb: "RB" }, ps: { b: "○", x: "□", y: "△", lb: "L1", rb: "R1" }, switch: { b: "A", x: "Y", y: "X", lb: "L", rb: "R" } }[pt] || { b: "B", x: "X", y: "Y", lb: "LB", rb: "RB" };
-    const items = touch ? [["tap", "✕", back], ["key", "Drag", "Move map"], ["key", "Pinch", "Zoom"]] : pad
-      ? [["face", PAD.b, back, true], ["stick", "L", "Move map"], ["stick", "R", "Zoom"], ["pair", PAD.lb + " " + PAD.rb, "Zoom steps"], ["face", PAD.x, "Find me"], ["face", PAD.y, "Goal"]]
-      : [["key", "Esc", back, true], ["key", "Drag", "Move map", false, true], ["key", "Wheel", "Zoom", false, true], ["key", "C", "Find me"], ["key", "G", "Goal"], ["key", "M", "Close"]];
+    const PAD = { xbox: { a: "A", b: "B", x: "X", y: "Y" }, ps: { a: "✕", b: "○", x: "□", y: "△" }, switch: { a: "B", b: "A", x: "Y", y: "X" } }[pt] || { a: "A", b: "B", x: "X", y: "Y" };
+    const items = touch ? [["tap", "✕", back], ["key", "Drag", "Move map"], ["key", "Pinch", "Zoom"], ["key", "Hold", "Pin"]] : pad
+      ? [["face", PAD.b, back, true], ["stick", "L", "Move"], ["stick", "R", "Zoom"], ["face", PAD.a, "Pin"], ["face", PAD.x, "Find me"], ["face", PAD.y, "Goal"]]
+      : [["key", "Esc", back, true], ["key", "Drag", "Move", false, true], ["key", "Wheel", "Zoom", false, true], ["key", "Right-click", "Pin", false, true], ["key", "C", "Find me"], ["key", "G", "Goal"]];
     buttonBar(g, Wc / 2, Hc - 76, items, pt);
   }
   function drawMap(g, Wc, Hc, info, extra = {}) {
@@ -1167,6 +1191,8 @@ const NazWorld = (() => {
     for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 1.4);
     // signposts (Nazareth notes)
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 1.5, sg.read);
+    for (const pn of extra.pins || []) pinMark(g, X(pn.x), Y(pn.z), pn.n, pn.c, 1.1);
+    pinPop(g, info, (x, z) => ({ x: X(x), y: Y(z) }));
     // task markers
     // task markers: a pin per active task with its name; the task being guided pulses (the main story uses the star)
     for (const m of extra.marks || []) {
@@ -1276,6 +1302,7 @@ const NazWorld = (() => {
     g.drawImage(mapArt(), X(0), Y(0), W * ppu, D * ppu);
     for (const [fx, fz] of extra.flowers || []) flowerMark(g, X(fx), Y(fz), 0.6);
     for (const sg of extra.signs || []) signMark(g, X(sg.x), Y(sg.z), 0.62, sg.read);
+    for (const pn of extra.pins || []) pinMark(g, X(pn.x), Y(pn.z), pn.n, pn.c, 0.5);
     // quest givers and other marks
     for (const m of extra.marks || []) { const mx = X(m.x), my = Y(m.z); g.fillStyle = m.color || "#f0c040"; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill(); g.strokeStyle = "#3a2210"; g.lineWidth = 1.5; g.stroke(); }
     // the goal: a star, or an arrow on the rim pointing to it

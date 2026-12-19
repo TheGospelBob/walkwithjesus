@@ -2644,6 +2644,28 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     else if (mapLay) { const k = mapLay.k0 * v.zoom; v.tx -= (bx - ax) / k; v.tz -= (by - ay) / k; }
     mapClampT(); v.cx = v.tx; v.cz = v.tz;          // follows the pointer exactly, no glide
   }
+  // ---- your own pins: points of interest you mark on the map, saved with the game (chapter.pins / chapter.setPins)
+  // Dropping a pin on (or near) one already there takes it away instead. Up to 12; a 13th replaces the oldest.
+  const PIN_MAX = 12; let pinFx = null;          // pinFx: { x, z, t, gone } the little pop the last change shows
+  function mapGroundAt(px, py) {
+    if (dio && mapCam) { mapCamFor(mapView.cx, mapView.cz, mapView.zoom); return groundAt(px, py); }
+    if (mapLay) { const L = mapLay, k = L.k0 * mapView.zoom, mx = L.vx + L.vw / 2, my = L.vy + L.vh / 2; return { x: mapView.cx + (px - mx) / k, z: mapView.cz + (py - my) / k }; }
+    return null;
+  }
+  function mapPin(px, py) {
+    if (!chapter.pins || !chapter.setPins) return;
+    const gp = mapGroundAt(px, py); if (!gp || gp.x < 0 || gp.x > VW || gp.z < 0 || gp.z > VD) { Sound.sfx("back"); return; }
+    const list = chapter.pins().slice(), reach = 2.6 / Math.sqrt(mapView.zoom);           // metres: easier to hit when zoomed out
+    let best = -1, bd = reach; list.forEach((p, i) => { const d = Math.hypot(p.x - gp.x, p.z - gp.z); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) { const [p] = list.splice(best, 1); pinFx = { x: p.x, z: p.z, t: mapT, gone: true }; Sound.sfx("back"); }
+    else {
+      if (list.length >= PIN_MAX) list.shift();
+      const used = new Set(list.map((p) => p.n)); let n = 1; while (used.has(n)) n++;
+      list.push({ x: +gp.x.toFixed(2), z: +gp.z.toFixed(2), n, c: (n - 1) % 6 }); pinFx = { x: gp.x, z: gp.z, t: mapT }; Sound.sfx("select");
+    }
+    chapter.setPins(list);
+  }
+  function mapPinCentre() { const cv = ui.map.querySelector("canvas"); if (dio) mapPin(cv.width / 2, cv.height / 2); else if (mapLay) mapPin(mapLay.vx + mapLay.vw / 2, mapLay.vy + mapLay.vh / 2); }
   // mouse: drag pans the map (the ground follows the pointer), the wheel zooms toward the pointer, double-click zooms in
   function mapMouse() {
     const el = ui.map; let drag = null;
@@ -2653,7 +2675,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       mapZoomAt(mapView.zt * clamp(step, 0.72, 1.35), p.x, p.y);
     }, { passive: false });
     el.addEventListener("pointerdown", (e) => {
-      if (!mapOpen || e.pointerType === "touch" || e.button !== 0) return;
+      if (!mapOpen || e.pointerType === "touch" || e.button !== 0) return;          // right-click pins (contextmenu)
       drag = { id: e.pointerId, ...mapCanvasPt(e) }; el.setPointerCapture(e.pointerId); el.classList.add("drag"); e.preventDefault();
     });
     el.addEventListener("pointermove", (e) => {
@@ -2662,6 +2684,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     });
     const up = (e) => { if (drag && e.pointerId === drag.id) { drag = null; el.classList.remove("drag"); } };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("contextmenu", (e) => { if (!mapOpen) return; e.preventDefault(); const p = mapCanvasPt(e); mapPin(p.x, p.y); });
     el.addEventListener("dblclick", (e) => { if (!mapOpen) return; const p = mapCanvasPt(e), nx = ZSTOPS.find((s) => s > mapView.zt + 0.05) || ZMAX; mapZoomAt(nx, p.x, p.y); Sound.sfx("select"); });
   }
   let mapT = 0, miniT = 0;
@@ -2675,7 +2698,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function drawMapNow() {
     const cv = ui.map.querySelector("canvas"), g = cv.getContext("2d");
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
-    const info = { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, fromPause: mapFrom === "pause", inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz };
+    const info = { x: at.x, z: at.z, face: at.face, t: mapT, goal: (() => { const fid = typeof VGHud !== "undefined" && VGHud.followedId ? VGHud.followedId() : null, q = quests.find((x) => x.id === fid && !x.main && !x.done); return q ? `${q.title}: ${q.step || ""}` : ui.goal.textContent; })(), glyph: Input.glyph, fromPause: mapFrom === "pause", inside: cur.interior ? cur.title : null, zoom: mapView.zoom, cx: mapView.cx, cz: mapView.cz, pinFx, cross: Input.device() !== "touch" };
     if (dio) {
       mapCamFor(mapView.cx, mapView.cz, mapView.zoom);
       const cvw = cv.width, cvh = cv.height, corners = [[0, 0], [cvw, 0], [cvw, cvh], [0, cvh]].map(([x, y]) => groundAt(x, y));
@@ -2689,7 +2712,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function mapUpdate(dt) {
     mapT += dt;
     const v = mapView, at = mapAt();
-    if (Input.pressed("hop") || Input.pressed("zin")) mapZoom(1);
+    if (Input.pressed("hop")) mapPinCentre();
+    if (Input.pressed("zin")) mapZoom(1);
     if (Input.pressed("zout")) mapZoom(-1);
     if (Input.pressed("padx")) { if (v.zt < 3) v.zt = 4; mapFocus(at.x, at.z); Sound.sfx("select"); }
     if (Input.pressed("pady")) { const ex = chapter.mapExtra ? chapter.mapExtra() : {}; const on = questMarks().find((m) => m.on && !m.main); if (on) ex.goalAt = on; if (ex.goalAt) { if (v.zt < 3) v.zt = 4; mapFocus(ex.goalAt.x, ex.goalAt.z); Sound.sfx("select"); } }
@@ -2917,6 +2941,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     mapTouch: {
       open: () => mapOpen,
       pan(dx, dy) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(), sx = cv.width / r.width, sy = cv.height / r.height, mx = cv.width / 2, my = cv.height / 2; mapDrag(mx, my, mx + dx * sx, my + dy * sy); },
+      pin(cx, cy) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(); mapPin((cx - r.left) * cv.width / r.width, (cy - r.top) * cv.height / r.height); },
       zoom(mul, cx, cy) { const v = mapView; if (cx != null) { const cv = ui.map.querySelector("canvas"), r = cv.getBoundingClientRect(); mapZoomAt(v.zt * mul, (cx - r.left) * cv.width / r.width, (cy - r.top) * cv.height / r.height); return; } if (v.zt < 1.05 && mul > 1) { const at = mapAt(); mapFocus(at.x, at.z); } v.zt = clamp(v.zt * mul, 1, ZMAX); },
     },
   };

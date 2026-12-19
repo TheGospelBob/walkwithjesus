@@ -109,14 +109,20 @@
   document.addEventListener("visibilitychange", releaseAll); window.addEventListener("blur", releaseAll);
 
   // ---- the village map: drag to pan, pinch to zoom; a tap on the corner minimap opens it
-  const pts = new Map(); let pinch = 0;
+  const pts = new Map(); let pinch = 0, press = 0;
   function onMap(e) {
     const mt = typeof VG !== "undefined" && VG.mapTouch; if (!mt || !mt.open()) return null;
     return mt;
   }
   document.addEventListener("pointerdown", (e) => {
     if (e.pointerType !== "touch") return;
-    const map = e.target.closest && e.target.closest("#vg-map"); if (map && onMap(e)) { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; e.preventDefault(); return; }
+    const map = e.target.closest && e.target.closest("#vg-map");
+    if (map && onMap(e)) {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); pinch = 0; e.preventDefault();
+      // hold a finger still on the map to drop a pin there (or take one away)
+      clearTimeout(press); press = pts.size === 1 ? setTimeout(() => { const p = pts.get(e.pointerId); const mt = onMap(e); if (p && mt && mt.pin && Math.hypot(p.x - p.x0, p.y - p.y0) < 14) mt.pin(p.x, p.y); press = 0; }, 550) : 0;
+      return;
+    }
     const mini = e.target.closest && e.target.closest("#vg-mini");
     if (mini && Input.playing()) { e.preventDefault(); Input.touchButton("map", true); setTimeout(() => Input.touchButton("map", false), 60); }
   }, { passive: false });
@@ -131,7 +137,7 @@
       pinch = d;
     }
   });
-  const mapUp = (e) => { pts.delete(e.pointerId); pinch = 0; };
+  const mapUp = (e) => { pts.delete(e.pointerId); pinch = 0; clearTimeout(press); press = 0; };
   document.addEventListener("pointerup", mapUp); document.addEventListener("pointercancel", mapUp);
 
   // ---- which controls show, every frame

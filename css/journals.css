@@ -92,3 +92,8 @@
   font: 900 13px Nunito, sans-serif; transition: opacity .3s, transform .3s; }
 #jr-saved.show { opacity: 1; transform: translate(-50%, 0); }
 #jr-saved svg { width: 18px; height: 18px; fill: none; stroke: #ffe2a0; stroke-width: 2.2; stroke-linejoin: round; }
+
+/* 100% in Nazareth (js/vg-cheer.js): a golden journal */
+.jr-card-btn.jr-goldj, .jr-row-btn.jr-goldj { background: linear-gradient(135deg, #fff3b8, #f2c24a 55%, #d99420) !important; box-shadow: 0 0 18px rgba(255, 200, 80, .65), inset 0 -4px 0 rgba(120, 60, 0, .3) !important; color: #5a3006; }
+.jr-goldj .jr-sub, .jr-goldj .jr-kick, .jr-goldj .jr-detail, .jr-goldj .jr-time, .jr-goldj .jr-when, .jr-goldj .jr-line { color: #6a3a08 !important; }
+.jr-book.gold { display: grid; place-items: center; font-size: 24px; color: #7a3e06; box-shadow: inset 4px 0 0 #7a4810; }

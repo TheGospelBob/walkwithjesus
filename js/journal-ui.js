@@ -107,7 +107,7 @@ const JournalUI = (() => {
   let onStart = null, onCancel = null;
   function cardHtml(j) {
     if (j.empty) return `<button type="button" class="jr-card-btn jr-empty" data-n="${j.n}"><span class="jr-kick">Journal ${j.n}</span><span class="jr-plus">${PLUS}</span><span class="jr-big">Empty</span><span class="jr-sub">Start a new journey here</span></button>`;
-    return `<button type="button" class="jr-card-btn" data-n="${j.n}"><span class="jr-kick">Journal ${j.n}</span><span class="jr-big">${esc(j.name || `Journal ${j.n}`)}</span>
+    return `<button type="button" class="jr-card-btn${j.gold ? " jr-goldj" : ""}" data-n="${j.n}"><span class="jr-kick">Journal ${j.n}${j.gold ? " · ★ 100%" : ""}</span><span class="jr-big">${esc(j.name || `Journal ${j.n}`)}</span>
       <span class="jr-line">${esc(j.chapter)}</span>
       <span class="jr-chips"><b>${j.coins} coins</b><b>${j.pages} pages</b><b>${j.items} items</b></span>
       <span class="jr-when">Played ${Journals.fmtPlayed(j.played)} · ${esc(Journals.fmtWhen(j.last))}</span></button>`;
@@ -133,9 +133,9 @@ const JournalUI = (() => {
   // ---- Load Game
   function rowHtml(j) {
     if (j.empty) return `<div class="jr-row-empty"><b>Journal ${j.n}</b> Empty. Start one from New Game.</div>`;
-    return `<div class="jr-row"><button type="button" class="jr-row-btn" data-n="${j.n}">
-        <span class="jr-book" style="background:${BOOKS[j.n - 1]}"></span>
-        <span class="jr-who"><span class="jr-big">${esc(j.name || `Journal ${j.n}`)}</span><span class="jr-sub">Journal ${j.n}</span></span>
+    return `<div class="jr-row"><button type="button" class="jr-row-btn${j.gold ? " jr-goldj" : ""}" data-n="${j.n}">
+        <span class="jr-book${j.gold ? " gold" : ""}" style="background:${j.gold ? "linear-gradient(90deg,#a86a18,#e8b040 30%,#ffe390)" : BOOKS[j.n - 1]}">${j.gold ? "★" : ""}</span>
+        <span class="jr-who"><span class="jr-big">${esc(j.name || `Journal ${j.n}`)}</span><span class="jr-sub">Journal ${j.n}${j.gold ? " · ★ 100%" : ""}</span></span>
         <span class="jr-detail">${esc(j.chapter)}<br>${j.coins} coins · ${j.pages} pages · ${j.items} items</span>
         <span class="jr-time"><b>${Journals.fmtPlayed(j.played)}</b>${esc(Journals.fmtWhen(j.last))}</span>
       </button><button type="button" class="jr-del" data-n="${j.n}" aria-label="Delete ${esc(j.name || `Journal ${j.n}`)}'s journal">${TRASH}</button></div>`;

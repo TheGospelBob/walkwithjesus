@@ -2384,19 +2384,24 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     h.innerHTML = bits.join("");
     const bb = $("#vg-p-back small"); if (bb) bb.textContent = pad ? Input.padGlyph("back") : dev === "touch" ? "" : "Esc";
   }
+  // what the pause ring counts (side tasks, the chapter's collections, badges); also read by the 100% celebration (js/vg-cheer.js)
+  function homeStats() {
+    const side = quests.filter((q) => !q.main);
+    const got = vload().badges || [], bAll = (chapter.badges || []).filter((b) => !b.secret);
+    const icons = { "Pages of the account": "❖", "Nazareth notes": "✦", "Red anemones": "🌺", "Villagers greeted": "👋", "Keepsakes for Mary's home": "🏺" };
+    let cols = []; try { cols = chapter.collections ? chapter.collections(api) : []; } catch (e) { cols = []; }
+    return [
+      { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
+      ...cols.map((c) => ({ icon: c.icon || icons[c.label] || "•", label: c.label, n: c.n, of: c.of })),
+      { icon: "🏅", label: "Badges", n: bAll.filter((b) => got.includes(b.id)).length, of: bAll.length },
+    ];
+  }
   function pctOf(stats) { const l = stats.filter((x) => x.of > 0); return l.length ? Math.round(100 * l.reduce((a, x) => a + Math.min(1, x.n / x.of), 0) / l.length) : 100; }
   function renderHome() {
     const box = ui.qlog.querySelector("#vg-q-nz"); if (!box) return;
     const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const side = quests.filter((q) => !q.main), main = quests.filter((q) => q.main);
-    const got = vload().badges || [], bAll = (chapter.badges || []).filter((b) => !b.secret);
-    const icons = { "Pages of the account": "❖", "Nazareth notes": "✦", "Red anemones": "🌺", "Villagers greeted": "👋", "Keepsakes for Mary's home": "🏺" };
-    let cols = []; try { cols = chapter.collections ? chapter.collections(api) : []; } catch (e) { cols = []; }
-    const stats = [
-      { icon: "★", label: "Side tasks", n: side.filter((q) => q.done).length, of: side.length },
-      ...cols.map((c) => ({ icon: c.icon || icons[c.label] || "•", label: c.label, n: c.n, of: c.of })),
-      { icon: "🏅", label: "Badges", n: bAll.filter((b) => got.includes(b.id)).length, of: bAll.length },
-    ];
+    const stats = homeStats(), bAll = (chapter.badges || []).filter((b) => !b.secret);
     const pct = pctOf(stats), place = chapter.place || "Nazareth";
     const cur = main.find((q) => !q.done) || side.find((q) => !q.done) || null;
     // "Almost there": the two collections nearest to done (started, not finished)
@@ -2848,6 +2853,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },
     end: (o) => showEnd(o),
+    completion: () => { const stats = homeStats(); return { pct: pctOf(stats), stats }; },
     ask: (h, p, o) => ask(h, p, o),
     stop: (reason) => stop(reason),
     scene: () => scene, camera: () => camera, renderer: () => renderer,

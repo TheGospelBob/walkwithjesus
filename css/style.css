@@ -600,3 +600,8 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 .logo-loader .ll-bar { width: 220px; height: 6px; margin-top: 6px; border-radius: 3px; background: #f1e7da; overflow: hidden; }
 .logo-loader .ll-bar i { display: block; height: 100%; width: 4%; border-radius: 3px; background: linear-gradient(90deg, #f2b048, #d9771c); transition: width .3s ease; }
 .logo-loader .ll-text { margin-top: 10px; font: 800 13px/1 Nunito, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #ab8c6c; }
+
+/* 100% in Nazareth (js/vg-cheer.js): a gold star under the title */
+.ti-gold { display: table; margin: 6px auto 0; padding: 5px 14px 6px; border-radius: 16px; background: linear-gradient(180deg, #ffe27a, #e8a020); font: 900 15px Nunito, sans-serif; white-space: nowrap; color: #6a3606; box-shadow: 0 0 16px rgba(255, 210, 90, .9), 0 3px 0 #9a5a10; letter-spacing: .02em; }
+.ti-gold[hidden] { display: none; }
+.ti-sign .ti-gold { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -4px; }

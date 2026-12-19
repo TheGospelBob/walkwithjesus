@@ -62,6 +62,7 @@ const Journals = (() => {
     return {
       chapter: done ? "Mary's day · finished" : "Mary's day in Nazareth",
       coins: v.coins || 0, pages, items, badges: (v.badges || []).length, done,
+      gold: !!v.cel100,          // 100% in Nazareth (js/vg-cheer.js): a gold journal cover and a star on the title
     };
   }
   function list() {

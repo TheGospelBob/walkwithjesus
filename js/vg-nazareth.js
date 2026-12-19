@@ -573,6 +573,7 @@ const Nazareth = (() => {
   }
   function checkGrand(api) {
     if (api.player.name !== "Mary" || loadV().grand || !grandReady(api)) return;
+    if (typeof VGCheer !== "undefined" && VGCheer.busy()) return;          // the 100% celebration calls again when it's over
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
     if (typeof Figures !== "undefined") Figures.load("mary_golden").catch(() => {});          // ready by the time the card is closed
     setTimeout(() => {
@@ -811,13 +812,18 @@ const Nazareth = (() => {
     setupLife(api);
     if (typeof VGCave !== "undefined" && api.player.name === "Mary") try { VGCave.install(api, { loadV, saveV, owned }); } catch (e) { console.warn("cave", e); }
     if (typeof VGTower !== "undefined" && api.player.name === "Mary") try { VGTower.install(api, { loadV, saveV, flowersLeft }); } catch (e) { console.warn("tower", e); }
+    // the 100% celebration and its lasting rewards (js/vg-cheer.js)
+    if (typeof VGCheer !== "undefined" && api.player.name === "Mary") try {
+      VGCheer.install(api, { loadV, saveV, houseLamps, glowSprite, potMesh, lightName: () => (api.state && api.state.light) || "morning", items: (a) => sharedHooks.items(a), after: () => checkGrandSoon(api) });
+    } catch (e) { console.warn("cheer", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); if (typeof VGCheer !== "undefined") VGCheer.teardown(api); }
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
     if (typeof VGCave !== "undefined") VGCave.update(dt, api);
     if (typeof VGTower !== "undefined") VGTower.update(dt, api);
+    if (typeof VGCheer !== "undefined") VGCheer.update(dt, api);
     if (st.stage === "road" && !st.filmPre && typeof VGEnding !== "undefined" && VGEnding.prefetchFilm) { st.filmPre = true; VGEnding.prefetchFilm(); }          // the credits film starts loading
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
@@ -850,6 +856,7 @@ const Nazareth = (() => {
         { icon: "🧶", name: "Skein of yarn", have: hadInv("yarn"), count: inv("yarn"), hint: "Spin raw wool on the weaver's spindle.", desc: "Even, strong yarn spun on a drop spindle, ready for the loom.", era: "Girls learned to spin young. The spindle hung and turned while the fingers drew out fibres from a distaff.", verse: { ref: "Proverbs 31:19", text: "She layeth her hands to the spindle, and her hands hold the distaff." } },
         { icon: "🫒", name: "Olive oil", have: owned("oil"), hint: "Sold at the olive stall.", desc: "Oil pressed from olives grown on the terraces around the village.", era: "Olive oil was used for cooking, for lamps, for medicine and for anointing.", verse: { ref: "Psalm 104:15", text: "And wine that maketh glad the heart of man, and oil to make his face to shine, and bread which strengtheneth man's heart." } },
         { icon: "🧣", name: "Madder-red shawl", have: owned("shawl"), hint: "Sold at the wool stall.", desc: "A woollen shawl dyed red with the root of the madder plant.", era: "Women spun and wove wool at home. Dyes came from plants like madder (red) and from shellfish for the costly purple.", verse: { ref: "Proverbs 31:13", text: "She seeketh wool, and flax, and worketh willingly with her hands." }, ...wearable("shawl", "wear it") },
+        { icon: "🏺", name: "Golden water jar", have: owned("goldjar"), hint: "The reward for reaching 100% in Nazareth.", desc: "Mary's own clay jar, glazed gold, for finding everything in Nazareth. It sits on her treasure shelf at home.", era: "Families kept a few precious things on a shelf or in a wall niche of the house.", verse: { ref: "Luke 15:9", text: "And when she hath found it, she calleth her friends and her neighbours together, saying, Rejoice with me; for I have found the piece which I had lost." } },
         { icon: "✨", name: "Festival robe", have: owned("festival"), hint: "The reward for finishing every task and earning every badge in Nazareth.", desc: "A bright robe with golden trim, kept for feast days.", era: "Families kept their best garments for the pilgrim feasts and weddings.", verse: { ref: "Psalm 122:1", text: "I was glad when they said unto me, Let us go into the house of the LORD." }, ...wearable("festival", "wear it") },
       ];
     },

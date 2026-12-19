@@ -159,6 +159,12 @@
     cont.querySelector(".note").textContent = j ? `${j.name || `Journal ${j.n}`} · ${j.chapter.replace(" in Nazareth", "")}` : "";
     // Mary's day finished (credits seen): Continue takes the player back into Nazareth to finish side tasks
     const lbl = [...cont.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (lbl) lbl.textContent = j && j.done ? "Return to Nazareth " : "Continue "; cont.classList.toggle("long", !!(j && j.done));
+    // 100% in Nazareth (js/vg-cheer.js): a gold star under the title
+    document.querySelectorAll("#title-screen .ti-sign, #title-screen .ti-title").forEach((box) => {
+      let chip = box.querySelector(".ti-gold");
+      if (!chip) { chip = document.createElement("div"); chip.className = "ti-gold"; chip.textContent = "★ 100% complete"; box.appendChild(chip); }
+      chip.hidden = !(j && j.gold);
+    });
     loadBtn.disabled = !Journals.any();
     loadBtn.querySelector(".note").textContent = Journals.any() ? "" : "No journals yet";
   }

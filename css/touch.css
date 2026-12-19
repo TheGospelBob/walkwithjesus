@@ -82,6 +82,10 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
   font: 600 12px/1.35 Nunito, system-ui, sans-serif;
 }
 #tc-a2hs[hidden] { display: none; }
+#tc-a2hs { z-index: 9500; }   /* above the chapter select (9000), under the loading screen */
+#tc-a2hs .a2-head { display: flex; align-items: center; gap: 10px; }
+#tc-a2hs .a2-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+#tc-a2hs .a2-head small { display: block; margin-top: 2px; font: 800 11px/1 Nunito, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff3d6; opacity: .75; }
 #tc-a2hs b { font: 900 14px/1.2 Nunito, sans-serif; color: #f6d488; }
 #tc-a2hs em { font-style: normal; font-weight: 900; color: #f6d488; }
 #tc-a2hs .sh { display: inline-block; width: 11px; height: 13px; border: 2px solid #f6d488; border-top: none; border-radius: 0 0 2px 2px; position: relative; vertical-align: -2px; margin: 0 1px; }

@@ -7,7 +7,7 @@
 // arrive and fades into the title when they're all in. LogoLoader.open() shows the same screen for the village load.
 (() => {
   const ART = "data/chapters/walk-with-jesus.webp?v=1";   // boot: Bobby's Walk with Jesus art, which the chapter screen then sits on
-  const BG = "data/title/title-wide-poster.jpg?v=1", LOGO = "data/title/logo-nazareth-v3.webp?v=1";
+  const BG = "data/title/title-wide-poster.jpg?v=2", LOGO = "data/title/logo-nazareth-v3.webp?v=1";
   const MIN_SHOW = 1200;            // ms: never just flash past
   let boot = null;                  // the screen that is up, if any
 

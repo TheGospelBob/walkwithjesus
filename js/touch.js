@@ -36,7 +36,7 @@
 
   const rot = document.createElement("div");
   rot.id = "tc-rotate";
-  rot.innerHTML = `<div class="ph"><i></i></div><b>Turn your phone sideways</b><span>A Day in Nazareth plays in landscape.</span>`;
+  rot.innerHTML = `<div class="ph"><i></i></div><b>Turn your phone sideways</b><span>Walk with Jesus plays in landscape.</span>`;
   document.body.appendChild(rot);
 
   const $ = (s) => root.querySelector(s);

@@ -697,3 +697,6 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
 /* the art keeps the Walk with Jesus sign in view: a smaller, gentler drift than the village shot */
 .logo-loader.art .ll-bg, #wwj-chapters .ch-bg { inset: -3%; animation-name: ch-drift; transform: translate3d(-.9%, .3%, 0) scale(1); }
 @keyframes ch-drift { from { transform: translate3d(-.9%, .3%, 0) scale(1); } to { transform: translate3d(.9%, -.3%, 0) scale(1.03); } }
+/* wide phones (wider than 16:9): keep the top of the art, where the Walk with Jesus sign is */
+.logo-loader.art .ll-bg, #wwj-chapters .ch-bg { background-position: center top; }
+@media (pointer: coarse) and (hover: none) { #wwj-chapters .ch-hint { visibility: hidden; } }

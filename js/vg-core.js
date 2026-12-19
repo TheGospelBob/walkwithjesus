@@ -415,6 +415,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-note .tag{margin-top:10px;font-size:13px;color:#8a6a4a}.vg-note .cl{margin-top:12px;text-align:right;font:800 13px Nunito,sans-serif;color:#7a5a3a}
 .vg-flash{position:absolute;left:50%;top:84px;width:max-content;max-width:min(470px,84%);box-sizing:border-box;text-align:center;transform:translateX(-50%);padding:8px 18px;border-radius:20px;background:rgba(24,18,22,.92);color:#fff3d6;
   font:700 15px/1.35 Nunito,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:normal;overflow-wrap:break-word;z-index:14}
+.vg-flash.low{top:auto;bottom:22px;max-width:min(520px,70%);display:flex;align-items:center;gap:14px;text-align:left;padding:10px 18px;border-radius:16px}.vg-flash.low .fk{display:inline-block;margin:0;flex:none}
+.vg-mglow{position:absolute;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;pointer-events:none;z-index:5;opacity:0;transition:opacity .25s;background:radial-gradient(circle,rgba(255,236,170,.7) 0%,rgba(255,220,130,.32) 35%,rgba(255,210,120,0) 70%);mix-blend-mode:screen}
+.vg-micon{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:6;opacity:0;transition:opacity .25s;font-size:52px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.vg-mplate{position:absolute;transform:translateX(-50%);pointer-events:none;z-index:6;opacity:0;transition:opacity .25s;padding:4px 16px;border-radius:14px;white-space:nowrap;background:linear-gradient(#f7ecd4,#e9d6ae);border:2px solid #b0814e;box-shadow:0 3px 0 #8a5e36,0 6px 14px rgba(0,0,0,.35);color:#4a2e1a;font:900 18px Nunito,sans-serif}
+body.vg-moment #village-screen :is(.vh,.vh-btn,.vh-drawer,.vh-now,.vh-pop,.vg-count,.vg-area,.vg-toast,.vg-fps),body.vg-moment #jr-saved{opacity:0!important;pointer-events:none;transition:opacity .25s}
+body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
 .vg-flash.on{pointer-events:auto;cursor:pointer}.vg-flash .fk{display:block;margin-top:5px;font:800 12px Nunito,sans-serif;color:#f3d79a;text-align:right;animation:vgBob .8s infinite alternate}
 #village-screen:has(.vg-flash.on) .vg-cave-voice{opacity:0!important}
 .vg-flash.on{opacity:1}
@@ -1244,17 +1250,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   // Hints and finds stay on screen until the player closes them (Bobby, 2026-12-19: time to read everything).
   // They wait their turn behind conversations, notes and the hour ribbon, and hold Mary still while showing.
-  const flashQ = []; let flashOpen = false, flashAt = 0;
-  function flash(msg) {
+  const flashQ = [], flashLow = new Set(); let flashOpen = false, flashAt = 0;
+  function flash(msg, low) {
     if (!msg || (flashOpen && ui.flash.dataset.msg === msg) || flashQ.includes(msg)) return;
-    flashQ.push(msg);
+    flashQ.push(msg); if (low) flashLow.add(msg);
   }
   function flashUpdate() {
     if (resultOpen) { resultUpdate(); return; }
     if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) closeFlash(); return; }
     if (!flashQ.length || talkQ || noteOpen || lock || hourOpen) return;
     const msg = flashQ.shift(); flashOpen = true; lock++;
-    ui.flash.dataset.msg = msg; ui.flash.textContent = msg;
+    ui.flash.dataset.msg = msg; ui.flash.textContent = msg; ui.flash.classList.toggle("low", flashLow.delete(msg));
     const k = document.createElement("span"); k.className = "fk"; k.textContent = `${Input.glyph("act")} OK`; ui.flash.append(k);
     ui.flash.classList.add("on"); flashAt = performance.now(); Input.clear();
   }
@@ -1265,7 +1271,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   // A new item: a rising chime, Mary turns to you and holds it up over her head, then a card says what it is
   // (Bobby, 2026-12-19: "I didn't know I was given a broom"). The card waits for a press like every message.
-  let itemBusy = Promise.resolve();
+  // Bobby's pick "A, the moment comes first" (2026-12-19): while she holds it up everything else steps aside (the
+  // counters, the 📜 button, task pop-ups, the Saved chip), a warm glow sits behind her with a name plate at her
+  // feet, and one line at the bottom waits for OK. Only then do the task pop-ups that were held back come in.
+  let itemBusy = Promise.resolve(), moment = false;
   function itemGet(icon, name, text) {
     itemBusy = itemBusy.then(() => itemShow(icon, name, text)).catch(() => {});
     return itemBusy;
@@ -1273,22 +1282,36 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   async function itemShow(icon, name, text) {
     while (talkQ || noteOpen || flashOpen) await frame();
     const p = player; lock++;
+    moment = true; document.body.classList.add("vg-moment");
+    const mk = (cls, txt) => { const d = document.createElement("div"); d.className = cls; if (txt) d.textContent = txt; ui.screen.insertBefore(d, ui.fade); return d; };
+    const glow = mk("vg-mglow"), ic = mk("vg-micon", icon), plate = mk("vg-mplate", name);
+    const place = (k) => {
+      const head = toScreen(p.x, headY(p) + 0.55 + k * 0.35, p.z), mid = toScreen(p.x, p.y + 0.75, p.z), feet = toScreen(p.x, p.y, p.z);
+      ic.style.left = head.x + "px"; ic.style.top = head.y + "px";
+      glow.style.left = mid.x + "px"; glow.style.top = mid.y + "px";
+      plate.style.left = feet.x + "px"; plate.style.top = feet.y + 10 + "px";
+    };
     try {
       p.vx = p.vz = 0; p.speed = 0; p.turn = p.face = 0; p.fidget = null; p.waveT = 0; p.holdT = 2.4;
       try { Sound.sfx("unlock"); } catch (e) { /* */ }
-      const el = document.createElement("div"); el.className = "vg-itemget";
-      el.style.cssText = "position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:center;z-index:6;transition:opacity .25s;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))";
-      const ic = document.createElement("div"); ic.textContent = icon; ic.style.cssText = "font-size:52px;line-height:1";
-      const nm = document.createElement("div"); nm.textContent = name; nm.style.cssText = "margin-top:4px;padding:3px 12px;border-radius:12px;background:#fff6e0;color:#4a3020;font:800 17px Nunito,sans-serif;white-space:nowrap";
-      el.append(ic, nm); ui.screen.insertBefore(el, ui.fade);
       const t0 = performance.now();
       while (performance.now() - t0 < 1900) {
         await frame(); const k = Math.min(1, (performance.now() - t0) / 350);
-        const sp = toScreen(p.x, headY(p) + 0.55 + k * 0.35, p.z); el.style.left = sp.x + "px"; el.style.top = sp.y + "px"; el.style.opacity = String(k);
+        place(k); for (const d of [glow, ic, plate]) d.style.opacity = String(k);
+        if (p.holdT < 1) p.holdT = 1;                                // keep the item up until the line is closed
       }
-      el.style.opacity = "0"; setTimeout(() => el.remove(), 300);
     } finally { lock = Math.max(0, lock - 1); }
-    if (text) flash(text);
+    try {
+      if (text) {
+        flash(text, true);
+        // the hold-up stays while the line is on screen (it queues behind nothing, so it opens on the next frame)
+        const t1 = performance.now();
+        while ((flashQ.includes(text) && performance.now() - t1 < 4000) || (flashOpen && ui.flash.dataset.msg === text)) { await frame(); place(1); if (p.holdT < 1) p.holdT = 1; }
+      }
+    } finally {
+      for (const d of [glow, ic, plate]) { d.style.opacity = "0"; setTimeout(() => d.remove(), 300); }
+      moment = false; document.body.classList.remove("vg-moment");
+    }
   }
   function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
   let areaT = 0, areaName = "";
@@ -2299,6 +2322,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   const toastQ = []; let toastT = 0;
   function toast(icon, small, text) { if (typeof VGHud !== "undefined" && VGHud.toast(icon, small, text)) return; toastQ.push([icon, small, text]); }   // task pop-ups belong to js/vg-hud.js
   function toastUpdate(dt) {
+    if (moment) return;                              // an item hold-up has the screen to itself
     if (toastT > 0) { toastT -= dt; if (toastT <= 0.35) ui.toast.classList.remove("on"); return; }
     const n = toastQ.shift(); if (!n) return;
     ui.toast.querySelector(".ic").textContent = n[0]; ui.toast.querySelector("small").textContent = n[1]; ui.toast.querySelector("b").textContent = n[2];
@@ -2887,7 +2911,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
-    itemGet, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    itemGet, get moment() { return moment; }, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },

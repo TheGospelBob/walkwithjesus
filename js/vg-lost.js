@@ -192,9 +192,26 @@ const VGLost = (() => {
   function sweep(api, i) {
     if (S.busy || (V().coins || [])[i]) return;
     if (!hasTool("broom")) { api.flash("A drift of dust in the corner. Is that something shiny? A broom would help.", 3.2); return; }
-    S.busy = true; const g = S.dust[i]; api.faceTo(api.player, DUST[i][0], DUST[i][1]);
-    try { VGSound.play("rustle", api.player.x, api.player.z, 6, 1.4); } catch (e) { /* */ }
-    api.tween(700, (u) => { g.scale.set(1 - u * 0.9, 1 - u * 0.8, 1 - u * 0.9); g.userData.coin.position.y = 0.1 + Math.sin(u * Math.PI) * 0.3; }).then(() => {
+    S.busy = true; const g = S.dust[i], p = api.player; api.faceTo(p, DUST[i][0], DUST[i][1]);
+    // a real sweep (Bobby, 2026-12-19): Mary sets the twigs down and swishes three times, a puff and a rustle on each
+    // stroke, the drift shrinking stroke by stroke; then the coin hops out of what's left
+    let br = null; const prevPose = p.carryPose;
+    try { br = H.broomFor ? H.broomFor(p) : null; } catch (e) { br = null; }
+    api.lock(true); p.vx = p.vz = 0; p.speed = 0; p.fidget = null;
+    const t0 = performance.now(), STROKE = Math.PI / 4;              // broomPose swings with sin(t * 4): one stroke every pi/4 s
+    let strokes = 0;
+    if (br) p.carryPose = (e) => { if (prevPose) prevPose(e); br.pose((performance.now() - t0) / 1000 + STROKE / 2); };
+    const rustle = () => { try { VGSound.play("rustle", p.x, p.z, 6, 1.2 + strokes * 0.15); } catch (e) { /* */ } };
+    rustle();
+    api.tween(br ? STROKE * 3000 : 700, (u) => {
+      const lu = br ? Math.min(1, (performance.now() - t0) / (STROKE * 3000)) : u;   // tween() eases; strokes keep a steady beat
+      const n = Math.min(3, Math.floor(lu * 3 + 1e-6));
+      if (n > strokes) { strokes = n; if (n < 3) rustle(); }
+      const k = br ? Math.min(1, (strokes + (lu * 3 - strokes) * 0.6) / 3) : u;      // the drift shrinks with each stroke
+      g.scale.set(1 - k * 0.75, 1 - k * 0.7, 1 - k * 0.75);
+    }).then(() => api.tween(450, (u) => { g.scale.set(0.25 - u * 0.15, 0.3 - u * 0.2, 0.25 - u * 0.15); g.userData.coin.position.y = 0.1 + Math.sin(u * Math.PI) * 0.3; })).then(() => {
+      if (br) { br.off(); p.carryPose = prevPose; }
+      api.lock(false);
       g.visible = false; S.busy = false;
       save((l) => { l.coins = l.coins || []; l.coins[i] = true; });
       const n = coinsGot(); api.addCoins(1, n < 3 ? `A coin in the dust (${n} of 3)` : "The last coin in the dust!");

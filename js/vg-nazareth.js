@@ -1485,7 +1485,9 @@ const Nazareth = (() => {
         houseLamps(api);
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
-        if (typeof VGLost !== "undefined") try { VGLost.install(api, { loadV, saveV, owned, inv, addInv, headJar, jarOn: () => jar && jar.visible, mainBusy: () => ["fetch", "carry"].includes(st.stage) || !!st.empty, kidDone: () => st.kid === "done" }); } catch (e) { console.warn("lost", e); }
+        if (typeof VGLost !== "undefined") try { VGLost.install(api, { loadV, saveV, owned, inv, addInv, headJar, jarOn: () => jar && jar.visible, mainBusy: () => ["fetch", "carry"].includes(st.stage) || !!st.empty, kidDone: () => st.kid === "done",
+          // Mary sweeps with the borrowed broom the way the sweeper does (Bobby, 2026-12-19): pose(t) each frame, off() puts it away
+          broomFor: (e) => { if (!e.broom) broom(e); e.broom.visible = true; e.dust.visible = true; return { pose: (t) => broomPose(e, true, t), off: () => { e.broom.visible = false; e.dust.visible = false; e.dust.material.opacity = 0; } }; } }); } catch (e) { console.warn("lost", e); }
         if (typeof VGHide !== "undefined") try { VGHide.install(api, { loadV, saveV, jarOn: () => jar && jar.visible, busy: () => ["fetch", "carry", "angel", "leaving", "done"].includes(st.stage) || !!st.extra || !!st.empty || !!api.state.cine }); } catch (e) { console.warn("hide", e); }
         st.onJarBought = () => {
           newJar(jar); newJar(doorJar);

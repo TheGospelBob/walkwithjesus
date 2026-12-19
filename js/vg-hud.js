@@ -65,6 +65,8 @@ const VGHud = (() => {
     return true;
   }
   function nextPop() {
+    // an item hold-up has the screen to itself: pop-ups wait for it to end (Bobby's pick A, 2026-12-19)
+    if (popQ.length && api().moment) { popping = true; setTimeout(nextPop, 200); return; }
     const p = popQ.shift(); if (!p) { popping = false; return; }
     popping = true;
     $(".ic", popEl).textContent = p.icon; $("small", popEl).textContent = p.small; $("b", popEl).textContent = p.text; $("em", popEl).textContent = p.step;
@@ -172,7 +174,7 @@ const VGHud = (() => {
     { const f = followed(), id = f ? f.id : "", step = f ? f.step || "" : "", now = $(".vh-now", root);
       const show = f && lastF && (id !== lastF || (step !== lastStep && !f.main));      /* not for the day's first task, nor main-story step changes */
       if (id !== lastF || step !== lastStep) { lastF = id; lastStep = step; if (show) { $("b", now).textContent = f.title; $("span", now).textContent = step; now.hidden = false; nowT = 5; } }
-      if (nowT > 0 && !popping) { nowT -= dt; if (nowT <= 0) now.hidden = true; } }
+      if (nowT > 0 && !popping && !api().moment) { nowT -= dt; if (nowT <= 0) now.hidden = true; } }
     updateGuide(dt);
   }
   requestAnimationFrame(frame);

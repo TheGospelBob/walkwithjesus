@@ -64,3 +64,12 @@ body.vh-open #tc .tc-right { display: none; }
 .vh-now span:empty { display: none; }
 body.vh-open .vh-now { display: none; }
 @keyframes vhNow { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Smaller task pop-up (Bobby's pick A, 2026-12-19: notices "less in your face"): one slim line, title only;
+   the step is in the 📜 drawer and the Now guiding chip */
+.vh-pop { top: 74px; gap: 8px; padding: 6px 16px 9px 10px; border-radius: 13px; }
+.vh-pop .ic { font-size: 20px; }
+.vh-pop small { display: inline; font-size: 10px; letter-spacing: 1.1px; margin-right: 6px; }
+.vh-pop b { display: inline; font-size: 15px; }
+.vh-pop em { display: none; }
+.vh-pop .bar { left: 10px; right: 10px; bottom: 4px; height: 2px; }

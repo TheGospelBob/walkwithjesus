@@ -76,6 +76,9 @@
     show(false);
   });
 
+  // the "< Chapters" button on the chapter's title screen (the only way back on a phone)
+  const back = document.getElementById("ti-chapters");
+  if (back) back.addEventListener("click", () => { if (open) return; try { if (window.Sound) Sound.sfx("back"); } catch (_) { /* */ } show(false); });
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
   window.WWJChapters = { show, isOpen: () => open };
   show(true);

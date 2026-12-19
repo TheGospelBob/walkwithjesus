@@ -19,15 +19,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="data/chapters/walk-with-jesus.webp?v=1">
-    <link rel="stylesheet" href="css/style.css?v=2026-12-19zb">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-19zc">
   <link rel="stylesheet" href="css/touch.css?v=6">
-  <link rel="stylesheet" href="css/journals.css?v=2026-12-19zb">
-  <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-19zb">
+  <link rel="stylesheet" href="css/journals.css?v=2026-12-19zc">
+  <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-19zc">
   <link rel="stylesheet" href="css/vg-ending.css?v=4">
 </head>
 <body>
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
-  <script src="js/logo-loader.js?v=2026-12-19zb"></script>
+  <script src="js/logo-loader.js?v=2026-12-19zc"></script>
   <div id="stage">
     <div id="scene" aria-hidden="true">
       <canvas id="ti-bg" class="st-layer"></canvas>
@@ -75,6 +75,8 @@
         <button type="button" class="menu-item" data-action="load"><span class="ico book" aria-hidden="true"></span>Load Game <span class="note"></span></button>
         <button type="button" class="menu-item" data-action="options"><span class="ico gear" aria-hidden="true"></span>Options</button>
       </nav>
+      <!-- back to the Walk with Jesus chapter select (js/chapters.js); Escape / B do the same -->
+      <button type="button" class="clay-round ti-chapters" id="ti-chapters" aria-label="Back to chapters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="#3b2a1c" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Chapters</span></button>
       <button type="button" class="clay-round ti-sound" id="ti-sound" aria-label="Sound on" aria-pressed="false">
         <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
         <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#3b2a1c" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
@@ -360,49 +362,49 @@
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
-  <script>window.WWJ_BUILD = "2026-12-19zb";</script>
-  <script src="js/vendor/three.min.js?v=2026-12-19zb"></script>
-  <script src="js/bible.js?v=2026-12-19zb"></script>
-  <script src="js/settings.js?v=2026-12-19zb"></script>
-  <script src="js/journals.js?v=2026-12-19zb"></script>
+  <script>window.WWJ_BUILD = "2026-12-19zc";</script>
+  <script src="js/vendor/three.min.js?v=2026-12-19zc"></script>
+  <script src="js/bible.js?v=2026-12-19zc"></script>
+  <script src="js/settings.js?v=2026-12-19zc"></script>
+  <script src="js/journals.js?v=2026-12-19zc"></script>
   <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
-  <script src="js/report.js?v=2026-12-19zb"></script>
-  <script src="js/narration.js?v=2026-12-19zb"></script>
-  <script src="js/input.js?v=2026-12-19zb"></script>
+  <script src="js/report.js?v=2026-12-19zc"></script>
+  <script src="js/narration.js?v=2026-12-19zc"></script>
+  <script src="js/input.js?v=2026-12-19zc"></script>
   <script src="js/touch.js?v=6"></script>
-  <script src="js/audio.js?v=2026-12-19zb"></script>
-  <script src="js/vendor/GLTFLoader.js?v=2026-12-19zb"></script>
-  <script src="js/vendor/SkeletonUtils.js?v=2026-12-19zb"></script>
-  <script src="js/figures.js?v=2026-12-19zb"></script>
-  <script src="js/blocky.js?v=2026-12-19zb"></script>
-  <script src="js/player.js?v=2026-12-19zb"></script>
-  <script src="js/creator.js?v=2026-12-19zb"></script>
-  <script src="js/titlescene.js?v=2026-12-19zb"></script>
-  <script src="js/proto3d.js?v=2026-12-19zb"></script>
-  <script src="js/backdrop.js?v=2026-12-19zb"></script>
-  <script src="js/world3d.js?v=2026-12-19zb"></script>
-  <script src="js/journey.js?v=2026-12-19zb"></script>
-  <script src="js/fishing.js?v=2026-12-19zb"></script>
-  <script src="js/written.js?v=2026-12-19zb"></script>
-  <script src="js/story.js?v=2026-12-19zb"></script>
-  <script src="js/levels.js?v=2026-12-19zb"></script>
-  <script src="js/prologue.js?v=2026-12-19zb"></script>
-  <script src="js/vg-core.js?v=2026-12-19zb"></script>
+  <script src="js/audio.js?v=2026-12-19zc"></script>
+  <script src="js/vendor/GLTFLoader.js?v=2026-12-19zc"></script>
+  <script src="js/vendor/SkeletonUtils.js?v=2026-12-19zc"></script>
+  <script src="js/figures.js?v=2026-12-19zc"></script>
+  <script src="js/blocky.js?v=2026-12-19zc"></script>
+  <script src="js/player.js?v=2026-12-19zc"></script>
+  <script src="js/creator.js?v=2026-12-19zc"></script>
+  <script src="js/titlescene.js?v=2026-12-19zc"></script>
+  <script src="js/proto3d.js?v=2026-12-19zc"></script>
+  <script src="js/backdrop.js?v=2026-12-19zc"></script>
+  <script src="js/world3d.js?v=2026-12-19zc"></script>
+  <script src="js/journey.js?v=2026-12-19zc"></script>
+  <script src="js/fishing.js?v=2026-12-19zc"></script>
+  <script src="js/written.js?v=2026-12-19zc"></script>
+  <script src="js/story.js?v=2026-12-19zc"></script>
+  <script src="js/levels.js?v=2026-12-19zc"></script>
+  <script src="js/prologue.js?v=2026-12-19zc"></script>
+  <script src="js/vg-core.js?v=2026-12-19zc"></script>
   <script src="js/vg-hud.js?v=1"></script>
-  <script src="js/vg-ending.js?v=2026-12-19zb"></script>
-  <script src="js/vg-cave.js?v=2026-12-19zb"></script>
-  <script src="js/vg-tower.js?v=2026-12-19zb"></script>
-  <script src="js/vg-lost.js?v=2026-12-19zb"></script>
-  <script src="js/vg-hide.js?v=2026-12-19zb"></script>
-  <script src="js/vg-cheer.js?v=2026-12-19zb"></script>
-  <script src="js/vg-edges.js?v=2026-12-19zb"></script>
-  <script src="js/vg-world.js?v=2026-12-19zb"></script>
-  <script src="js/vg-sound.js?v=2026-12-19zb"></script>
-  <script src="js/vg-spin.js?v=2026-12-19zb"></script>
-  <script src="js/vg-bread.js?v=2026-12-19zb"></script>
-  <script src="js/vg-nazareth.js?v=2026-12-19zb"></script>
-  <script src="js/journal-ui.js?v=2026-12-19zb"></script>
-  <script src="js/title.js?v=2026-12-19zb"></script>
-  <script src="js/chapters.js?v=2026-12-19zb"></script>
+  <script src="js/vg-ending.js?v=2026-12-19zc"></script>
+  <script src="js/vg-cave.js?v=2026-12-19zc"></script>
+  <script src="js/vg-tower.js?v=2026-12-19zc"></script>
+  <script src="js/vg-lost.js?v=2026-12-19zc"></script>
+  <script src="js/vg-hide.js?v=2026-12-19zc"></script>
+  <script src="js/vg-cheer.js?v=2026-12-19zc"></script>
+  <script src="js/vg-edges.js?v=2026-12-19zc"></script>
+  <script src="js/vg-world.js?v=2026-12-19zc"></script>
+  <script src="js/vg-sound.js?v=2026-12-19zc"></script>
+  <script src="js/vg-spin.js?v=2026-12-19zc"></script>
+  <script src="js/vg-bread.js?v=2026-12-19zc"></script>
+  <script src="js/vg-nazareth.js?v=2026-12-19zc"></script>
+  <script src="js/journal-ui.js?v=2026-12-19zc"></script>
+  <script src="js/title.js?v=2026-12-19zc"></script>
+  <script src="js/chapters.js?v=2026-12-19zc"></script>
 </body>
 </html>

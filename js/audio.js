@@ -172,8 +172,9 @@ const Sound = (() => {
     musicBus.gain.setValueAtTime(0, ac.currentTime);
     musicBus.gain.linearRampToValueAtTime(vol(musicLevel) * duckK * holdK, ac.currentTime + 3);   // stays silent while a recorded song holds it (title theme)
     nextBar = ac.currentTime + 0.2;
-    scheduleMusic(); setInterval(scheduleMusic, 250);
-    startWaves(); setTimeout(gull, 4000);
+    // Bobby (2026-12-19): the generated background tune and the sea waves / gulls are gone from the whole game,
+    // because they played under his own songs (the overworld song). Only his recorded songs (Sound.track) and the
+    // sound effects play now. scheduleMusic / startWaves / gull stay below, unused.
     if (track.pending !== undefined) { const u = track.pending; delete track.pending; playTrack(u); }
   }
   let duckK = 1;                 // lowered while a chapter is read aloud

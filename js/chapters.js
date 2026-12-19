@@ -9,6 +9,7 @@
     { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story · Luke 1:26" },
     { id: "soon", n: 2, soon: true, name: "More chapters", sub: "Coming soon" },
   ];
+  const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
   const $ = (s) => document.querySelector(s);
   const scene = $("#scene"), title = $("#title-screen");
   const el = document.createElement("section");
@@ -35,13 +36,16 @@
     el.hidden = false; el.classList.remove("go", "leave");
     if (!first) { el.classList.add("enter"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter"))); }
     title.hidden = true; scene.hidden = true;            // the title's video pauses while this is up
+    // Bobby's "Walk with Jesus - Main Menu" song plays here, and only here (his request, 2026-12-19)
+    try { if (typeof Sound !== "undefined") { Sound.trackLevel(1); Sound.track(MENU_SONG); } } catch (_) { /* */ }
     setTimeout(() => { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); }, 30);
   }
   function choose(card) {
     if (busy || !card || card.disabled) return; busy = true;
-    try { if (window.Sound) Sound.sfx("select"); } catch (_) { /* */ }
+    try { if (typeof Sound !== "undefined") Sound.sfx("select"); } catch (_) { /* */ }
     card.classList.add("picked"); el.classList.add("go");          // card pops, light blooms from it
     setTimeout(() => {
+      try { if (typeof Sound !== "undefined") Sound.track(null); } catch (_) { /* */ }   // the menu song fades; Mary's title starts its own
       scene.hidden = false; title.hidden = false;                   // Mary's title screen, unchanged
       el.classList.add("leave");
       const first = title.querySelector(".menu-item:not([hidden]):not([disabled])"); if (first) first.focus();
@@ -72,13 +76,13 @@
     if (vis("options-screen") || document.querySelector("#jr-layer:not([hidden])") || (window.Creator && Creator.isOpen && Creator.isOpen())) return;
     if (document.querySelector("#vg-screen:not([hidden]), .vg-screen:not([hidden])")) return;
     e.preventDefault();
-    try { if (window.Sound) Sound.sfx("back"); } catch (_) { /* */ }
+    try { if (typeof Sound !== "undefined") Sound.sfx("back"); } catch (_) { /* */ }
     show(false);
   });
 
   // the "< Chapters" button on the chapter's title screen (the only way back on a phone)
   const back = document.getElementById("ti-chapters");
-  if (back) back.addEventListener("click", () => { if (open) return; try { if (window.Sound) Sound.sfx("back"); } catch (_) { /* */ } show(false); });
+  if (back) back.addEventListener("click", () => { if (open) return; try { if (typeof Sound !== "undefined") Sound.sfx("back"); } catch (_) { /* */ } show(false); });
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
   window.WWJChapters = { show, isOpen: () => open };
   show(true);

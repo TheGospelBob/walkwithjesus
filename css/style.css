@@ -587,19 +587,28 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #stage.vidtitle #title-screen .menu-item .ico.gear { background: radial-gradient(circle, transparent 26%, #fff4e2 27% 60%, transparent 61%), conic-gradient(#fff4e2 0 10%, transparent 0 15%, #fff4e2 0 35%, transparent 0 40%, #fff4e2 0 60%, transparent 0 65%, #fff4e2 0 85%, transparent 0 90%, #fff4e2 0); }
 #stage.vidtitle #title-screen .menu-item.selected .ico.gear, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover .ico.gear { background: radial-gradient(circle, transparent 26%, #a8522a 27% 60%, transparent 61%), conic-gradient(#a8522a 0 10%, transparent 0 15%, #a8522a 0 35%, transparent 0 40%, #a8522a 0 60%, transparent 0 65%, #a8522a 0 85%, transparent 0 90%, #a8522a 0); }
 
-/* Clay logo loading screen (js/logo-loader.js, 2026-12-19): pure white so the videos' white backdrop has no edge */
-.logo-loader { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: #ffffff; opacity: 1; transition: opacity .5s ease; user-select: none; -webkit-user-select: none; cursor: default; }
+/* Loading screen (js/logo-loader.js, 2026-12-19): Bobby's clean clay logo over a slow drift across the village well.
+   Only transform and opacity animate, so the compositor runs it at 60 fps while the game's scripts load. */
+.logo-loader { position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #3a2a1a; opacity: 1; transition: opacity .55s ease;
+  user-select: none; -webkit-user-select: none; cursor: default; contain: strict; }
 .logo-loader.out { opacity: 0; pointer-events: none; }
-.logo-loader .ll-logo { --w: min(92vw, calc((100vh - 120px) * 16 / 9), 1280px); position: relative; width: var(--w); height: calc(var(--w) * 9 / 16); background: #ffffff; }
-.logo-loader video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; background: #ffffff; border: 0; outline: 0; }
-.logo-loader .ll-intro { z-index: 2; opacity: 1; transition: opacity .35s linear; }      /* on top; fades away to show the loop under it */
-.logo-loader .ll-loop { z-index: 1; }
-.logo-loader.looping .ll-intro { opacity: 0; }
-.logo-loader.instant .ll-intro { transition: none; }
-.logo-loader .ll-bar { width: 220px; height: 6px; margin-top: 6px; border-radius: 3px; background: #f1e7da; overflow: hidden; }
-.logo-loader .ll-bar i { display: block; height: 100%; width: 4%; border-radius: 3px; background: linear-gradient(90deg, #f2b048, #d9771c); transition: width .3s ease; }
-.logo-loader .ll-text { margin-top: 10px; font: 800 13px/1 Nunito, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #ab8c6c; }
+.logo-loader .ll-bg { position: absolute; inset: -6%; background: #6b5236 center / cover no-repeat; will-change: transform;
+  transform: translate3d(-1.6%, .6%, 0) scale(1.02); animation: ll-drift 28s ease-in-out infinite alternate; backface-visibility: hidden; }
+@keyframes ll-drift { from { transform: translate3d(-1.6%, .6%, 0) scale(1.02); } to { transform: translate3d(1.6%, -.6%, 0) scale(1.07); } }
+.logo-loader .ll-shade { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255, 236, 200, .28), rgba(255, 236, 200, 0) 70%),
+              radial-gradient(ellipse 120% 90% at 50% 50%, rgba(30, 18, 8, 0) 45%, rgba(30, 18, 8, .55) 100%); }
+.logo-loader .ll-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.logo-loader .ll-logo { display: block; width: min(64vw, calc(58vh * 1.655), 820px); height: auto; will-change: transform, opacity;
+  filter: drop-shadow(0 12px 18px rgba(40, 20, 0, .5)); animation: ll-in .9s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes ll-in { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.97); } to { opacity: 1; transform: none; } }
+.logo-loader .ll-bar { width: 240px; height: 7px; margin-top: 2vh; border-radius: 4px; background: rgba(40, 22, 8, .45);
+  box-shadow: 0 1px 0 rgba(255, 240, 210, .25); overflow: hidden; }
+.logo-loader .ll-bar i { display: block; width: 100%; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffd770, #e8981e);
+  transform-origin: 0 50%; transform: scaleX(.04); transition: transform .35s ease; will-change: transform; }
+.logo-loader .ll-text { margin-top: 10px; font: 800 13px/1 Nunito, system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase;
+  color: #fff4e2; text-shadow: 0 1px 3px rgba(30, 15, 0, .8); }
+@media (prefers-reduced-motion: reduce) { .logo-loader .ll-bg { animation: none; } }
 
 /* 100% in Nazareth (js/vg-cheer.js): a gold star under the title */
 .ti-gold { display: table; margin: 6px auto 0; padding: 5px 14px 6px; border-radius: 16px; background: linear-gradient(180deg, #ffe27a, #e8a020); font: 900 15px Nunito, sans-serif; white-space: nowrap; color: #6a3606; box-shadow: 0 0 16px rgba(255, 210, 90, .9), 0 3px 0 #9a5a10; letter-spacing: .02em; }

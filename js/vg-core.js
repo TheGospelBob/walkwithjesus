@@ -2908,8 +2908,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // clay figures load first (a second or two); if they can't, everyone stays blocky
     if (ch.figures && !ch._figs && typeof Figures !== "undefined") {
       ch._figs = true; initGL(); ui.screen.hidden = false; ui.chooser.hidden = true;
-      // the clay logo loading screen (js/logo-loader.js), with real progress as each figure arrives
-      const ld = window.LogoLoader ? LogoLoader.open({ text: "Loading the village", label: "Loading the village", loopOnly: true }) : null;
+      // the logo loading screen (js/logo-loader.js), with real progress as each figure arrives
+      const ld = window.LogoLoader ? LogoLoader.open({ text: "Loading the village", label: "Loading the village" }) : null;
       let got = 0; const total = ch.figures.length;
       const tick = () => { got++; if (ld) ld.progress(got / total); };
       Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); });

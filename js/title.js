@@ -113,8 +113,9 @@
   })();
 
   // ---- Controller rumble on key moments, keyed off the game's sound effects
-  const RUMBLE_FOR = { chime: "page", heal: "heal", call: "call", rumble: "big", rip: "big", catch: "big", haul: "tap",
-    splash: "land", unlock: "select", denied: "deny", door: "tap", lamp: "tap", select: "select", flop: "tap" };
+  // 2026-12-19: firmer everyday effects (pickup, coin, interact) so Bobby can feel them; see Input RUMBLE.
+  const RUMBLE_FOR = { chime: "page", heal: "heal", call: "call", rumble: "big", rip: "big", catch: "coin", haul: "pickup",
+    splash: "land", unlock: "page", denied: "deny", door: "tap", lamp: "tap", select: "select", flop: "tap", thud: "land", smash: "big" };
   const sfx = Sound.sfx;
   Sound.sfx = (name, ...rest) => { const r = sfx.call(Sound, name, ...rest); if (RUMBLE_FOR[name]) Input.rumble(RUMBLE_FOR[name]); return r; };
 

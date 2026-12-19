@@ -1182,6 +1182,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (Input.pressed("act") || Input.pressed("hop") || clickAct) {
       if (typeShown < typeFull.length) { typeShown = typeFull.length; typeT = 1e9; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull; }
       else nextLine();
+      if (Input.rumble) Input.rumble("tick");
     }
   }
   function findByName(n) { return n === "player" || (player && n === player.name) ? player : ents.find((e) => e.name === n && e.map === (player && player.map)); }
@@ -1264,7 +1265,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
   }
   function flashUpdate() {
     if (resultOpen) { resultUpdate(); return; }
-    if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) closeFlash(); return; }
+    if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) { closeFlash(); if (Input.rumble) Input.rumble("tick"); } return; }
     if (!flashQ.length || talkQ || noteOpen || lock || hourOpen) return;
     const msg = flashQ.shift(); flashOpen = true; lock++;
     ui.flash.dataset.msg = msg; ui.flash.textContent = msg; ui.flash.classList.toggle("low", flashLow.delete(msg));
@@ -1385,7 +1386,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (player.c) player.c.squash = -0.25;
   }
   function breakProp(pr) {
-    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash"); Input.rumble && Input.rumble("page");
+    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash");
     if (!shardGeo) shardGeo = new THREE.BoxGeometry(1, 1, 1);
     const col = pr.color || "#b8704a";
     const mat = shardMats[col] || (shardMats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }));
@@ -2259,7 +2260,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
       ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
-      if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }
+      if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); Input.rumble && Input.rumble("interact"); focus.fn(); }
     } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
     popsUpdate(dt);
     puffsUpdate(dt);

@@ -17,12 +17,13 @@ const VGHud = (() => {
     const scr = api().ui && api().ui.screen; if (!scr || root) return !!root;
     root = document.createElement("div"); root.className = "vh";
     root.innerHTML = `<button type="button" class="vh-btn" aria-label="Tasks"><span class="ic">📜</span><b class="vh-badge">0</b></button>
-      <div class="vh-drawer" hidden><h4><span>Tasks</span><span class="vh-hint">tap a task to follow it</span></h4><div class="vh-list"></div></div>
+      <div class="vh-drawer" hidden><h4><span class="vh-tabs"><button type="button" class="vh-tab on" data-tab="tasks">Tasks</button><button type="button" class="vh-tab" data-tab="notes">Notes</button></span><span class="vh-hint"></span></h4><div class="vh-list"></div></div>
       <div class="vh-now" hidden><small>Now guiding</small><b></b><span></span></div>
       <div class="vh-pop" hidden><span class="ic"></span><span class="tx"><small></small><b></b><em></em></span><span class="bar"><i></i></span></div>`;
     scr.appendChild(root);
     btn = $(".vh-btn", root); badge = $(".vh-badge", root); drawer = $(".vh-drawer", root); list = $(".vh-list", root); popEl = $(".vh-pop", root);
     btn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); toggle(); });
+    for (const t of root.querySelectorAll(".vh-tab")) t.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); setTab(t.dataset.tab); });
     btn.addEventListener("click", (e) => { if (e.detail === 0) toggle(); });      // keyboard Enter on the focused button
     document.addEventListener("pointerdown", (e) => { if (open && !e.target.closest(".vh-drawer, .vh-btn")) setOpen(false); }, true);
     document.addEventListener("keydown", (e) => { if (running() && (e.key === "t" || e.key === "T") && !Input.menuOpen()) { toggle(); e.preventDefault(); } });
@@ -39,8 +40,28 @@ const VGHud = (() => {
     walkT = 0;
   }
   function toggle() { if (build()) setOpen(!open); }
+  // Notes (Bobby's pick, idea 2, 2026-12-19): every hint that floated over Mary's head, newest first, to read again
+  let tab = "tasks";
+  function setTab(t) {
+    tab = t; for (const b of root.querySelectorAll(".vh-tab")) b.classList.toggle("on", b.dataset.tab === t);
+    Sound.sfx("select"); renderList();
+  }
+  function ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "just now" : m === 1 ? "1 min ago" : m < 60 ? `${m} min ago` : "earlier"; }
+  function renderNotes() {
+    const ns = (api().notes && api().notes()) || [];
+    $(".vh-hint", root).textContent = Input.device() === "pad" ? "RB: tasks" : "";
+    if (!ns.length) { list.innerHTML = `<div class="vh-t none">No hints yet. They'll be kept here to read again.</div>`; return; }
+    for (const n of ns) {
+      const d = document.createElement("div"); d.className = "vh-t note";
+      d.innerHTML = `<i>💭</i><span><b></b><small></small></span>`;
+      $("b", d).textContent = n.msg; $("small", d).textContent = [n.area, ago(n.at)].filter(Boolean).join(" · ");
+      list.appendChild(d);
+    }
+  }
   function renderList() {
     const f = followed(); list.innerHTML = "";
+    if (tab === "notes") { renderNotes(); return; }
+    $(".vh-hint", root).textContent = Input.device() === "pad" ? "RB: notes" : "tap a task to follow it";
     const ts = tasks().slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
     if (!ts.length) { list.innerHTML = `<div class="vh-t none">Nothing to do right now. Explore Nazareth!</div>`; return; }
     for (const q of ts) {
@@ -165,6 +186,7 @@ const VGHud = (() => {
     root.hidden = false; document.body.classList.add("vh-on");
     const A = api();
     if (!Input.menuOpen() && !(A.ui.map && !A.ui.map.hidden) && Input.pressed("zout")) toggle();        // LB on a pad
+    if (open && !Input.menuOpen() && !(A.ui.map && !A.ui.map.hidden) && Input.pressed("zin")) setTab(tab === "tasks" ? "notes" : "tasks");   // RB flips Tasks / Notes
     if (open) {                                                     // walking away folds the drawer
       const a = Input.axis(); walkT = Math.hypot(a.x, a.y) > 0.5 ? walkT + dt : 0;
       if (walkT > 0.6) setOpen(false);

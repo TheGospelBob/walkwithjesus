@@ -275,7 +275,7 @@ const NazWorld = (() => {
       if (i < n) { const u2 = (i + 1) / n, x2 = x0 + (x1 - x0) * u2, z2 = z0 + (z1 - z0) * u2; if (!(gap && gap(x2, z2))) { b.box("wood", Math.min(x, x2) - 0.06, 0.55, Math.min(z, z2) - 0.06, Math.max(x, x2) + 0.06, 0.66, Math.max(z, z2) + 0.06); b.box("wood", Math.min(x, x2) - 0.06, 0.88, Math.min(z, z2) - 0.06, Math.max(x, x2) + 0.06, 0.98, Math.max(z, z2) + 0.06); } }
     }
     const pts = Math.ceil(len / 0.4);
-    for (let i = 0; i <= pts; i++) { const u = i / pts, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; if (gap && gap(x, z)) continue; grid.rect(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 1.15); }
+    for (let i = 0; i <= pts; i++) { const u = i / pts, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; if (gap && gap(x, z)) continue; grid.rect(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 1.4); }   // above the jump's reach (0.93 + a 0.34 step): at 1.15 Mary could land on the rail and stand on air
   }
   function lowWall(b, grid, x0, z0, x1, z1, h = 0.7) {
     b.box("stone", x0, 0, z0, x1, h, z1, { s: 1.2 }); b.box("stone", x0 - 0.05, h, z0 - 0.05, x1 + 0.05, h + 0.12, z1 + 0.05, { s: 1.2 });
@@ -305,7 +305,9 @@ const NazWorld = (() => {
         if (along) b.box("stone", a, y, z0, c + 0.01, y + hh, z1, { s: 1.2 }); else b.box("stone", x0, y, a, x1, y + hh, c + 0.01, { s: 1.2 });
       }
       b.box("stone", x0 - 0.05, y + h, z0 - 0.05, x1 + 0.05, y + h + 0.1, z1 + 0.05, { s: 1.2 });
-      g.rect(x0, z0, x1, z1, y + h + 0.45);              // a little higher than it looks, so nobody hops over it
+      // higher than it looks, so nobody hops over it. It has to be above the jump's reach (0.93 + a 0.34 step):
+      // at h + 0.45 (1.25 m) Mary could land on top and stand on air above the stones (Bobby's report, 2026-12-19)
+      g.rect(x0, z0, x1, z1, y + h + 0.6);
     }
     // gate piers
     const P = (x, z) => { b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
@@ -333,11 +335,13 @@ const NazWorld = (() => {
     // off a roof (Bobby, 2026-12-19)
     grid.rect(x0, z0, x1, z1, top);
     // parapet with a gap where the stairs arrive (1.6 m on the grid: higher than a hop, so nobody hops over it)
-    const pw = 0.24, ph = 0.36, gapZ = h.stairs ? [z0, z0 + 1.3] : null;
+    // The gap is 1.6 m: at 1.3 the side parapet's grid cells and the back parapet's left only one 0.5 m cell open on
+    // houses that sit on whole metres, too narrow to step through, so their roofs couldn't be reached (Bobby, 2026-12-19)
+    const pw = 0.24, ph = 0.36, gapEnd = z0 + 1.6;
     const par = (ax, az, bx, bz) => { b.box(col, ax, top, az, bx, top + ph, bz); grid.rect(ax, az, bx, bz, top + 1.6); };
     par(x0, z0, x1, z0 + pw); par(x0, z1 - pw, x1, z1);
-    if (h.stairs === "w") { par(x0, z0 + 1.3, x0 + pw, z1); } else par(x0, z0, x0 + pw, z1);
-    if (h.stairs === "e") { par(x1 - pw, z0 + 1.3, x1, z1); } else par(x1 - pw, z0, x1, z1);
+    if (h.stairs === "w") { par(x0, gapEnd, x0 + pw, z1); } else par(x0, z0, x0 + pw, z1);
+    if (h.stairs === "e") { par(x1 - pw, gapEnd, x1, z1); } else par(x1 - pw, z0, x1, z1);
     b.box("roof", x0 + pw, top - 0.02, z0 + pw, x1 - pw, top + 0.03, z1 - pw);
     // beam ends under the roof line, front and sides
     for (let x = x0 + 0.5; x < x1 - 0.2; x += 0.95) b.cbox("wood", x, top - 0.55, z1 + 0.12, 0.17, 0.17, 0.26);
@@ -370,19 +374,26 @@ const NazWorld = (() => {
         b.box(col, sx0, y0 - 0.2, za, sx1, ht, za + (zBot - zTop) / n + 0.01, { skip: "b" });
       }
       b.box(col, sx0, y0 - 0.2, z0, sx1, top, zTop, { skip: "b" });       // landing
-      grid.ramp(sx0, zTop, sx1, zBot, top, y0, "z");
-      grid.rect(sx0, z0, sx1, zTop, top);
-      // the stair edge: solid past the back so no one walks off the landing into the wall
-      grid.rect(sx0, z0 - 0.3, sx1, z0, top + 1.2);
+      // on the grid the stairs are 1.0 m wide: at 1.1 the outer edge rounded out to a whole extra 0.5 m cell, an
+      // invisible ledge beside the steps where Mary stood on air (Bobby's report, 2026-12-19)
+      const gx0 = e ? x1 : x0 - 1.0, gx1 = e ? x1 + 1.0 : x0;
+      grid.ramp(gx0, zTop, gx1, zBot, top, y0, "z");
+      grid.rect(gx0, z0, gx1, zTop, top);
+      // the stair edge: solid past the back so no one walks off the landing into the wall (solid, not a height:
+      // at top + 1.2 it was low enough to hop onto from the landing and stand on air)
+      grid.rect(gx0, z0 - 0.3, gx1, z0, VG.SOLID);
       // the ramp rounds out to whole 0.5 m cells and spilled over the roof's edge, so you could step off the roof
       // onto the stairs anywhere along that side: put the parapet back on top of it (only the landing stays open)
-      grid.rect(e ? x1 - pw : x0, zTop, e ? x1 : x0 + pw, z1, top + 1.6);
+      grid.rect(e ? x1 - pw : x0, gapEnd, e ? x1 : x0 + pw, z1, top + 1.6);
     }
     // roof clutter: a mat of drying figs or flax, jars, a basket
     const rb = (z0 + z1) / 2;
     if (rnd() < 0.7) b.box("straw", x0 + 0.8, top + 0.03, rb - 0.6, x0 + 2.2, top + 0.06, rb + 0.6);
     // pots and baskets are solid: nobody walks through them or balances on top (Bobby's reports, 2026-12-10/11)
-    jar(b, x1 - 0.8, top, z0 + 0.8, 0.9); grid.solid(x1 - 1.05, z0 + 0.55, x1 - 0.55, z0 + 1.05);
+    // the jar stands in the front corner away from the stairs: at the back corner it sat in the gap where the stairs
+    // come onto the roof, so no one could get up there (Bobby's report, 2026-12-19)
+    const jx = h.stairs === "e" ? x0 + 0.8 : x1 - 0.8, jz = h.stairs === "e" ? z1 - 0.8 : z0 + 0.8;
+    jar(b, jx, top, jz, 0.9); grid.solid(jx - 0.25, jz - 0.25, jx + 0.25, jz + 0.25);
     if (rnd() < 0.5) { basket(b, x1 - 0.9, top, z1 - 0.9, "fruitG"); grid.solid(x1 - 1.2, z1 - 1.2, x1 - 0.6, z1 - 0.6); }
     // pots by the door and a vine
     if (h.court) court(b, grid, h, y0);
@@ -621,7 +632,7 @@ const NazWorld = (() => {
     g.rect(s.x0, s.z0, s.x1, s.z0 + 0.35, VG.SOLID); g.rect(s.x0, s.z0, s.x0 + 0.35, s.z1 - 1.5, VG.SOLID); g.rect(s.x1 - 0.35, s.z0, s.x1, s.z1 - 1.5, VG.SOLID);
     g.rect(s.x0 + 0.35, s.z0 + 0.35, s.x1 - 0.35, s.z1, 0.25);
     g.rect(s.x0 + 1.2, s.z0 + 1.4, s.x0 + 4.2, s.z0 + 2.3, VG.SOLID); g.rect(s.x0 + 4.4, s.z0 + 2.15, s.x0 + 5.8, s.z0 + 2.65, VG.SOLID);
-    g.rect(s.x1, s.z0 + 0.3, s.x1 + 0.8, s.z1 - 1.0, 1.25);
+    g.rect(s.x1, s.z0 + 0.3, s.x1 + 0.8, s.z1 - 1.0, 1.4);
     for (const x of [s.x0 + 0.2, s.x1 - 0.2]) g.solid(x - 0.2, s.z1 - 0.4, x + 0.2, s.z1);
     g.solid(s.x0 - 0.95, s.z1 - 2.6, s.x0 - 0.7, s.z1 - 1.4);
   }
@@ -714,7 +725,7 @@ const NazWorld = (() => {
     b.box("dark", tw.x - 0.4, 2, tw.z + tw.w / 2, tw.x + 0.4, 3.5, tw.z + tw.w / 2 + 0.02);
     g.rect(tw.x - tw.w / 2, tw.z - tw.w / 2, tw.x + tw.w / 2, tw.z + tw.w / 2, VG.SOLID);
     // vine rows on the lower terrace
-    for (let z = 7; z < 13.6; z += 1.7) { for (let x = 30.5; x < 50; x += 0.9) { b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + rnd() * 0.2, 0.55); if (rnd() < 0.25) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, 2.4); }
+    for (let z = 7; z < 13.6; z += 1.7) { for (let x = 30.5; x < 50; x += 0.9) { b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + rnd() * 0.2, 0.55); if (rnd() < 0.25) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, VG.SOLID); }   // solid: at 2.4 m you could hop onto a row from the terrace above and stand on air
     // wheat (low, you can walk through it) and some stones on the ploughed field
     for (let i = 0; i < 700; i++) { const f = L.fields[1]; b.cbox("straw", f.x0 + rnd() * (f.x1 - f.x0), 0, f.z0 + rnd() * (f.z1 - f.z0), 0.08, 0.5 + rnd() * 0.25, 0.08); }
     // the vegetable garden: raised rows of tilled soil with lentils, onions and leeks (all grown in Galilee)

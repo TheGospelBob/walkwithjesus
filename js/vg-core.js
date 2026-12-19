@@ -1839,11 +1839,17 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const free = !lock && !paused && !p.move;
     if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
     const mag = Math.min(1, Math.hypot(ax, az));
-    // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed all the way
-    p.running = !lock && mag > 0.3 && (Input.held("run") || (Input.device() === "touch" && mag > 0.93));
+    // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed (nearly) all the way.
+    // The touch run latches: it starts at 0.85 and keeps going until the stick comes back under 0.5. With one
+    // threshold (0.93) a thumb that relaxed a few pixels stopped the run, and since the stick's base follows the
+    // thumb outward, the only way back to a run was to re-centre the stick (Bobby's report, 2026-12-19)
+    const touchRun = Input.device() === "touch" && mag > (p.touchRun ? 0.5 : 0.85);
+    p.touchRun = touchRun;
+    p.running = !lock && mag > 0.3 && (Input.held("run") || touchRun);
     const runMul = p.ground ? (p.running ? MOVE.run : 1) : (p.airRun ? MOVE.run : 1);
     const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul;
-    const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * mag * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * mag * max : 0;
+    const sm = p.running && touchRun ? 1 : mag;          // a latched touch run keeps full speed while the thumb relaxes a little
+    const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * sm * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * sm * max : 0;
     // a sharp turn at a run: she digs her heels in and skids round
     if (p.ground && p.speed > 5 && mag > 0.5 && (tvx * p.vx + tvz * p.vz) < -0.3 * p.speed * max && !(p.skidT > 0)) { p.skidT = 0.22; Sound.sfx("skid"); dust(p.x, p.y, p.z, 3, 0.6); }
     if (p.skidT > 0) p.skidT -= dt;

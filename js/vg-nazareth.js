@@ -656,7 +656,7 @@ const Nazareth = (() => {
   ];
   const FLOWERS = [[7.5, 31], [25.5, 27], [42, 66], [62, 68], [90, 52], [76, 40], [3.5, 56], [23, 50.5], [50, 50.5], [70, 12],
     // ten more, hidden harder (Bobby, 2026-12-13: the watchtower's lookout shows the ones still missing). Added at the end so saved finds keep their numbers.
-    [36, 56.7], [7.3, 16.3], [72.7, 18.7], [59, 15.2], [91.3, 66.8], [80.2, 46.8], [14, 40.3], [17.3, 3.3], [70.6, 68.8], [29.2, 40.4]];
+    [36.6, 57.3], [7.3, 16.3], [73.3, 19.3], [59, 15.2], [91.3, 66.8], [80.2, 46.8], [14, 40.3], [17.3, 3.3], [70.6, 68.8], [29.2, 40.4]];
   let flowerGeo = null, flowerMats = null;
   function flowerMesh() {
     if (!flowerGeo) { flowerGeo = new THREE.BoxGeometry(1, 1, 1); flowerMats = [new THREE.MeshStandardMaterial({ color: "#d8283a", emissive: "#601018", emissiveIntensity: 0.35 }), new THREE.MeshStandardMaterial({ color: "#3a6a2a" }), new THREE.MeshStandardMaterial({ color: "#1a1418" })]; }

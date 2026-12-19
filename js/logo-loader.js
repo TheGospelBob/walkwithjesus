@@ -6,17 +6,18 @@
 // This file loads before every other script: it shows the boot screen at once, counts the page's assets as they
 // arrive and fades into the title when they're all in. LogoLoader.open() shows the same screen for the village load.
 (() => {
+  const ART = "data/chapters/walk-with-jesus.webp?v=1";   // boot: Bobby's Walk with Jesus art, which the chapter screen then sits on
   const BG = "data/title/title-wide-poster.jpg?v=1", LOGO = "data/title/logo-nazareth-v3.webp?v=1";
   const MIN_SHOW = 1200;            // ms: never just flash past
   let boot = null;                  // the screen that is up, if any
 
   function make(o) {
     const el = document.createElement("div");
-    el.className = "logo-loader";
+    el.className = "logo-loader" + (o.art ? " art" : "");
     el.setAttribute("role", "progressbar"); el.setAttribute("aria-label", o.label || "Loading");
     el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", "100");
-    el.innerHTML = `<div class="ll-bg" style="background-image:url(${BG})"></div><div class="ll-shade"></div>
-      <div class="ll-mid"><img class="ll-logo" src="${LOGO}" alt="A Day in Nazareth" decoding="async">
+    el.innerHTML = `<div class="ll-bg" style="background-image:url(${o.art ? ART : BG})"></div><div class="ll-shade"></div>
+      <div class="ll-mid">${o.art ? "" : `<img class="ll-logo" src="${LOGO}" alt="A Day in Nazareth" decoding="async">`}
       <div class="ll-bar"><i></i></div><div class="ll-text">${o.text || "Loading"}<span class="ll-pct"></span></div></div>`;
     const bar = el.querySelector(".ll-bar i"), pct = el.querySelector(".ll-pct");
     const t0 = performance.now();
@@ -55,7 +56,7 @@
   }
 
   // ---- the boot screen: shown before the rest of the page's scripts run
-  const b = open({ text: "Loading", label: "Loading A Day in Nazareth" });
+  const b = open({ text: "Loading", label: "Loading Walk with Jesus", art: true });
   // Progress: each stylesheet, script and image counts as it arrives. Scripts sit at the end of the page and run one
   // by one, so until the page is parsed the bar eases toward 80% as they come in; then the rest are counted exactly.
   let seen = 0, parsed = false, done = false;

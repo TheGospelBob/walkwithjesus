@@ -230,7 +230,7 @@ const Input = (() => {
   function key(k, code) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: code || "", bubbles: true })); }
   // The menu that has the controller right now (the topmost visible one).
   // A confirm dialog always wins; otherwise the last open menu in page order.
-  const SCOPES = "#vg-chooser:not([hidden]), #vg-close:not([hidden]), #vg-credits:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
+  const SCOPES = "#wwj-chapters:not([hidden]), #vg-chooser:not([hidden]), #vg-close:not([hidden]), #vg-credits:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu, #jr-layer:not([hidden]) .jr-screen:not([hidden])";
   function scopeEl() {
     const c = document.querySelector("#wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden]), #jr-confirm:not([hidden])");

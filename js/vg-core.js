@@ -407,6 +407,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-hour .hb::after{right:-12px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
 .vg-hour .hk{font-weight:800;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:#f3d79a;line-height:1.1}
 .vg-hour .ht{font-family:"Cinzel",Georgia,serif;font-weight:700;font-size:21px;line-height:1.15;letter-spacing:.5px}
+.vg-hour{pointer-events:auto;cursor:pointer}.vg-hour .hn{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:10px;background:rgba(24,18,22,.85);font-weight:800;font-size:12px;color:#f3d79a;animation:vgBob .8s infinite alternate}
 .vg-hour .hs{margin-top:5px;font-weight:800;font-size:12.5px;color:#fff3d6;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.35)}
 .vg-note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;padding:22px 28px;border-radius:12px;background:#f4e8cc;color:#3a2a1a;
   box-shadow:0 10px 40px rgba(0,0,0,.6);font:600 16px/1.5 Nunito,sans-serif;border:3px solid #8a6a3a}
@@ -414,6 +415,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-note .tag{margin-top:10px;font-size:13px;color:#8a6a4a}.vg-note .cl{margin-top:12px;text-align:right;font:800 13px Nunito,sans-serif;color:#7a5a3a}
 .vg-flash{position:absolute;left:50%;top:84px;width:max-content;max-width:min(470px,84%);box-sizing:border-box;text-align:center;transform:translateX(-50%);padding:8px 18px;border-radius:20px;background:rgba(24,18,22,.92);color:#fff3d6;
   font:700 15px/1.35 Nunito,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:normal;overflow-wrap:break-word;z-index:14}
+.vg-flash.on{pointer-events:auto;cursor:pointer}.vg-flash .fk{display:block;margin-top:5px;font:800 12px Nunito,sans-serif;color:#f3d79a;text-align:right;animation:vgBob .8s infinite alternate}
 #village-screen:has(.vg-flash.on) .vg-cave-voice{opacity:0!important}
 .vg-flash.on{opacity:1}
 .vg-jar{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
@@ -586,6 +588,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vg-tc h2 span{display:inline-block;opacity:0}
 .vg-tc .tc-sub{font:600 13px Nunito,sans-serif;color:#6a4a2a;opacity:0}
 .vg-result{position:absolute;left:50%;top:130px;transform:translateX(-50%);text-align:center;color:#f3e6c8;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;animation:vgRise .6s ease-out}
+.vg-result{pointer-events:auto;cursor:pointer}.vg-result .rk{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:10px;background:rgba(24,18,22,.85);font:800 12px Nunito,sans-serif;font-style:normal;color:#f3d79a;text-shadow:none;animation:vgBob .8s infinite alternate}
 .vg-result b{display:block;font:700 30px/1.1 Cinzel,serif;color:#f0c75e;text-shadow:0 3px 0 #5a3d12}.vg-result .stars{font-size:28px;letter-spacing:6px;color:#f0c75e}
 @keyframes vgRise{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 #village-screen:has(.vg-narr:not([hidden])) .vg-help,#village-screen:has(.vg-narr:not([hidden])) .vg-goal,#village-screen:has(.vg-map:not([hidden])) .vg-help,#village-screen:has(#vg-bubble:not([hidden])) .vg-jar{opacity:0}
@@ -680,6 +683,9 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       map: q("vg-map"), fade: q("vg-fade"), end: q("vg-end"), endH: q("vg-end-h"), endSub: q("vg-end-sub"), endPages: q("vg-end-pages"), endBtns: q("vg-end-btns"),
       pause: q("vg-pause"), confirm: q("vg-confirm"), chooser: q("vg-chooser"), chList: q("vg-ch-list"),
     };
+    // a mouse click on a speech bubble, the reading box, a hint or a note works like the talk button
+    // (touch already acts on any tap, so only the mouse is listened to here)
+    for (const el of [ui.bubble, ui.narr, ui.flash, ui.note]) el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button === 0) { e.preventDefault(); clickAct = true; } });
     return ui;
   }
 
@@ -794,20 +800,36 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (x >= 1) { blend = null; if (!T.fog) scene.fog = null; }
   }
   // a small ribbon that names the hour (kicker / title / sub), waiting until nobody is talking
-  const hourQ = [];
+  // It stays until the player presses a button (Bobby, 2026-12-19), holding Mary still while it shows.
+  const hourQ = []; let hourOpen = null;
   function hourCard(o) { hourQ.push(o); }
   function hourUpdate() {
-    if (!hourQ.length || talkQ || lock || noteOpen || mapOpen || ui.screen.querySelector(".vg-hour") || (typeof VGHud !== "undefined" && VGHud.popping)) return;
+    if (hourOpen) {
+      if (hourOpen.ready && (Input.pressed("act") || Input.pressed("hop"))) closeHour();
+      return;
+    }
+    if (!hourQ.length || talkQ || lock || noteOpen || mapOpen || flashOpen || ui.screen.querySelector(".vg-hour") || (typeof VGHud !== "undefined" && VGHud.popping)) return;
     const o = hourQ.shift(), el = document.createElement("div"); el.className = "vg-hour";
-    el.innerHTML = `<div class="hb"><div class="hk"></div><div class="ht"></div></div><div class="hs"></div>`;
+    el.innerHTML = `<div class="hb"><div class="hk"></div><div class="ht"></div></div><div class="hs"></div><div class="hn"></div>`;
     el.querySelector(".hk").textContent = o.kicker || ""; el.querySelector(".ht").textContent = o.title || ""; el.querySelector(".hs").textContent = o.sub || "";
+    el.querySelector(".hn").textContent = `${Input.glyph("act")} Continue`;
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (hourOpen && hourOpen.el === el) closeHour(); });
     ui.screen.insertBefore(el, ui.fade);
+    hourOpen = { el, ready: false }; lock++; Input.clear();
     try { Sound.sfx("chime"); } catch (e) {}
-    const done = () => el.remove();
-    if (!el.animate) { el.style.opacity = 1; setTimeout(done, 3800); return; }
-    const a = el.animate([{ opacity: 0, transform: "translateX(-50%) translateY(-14px) scaleX(.6)", easing: "cubic-bezier(.2,.9,.25,1)" }, { opacity: 1, transform: "translateX(-50%)", offset: 0.12 },
-      { opacity: 1, transform: "translateX(-50%)", offset: 0.86, easing: "ease-in" }, { opacity: 0, transform: "translateX(-50%) translateY(-8px)" }], { duration: o.ms || 4200, fill: "both" });
-    a.finished.then(done, done); setTimeout(done, (o.ms || 4200) + 800);
+    const ready = () => { if (hourOpen && hourOpen.el === el) hourOpen.ready = true; };
+    if (!el.animate) { el.style.opacity = 1; ready(); return; }
+    el.animate([{ opacity: 0, transform: "translateX(-50%) translateY(-14px) scaleX(.6)" }, { opacity: 1, transform: "translateX(-50%)" }], { duration: 500, easing: "cubic-bezier(.2,.9,.25,1)", fill: "forwards" });
+    setTimeout(ready, 350);              // a press that was already on its way doesn't skip it unseen
+  }
+  function closeHour() {
+    const h = hourOpen; if (!h) return; hourOpen = null; lock = Math.max(0, lock - 1); Input.clear(); drainSay();
+    try { Sound.sfx("select"); } catch (e) { /* */ }
+    const done = () => h.el.remove();
+    if (!h.el.animate) { done(); return; }
+    h.el.getAnimations().forEach((a) => a.cancel());
+    const a = h.el.animate([{ opacity: 1, transform: "translateX(-50%)" }, { opacity: 0, transform: "translateX(-50%) translateY(-8px)" }], { duration: 300, easing: "ease-in", fill: "forwards" });
+    a.finished.then(done, done); setTimeout(done, 700);
   }
   function applyLight(name) {
     const L = LIGHT[name] || LIGHT.morning; lightNow = name; blend = null;
@@ -1067,6 +1089,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 
   // ---------------------------------------------------------------- dialogue: bubbles above heads, narration box at the bottom
   let talkQ = null;             // { lines, i, done, who }
+  let clickAct = false;         // a mouse click on the open dialogue this frame
   let typeT = 0, typeFull = "", typeShown = 0;
   function verseText(ref) { try { return Bible.verse(ref); } catch (e) { return ""; } }
   function voice(l) {
@@ -1078,8 +1101,11 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     } catch (e) { /* narration is optional */ }
   }
   // lines: [{ who, text } | { who, ref } | { ref } (narration) | { do: fn }]; speaker: entity for the bubble
+  function drainSay() { if (!talkQ && !flashOpen && !resultOpen && !hourOpen && sayQ.length) say(...sayQ.shift()); }
+  const sayQ = [];               // a conversation asked for while another is open waits its turn
   function say(lines, done, opt = {}) {
     if (typeof lines === "string") lines = [{ text: lines }];
+    if (talkQ || flashOpen || resultOpen || hourOpen) { sayQ.push([lines, done, opt]); return; }
     talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate };
     try { if (typeof Narration !== "undefined" && Narration.prefetch) { const id = Bible.current().id; for (const l of lines) if (l && l.ref && !l.text) Narration.prefetch(id, l.ref); } } catch (e) { /* optional */ }
     lock++; nextLine();
@@ -1093,6 +1119,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
       Input.clear();
       if (q.done) q.done();
+      drainSay();
       return;
     }
     const l = q.lines[q.i];
@@ -1127,7 +1154,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0 && !hummed) Sound.sfx("talk"); }
     }
     if (q.cur && q.cur.sp && !ui.bubble.hidden) bubbleAt(ui.bubble, q.cur.sp, 0.35);
-    if (Input.pressed("act") || Input.pressed("hop")) {
+    if (Input.pressed("act") || Input.pressed("hop") || clickAct) {
       if (typeShown < typeFull.length) { typeShown = typeFull.length; typeT = 1e9; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull; }
       else nextLine();
     }
@@ -1203,7 +1230,27 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       setTimeout(end, o.maxMs || 9000);          // never left on screen
     });
   }
-  function flash(msg, secs = 3) { ui.flash.textContent = msg; ui.flash.classList.add("on"); flashT = secs; }
+  // Hints and finds stay on screen until the player closes them (Bobby, 2026-12-19: time to read everything).
+  // They wait their turn behind conversations, notes and the hour ribbon, and hold Mary still while showing.
+  const flashQ = []; let flashOpen = false, flashAt = 0;
+  function flash(msg) {
+    if (!msg || (flashOpen && ui.flash.dataset.msg === msg) || flashQ.includes(msg)) return;
+    flashQ.push(msg);
+  }
+  function flashUpdate() {
+    if (resultOpen) { resultUpdate(); return; }
+    if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) closeFlash(); return; }
+    if (!flashQ.length || talkQ || noteOpen || lock || hourOpen) return;
+    const msg = flashQ.shift(); flashOpen = true; lock++;
+    ui.flash.dataset.msg = msg; ui.flash.textContent = msg;
+    const k = document.createElement("span"); k.className = "fk"; k.textContent = `${Input.glyph("act")} OK`; ui.flash.append(k);
+    ui.flash.classList.add("on"); flashAt = performance.now(); Input.clear();
+  }
+  function closeFlash() {
+    if (!flashOpen) return;
+    flashOpen = false; ui.flash.classList.remove("on"); ui.flash.dataset.msg = ""; lock = Math.max(0, lock - 1); drainSay();
+    try { Sound.sfx("select"); } catch (e) { /* */ } Input.clear();
+  }
   function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
   let areaT = 0, areaName = "";
   function areaBanner(name, sub) {
@@ -1217,7 +1264,21 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const el = document.createElement("div"); el.className = "vg-result";
     el.innerHTML = `<b></b>${stars != null ? `<div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<span></span>`;
     el.querySelector("b").textContent = title; el.querySelector("span").textContent = sub;
-    ui.screen.insertBefore(el, ui.fade); setTimeout(() => el.remove(), 4000);
+    // it stays until the player closes it (Bobby, 2026-12-19), like the hints
+    const k = document.createElement("i"); k.className = "rk"; k.textContent = `${Input.glyph("act")} OK`; el.append(k);
+    ui.screen.insertBefore(el, ui.fade);
+    if (resultOpen) resultOpen.remove();
+    else lock++;
+    resultOpen = el; resultAt = performance.now();
+    el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { e.preventDefault(); clickAct = true; } });
+  }
+  let resultOpen = null, resultAt = 0;
+  function resultUpdate() {
+    if (!resultOpen || performance.now() - resultAt < 400) return;
+    if (Input.pressed("act") || Input.pressed("hop") || clickAct) {
+      resultOpen.remove(); resultOpen = null; lock = Math.max(0, lock - 1); Input.clear(); drainSay();
+      try { Sound.sfx("select"); } catch (e) { /* */ }
+    }
   }
   function fade(on, ms = 450) { ui.fade.style.transitionDuration = ms + "ms"; ui.fade.classList.toggle("on", on); return new Promise((r) => setTimeout(r, ms + 30)); }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2045,10 +2106,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     let dt = Math.min(1 / 20, raw);
     for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(raw - 1 / hz) < 0.12 / hz) { dt = 1 / hz; break; }
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
-    if (paused) { padScroll(dt); renderer.render(scene, camera); return; }
+    if (paused) { clickAct = false; padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;
     if (mapOpen) { mapUpdate(dt); return; }
-    if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map")) closeNote(); }
+    if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map") || clickAct) closeNote(); }
     else if (talkQ) talkUpdate(dt);
     else if (!lock) {
       if (Input.pressed("pause")) { openPause(); return; }
@@ -2084,7 +2145,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // areas
     if (!cur.interior && !lock) for (const a of cur.areas) if (player.x > a.x0 && player.x < a.x1 && player.z > a.z0 && player.z < a.z1) { if (areaName !== a.name) areaBanner(a.name, a.sub); break; }
     if (areaT > -10) { areaT -= dt; if (areaT <= 0) ui.area.classList.remove("show"); }
-    if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.flash.classList.remove("on"); }
+    flashUpdate();
     // what X does here
     focus = talkQ || noteOpen ? null : findFocus();
     if (focus && !lock) {
@@ -2098,6 +2159,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     camUpdate(dt);
     fadeUpdate(dt);
     renderFrame();
+    clickAct = false;
   }
 
   // ---------------------------------------------------------------- notes (Nazareth facts you can find)
@@ -2544,7 +2606,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // Every run starts with the fade lifted and no leftover cinema bars.
     ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    paused = false; mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;

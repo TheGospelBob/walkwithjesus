@@ -155,7 +155,7 @@ const VGHide = (() => {
     api.toast("🙈", first ? "Found them all!" : newBest ? "New best time!" : "Found them all!", `Hide and seek in ${fmt(secs)}${first ? "" : ` · best ${fmt(best)}`}`);
     if (first) { api.questDone("hide"); setTimeout(() => api.badge("seek"), 900); }
     const last = G.kids[G.kids.length - 1].e;
-    setTimeout(() => api.pop(last, "Again! Again!", 2.5), 2600);
+    setTimeout(() => api.say([{ who: "Child", text: "Again! Again!" }], null, { speakers: { Child: last } }), 2600);
   }
   // put a child back to playing chase round the well
   function restore(e) {
@@ -223,8 +223,10 @@ const VGHide = (() => {
   async function offer(api, kid) {
     if (G || S.busy) return;
     const i = await choose(api, [YES, NO], { who: "Child:", text: V().plays ? ASK_AGAIN[0] : ASK[0] });
-    if (i === 0) { api.pop(api.player, YES.say, 2.2); await api.wait(900); if (!G && !H.busy()) start(api); }
-    else { api.pop(api.player, NO.say, 2.6); setTimeout(() => api.pop(kid, AWW[(rnd() * AWW.length) | 0], 2.2), 1600); }
+    // Mary's answer (and the child's reply) stay up until the player moves them on (Bobby, 2026-12-19)
+    const sp = { Mary: api.player, Child: kid };
+    if (i === 0) api.say([{ who: "Mary", text: YES.say }], () => { if (!G && !H.busy()) start(api); }, { speakers: sp });
+    else api.say([{ who: "Mary", text: NO.say }, { who: "Child", text: AWW[(rnd() * AWW.length) | 0] }], null, { speakers: sp });
   }
 
   // ---------------------------------------------------------------- install

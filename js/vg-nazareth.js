@@ -913,7 +913,7 @@ const Nazareth = (() => {
       if (st.kid !== "done") api.quest("kid", { title: "The lost kid", step: "Carry the kid back into the pasture.", at: { map: "out", x: 80, z: 37 } });
       return null;
     };
-    st.kidDone = () => { if (st.kid === "done") return; st.kid = "done"; api.questDone("kid"); api.badge("found"); setTimeout(() => api.addCoins(2, "The shepherd boy's thanks"), 1200); api.pop(boy, "You found her!", 2.5); Sound.sfx("chime"); };
+    st.kidDone = () => { if (st.kid === "done") return; st.kid = "done"; api.questDone("kid"); api.badge("found"); setTimeout(() => api.addCoins(2, "The shepherd boy's thanks"), 1200); api.say([{ who: "Shepherd boy", text: "You found her!" }], null, { speakers: { "Shepherd boy": boy } }); Sound.sfx("chime"); };
     st.kidCheck = () => {
       const h = api.held, p = api.player;
       if (!h || h.kind !== "kid" || p.map !== "out") return;

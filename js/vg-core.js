@@ -974,7 +974,16 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (h > 50) return null;
     if (e.noTag && g.tagAt(cx, cz) === e.noTag) return null;
     if (g.maxAt(cx, cz, e.r + 0.04) > h + STEP) return null;
+    if (solidNear(e, cx, cz, 0.04)) return null;
     return h;
+  }
+  // round blockers (signs, the cistern, a jar by a door) aren't on the height grid, so paths check them too:
+  // a villager heading for the well used to plan straight through the well sign and stand stuck against it
+  // (Bobby, 2026-12-19)
+  function solidNear(e, x, z, pad) {
+    for (const o of solids) { if (o.map !== e.map || o.nav === false || (o.on && !o.on())) continue; if (Math.hypot(o.x - x, o.z - z) < o.r + e.r + pad) return true; }
+    for (const o of props) { if (o.map !== e.map || o.state !== "rest") continue; if (Math.hypot(o.x - x, o.z - z) < o.r + e.r + pad) return true; }
+    return false;
   }
   // can e walk in a straight line from (ax,az) to (bx,bz)? samples every 0.2
   function navClear(e, ax, az, bx, bz) {
@@ -984,6 +993,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, top = g.maxAt(x, z, e.r);
       if (top > y + STEP || top < y - STEP) return false;
       if (e.noTag && g.tagAt(x, z) === e.noTag) return false;
+      if (solidNear(e, x, z, 0)) return false;
       y = g.maxAt(x, z, e.r * 0.55);
     }
     return true;

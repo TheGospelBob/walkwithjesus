@@ -228,7 +228,10 @@ const NazWorld = (() => {
       });
       im.count = sh.count = 0; out.group.add(im, sh); sets.push({ im, sh, mats });
     }
-    for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.35, t.z - 0.35, t.x + 0.35, t.z + 0.35);
+    // only the grid cell under the trunk (paths steer round it); the trunk itself blocks as a round solid added each
+    // run in vg-nazareth. A 0.7 m box rounded out to 0.5 m cells stopped Mary up to a metre short of a trunk, an
+    // invisible wall under the leaves (Bobby, by the watchtower, 2026-12-19).
+    for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.01, t.z - 0.01, t.x + 0.01, t.z + 0.01);
     // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
     // re-picked when she has moved a few steps or the quality level changes
     let lx = 1e9, lz = 1e9, lq = -1;

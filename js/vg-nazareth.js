@@ -513,7 +513,7 @@ const Nazareth = (() => {
     { id: "pasture", icon: "sheep", x: 77, z: 40.3, title: "Sheep and shepherds", text: "Flocks grazed on the hills by day and were brought into a fold at night. Jesus said the sheep know their shepherd's voice: \"he calleth his own sheep by name, and leadeth them out\" (John 10:3).", tag: "Scripture: John 10:1-5" },
     { id: "tower", icon: "tower", x: 70.5, z: 9.4, title: "The watchtower", text: "Hillside vineyards were cleared of stones, walled, and given a tower for a watchman at harvest. Isaiah describes it: \"And he fenced it, and gathered out the stones thereof, and planted it with the choicest vine, and built a tower in the midst of it\" (Isaiah 5:2). Jesus told a parable with the same picture (Mark 12:1).", tag: "Scripture: Isaiah 5:1-2, Mark 12:1" },
     { id: "potter", icon: "pot", x: 36.8, z: 45.3, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
-    { id: "weaver", icon: "spindle", x: 61.8, z: 34, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
+    { id: "weaver", icon: "spindle", x: 53.8, z: 35.6, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   // the player's own map pins (points of interest), kept with the village save: [{ x, z, c: colour index, n: number }]
@@ -1298,6 +1298,8 @@ const Nazareth = (() => {
       out.spots.push(spot); st.noteObjs.push({ n, spr, y });
     }
     signsSolid = true;
+    // tree trunks block at their real size (the walk grid only holds the cell under each trunk)
+    NazWorld.L.trees.forEach((t, i) => { if (!t.bg) api.addSolid({ id: "trunk" + i, map: "out", x: t.x, z: t.z, r: 0.3 * (t.s || 1), nav: false }); });
     counts(api);
   }
   function peopleList() { return (A ? A.ents : []).filter((e) => e.kind === "npc" && e.map === "out" && e.mesh && e.mesh.visible).map((e) => ({ x: e.x, z: e.z, name: e.name && !/^(Villager|Child|Boy|Girl)/.test(e.name) ? e.name : null, color: e.look && e.look.robe })); }

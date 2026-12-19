@@ -179,12 +179,13 @@
     const list = enabled();
     const prev = sel;
     sel = (i + list.length) % list.length;
-    if (!quiet && sel !== prev) Sound.sfx("move");
+    if (!quiet && sel !== prev) Sound.sfx("clayTap");   // soft knock on clay (Bobby, 2026-12-19)
     items.forEach((b) => b.classList.toggle("selected", b === list[sel]));
   }
   function activate(btn) {
     const a = btn.dataset.action;
-    Sound.sfx("select");
+    Sound.sfx("clay");   // pressing into the clay
+    btn.classList.add("pressed"); setTimeout(() => btn.classList.remove("pressed"), 160);
     if (a === "options") openOptions();
     else if (a === "start") JournalUI.openNew(() => playJournal(), backToTitle);
     else if (a === "load") JournalUI.openLoad(() => playJournal(), backToTitle);
@@ -210,6 +211,8 @@
     b.addEventListener("click", () => activate(b));
   });
   select(0, true);
+  // the corner planks (Chapters, sound) press into the clay too
+  ["ti-chapters", "ti-sound"].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener("click", () => Sound.sfx("clay")); });
 
   // ---- Title theme (Bobby's song, 2026-12-10): loops while the title backdrop shows (title, Options, creator),
   // under the Music slider. Leaving for a level fades it out, unless that level already started its own song.

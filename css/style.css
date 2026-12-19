@@ -757,7 +757,7 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
 /* ---- Clay plank buttons (Bobby, 2026-12-19): his own plank art (galilee_blocky_clay_pack/button/title_screen_button.png),
    a gold copy for the highlighted one, and the icon + label carved into the clay (off-white, dark lip above, light lip below).
    Content is centred on the plank's inner slab (49.2% across, 48.2% down). Sizes are in --vw (the title video width).
-   js/title-dock.js zooms the row like the macOS Dock (transform only). */
+   Highlighted: gold and gently enlarged. Pressed: sinks into the clay (Bobby, 2026-12-19: no Dock zoom). */
 #stage.vidtitle #title-screen .menu { gap: calc(var(--vw) * .016); align-items: flex-end; overflow: visible; }
 #stage.vidtitle #title-screen .menu-item[data-action="continue"] { order: 1; }
 #stage.vidtitle #title-screen .menu-item[data-action="start"] { order: 2; }
@@ -768,12 +768,16 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
   font: 900 calc(var(--vw) * .0208)/1 Nunito, sans-serif; color: rgba(242, 224, 192, .86);
   text-shadow: 0 calc(var(--vw) * -.00124) 0 rgba(95, 45, 15, .75), 0 calc(var(--vw) * .00112) 0 rgba(255, 236, 200, .55), 0 0 calc(var(--vw) * .00274) rgba(120, 60, 20, .25);
   filter: drop-shadow(0 calc(var(--vh) * .009) calc(var(--vh) * .011) rgba(30, 12, 0, .45));
-  transform-origin: 50% 100%; transform: none; transition: none; will-change: transform; -webkit-tap-highlight-color: transparent; }
+  transform-origin: 50% 60%; transform: none; transition: transform .16s cubic-bezier(.2, .7, .3, 1), filter .16s ease; will-change: transform; -webkit-tap-highlight-color: transparent; }
 #stage.vidtitle #title-screen .menu-item.selected, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover {
   background: url(../data/title/title-plank-gold.webp?v=1) center / 100% 100% no-repeat; box-shadow: none; transform: none;
   color: rgba(255, 242, 210, .9); text-shadow: 0 calc(var(--vw) * -.00124) 0 rgba(130, 70, 10, .8), 0 calc(var(--vw) * .00112) 0 rgba(255, 244, 200, .6), 0 0 calc(var(--vw) * .00274) rgba(140, 80, 10, .25);
-  filter: drop-shadow(0 0 calc(var(--vh) * .018) rgba(255, 214, 110, .75)) drop-shadow(0 calc(var(--vh) * .009) calc(var(--vh) * .011) rgba(30, 12, 0, .45)); }
-#stage.vidtitle #title-screen .menu-item:active { transform: none; }
+  filter: drop-shadow(0 0 calc(var(--vh) * .018) rgba(255, 214, 110, .75)) drop-shadow(0 calc(var(--vh) * .009) calc(var(--vh) * .011) rgba(30, 12, 0, .45));
+  transform: scale(1.07); z-index: 1; }
+/* pressed: the plank sinks into the clay a little and darkens, then springs back (no bounce) */
+#stage.vidtitle #title-screen .menu-item:not(:disabled):active, #stage.vidtitle #title-screen .menu-item.pressed {
+  transform: scale(1.0) translateY(calc(var(--vh) * .004)); transition-duration: .06s;
+  filter: brightness(.9) drop-shadow(0 0 calc(var(--vh) * .012) rgba(255, 214, 110, .55)) drop-shadow(0 calc(var(--vh) * .004) calc(var(--vh) * .006) rgba(30, 12, 0, .45)); }
 #stage.vidtitle #title-screen .menu-item:disabled { background: url(../data/title/title-plank.webp?v=1) center / 100% 100% no-repeat; box-shadow: none;
   color: rgba(242, 224, 192, .55); filter: saturate(.55) brightness(.88) drop-shadow(0 calc(var(--vh) * .009) calc(var(--vh) * .011) rgba(30, 12, 0, .4)); }
 #stage.vidtitle #title-screen .menu-item .ico, #stage.vidtitle #title-screen .menu-item .note { display: none; }

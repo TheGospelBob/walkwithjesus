@@ -706,7 +706,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     // which graphics chip draws the game (shown in the F3 readout); a software renderer means the browser isn't using the graphics card
     try { const gl = renderer.getContext(), ex = gl.getExtension("WEBGL_debug_renderer_info"); perf.gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (_) { perf.gpu = "unknown"; }
     perf.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(perf.gpu);
-    if (perf.software && localStorage.getItem("wwj.quality") == null) perf.level = QUALITY.length - 1;
+    if (perf.software && localStorage.getItem("wwj.quality2") == null) perf.level = QUALITY.length - 1;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1811,6 +1811,10 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // animate at a lower rate, then the picture is drawn at a lower resolution (the browser scales it up).
   // After a long smooth stretch it tries one step up again, and goes back if that step was too slow.
   const QUALITY = [
+    // Ultra (Bobby 2026-12-18, for strong computers; only when picked, Auto tops out at High): shadows twice as
+    // sharp, everyone in view animated and shadowed, the sharpest texture filtering, and with Resolution on Auto
+    // the picture is drawn at the screen's own size
+    { scale: 1.0, shadowMap: 4096, shadowEvery: 1, figShadow: 40, animFar: 60, post: true, aniso: 16, native: true },
     { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20, post: true },
     { scale: 1.0, shadowMap: 2048, shadowEvery: 2, figShadow: 12, animFar: 14, post: true },
     { scale: 0.85, shadowMap: 2048, shadowEvery: 2, figShadow: 10, animFar: 12 },
@@ -1825,7 +1829,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     { scale: 0.55, shadowMap: 512, shadowEvery: 8, figShadow: 0, animFar: 5, noShadow: true, lite: true, base720: true, cap: true },
   ];
   // Options > Graphics: "Detail" pins a level (or Auto adapts), "Resolution" sets the size the levels scale from
-  const FIXED = { high: 0, medium: 2, low: 4, performance: 6 };
+  const FIXED = { ultra: 0, high: 1, medium: 3, low: 5, performance: 7 };
+  const AUTO_TOP = 1;          // Auto never climbs above High
   const gset = (k) => (typeof Settings !== "undefined" && Settings.get(k)) || "auto";
   const touchy = () => matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600;
   let BASE_W = 1280, BASE_H = 720;
@@ -1833,7 +1838,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function baseSize() {
     if (QUALITY[perf.level].base720) { BASE_W = 1280; BASE_H = 720; return; }
     let r = gset("resolution");
-    if (r === "auto") r = touchy() ? "720" : "1080";
+    if (r === "auto") r = QUALITY[perf.level].native ? "screen" : touchy() ? "720" : "1080";
     if (r === "screen") {
       const c = ui.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.min(3200, Math.max(1280, Math.round((c.clientWidth || 1280) * dpr)));
@@ -1842,7 +1847,8 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     else { BASE_W = 1280; BASE_H = 720; }
   }
   const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
-  try { const q = localStorage.getItem("wwj.quality"); if (q != null && QUALITY[+q]) perf.level = +q; } catch (_) {}
+  perf.level = AUTO_TOP;
+  try { const q = localStorage.getItem("wwj.quality2"); if (q != null && QUALITY[+q]) perf.level = Math.max(AUTO_TOP, +q); } catch (_) {}
   perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
   function perfUpdate(dt) {
@@ -1872,7 +1878,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       }
     } else {
       perf.low = 0;
-      if (perf.fps > 57 && perf.level > 0 && !perf.banned[perf.level - 1]) {
+      if (perf.fps > 57 && perf.level > AUTO_TOP && !perf.banned[perf.level - 1]) {
         if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); perf.tried = perf.level; }
       } else perf.high = 0;
     }
@@ -1884,13 +1890,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const k = e.detail && e.detail.k;
     if (k !== "graphics" && k !== "resolution" && k !== "*") return;
     perf.banned = {}; perf.tried = 0;
-    if (k !== "resolution" && gset("graphics") === "auto") perf.level = 0;          // Auto starts from the top again and steps down if needed
+    if (k !== "resolution" && gset("graphics") === "auto") perf.level = AUTO_TOP;          // Auto starts from the top again and steps down if needed
     applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1500);
   });
   window.addEventListener("resize", () => { if (gset("resolution") === "screen") applyQuality(); });
   function setQuality(lv) {
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
-    try { localStorage.setItem("wwj.quality", String(lv)); } catch (_) {}
+    try { localStorage.setItem("wwj.quality2", String(lv)); } catch (_) {}
     applyQuality();
     perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
   }
@@ -1902,7 +1908,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     if (!Q.cap) perf.cap = false;
     sun.castShadow = !Q.noShadow; DETAIL.uLite.value = Q.lite ? 1 : 0;
-    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
+    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : Q.aniso ? Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()) : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
     if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);

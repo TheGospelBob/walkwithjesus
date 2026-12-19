@@ -246,7 +246,7 @@ const NazWorld = (() => {
     out.update = (dt, A) => {
       if (prev) prev(dt, A);
       const p = A.player, q = VG.perf ? VG.perf.level : 0;
-      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 3); }
+      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 4); }
     };
     out.treeSets = sets;
     out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks

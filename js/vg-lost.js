@@ -135,16 +135,28 @@ const VGLost = (() => {
   const ent = (api, name, map) => api.ents.filter((e) => e.name === name && (!map || e.map === map));
   function giveCoins(api, n, why) { setTimeout(() => api.addCoins(n, why), 500); }
 
+  // A task target that follows a person: the guide arrow and map marker sit on them wherever they are (Bobby,
+  // 2026-12-19: point at the trader or the one who gets the item, not at the market). Reads live each frame; if the
+  // person can't be found it falls back to the fixed spot.
+  function who(name, fb) {
+    const find = () => {
+      const api = S && S.api; if (!api) return null;
+      const all = api.ents.filter((e) => e.name === name && e.mesh && e.mesh.visible !== false); if (!all.length) return null;
+      const p = api.player; all.sort((a, b) => (a.map !== p.map) - (b.map !== p.map) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      return all[0];
+    };
+    return { get map() { const e = find(); return e ? e.map : "out"; }, get x() { const e = find(); return e ? e.x : fb.x; }, get z() { const e = find(); return e ? e.z : fb.z; }, who: name };
+  }
   // ---------------------------------------------------------------- the journal entries: one task each, with the next step
   function lostStep() {
-    const coins = !hasTool("broom") ? { step: "Coins hide in the dust. Ask the sweeper near the well to lend you a broom.", at: { map: "out", x: 55.6, z: 34.6 } } : { step: `Sweep the dusty corners of your house (${coinsGot()} of 3 coins found).`, at: { map: "out", x: 8.9, z: 20.6 } };
-    if (state("ring") === 1) return { step: "Give the ring back to the farmer's wife, in the farmhouse.", at: { map: "out", x: 17, z: 47.6 } };
-    if (state("whorl") === 1) return { step: "Give the spindle whorl back to the weaver's daughter.", at: { map: "out", x: 56, z: 33.6 } };
-    if (state("bird") === 1) return { step: "Give the clay bird back to the little boy in the family house.", at: { map: "out", x: 69, z: 33.6 } };
+    const coins = !hasTool("broom") ? { step: "Coins hide in the dust. Ask the sweeper near the well to lend you a broom.", at: who("Sweeper", { x: 55.6, z: 34.6 }) } : { step: `Sweep the dusty corners of your house (${coinsGot()} of 3 coins found).`, at: { map: "out", x: 8.9, z: 20.6 } };
+    if (state("ring") === 1) return { step: "Give the ring back to the farmer's wife, in the farmhouse.", at: who("Farmer's wife", { x: 17, z: 47.6 }) };
+    if (state("whorl") === 1) return { step: "Give the spindle whorl back to the weaver's daughter.", at: who("Weaver's daughter", { x: 56, z: 33.6 }) };
+    if (state("bird") === 1) return { step: "Give the clay bird back to the little boy in the family house.", at: who("Little boy", { x: 69, z: 33.6 }) };
     if (state("coins") < 2 && hasTool("broom")) return coins;
-    const ring = () => ({ step: hasTool("rope") ? "Lower your rope into the old cistern by the threshing floor (far west)." : "Buy a rope at the wool stall (2 prutah) to reach the ring in the old cistern.", at: hasTool("rope") ? { map: "out", ...CIST } : { map: "out", x: 63.5, z: 47 } });
-    const whorl = () => ({ step: hasTool("hook") ? "Cut back the brambles (a thorny bush) at the far west edge, south of the old cistern." : "The whorl is in the brambles, a thorny bush south of the old cistern. Borrow a pruning hook from a vine dresser.", at: hasTool("hook") ? { map: "out", ...BRAM } : { map: "out", x: 48, z: 27 } });
-    const bird = () => ({ step: hasTool("staff") ? "Knock the clay bird out of the olive tree by the family house with the staff." : "Borrow the shepherd boy's staff to reach the clay bird in the olive tree.", at: hasTool("staff") ? { map: "out", ...TREE } : { map: "out", x: 80.6, z: 36.8 } });
+    const ring = () => ({ step: hasTool("rope") ? "Lower your rope into the old cistern by the threshing floor (far west)." : "Buy a rope at the wool stall (2 prutah) to reach the ring in the old cistern.", at: hasTool("rope") ? { map: "out", ...CIST } : who("Wool seller", { x: 63.5, z: 47 }) });
+    const whorl = () => ({ step: hasTool("hook") ? "Cut back the brambles (a thorny bush) at the far west edge, south of the old cistern." : "The whorl is in the brambles, a thorny bush south of the old cistern. Borrow a pruning hook from a vine dresser.", at: hasTool("hook") ? { map: "out", ...BRAM } : who("Vine dresser", { x: 48, z: 27 }) });
+    const bird = () => ({ step: hasTool("staff") ? "Knock the clay bird out of the olive tree by the family house with the staff." : "Borrow the shepherd boy's staff to reach the clay bird in the olive tree.", at: hasTool("staff") ? { map: "out", ...TREE } : who("Shepherd boy", { x: 80.6, z: 36.8 }) });
     const live = [];
     if (state("ring") === 0 && known("ring")) live.push(ring);
     if (state("whorl") === 0 && (known("whorl") || S.seenBram)) live.push(whorl);
@@ -162,8 +174,8 @@ const VGLost = (() => {
     if (n >= 5) return { step: "Your water skin is ready for the road.", done: true };
     const t = TRADE[n], have = n > 0 || H.inv("figs") > 0;
     const at = { "Potter's apprentice": { x: 24.9, z: 45.9 }, "Olive seller": { x: 60, z: 46.4 }, Grandmother: { x: 69, z: 33.6 }, "Vine dresser": { x: 48, z: 27 }, Elder: { x: 62, z: 26.4 } }[t.to];
-    if (n === 0 && !have) return { step: "The potter's apprentice is hungry. Buy dried figs at the fig stall and trade them.", at: { map: "out", x: 63, z: 47 } };
-    return { step: `Trade your ${t.name.toLowerCase()} with the ${t.to.toLowerCase()}.`, at: { map: "out", ...at } };
+    if (n === 0 && !have) return { step: "The potter's apprentice is hungry. Buy dried figs at the fig stall and trade them.", at: who("Fig seller", { x: 63, z: 47 }) };
+    return { step: `Trade your ${t.name.toLowerCase()} with the ${t.to.toLowerCase()}.`, at: who(t.to, at) };
   }
   function refresh() {
     if (!S || !S.api) return; const api = S.api;
@@ -418,5 +430,5 @@ const VGLost = (() => {
     if ((known("bird") || S.seenTree) && state("bird") === 0) m.push({ x: TREE.x, z: TREE.z });
     return m;
   }
-  return { install, update, finds, marks, teardown, TOOLS, LOST, TRADE, carrying: () => !!(S && S.ww === "carry") };
+  return { install, update, finds, marks, teardown, refresh: () => refresh(), TOOLS, LOST, TRADE, carrying: () => !!(S && S.ww === "carry") };
 })();

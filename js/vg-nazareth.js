@@ -1202,6 +1202,11 @@ const Nazareth = (() => {
     const ow = loadV().outfit || (owned("shawl") ? "shawl" : "plain"); if (ow !== "plain" && (owned(ow))) wear(api, OUTFITS[ow], wearJar);
   }
   function buyItem(api, it, wearJar) {
+    buyItem0(api, it, wearJar);
+    // a bought tool or trade good moves its task on right away: the rope, the figs (Bobby, 2026-12-19)
+    if (typeof VGLost !== "undefined" && VGLost.refresh) try { VGLost.refresh(); } catch (e) { /* */ }
+  }
+  function buyItem0(api, it, wearJar) {
     if (it.consumable) { addInv(api, it.consumable, 1, null); api.flash(`You have ${inv(it.consumable)} ${INV[it.consumable].name}.`, 2.4); return; }
     if (it.id === "waterjar") { api.state.jarBought = true; saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; }); if (api.state.onJarBought) api.state.onJarBought(); return; }
     saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
@@ -1243,7 +1248,10 @@ const Nazareth = (() => {
     for (const n of NOTES) {
       const gy = Math.max(0, out.grid.maxAt(n.x, n.z - 0.2, 0.05)), y = gy > 50 ? 0 : gy;
       const sign = signpost(n); sign.scale.setScalar(SIGN_S); sign.position.set(n.x, y, n.z - 0.2); out.group.add(sign); findMeshes.push(sign);
-      if (!signsSolid) out.grid.solid(n.x - 0.82 * SIGN_S, n.z - 0.36, n.x + 0.82 * SIGN_S, n.z - 0.04);      // the whole sign, so nobody walks between the posts
+      // The sign blocks exactly where it stands: three round blockers across its 1.2 m width, so nobody walks between
+      // the posts but you can walk right up beside it. (A grid box rounded out to 0.5 m cells made an invisible wall
+      // about 0.7 m past each side; Bobby, 2026-12-19.)
+      [-0.42, 0, 0.42].forEach((dx, k) => api.addSolid({ id: `sign-${n.id}-${k}`, map: "out", x: n.x + dx * SIGN_S / 1.1, z: n.z - 0.2, r: 0.2 }));
       const spr = signBadge(); spr.position.set(n.x, y + 2.35, n.z - 0.2); out.group.add(spr); findMeshes.push(spr);
       const spot = { note: true, x: n.x, z: n.z + 0.4, r: 1.9, label: "Read sign", prio: 0.2, act: () => {
         api.showNote(n); if (!st.notes.has(n.id)) { st.notes.add(n.id); saveV("n", (v) => (v.notes = [...st.notes])); if (st.notes.size >= NOTES.length) api.badge("notes"); }

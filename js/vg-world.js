@@ -833,7 +833,8 @@ const NazWorld = (() => {
     // the potter's house: a wheel, rows of new jars (a page is hidden among them)
     m = room(api, { id: "potter", title: "The potter's house", w: 9, d: 6.5, platform: 2.4, doorX: 4.5, lamp: [7.2, 1.6, 0.05] });
     F.wheel(m, 2.2, 4.4); for (let i = 0; i < 6; i++) F.jar(m, 5.2 + (i % 3) * 0.75, 3.6 + Math.floor(i / 3) * 0.8, 0, 0.9 + (i % 2) * 0.2);
-    F.mat(m, 1.5, 1.2, 0.5); F.shelf(m, 4.2, 1.5); F.shelf(m, 4.2, 2.2, 3); F.basket(m, 8.2, 5.6); F.jar(m, 8.2, 1.0, 0.5, 1.2); F.jar(m, 7.4, 0.8, 0.5, 1.0);
+    F.mat(m, 1.5, 1.2, 0.5); F.shelf(m, 4.2, 1.5); F.shelf(m, 4.2, 2.2, 3); F.basket(m, 8.4, 5.9);   // (was 8.2, 5.6: the gap to the jars was too narrow to walk through to the page; Bobby 2026-12-19)
+    F.jar(m, 8.2, 1.0, 0.5, 1.2); F.jar(m, 7.4, 0.8, 0.5, 1.0);
     m.b.build(m.group); R.potter = m;
     // the weaver's house
     m = room(api, { id: "weaver", title: "The weaver's house", w: 8, d: 6.5, platform: 2.4, doorX: 4, lamp: [6.0, 1.6, 0.05] });

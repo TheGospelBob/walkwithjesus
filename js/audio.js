@@ -181,6 +181,7 @@ const Sound = (() => {
     const wet = ac.createGain(); wet.gain.value = 0.35; reverb.connect(wet).connect(master);
     musicBus = ac.createGain(); musicBus.connect(master); musicBus.connect(reverb);
     sfxBus = ac.createGain(); sfxBus.connect(master);
+    setTimeout(() => btnSound("down", 0), 0);   // load the button clicks now, so the very first click is heard
     trackBus = ac.createGain(); trackBus.gain.value = 0; trackBus.connect(master);
     ambBus = ac.createGain(); ambBus.connect(master); ambBus.connect(reverb);
     envBus = ac.createGain(); envBus.connect(master); const envWet = ac.createGain(); envWet.gain.value = 0.25; envBus.connect(envWet).connect(reverb);

@@ -1446,7 +1446,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const SPEED = 2.4;
     let opened = !d.door, s = 0, fading = null;
     p.ghost = true;                                                             // the door frame is solid on the grid
-    while (s < len + 0.45) {
+    while (s < len + 0.3) {
       const dt = Math.min(await frame(), 0.05);
       s += SPEED * dt;
       if (!opened && len - s < 1.6) { opened = true; Sound.sfx("door"); tween(340, (u) => (d.door.rotation.y = d.openSign * u * 1.9)); }
@@ -1831,7 +1831,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     { if (p.ground && !rescuing && g.maxAt(p.x, p.z, p.r) <= p.y + STEP && g.at(p.x, p.z) >= p.y - 0.05 && g.maxAt(p.x, p.z, p.r * 0.9) <= p.y + 0.05 && Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => g.at(p.x + a * p.r, p.z + b * p.r))) >= p.y - 0.05) p.safe = { map: p.map, x: p.x, z: p.z, y: p.y }; }   // last spot where she stood freely
     const vyBefore = p.vy;
     p.fallMul = MOVE.fall;
-    gravity(p, dt);
+    if (!p.ghost) gravity(p, dt);                     // passing through a doorway on a set path: keep her feet at the doorstep (the house top under the door frame lifted her onto the roof, Bobby 2026-12-19)
     if (p.ground) { p.jumpFrom = null; p.camY = p.y; }
     if (p.ground && wasAir) { if (vyBefore < -4.5) { dust(p.x, p.y, p.z, Math.min(6, 2 + Math.round(-vyBefore / 3)), 0.7); Sound.sfx("land"); } }
     if (p.camY == null) p.camY = p.y;

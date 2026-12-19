@@ -706,3 +706,22 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
   display: flex; align-items: center; gap: 4px; font: 900 19px/1 Nunito, sans-serif; color: #3b2a1c; }
 .ti-chapters svg { width: 26px; height: 26px; }
 #title-screen.jr-open .ti-chapters { display: none; }
+
+/* "Update ready" card (js/update-check.js): top centre, over every screen, closes only on a button */
+#wwj-update {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); z-index: 9600;
+  width: min(330px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-radius: 14px;
+  background: rgba(24, 16, 20, .94); border: 2px solid rgba(240, 199, 94, .75); color: #fff3d6; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  font: 600 12.5px/1.35 Nunito, system-ui, sans-serif; animation: wwjUpIn .35s ease-out both;
+}
+#wwj-update .up-head { display: flex; align-items: center; gap: 10px; }
+#wwj-update .up-icon { width: 40px; height: 40px; border-radius: 9px; flex: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+#wwj-update b { font: 900 15px/1.2 Nunito, sans-serif; color: #f6d488; }
+#wwj-update small { display: block; margin-top: 2px; font: 800 10.5px/1.2 Nunito, sans-serif; letter-spacing: .05em; text-transform: uppercase; opacity: .75; }
+#wwj-update em { font-style: normal; font-weight: 900; color: #f6d488; }
+#wwj-update .up-btns { display: flex; justify-content: flex-end; gap: 8px; }
+#wwj-update button { font: 900 14px Nunito, sans-serif; border-radius: 10px; padding: 7px 16px; cursor: pointer; }
+#wwj-update .up-go { color: #2a2018; background: #f6d488; border: 0; }
+#wwj-update .up-later { color: #fff3d6; background: transparent; border: 2px solid rgba(255, 243, 214, .35); }
+#wwj-update button:disabled { opacity: .7; }
+@keyframes wwjUpIn { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }

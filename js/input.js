@@ -328,6 +328,8 @@ const Input = (() => {
   }
   let holdEl = null;
   function menuInput(s, edge, now) {
+    // the logo loading screen is up: buttons skip what's left of the logo intro and never reach the menu under it
+    if (window.LogoLoader && LogoLoader.busy()) { if (edge.jump || edge.back || edge.pause) LogoLoader.skip(); return; }
     const titleMenu = !document.getElementById("title-screen").hidden && !jrOpen();
     // hold-to-confirm buttons (erase a journal): A held down fills them, letting go stops
     if (holdEl && !s.jump) { holdEl.dispatchEvent(new CustomEvent("holdend")); holdEl = null; }

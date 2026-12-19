@@ -585,3 +585,17 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #stage.vidtitle #title-screen .menu-item.long { font-size: max(16px, calc(var(--vh) * .028)); }
 #stage.vidtitle #title-screen .menu-item .ico.gear { background: radial-gradient(circle, transparent 26%, #fff4e2 27% 60%, transparent 61%), conic-gradient(#fff4e2 0 10%, transparent 0 15%, #fff4e2 0 35%, transparent 0 40%, #fff4e2 0 60%, transparent 0 65%, #fff4e2 0 85%, transparent 0 90%, #fff4e2 0); }
 #stage.vidtitle #title-screen .menu-item.selected .ico.gear, #stage.vidtitle #title-screen .menu-item:not(:disabled):hover .ico.gear { background: radial-gradient(circle, transparent 26%, #a8522a 27% 60%, transparent 61%), conic-gradient(#a8522a 0 10%, transparent 0 15%, #a8522a 0 35%, transparent 0 40%, #a8522a 0 60%, transparent 0 65%, #a8522a 0 85%, transparent 0 90%, #a8522a 0); }
+
+/* Clay logo loading screen (js/logo-loader.js, 2026-12-19): pure white so the videos' white backdrop has no edge */
+.logo-loader { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #ffffff; opacity: 1; transition: opacity .5s ease; user-select: none; -webkit-user-select: none; cursor: default; }
+.logo-loader.out { opacity: 0; pointer-events: none; }
+.logo-loader .ll-logo { --w: min(92vw, calc((100vh - 120px) * 16 / 9), 1280px); position: relative; width: var(--w); height: calc(var(--w) * 9 / 16); background: #ffffff; }
+.logo-loader video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; background: #ffffff; border: 0; outline: 0; }
+.logo-loader .ll-intro { z-index: 2; opacity: 1; transition: opacity .35s linear; }      /* on top; fades away to show the loop under it */
+.logo-loader .ll-loop { z-index: 1; }
+.logo-loader.looping .ll-intro { opacity: 0; }
+.logo-loader.instant .ll-intro { transition: none; }
+.logo-loader .ll-bar { width: 220px; height: 6px; margin-top: 6px; border-radius: 3px; background: #f1e7da; overflow: hidden; }
+.logo-loader .ll-bar i { display: block; height: 100%; width: 4%; border-radius: 3px; background: linear-gradient(90deg, #f2b048, #d9771c); transition: width .3s ease; }
+.logo-loader .ll-text { margin-top: 10px; font: 800 13px/1 Nunito, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #ab8c6c; }

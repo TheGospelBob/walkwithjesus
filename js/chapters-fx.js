@@ -120,11 +120,12 @@ void main(){
     const k = glc.width / cw;   // backing px per css px
     gl.uniform2f(U.uA, 1 / (k * sc), 1 / (k * sc)); gl.uniform2f(U.uB, -ox / sc, -oy / sc); gl.uniform1f(U.uBH, glc.height);
   }
-  // light follows the player's clock: morning 5-11, golden afternoon 11-17, evening (lamps lit) otherwise
+  // time of day (morning / afternoon / evening with lamps) is built but switched off: always afternoon
   function readClock(snap) {
     const q = (location.search.match(/[?&]tod=(\w+)/) || [])[1];
     const h = new Date().getHours();
-    const mode = q || (h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "afternoon" : "evening");
+    // Bobby, 2026-12-19: time of day is OFF; the screen always shows the golden afternoon (?tod= still previews the others)
+    const mode = q || "afternoon"; void h;
     sched.todT = { m: mode === "morning" ? 1 : 0, d: mode === "evening" ? 1 : 0 };
     if (snap) sched.tod = { ...sched.todT };
   }

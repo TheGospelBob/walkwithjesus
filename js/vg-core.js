@@ -2513,6 +2513,24 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     $("#vg-c-no").onclick = () => { ui.confirm.hidden = true; if (paused) ui.qlog.hidden = false; $("#vg-p-quit").focus(); };
     $("#vg-c-yes").onclick = () => { ui.confirm.hidden = true; yes(); };
   }
+  // A yes/no question in the game itself, not from the pause menu (Bobby 2026-12-19: ask before leaving by the south road).
+  // It holds until a button is pressed: Ⓐ / Enter / tap picks the focused one, B / Start / Esc picks "no".
+  function ask(h, p, o = {}) {
+    const yesB = $("#vg-c-yes"), noB = $("#vg-c-no");
+    ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
+    yesB.textContent = o.yes || "Leave"; noB.textContent = o.no || "Stay";
+    lock++; Input.clear(); ui.confirm.hidden = false; setTimeout(() => noB.focus(), 30);
+    let open = true;
+    const done = (fn) => {
+      if (!open) return; open = false; Sound.sfx("select");
+      ui.confirm.hidden = true; yesB.textContent = "Leave"; noB.textContent = "Stay";
+      document.removeEventListener("keydown", onKey, true); lock = Math.max(0, lock - 1); Input.clear();
+      if (fn) fn();
+    };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done(o.onNo); } };
+    document.addEventListener("keydown", onKey, true);
+    yesB.onclick = () => done(o.onYes); noB.onclick = () => done(o.onNo);
+  }
   let mapOpen = false, mapFrom = null;      // mapFrom "pause": B / Esc goes back to the pause menu, not to the game
   function openMap() {
     if (!chapter.drawMap) return;
@@ -2588,6 +2606,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },
     end: (o) => showEnd(o),
+    ask: (h, p, o) => ask(h, p, o),
     stop: (reason) => stop(reason),
     scene: () => scene, camera: () => camera, renderer: () => renderer,
   };

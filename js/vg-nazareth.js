@@ -1475,7 +1475,9 @@ const Nazareth = (() => {
         const md = out.doors.find((d) => d.house && d.house.id === "mary");
         if (md) md.onEnter = () => { if (st.stage === "dusk") { st.stage = "angel"; setTimeout(() => annunciation(api), 900); } };
         // the road out of the village, used the next morning (Luke 1:39)
-        if (!st.roadMark) { st.roadMark = textSprite("▼"); st.roadMark.scale.set(0.9, 0.9, 1); api.maps.out.group.add(st.roadMark); st.roadGlow = glowSprite(2.2, "255,220,120", 0.7); api.maps.out.group.add(st.roadGlow); }
+        // a marker left from an earlier visit (the world outlives each run) would hang over the road for good
+        for (const c of [...api.maps.out.group.children]) if (c.userData && c.userData.roadMark && c !== st.roadMark && c !== st.roadGlow) api.maps.out.group.remove(c);
+        if (!st.roadMark) { st.roadMark = textSprite("▼"); st.roadMark.userData.roadMark = true; st.roadMark.scale.set(0.9, 0.9, 1); api.maps.out.group.add(st.roadMark); st.roadGlow = glowSprite(2.2, "255,220,120", 0.7); st.roadGlow.userData.roadMark = true; api.maps.out.group.add(st.roadGlow); }
         st.roadMark.visible = st.roadGlow.visible = false;
         // Mary's big jar at home
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
@@ -1494,7 +1496,10 @@ const Nazareth = (() => {
           // Welcome back: the card names the hour the day stands at (invented wording)
           const st = api.state, n = st.chores || 0, who = ((typeof Journals !== "undefined" && Journals.active && Journals.active()) || {}).name;
           const hi = who ? `Welcome back, ${who}.` : "Welcome back.";
-          if (st.stage === "road") api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "The next morning", sub: `${hi} Mary sets out in haste (Luke 1:39).` }).then(() => {
+          if (st.stage === "road" && st.left) api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "Back in Nazareth", sub: `${hi} Mary's day is complete. Explore, finish side tasks and find what's left.` }).then(() => {
+            api.goal("Free roam: finish side tasks, find pages, notes and flowers. The south road leaves when you're ready.");
+          });
+          else if (st.stage === "road") api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: "The next morning", sub: `${hi} Mary sets out in haste (Luke 1:39).` }).then(() => {
             api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
             api.goal("Set out on the south road to the hill country");
           });
@@ -1520,7 +1525,7 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawMini(g, W, H, info) { NazWorld.drawMini(g, W, H, info, this.mapExtra()); },
       save(api) { daySaved = ""; daySave(api || A, true); },
@@ -1637,6 +1642,7 @@ const Nazareth = (() => {
         pos: dayPos(api),
       };
       if (road) d.road = true;
+      if (st.left) d.left = true;          // the credits were seen: free roam, the guide no longer points at the south road
       // steps are saved at once; a new spot alone is saved at most every 10 s, quietly (no "Saved" tag)
       const j = JSON.stringify(d); if (j === daySaved) return;
       const steps = JSON.stringify({ ...d, pos: 0 }), now = performance.now(), posOnly = steps === daySteps;
@@ -1664,9 +1670,15 @@ const Nazareth = (() => {
       const qs = api.quests();
       for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
       const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
-      if (d.road) { st.stage = "road"; st.light = "morning"; roadGreets(api); }
+      if (d.road) {
+        st.stage = "road"; st.light = "morning"; roadGreets(api);
+        // Bobby 2026-12-19: Mary's day is over by now, so its old "Say good morning" step must not come back as a guide
+        const m = qs.find((q) => q.id === "main"); if (m) { m.done = true; m.at = null; }
+        if (d.left) st.left = true;
+      }
       // back where she stood when the game was saved (the chapter's start spot if that's unknown)
       const ps = d.pos;
+      if (ps && d.road && ps.map === "out" && ps.z > 63.4 && Math.abs(ps.x - 48) < 5.5) { ps.z = 62.6; ps.face = Math.PI; }          // not on the exit itself, or it asks at once
       if (ps && api.maps[ps.map] && isFinite(ps.x) && isFinite(ps.z)) api.gotoMap(ps.map, ps.x, ps.z, ps.face || 0);
       if (api.cur && api.cur.id === "out") api.applyLight(st.light);
       return true;          // any saved day (written once the intro is over) picks up with "Welcome back"
@@ -1690,9 +1702,9 @@ const Nazareth = (() => {
       if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
       daySave(api); rhythm(api);
       if (st.stage === "road") {
-        const on = api.cur.id === "out"; st.roadMark.visible = st.roadGlow.visible = on;
+        const on = api.cur.id === "out" && !st.left; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
-        const p = api.player; if (p.map === "out" && p.z > 64.2 && Math.abs(p.x - 48) < 4.5 && !api.locked()) leaveNazareth(api);
+        const p = api.player; if (p.map === "out" && p.z > 64.2 && Math.abs(p.x - 48) < 4.5 && !api.locked()) askLeave(api);
       }
     }
     function dayCheck(api, force) {
@@ -1762,9 +1774,30 @@ const Nazareth = (() => {
       api.goal("Set out on the south road to the hill country");
       setTimeout(() => api.flash("The road south leaves the village past the market.", 4), 1500);
     }
+    // Bobby 2026-12-19: the south road asks first, so walking that way by accident doesn't end the chapter.
+    function askLeave(api) {
+      const st = api.state; if (st.asking) return; st.asking = true;
+      if (!api.ask) { leaveNazareth(api); return; }
+      api.ask("Leave Nazareth?", st.left ? "Mary sets out for the hill country again (Luke 1:39). This plays the credits again." : "Mary sets out for the hill country (Luke 1:39). This ends the chapter and plays the credits.", {
+        yes: "Set out", no: "Stay",
+        onYes: () => { st.asking = false; leaveNazareth(api); },
+        onNo: () => stayInNazareth(api),
+      });
+    }
+    // Stay: Mary turns back up the road, out of the exit zone, and the road stays open for later
+    async function stayInNazareth(api) {
+      const st = api.state, p = api.player;
+      api.lock(true);
+      const t0 = performance.now();
+      const x = p.x;
+      while (p.z > 62.4 && performance.now() - t0 < 2000) { const dt = await api.frame(); api.autoWalk(p, x, 62.0, 2.0, dt); }
+      p.pose = null; api.lock(false); st.asking = false;
+    }
     async function leaveNazareth(api) {
       const st = api.state, p = api.player; st.stage = "leaving"; api.lock(true);
       api.questDone("road"); markPrologue(1);
+      if (st.roadMark) st.roadMark.visible = st.roadGlow.visible = false;
+      st.left = true; saveV("left", (v) => { if (v.day) v.day.left = true; });          // Return to Nazareth is free roam from now on
       const t0 = performance.now(); const f = api.fade(true, 1400);
       while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
       await f;
@@ -1806,7 +1839,7 @@ const Nazareth = (() => {
     async function backToVillage(api) {
       const st = api.state, p = api.player;
       api.lock(true); await api.fade(true, 500);
-      api.gotoMap("out", 48, 62.6, Math.PI); st.stage = "road"; p.pose = null;
+      api.gotoMap("out", 48, 62.6, Math.PI); st.stage = "road"; st.asking = false; p.pose = null;
       await api.wait(200); await api.fade(false, 700); api.lock(false);
       Sound.track(MORNING);
       api.goal("Free roam: finish side tasks, find pages, notes and flowers. Take the south road when you're ready.");

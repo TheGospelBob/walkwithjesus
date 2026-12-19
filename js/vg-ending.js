@@ -313,11 +313,16 @@ const VGEnding = (() => {
   const FILM = { video: "data/credits/credits-v3.mp4?v=1", audio: "data/credits/credits-v3.m4a?v=1", poster: "data/credits/credits-v3-poster.jpg?v=1" };
   let pre = null;
   function prefetchFilm() { if (pre) return; try { pre = document.createElement("video"); pre.preload = "auto"; pre.muted = true; pre.playsInline = true; pre.src = FILM.video; pre.load(); } catch (e) { /* */ } }
+  function skipGlyph() {
+    try { const d = Input.device(); if (d === "pad") return ` <kbd>${Input.padGlyph("back")}</kbd>`; if (d === "touch") return ""; } catch (e) { /* */ }
+    return " <kbd>Esc</kbd>";
+  }
   function film(api, o = {}) {
     api.ui.screen.classList.add("vg-cine");
     try { Sound.track(null); } catch (e) { /* */ }
     const el = document.createElement("div"); el.className = "vg-film"; el.id = "vg-credits";
-    el.innerHTML = `<video playsinline muted preload="auto" poster="${FILM.poster}"></video><button type="button" class="vp-clay cr-skip">Skip</button>`;
+    // Bobby 2026-12-19: a clear Skip, top right. Tap or click it, Ⓐ when it's focused, B / Start / Esc / Enter / Space any time.
+    el.innerHTML = `<video playsinline muted preload="auto" poster="${FILM.poster}"></video><button type="button" class="vp-clay vp-gold cr-skip cr-skip-film">Skip credits ⏭${skipGlyph()}</button>`;
     api.ui.screen.appendChild(el);
     const v = el.querySelector("video"); v.muted = true; v.playsInline = true; v.src = FILM.video;
     let done = false, audio = null, started = false, lastSync = performance.now();
@@ -326,7 +331,10 @@ const VGEnding = (() => {
     const fail = () => close(() => { el.remove(); api.ui.screen.classList.remove("vg-cine"); (o.onError || o.onDone || (() => {}))(); });
     v.onended = finish;
     v.onerror = () => { if (!started) fail(); };
-    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); finish(); } };
+    const onKey = (e) => {
+      const onBtn = document.activeElement && document.activeElement.tagName === "BUTTON" && el.contains(document.activeElement);
+      if (e.key === "Escape" || (!onBtn && (e.key === "Enter" || e.key === " "))) { e.stopPropagation(); e.preventDefault(); Sound.sfx("select"); finish(); }
+    };
     document.addEventListener("keydown", onKey, true);
     el.querySelector(".cr-skip").onclick = () => { Sound.sfx("select"); finish(); };
     setTimeout(() => { const b = el.querySelector(".cr-skip"); if (b && !done) b.focus(); }, 60);

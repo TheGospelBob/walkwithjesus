@@ -70,7 +70,7 @@ body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
  background:repeating-linear-gradient(90deg,transparent 0 16%,rgba(0,0,0,.07) 16% 16.5%),linear-gradient(180deg,#b77a45,#8d5730);box-shadow:inset 0 3px 0 rgba(255,220,170,.35),inset 0 -4px 0 rgba(0,0,0,.3),0 4px 9px rgba(0,0,0,.35);border:3px solid #7b7166}
 .cr-cap.on{animation:crCap 9.5s ease-in-out forwards}
 @keyframes crCap{0%,6%{opacity:0;transform:translateX(-14px)}14%,82%{opacity:1;transform:none}92%,100%{opacity:0}}
-.cr-skip{position:absolute;right:22px;bottom:46px;z-index:4;height:40px;padding:0 16px 3px;font-size:16px;opacity:.75}.cr-skip:hover,.cr-skip:focus{opacity:1}.cr-skip[hidden]{display:none}
+.vp-clay.cr-skip{position:absolute;right:22px;bottom:46px;z-index:4;height:40px;padding:0 16px 3px;font-size:16px;opacity:.75}.cr-skip:hover,.cr-skip:focus{opacity:1}.cr-skip[hidden]{display:none}
 .cr-end{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);width:560px;padding:26px 28px 24px;text-align:center;border-radius:18px;color:#3b2a1c;
  background:linear-gradient(180deg,rgba(251,242,222,.97),rgba(236,220,188,.97));box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5);animation:vcIn .8s ease-out}
 .cr-end[hidden]{display:none}
@@ -95,3 +95,5 @@ body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
 .vg-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .vg-film.out{opacity:0;transition:opacity .8s ease}
 @keyframes vgfilmin{from{opacity:0}}
+.vg-film .vp-clay.cr-skip-film{position:absolute;left:auto;top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));bottom:auto;height:48px;padding:0 18px 3px;font-size:18px;font-weight:900;opacity:.95;display:flex;align-items:center;gap:6px;background:linear-gradient(180deg,#ffdd7a,#f0a828);color:#3b2a1c}
+.vg-film .cr-skip-film kbd{font:800 13px Nunito,sans-serif;padding:2px 7px;border-radius:6px;background:rgba(60,36,12,.18);color:#4a2c10}

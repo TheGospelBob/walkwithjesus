@@ -1427,17 +1427,38 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     if (d.onTry && d.onTry(d) === false) return;
     lock++;
     const p = player, nx = Math.sin(d.face), nz = Math.cos(d.face);            // the way through the door
-    // step to the doorstep, facing the door
-    const sx = d.x - nx * 0.9, sz = d.z - nz * 0.9;
-    await walkTo(p, sx, sz, 2.6);
-    p.turn = p.face = d.face; p.speed = 0;
-    await wait(120);
-    if (d.door) { Sound.sfx("door"); await tween(380, (u) => (d.door.rotation.y = d.openSign * u * 1.9)); }
-    // walk into the doorway (ghost: the door frame is solid on the grid)
-    p.ghost = true;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 520) { const dt = await frame(); p.x += nx * 2.2 * dt; p.z += nz * 2.2 * dt; p.speed = 2.2; p.turn = d.face; }
-    await fade(true, 380);
+    // One smooth walk in: a curve from where the hero stands that bends onto the door's centre line well before the
+    // doorway, so the last steps go straight through it. No sidestep to a fixed doorstep, no stop and turn. The door
+    // swings open as they come, and the fade starts while they are still walking.
+    const ex = d.x + nx * 0.35, ez = d.z + nz * 0.35;                          // just inside the doorway
+    const lat = (p.x - d.x) * nz - (p.z - d.z) * nx;                            // sideways from the centre line
+    const ahead = Math.max(0, -((p.x - d.x) * nx + (p.z - d.z) * nz));          // distance in front of the door
+    const lead = clamp(Math.max(ahead * 0.6, Math.abs(lat) * 0.7), 0.5, 1.2);   // where the curve joins the line
+    const ax = d.x - nx * lead, az = d.z - nz * lead;
+    const P0 = [p.x, p.z], P3 = [ex, ez], P2 = [ax, az];
+    const P1 = [p.x + (ax - p.x) * 0.5, p.z + (az - p.z) * 0.5];
+    const bez = (u) => { const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, e = u * u * u;
+      return [a * P0[0] + b * P1[0] + c * P2[0] + e * P3[0], a * P0[1] + b * P1[1] + c * P2[1] + e * P3[1]]; };
+    const pts = [P0]; let len = 0; const acc = [0];                             // sample by arc length: an even pace
+    for (let i = 1; i <= 40; i++) { const q = bez(i / 40); len += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]); pts.push(q); acc.push(len); }
+    const at = (s) => { let i = 1; while (i < 40 && acc[i] < s) i++; const k = acc[i] - acc[i - 1] || 1, u = clamp((s - acc[i - 1]) / k, 0, 1);
+      return [lerp(pts[i - 1][0], pts[i][0], u), lerp(pts[i - 1][1], pts[i][1], u)]; };
+    const SPEED = 2.4;
+    let opened = !d.door, s = 0, fading = null;
+    p.ghost = true;                                                             // the door frame is solid on the grid
+    while (s < len + 0.45) {
+      const dt = Math.min(await frame(), 0.05);
+      s += SPEED * dt;
+      if (!opened && len - s < 1.6) { opened = true; Sound.sfx("door"); tween(340, (u) => (d.door.rotation.y = d.openSign * u * 1.9)); }
+      let q, hd;
+      if (s <= len) { q = at(s); const r = at(Math.min(len, s + 0.25)); hd = Math.hypot(r[0] - q[0], r[1] - q[1]) > 1e-3 ? Math.atan2(r[0] - q[0], r[1] - q[1]) : d.face; }
+      else { q = [ex + nx * (s - len), ez + nz * (s - len)]; hd = d.face; }    // a few more steps through, into the dark
+      p.x = q[0]; p.z = q[1]; p.speed = SPEED; p.turn = p.face = hd;
+      if (!fading && s > len - 0.2) fading = fade(true, 380);
+    }
+    if (!fading) fading = fade(true, 380);
+    p.speed = 0;
+    await fading;
     p.ghost = false; p.speed = 0;
     if (d.door) d.door.rotation.y = 0;
     if (d.to) {
@@ -1590,6 +1611,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   }
   // Walls overlapping her body (a hop that ended in a narrow slot): slide to the nearest spot she fits.
   function unwedge(p) {
+    if (p.ghost) return false;                       // walking through a doorway on a cutscene path: leave her be
     const g = maps[p.map].grid;
     if (g.maxAt(p.x, p.z, p.r) <= p.y + STEP) return false;
     for (let rad = 0.1; rad <= 1.6; rad += 0.1) for (let a = 0; a < 16; a++) {

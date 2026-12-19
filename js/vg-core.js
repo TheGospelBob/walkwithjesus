@@ -133,7 +133,7 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
-  const LOOKS = { classic: (() => { try { return localStorage.getItem("wwj.look2") !== "painted"; } catch (e) { return true; } })() };   // Classic is the default (Bobby, 2026-12-12)
+  const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
@@ -155,7 +155,7 @@ const VG = (() => {
     return PHT;
   }
   function paintMat(m) {
-    const k = m.userData.key, P = LOOKS.classic ? null : phTex();
+    const k = m.userData.key, P = phTex();          // one look (Bobby 2026-12-19): Classic shading with his clay pack textures
     if (PH_KEYS[k] && m.userData.base) m.map = P ? P[PH_KEYS[k]] : m.userData.base;
     if (MULT_KEYS[k]) { m.map = P ? P[MULT_KEYS[k]] : null; m.color.copy(m.userData.baseColor); if (P) m.color.multiplyScalar(1.12); }
     m.needsUpdate = true;
@@ -525,7 +525,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-tile small{position:absolute;top:-8px;right:-5px;padding:2px 7px 3px;border-radius:8px;background:#3b2a1c;color:#ffe2a0;font:900 12px Nunito,sans-serif}
 .vp-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
 #vg-pause .vp-rail #vg-p-quit{margin-top:auto}#vg-pause .vp-rail{gap:12px}#vg-pause .vp-rail .vg-build{margin-top:6px}.vp-acts .vp-clay{height:54px;text-align:left;padding:0 10px 3px 50px;font-size:18px;white-space:nowrap}
-[data-pane="st"] .vp-row{height:66px}[data-pane="st"] .vp-seg .vp-clay{height:50px}
+.vp-sp .vp-row{height:62px}.vp-sp .vp-seg .vp-clay{height:48px}.vp-sp h4{margin-bottom:4px}.vp-stp{display:flex;align-items:center;gap:8px}.vp-stp .vp-clay{width:48px;height:48px;padding:0 0 3px;font:900 26px/1 Nunito,sans-serif}.vp-stp span{min-width:178px;text-align:center;font:900 19px/1.1 Nunito,sans-serif}.vp-stp span small{display:block;margin-top:2px;font:700 13px Nunito,sans-serif;color:#8a6a48}.vp-stp em{display:block;height:8px;margin:5px 12px 0;border-radius:8px;background:#d8c4a0;overflow:hidden}.vp-stp em i{display:block;height:100%;margin:0;background:linear-gradient(180deg,#ffd770,#e8981e)}#vg-s-gx>.vp-row:last-child,#vg-s-gx+.vp-row{border-bottom:0}#vg-s-gx+.vp-row{border-top:2px solid rgba(120,80,40,.14)}.vp-note{margin:10px 2px 0;font:700 15px/1.35 Nunito,sans-serif;color:#8a6a48}
 /* drawer layout (2026-12-13): fixed rail, fixed tile row, drawers open above the tiles, ‹ Back top-left, hints bottom-right */
 #vg-pause{padding-bottom:50px}
 #vg-pause .vp-card{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:16px 20px 16px}
@@ -536,7 +536,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
 .vp-back small{position:absolute;right:-6px;bottom:-5px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;display:grid;place-items:center;background:#d8503a;color:#fff;font:900 11px/1 Nunito,sans-serif}
 .vp-back small:empty{display:none}
 .vp-tilerow{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;margin-top:12px;padding-top:8px}
-.vp-card.vp-set .vp-tilerow{display:none}
+
 .vp-tilerow .vp-tile{height:82px}
 .vp-tile.open{background:linear-gradient(180deg,#ffdd7a,#f0a828)!important;transform:translateY(-5px)}
 .vp-tile.open::before{content:"";position:absolute;left:32%;right:32%;top:-11px;height:6px;border-radius:6px;background:#f0a828}
@@ -655,17 +655,19 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
       <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
       <div class="vp-pane" data-pane="lf"><div class="vp-gw"><div class="vp-lf" id="vg-q-lf"></div><div class="vp-info" id="vg-q-lfd"></div></div></div>
-      <div class="vp-pane" data-pane="st"><h4>Settings</h4>
-        <div class="vp-acts">
-        <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
-        <button type="button" class="vp-clay" id="vg-p-opts"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Options</button>
-        <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
-        <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
-        </div>
-        <div class="vp-row"><div><b>Look</b><i>How the village is drawn</i></div><div class="vp-seg" id="vg-p-look"><button type="button" class="vp-clay" data-v="painted">Painted</button><button type="button" class="vp-clay" data-v="classic">Classic</button></div></div>
+      <div class="vp-pane vp-sp" data-pane="so"><h4>🔊 Sound</h4><div id="vg-s-so"></div></div>
+      <div class="vp-pane vp-sp" data-pane="bi"><h4>📖 Bible</h4><div id="vg-s-bi"></div></div>
+      <div class="vp-pane vp-sp" data-pane="pl"><h4>🎮 Play</h4><div id="vg-s-pl"></div></div>
+      <div class="vp-pane vp-sp" data-pane="gx"><h4>🖼️ Graphics</h4><div id="vg-s-gx"></div>
         <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
         <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
       </div>
+      <div class="vp-pane vp-sp" data-pane="hp"><h4>❓ Help</h4><div class="vp-acts">
+        <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
+        <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
+        <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
+        <button type="button" class="vp-clay" id="vg-p-reset"><span class="vp-ico" style="font-size:22px">↺</span>Reset settings</button>
+        </div><p class="vp-note">Your game saves itself as you play. Reset only puts the settings back the way they started.</p></div>
       </div>
       <div class="vp-tilerow" id="vg-q-tiles"></div>
     </div></div></div>
@@ -2310,20 +2312,38 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   // the tiles (the tile stays gold underneath). Back (the ‹ button, B or Esc) closes it onto the same tile. Settings,
   // from the rail, uses the whole card. Start always resumes.
   const DRAWERS = ["jr", "bd", "it", "lf"];
+  // Settings (Bobby 2026-12-19): no separate Options screen. Settings swaps the 4 game tiles for 5 section tiles that open
+  // drawers the same way: Sound, Bible, Play, Graphics, Help. Back closes Settings onto the rail's Settings button.
+  const SETS = ["so", "bi", "pl", "gx", "hp"];
+  function setTiles(on) {
+    const row = ui.qlog.querySelector("#vg-q-tiles"); if (!row || (row.dataset.mode === "set") === on) return;
+    if (!on) { row.dataset.mode = ""; renderHome(); return; }
+    row.dataset.mode = "set";
+    const T = [["so", "🔊", "Sound"], ["bi", "📖", "Bible"], ["pl", "🎮", "Play"], ["gx", "🖼️", "Graphics"], ["hp", "❓", "Help"]];
+    row.innerHTML = T.map(([g, e, l]) => `<button type="button" class="vp-clay vp-tile" data-go="${g}"><span class="e">${e}</span>${l}</button>`).join("");
+    row.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => {
+      if (pauseTabId === b.dataset.go) { pauseTab(b.dataset.go, "first"); return; }
+      Sound.sfx("select"); pauseTab(b.dataset.go, Input.device() === "touch" ? false : "first");
+      if (Input.device() === "touch") b.focus();
+    }));
+    renderSettings();
+  }
   function pauseTab(id, focus) {
+    if (id === "st") id = "so";
+    setTiles(SETS.includes(id));
     pauseTabId = id;
     const card = ui.pause.querySelector(".vp-card");
-    card.classList.toggle("vp-open", DRAWERS.includes(id)); card.classList.toggle("vp-set", id === "st");
-    { const sb = $("#vg-p-set"); if (sb) sb.classList.toggle("on", id === "st"); }
-    ui.pause.querySelectorAll(".vp-tile").forEach((t) => { t.classList.toggle("open", t.dataset.go === id);
+    card.classList.toggle("vp-open", DRAWERS.includes(id) || SETS.includes(id)); card.classList.remove("vp-set");
+    { const sb = $("#vg-p-set"); if (sb) sb.classList.toggle("on", SETS.includes(id)); }
+    ui.pause.querySelectorAll(".vp-tile").forEach((t) => { t.classList.toggle("open", t.dataset.go === id); t.dataset.navDown = "none";
       // up from a tile goes into the open drawer (its picked entry first); on the home page it stays on the tiles
-      t.dataset.navUp = DRAWERS.includes(id) ? ".vp-pane.on .vp-q.sel || .vp-pane.on .vp-clay.sel || .vp-pane.on button" : "none"; });
+      t.dataset.navUp = DRAWERS.includes(id) || SETS.includes(id) ? ".vp-pane.on .vp-q.sel || .vp-pane.on .vp-clay.sel || .vp-pane.on button" : "none"; });
     ui.pause.querySelectorAll(".vp-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === id));
     $("#vg-p-back").hidden = id === "nz";
     $("#vg-p-up").scrollTop = 0;
     if (focus) {
       const pane = ui.pause.querySelector(`.vp-pane[data-pane="${id}"]`);
-      const el = (focus === "first" && pane && (pane.querySelector("button.sel, button.on:not(.vp-act)") || pane.querySelector("button"))) || (id === "nz" ? ui.pause.querySelector(".vp-tile") : null);
+      const el = (focus === "first" && pane && ((SETS.includes(id) && pane.querySelector("button:not([disabled])")) || pane.querySelector("button.sel, button.on:not(.vp-act)") || pane.querySelector("button"))) || (id === "nz" ? ui.pause.querySelector(".vp-tile") : null);
       if (el) el.focus();
     }
     renderHints();
@@ -2332,7 +2352,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
   function pauseBack() {
     if (pauseTabId === "nz") return false;
     const from = pauseTabId; pauseTab("nz"); Sound.sfx("back");
-    const el = from === "st" ? $("#vg-p-set") : ui.pause.querySelector(`.vp-tile[data-go="${from}"]`);
+    const el = SETS.includes(from) ? $("#vg-p-set") : ui.pause.querySelector(`.vp-tile[data-go="${from}"]`);
     if (el) el.focus();
     return true;
   }
@@ -2452,9 +2472,58 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     }
     (first || (() => { info.textContent = "Nothing lost. Nazareth thanks you!"; }))();
   }
+  // ---- the settings rows (they read and write the same Settings as the title screen's Options)
+  function setVolumes() { const m = Settings.get("muted") === "on" ? 0 : 1; Sound.setMusic(Settings.get("music") * m); Sound.setSfx(Settings.get("sfx") * m); if (Sound.setEnv) Sound.setEnv(Settings.get("env") * m); }
+  let nPrevT = 0;
+  function renderSettings() {
+    const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const trs = (() => { try { return Bible.list(); } catch (e) { return [{ id: "kjv", name: "King James Version", abbr: "KJV" }]; } })();
+    const trId = (() => { try { return Bible.current().id; } catch (e) { return "kjv"; } })();
+    const nars = (() => { try { return Narration.narrators(trId); } catch (e) { return []; } })();
+    const narId = Settings.get(`narrator.${trId}`) || (() => { try { return Narration.defaultId(trId); } catch (e) { return null; } })() || (nars[0] && nars[0].id);
+    const vol = (k, label) => ({ k, label, type: "step", opts: [...Array(11).keys()].map((v) => ({ v, t: String(v) })), get: () => Settings.get(k), set: (v) => { Settings.set(k, v); Settings.set("muted", "off"); setVolumes(); }, bar: true });
+    const pills = (k, label, sub, opts) => ({ k, label, sub, type: "pills", opts: opts.map(([v, t]) => ({ v, t })), get: () => Settings.get(k), set: (v) => Settings.set(k, v) });
+    const S = {
+      so: [vol("music", "Music"), vol("sfx", "Sound effects"), vol("env", "Ambience"),
+        nars.length ? { k: "nar", label: "Narrator", sub: "Reads the verses aloud", type: "step", opts: nars.map((n) => ({ v: n.id, t: n.name, s: n.human ? "LibriVox reader" : "AI voice" })), get: () => narId, set: (v) => { Settings.set(`narrator.${trId}`, v); hear(v); }, extra: '<button type="button" class="vp-clay" data-hear aria-label="Hear this narrator">▶</button>' } : null],
+      bi: [trs.length > 1 ? { k: "tr", label: "Translation", type: "step", opts: trs.map((t) => ({ v: t.id, t: t.name, s: t.abbr })), get: () => trId, set: (v) => { try { Bible.setTranslation(v).then(() => { renderSettings(); const f = ui.pause.querySelector('[data-row="tr"] [data-d="1"]'); if (f) f.focus(); }); } catch (e) { /* */ } } } : { k: "tr", label: "Translation", sub: "More translations coming", type: "pills", opts: trs.map((t) => ({ v: t.id, t: t.abbr })), get: () => trId, set: () => {} },
+        pills("verseRefs", "Verse references", "", [["on", "On"], ["off", "Off"]]),
+        pills("autoRead", "Read chapters aloud", "", [["on", "Auto"], ["off", "On request"]])],
+      pl: [pills("textSpeed", "Text speed", "", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]),
+        pills("voiceLines", "Speak Scripture in play", "", [["on", "On"], ["off", "Off"]]),
+        pills("rumble", "Vibration", "Controller rumble", [["on", "On"], ["off", "Off"]]),
+        pills("reports", "Send crash reports", "Anonymous: version, device and the error", [["on", "On"], ["off", "Off"]])],
+      gx: [{ k: "graphics", label: "Detail", type: "step", opts: [["auto", "Auto", "adjusts as you play"], ["ultra", "Ultra", "strong computers"], ["high", "High"], ["medium", "Medium"], ["low", "Low"], ["performance", "Performance", "slower devices"]].map(([v, t, s]) => ({ v, t, s })), get: () => Settings.get("graphics"), set: (v) => Settings.set("graphics", v) },
+        { k: "resolution", label: "Resolution", type: "step", opts: [["auto", "Auto", "HD on computers"], ["720", "Standard"], ["1080", "HD"], ["screen", "Sharpest", "costs the most"]].map(([v, t, s]) => ({ v, t, s })), get: () => Settings.get("resolution"), set: (v) => Settings.set("resolution", v) }],
+    };
+    for (const sec in S) {
+      const box = ui.qlog.querySelector("#vg-s-" + sec); if (!box) continue;
+      const rows = S[sec].filter(Boolean);
+      box.innerHTML = rows.map((r) => {
+        const head = `<div><b>${esc(r.label)}</b>${r.sub ? `<i>${esc(r.sub)}</i>` : ""}</div>`;
+        if (r.type === "pills") return `<div class="vp-row" data-row="${r.k}">${head}<div class="vp-seg">${r.opts.map((o) => `<button type="button" class="vp-clay${String(o.v) === String(r.get()) ? " on" : ""}" data-v="${esc(o.v)}">${esc(o.t)}</button>`).join("")}</div></div>`;
+        const i = Math.max(0, r.opts.findIndex((o) => String(o.v) === String(r.get()))), o = r.opts[i];
+        return `<div class="vp-row" data-row="${r.k}">${head}<div class="vp-stp"><button type="button" class="vp-clay" data-d="-1" aria-label="Less"${i === 0 ? " disabled" : ""}>‹</button><span>${esc(o.t)}${o.s ? `<small>${esc(o.s)}</small>` : ""}${r.bar ? `<em><i style="width:${o.v * 10}%"></i></em>` : ""}</span><button type="button" class="vp-clay" data-d="1" aria-label="More"${i === r.opts.length - 1 ? " disabled" : ""}>›</button>${r.extra || ""}</div></div>`;
+      }).join("");
+      rows.forEach((r) => {
+        const row = box.querySelector(`[data-row="${r.k}"]`);
+        row.querySelectorAll(".vp-seg .vp-clay").forEach((b) => (b.onclick = () => { Sound.sfx("move"); r.set(b.dataset.v); renderSettings(); const f = ui.pause.querySelector(`[data-row="${r.k}"] [data-v="${b.dataset.v}"]`); if (f) f.focus(); }));
+        row.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
+          const i = r.opts.findIndex((o) => String(o.v) === String(r.get())), j = Math.min(r.opts.length - 1, Math.max(0, i + Number(b.dataset.d)));
+          if (j === i) return; Sound.sfx("move"); r.set(r.opts[j].v); if (r.k === "tr") return;
+          renderSettings(); const nr = ui.pause.querySelector(`[data-row="${r.k}"]`); if (!nr) return;
+          const f = nr.querySelector(`[data-d="${b.dataset.d}"]:not([disabled])`) || nr.querySelector("[data-d]:not([disabled])"); if (f) f.focus();
+        }));
+        const h = row.querySelector("[data-hear]"); if (h) h.onclick = () => hear(r.get(), true);
+      });
+    }
+    function hear(n, toggle) {
+      try { if (toggle && Narration.active()) { Narration.stop(); return; } clearTimeout(nPrevT); const ok = Narration.play(trId, Narration.sample(trId, n) || "Matthew 4", { narrator: n }); if (ok) nPrevT = setTimeout(() => Narration.stop(), 9000); } catch (e) { /* */ }
+    }
+  }
   function renderView() {
     const set = (id, v) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-    set("vg-p-look", LOOKS.classic ? "classic" : "painted"); set("vg-p-view", VIEW.k); set("vg-p-fps", perf.counter ? "on" : "off");
+    set("vg-p-view", VIEW.k); set("vg-p-fps", perf.counter ? "on" : "off");
   }
   function renderLog() {
     renderJournal();
@@ -2507,10 +2576,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     first = first || [list[0], ql.firstChild];
     show(first[0], first[1]);
   }
-  function confirm(h, p, yes) {
+  let confirmBack = "vg-p-quit";
+  function confirm(h, p, yes, back) {
+    confirmBack = back || "vg-p-quit";
     ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
     ui.confirm.hidden = false; ui.qlog.hidden = true; $("#vg-c-no").focus();
-    $("#vg-c-no").onclick = () => { ui.confirm.hidden = true; if (paused) ui.qlog.hidden = false; $("#vg-p-quit").focus(); };
+    $("#vg-c-no").onclick = () => { ui.confirm.hidden = true; if (paused) ui.qlog.hidden = false; $("#" + confirmBack).focus(); };
     $("#vg-c-yes").onclick = () => { ui.confirm.hidden = true; yes(); };
   }
   // A yes/no question in the game itself, not from the pause menu (Bobby 2026-12-19: ask before leaving by the south road).
@@ -2816,27 +2887,24 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
-    if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { if (pauseTabId === "st") return; const ids = DRAWERS.filter((id) => ui.pause.querySelector(`.vp-tile[data-go="${id}"]`)); if (!ids.length) return; const i = ids.indexOf(pauseTabId); Sound.sfx("move"); const nx = i < 0 ? ids[e.detail > 0 ? 0 : ids.length - 1] : ids[(i + e.detail + ids.length) % ids.length]; pauseTab(nx, "first"); }); }
+    if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { const ids = (SETS.includes(pauseTabId) ? SETS : DRAWERS).filter((id) => ui.pause.querySelector(`.vp-tile[data-go="${id}"]`)); if (!ids.length) return; const i = ids.indexOf(pauseTabId); Sound.sfx("move"); const nx = i < 0 ? ids[e.detail > 0 ? 0 : ids.length - 1] : ids[(i + e.detail + ids.length) % ids.length]; pauseTab(nx, "first"); }); }
     $("#vg-p-back").onclick = () => pauseBack();
-    $("#vg-p-set").onclick = () => { Sound.sfx("select"); if (pauseTabId === "st") pauseBack(); else pauseTab("st", "first"); };
+    $("#vg-p-set").onclick = () => { Sound.sfx("select"); if (SETS.includes(pauseTabId)) pauseBack(); else pauseTab("so", "first"); };
     { const bl = $("#vg-pause .vg-build"); if (bl) bl.textContent = "Build " + (window.WWJ_BUILD || "dev"); }
     $("#vg-p-map").onclick = () => { mapFrom = "pause"; closePause(); openMap(); };
     $("#vg-p-keys").onclick = () => { closePause(); showKeys(20); };
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
-    seg("vg-p-look", (v) => setLookMode(v === "painted"));
     seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
     seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps2", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
     $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
       if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
       Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
-    $("#vg-p-opts").onclick = () => { ui.pause.hidden = true; ui.qlog.hidden = true;
-      // Options opened from the game has its own Quit game button (Bobby 2026-12-13); it comes back here and asks first
-      window.WWJ.openOptions(() => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-opts").focus(); }, () => { $("#vg-p-quit").click(); }); };
+    $("#vg-p-reset").onclick = () => confirm("Reset settings?", "Sound, Bible, play and graphics go back to how they started. Your game is not touched.", () => { ui.qlog.hidden = false; Settings.reset(); setVolumes(); renderSettings(); renderView(); $("#vg-p-reset").focus(); }, "vg-p-reset");
     // Save game (Bobby, 2026-12-12): the game also saves itself as you play; this saves right now and says so
     $("#vg-p-save").onclick = () => { try { if (chapter && chapter.save) chapter.save(api); } catch (e) { /* */ } if (typeof Journals !== "undefined" && Journals.showSaved) Journals.showSaved(true); };
     $("#vg-p-quit").onclick = () => confirm("Quit to the title screen?", "Your game is saved. Continue picks up where you left off.", () => { closePause(); stop("quit"); });
-    ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#vg-p-quit").focus(); } else if (!pauseBack()) closePause(); } };
+    ui.pause.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); if (!ui.confirm.hidden) { ui.confirm.hidden = true; ui.qlog.hidden = false; $("#" + confirmBack).focus(); } else if (!pauseBack()) closePause(); } };
     ui.confirm.onkeydown = ui.pause.onkeydown;
     ui.help.textContent = helpText();
     document.addEventListener("inputdevice", onDev);

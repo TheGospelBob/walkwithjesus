@@ -184,18 +184,41 @@ const Input = (() => {
   let pad = null, mapButton = false;
   const analog = { x: 0, y: 0, t: 0 }, dpad = { x: 0, y: 0 }, analog2 = { x: 0, y: 0 };
   const rest = {}, stickDir = { left: false, right: false, up: false, down: false };
-  // Rumble, where the browser supports it (Chrome and Edge do for Xbox pads).
+  // Rumble, where the browser supports it (Chrome, Edge and Safari 16.4+ for Xbox, PlayStation and
+  // Switch Pro pads; Firefox only through its older hapticActuators). Values: [ms, strong, weak].
+  // 2026-12-19 (Bobby): rumble was too faint to feel on everyday actions, so the light ones are firmer
+  // and "interact" is its own effect for pressing A on anything in the world.
   const RUMBLE = {
-    tap: [60, 0.0, 0.35], land: [70, 0.25, 0.2], page: [120, 0.15, 0.6], select: [40, 0, 0.25],
-    big: [380, 0.8, 0.5], heal: [520, 0.35, 0.7], call: [200, 0.3, 0.5], deny: [90, 0.4, 0.1],
+    tick: [45, 0.1, 0.4], tap: [80, 0.25, 0.55], select: [60, 0.2, 0.5], interact: [95, 0.35, 0.65],
+    land: [80, 0.35, 0.3], page: [150, 0.3, 0.7], pickup: [110, 0.4, 0.6], coin: [140, 0.25, 0.75],
+    big: [380, 0.8, 0.5], heal: [520, 0.35, 0.7], call: [200, 0.3, 0.5], deny: [120, 0.55, 0.15],
   };
+  let padUsedAt = 0, lastRumble = "none";
+  function liveActuator() {
+    // the pad as it is now (a stored snapshot can lose its actuator in some browsers)
+    let gp = null;
+    try { gp = (navigator.getGamepads ? navigator.getGamepads() : [])[activeIdx] || pad; } catch (e) { gp = pad; }
+    return gp;
+  }
+  // turning Vibration on in Settings gives a short buzz, so the player can check their pad
+  window.addEventListener("wwj:setting", (e) => { if (e.detail && e.detail.k === "rumble" && e.detail.v === "on") setTimeout(() => rumble("page"), 0); });
   function rumble(name) {
     const r = RUMBLE[name] || RUMBLE.tap;
-    if (device !== "pad" || !pad || (typeof Settings !== "undefined" && Settings.get("rumble") === "off")) return;
+    if (!pad || device === "touch" || performance.now() - padUsedAt > 120000) return;   // only while the pad is in use
+    if (typeof Settings !== "undefined" && Settings.get("rumble") === "off") return;
+    const gp = liveActuator(); if (!gp) return;
     try {
-      const v = pad.vibrationActuator;
-      if (v && v.playEffect) v.playEffect("dual-rumble", { duration: r[0], strongMagnitude: r[1], weakMagnitude: r[2] }).catch(() => {});
-    } catch (e) { /* not supported */ }
+      const v = gp.vibrationActuator;
+      if (v && v.playEffect) {
+        lastRumble = name + " …";
+        v.playEffect("dual-rumble", { startDelay: 0, duration: r[0], strongMagnitude: r[1], weakMagnitude: r[2] })
+          .then((res) => { lastRumble = name + " " + res; }, (e) => { lastRumble = name + " failed: " + ((e && e.message) || e); });
+        return;
+      }
+      const h = gp.hapticActuators && gp.hapticActuators[0];
+      if (h && h.pulse) { h.pulse(Math.max(r[1], r[2]), r[0]); lastRumble = name + " pulse"; return; }
+      lastRumble = "no rumble in this browser";
+    } catch (e) { lastRumble = name + " error: " + ((e && e.message) || e); }
   }
   // Button names to show the player, for the last thing they used.
   const LABELS = {
@@ -400,6 +423,7 @@ const Input = (() => {
     const edge = {};
     for (const k of Object.keys(s)) { edge[k] = s[k] && !prev[k]; prev[k] = s[k]; }
     if (Object.values(edge).some(Boolean) || (device !== "pad" && Math.hypot(analog.x, analog.y) > 0.75)) setDevice("pad");
+    if (Object.values(s).some(Boolean) || Math.hypot(analog.x, analog.y) > 0.3) padUsedAt = now || performance.now();
     if (gameMode() && !overlayOpen()) {
       for (const k of ["left", "right", "up", "down", "jump", "act", "hop", "run"]) {
         if (edge[k]) queue.add(k);
@@ -504,7 +528,8 @@ const Input = (() => {
     debug: () => {
       const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((p) => p && p.connected) : [];
       return pads.map((p) => `${p.index === activeIdx ? "▶" : " "} #${p.index} ${p.mapping || "non-std"} ${p.id.slice(0, 34)}\n   axes ${p.axes.map((v, i) => (rest[p.index] && rest[p.index].off[i] ? "x" : "") + v.toFixed(2)).join(" ")}\n   btn ${p.buttons.map((b, i) => (b.pressed ? i : null)).filter((v) => v != null).join(",") || "-"}`).join("\n")
-        + `\n stick ${analog.x.toFixed(2)},${analog.y.toFixed(2)} dpad ${dpad.x},${dpad.y} keys ${Object.keys(keyHeld).filter((k) => keyHeld[k]).join("") || "-"} dev ${device}`;
+        + `\n stick ${analog.x.toFixed(2)},${analog.y.toFixed(2)} dpad ${dpad.x},${dpad.y} keys ${Object.keys(keyHeld).filter((k) => keyHeld[k]).join("") || "-"} dev ${device}`
+        + `\n rumble ${(() => { const g = liveActuator(); return g && g.vibrationActuator ? (g.vibrationActuator.type || "yes") : g && g.hapticActuators && g.hapticActuators.length ? "pulse" : "none"; })()} · last ${lastRumble}`;
     },
     // While the village runs, View/Back opens the map instead of pausing.
     setMapButton: (on) => { mapButton = !!on; },

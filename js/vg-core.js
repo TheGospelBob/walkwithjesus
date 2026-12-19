@@ -241,6 +241,13 @@ const VG = (() => {
     if (MATS[key].isMeshStandardMaterial) seeThrough(MATS[key]);
     return MATS[key];
   }
+  // The same material without the see-through circle, for small open things the hero is never hidden behind
+  // (the well's frame): the circle's dotted edge crawled over its thin posts and beam as Mary walked by (Bobby's video, 2026-12-19).
+  function solidMat(key) {
+    const sk = key + "~solid";
+    if (!MATS[sk]) { const src = mat(key), c = src.clone(); c.userData = Object.assign({}, src.userData); MATS[sk] = c; }
+    return MATS[sk];
+  }
 
   // ---------------------------------------------------------------- merged box builder (world-unit UVs)
   // Each box adds 6 faces. Horizontal faces map texture by x,z; walls by their run and y. 1 texture tile = S units.
@@ -302,7 +309,7 @@ const VG = (() => {
         g.setAttribute("uv", new THREE.Float32BufferAttribute(st.uv, 2));
         g.setAttribute("bev", new THREE.Float32BufferAttribute(st.bev, 4));
         g.setIndex(st.idx); g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, typeof k === "string" ? (o.own ? mat(k).clone() : mat(k)) : k);
+        const m = new THREE.Mesh(g, typeof k === "string" ? (o.solid ? solidMat(k) : o.own ? mat(k).clone() : mat(k)) : k);
         m.castShadow = o.cast !== false; m.receiveShadow = true;
         parent.add(m); out.push(m);
       }
@@ -435,6 +442,20 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
 .vg-end .row-btns{display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap}
 .vg-toast{position:absolute;left:50%;top:124px;transform:translate(-50%,-12px);display:flex;align-items:center;gap:12px;padding:9px 18px 9px 12px;border-radius:14px;background:linear-gradient(#5a3820,#3e2614);border:2px solid #f0c75e;color:#fff3d6;font:700 15px Nunito,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;max-width:430px}
 .vg-toast.on{opacity:1;transform:translate(-50%,0)}.vg-toast .ic{font-size:28px;line-height:1}.vg-toast small{display:block;font:600 12px Nunito,sans-serif;color:#f0c75e;text-transform:uppercase;letter-spacing:1px}
+/* Hints over Mary's head (Bobby's pick, idea 2, 2026-12-19): the coin-card look, a thought trail down to her, she keeps walking */
+.vg-think{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:9px;width:max-content;max-width:min(340px,80%);padding:7px 14px 8px 9px;border-radius:14px;background:linear-gradient(#5a3820,#3e2614);border:2px solid #f0c75e;color:#fff3d6;font:700 15px/1.3 Nunito,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none;opacity:0;transition:opacity .35s ease;box-sizing:border-box;overflow-wrap:break-word}
+.vg-think.on{opacity:1}.vg-think .ic{font-size:20px;line-height:1;flex:none}
+.vg-think i{position:absolute;border-radius:50%;background:#4a2e19;border:2px solid #f0c75e;box-sizing:border-box}
+.vg-think i.d1{width:12px;height:12px;bottom:-17px;left:calc(50% + var(--tail, 0px) - 8px)}.vg-think i.d2{width:8px;height:8px;bottom:-28px;left:calc(50% + var(--tail, 0px) - 3px)}
+.vg-glint{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle,#fff6c8 0%,#f0c75e 42%,rgba(240,199,94,0) 72%);pointer-events:none;opacity:0;transition:opacity .4s}
+.vg-glint.on{opacity:1;animation:vgGlint 1.6s ease-in-out infinite alternate}.vg-glint::after{content:"!";position:absolute;inset:0;display:grid;place-items:center;font:900 14px Nunito,sans-serif;color:#5a3820}
+@keyframes vgGlint{from{filter:brightness(.9)}to{filter:brightness(1.15)}}
+#village-screen:has(#vg-pause:not([hidden])) :is(.vg-think,.vg-glint),#village-screen:has(.vg-map:not([hidden])) :is(.vg-think,.vg-glint),body.vg-moment #village-screen :is(.vg-think,.vg-glint),#village-screen.vg-cine :is(.vg-think,.vg-glint){opacity:0!important}
+/* everyday talk in the same brown and gold card; Scripture keeps its cream page */
+.vg-bubble.coin{background:linear-gradient(#5a3820,#3e2614);border:2px solid #f0c75e;color:#fff3d6}
+.vg-bubble.coin::after{bottom:-11px;border-width:10px 9px 0;border-top-color:#f0c75e}
+.vg-bubble.coin::before{content:"";position:absolute;left:calc(50% + var(--tail, 0px));bottom:-7px;margin-left:-7px;border:8px solid transparent;border-width:8px 7px 0;border-top-color:#3e2614;z-index:1}
+.vg-bubble.coin .n{color:#f0c75e}.vg-bubble.coin .more{position:static;display:block;margin-top:3px;text-align:right;font:800 12px Nunito,sans-serif;color:#f0c75e;animation:none}
 .vg-meter{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:340px;padding:10px 16px 12px;border-radius:14px;background:rgba(22,16,20,.9);border:2px solid rgba(240,199,94,.6);color:#fff3d6;text-align:center;font:700 15px Nunito,sans-serif;pointer-events:none}
 .vg-meter[hidden],.vg-qlog[hidden]{display:none}.vg-meter .bar{margin-top:7px;height:14px;border-radius:7px;background:#2a1e18;border:2px solid #8d7a52;overflow:hidden}.vg-meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d8b060,#f6e0a0)}
 .vg-qlog{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:360px;max-height:510px;overflow:hidden;padding:10px 14px;font:600 12.5px/1.3 Nunito,sans-serif;color:#fff3d6;text-align:left}
@@ -1124,16 +1145,25 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
   function say(lines, done, opt = {}) {
     if (typeof lines === "string") lines = [{ text: lines }];
     if (talkQ || flashOpen || resultOpen || hourOpen) { sayQ.push([lines, done, opt]); return; }
-    talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate };
+    // everyday talk with a villager (Bobby, 2026-12-19): Mary can keep walking, the talk button shows the next
+    // line and walking away ends it. Scripture, narration, scenes and anything asked while Mary is held still lock.
+    const free = !!opt.free && !lock && !cine && !opt.narrate && lines.every((l) => !l.ref && !l.box && (!l.text || l.who));
+    const npc = free ? Object.values(opt.speakers || {}).find((e) => e && e !== player && e.x != null) : null;
+    talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate, free: free && !!npc, npc };
     try { if (typeof Narration !== "undefined" && Narration.prefetch) { const id = Bible.current().id; for (const l of lines) if (l && l.ref && !l.text) Narration.prefetch(id, l.ref); } } catch (e) { /* optional */ }
-    lock++; nextLine();
+    if (!talkQ.free) lock++;
+    nextLine();
+  }
+  function endFreeTalk(q) {       // walked away: the rest of the talk is skipped, but what it does still happens
+    for (let i = q.i + 1; i < q.lines.length; i++) if (q.lines[i].do) q.lines[i].do();
+    q.i = q.lines.length - 1; nextLine();
   }
   function nextLine() {
     const q = talkQ; if (!q) return;
     q.i++;
     while (q.i < q.lines.length && q.lines[q.i].do && !q.lines[q.i].text && !q.lines[q.i].ref) { q.lines[q.i].do(); q.i++; }
     if (q.i >= q.lines.length) {
-      ui.bubble.hidden = true; ui.narr.hidden = true; talkQ = null; lock = Math.max(0, lock - 1);
+      ui.bubble.hidden = true; ui.narr.hidden = true; talkQ = null; if (!q.free) lock = Math.max(0, lock - 1);
       try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
       Input.clear();
       if (q.done) q.done();
@@ -1148,7 +1178,8 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     typeFull = text; typeShown = 0; typeT = 0;
     if (sp && !q.narrate && !l.box) {
       ui.narr.hidden = true; ui.bubble.hidden = false;
-      ui.bubble.classList.toggle("scripture", !!l.ref);
+      ui.bubble.classList.toggle("scripture", !!l.ref); ui.bubble.classList.toggle("coin", !l.ref);
+      ui.bubble.querySelector(".more").textContent = l.ref ? "▼" : `${Input.glyph("act")} ${q.i < q.lines.length - 1 ? "next" : "OK"}`;
       ui.bName.textContent = l.who; ui.bRef.textContent = l.ref || "";
       ui.bText.textContent = "";
     } else {
@@ -1172,9 +1203,11 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
       if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0 && !hummed) Sound.sfx("talk"); }
     }
     if (q.cur && q.cur.sp && !ui.bubble.hidden) bubbleAt(ui.bubble, q.cur.sp, 0.35);
-    if (Input.pressed("act") || Input.pressed("hop") || clickAct) {
+    if (q.free && (q.npc.map !== player.map || Math.hypot(q.npc.x - player.x, q.npc.z - player.z) > 3.5)) { endFreeTalk(q); return; }
+    if (Input.pressed("act") || (!q.free && Input.pressed("hop")) || clickAct) {
       if (typeShown < typeFull.length) { typeShown = typeFull.length; typeT = 1e9; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull; }
       else nextLine();
+      if (Input.rumble) Input.rumble("tick");
     }
   }
   function findByName(n) { return n === "player" || (player && n === player.name) ? player : ents.find((e) => e.name === n && e.map === (player && player.map)); }
@@ -1251,18 +1284,67 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
   // Hints and finds stay on screen until the player closes them (Bobby, 2026-12-19: time to read everything).
   // They wait their turn behind conversations, notes and the hour ribbon, and hold Mary still while showing.
   const flashQ = [], flashLow = new Set(); let flashOpen = false, flashAt = 0;
+  // Bobby's pick (idea 2, 2026-12-19): everyday hints no longer stop Mary. They float over her head as a thought
+  // (see thinkUpdate) and go into the 📜 Notes tab. Only an item moment (low === true) or a line that quotes
+  // Scripture still waits for a press here.
+  const SCRIPTURE_REF = /\b[1-3]?\s?[A-Z][a-z]+ \d+:\d+/;
   function flash(msg, low) {
+    if (msg && low !== true && !SCRIPTURE_REF.test(msg)) { thinkPush(msg); return; }
     if (!msg || (flashOpen && ui.flash.dataset.msg === msg) || flashQ.includes(msg)) return;
     flashQ.push(msg); if (low) flashLow.add(msg);
   }
   function flashUpdate() {
     if (resultOpen) { resultUpdate(); return; }
-    if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) closeFlash(); return; }
+    if (flashOpen) { if ((Input.pressed("act") || Input.pressed("hop") || clickAct) && performance.now() - flashAt > 400) { closeFlash(); if (Input.rumble) Input.rumble("tick"); } return; }
     if (!flashQ.length || talkQ || noteOpen || lock || hourOpen) return;
-    const msg = flashQ.shift(); flashOpen = true; lock++;
+    const msg = flashQ.shift(); flashOpen = true; lock++; noteLog(msg);
     ui.flash.dataset.msg = msg; ui.flash.textContent = msg; ui.flash.classList.toggle("low", flashLow.delete(msg));
     const k = document.createElement("span"); k.className = "fk"; k.textContent = `${Input.glyph("act")} OK`; ui.flash.append(k);
     ui.flash.classList.add("on"); flashAt = performance.now(); Input.clear();
+  }
+  const thinkQ = [], notesLog = []; let think = null;
+  function noteLog(msg) { if (notesLog[0] && notesLog[0].msg === msg) return; notesLog.unshift({ msg, area: areaName, at: Date.now() }); if (notesLog.length > 20) notesLog.pop(); }
+  function thinkPush(msg) { if ((think && think.msg === msg && !think.out) || thinkQ.includes(msg)) return; thinkQ.push(msg); }
+  // who a hint is about: a villager on this map whose name it mentions ("the sweeper near the well"), nearest first
+  function hintAbout(msg) {
+    const low = msg.toLowerCase(); let best = null, bd = 1e9;
+    for (const e of ents) {
+      if (e === player || e.kind !== "npc" || !e.name || e.map !== player.map) continue;
+      const n = e.name.toLowerCase(); if (n.length < 4 || !low.includes(n)) continue;
+      const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  function thinkUpdate(dt) {
+    if (!player || !ui) return;
+    if (!ui.think || !ui.think.isConnected) {
+      ui.think = document.createElement("div"); ui.think.className = "vg-think";
+      ui.think.innerHTML = '<span class="ic">💭</span><span class="tx"></span><i class="d1"></i><i class="d2"></i>';
+      ui.glint = document.createElement("div"); ui.glint.className = "vg-glint";
+      ui.screen.insertBefore(ui.think, ui.fade); ui.screen.insertBefore(ui.glint, ui.fade);
+    }
+    const hold = !!(talkQ || flashOpen || resultOpen || hourOpen || noteOpen || moment || cine);
+    if (!think && thinkQ.length && !hold) {
+      const msg = thinkQ.shift(), words = msg.split(/\s+/).length;
+      ui.think.querySelector(".tx").textContent = msg;
+      // time to read (about 3 words a second, never under 6 s); it stays while she lingers at the spot
+      think = { msg, t: 0, read: Math.max(6, 2.5 + words * 0.36), x: player.x, z: player.z, map: player.map, who: hintAbout(msg), out: 0 };
+      noteLog(msg);
+    }
+    if (!think) return;
+    if (!hold) think.t += dt;
+    const moved = player.map !== think.map || Math.hypot(player.x - think.x, player.z - think.z) > 3;
+    if (!think.out && think.t > think.read && (moved || thinkQ.length || think.t > think.read * 2.2)) think.out = 0.45;
+    if (think.out) { think.out -= dt; if (think.out <= 0) { think = null; ui.think.classList.remove("on"); ui.glint.classList.remove("on"); return; } }
+    const on = !hold && !think.out;
+    ui.think.classList.toggle("on", on);
+    if (on) bubbleAt(ui.think, player, 0.5);
+    const w = think.who; let g = false;
+    if (on && w && w.map === player.map && !w._culled && (!w.mesh || w.mesh.visible)) {
+      const p = toScreen(w.x, headY(w) + 0.5, w.z);
+      if (!p.behind) { g = true; ui.glint.style.left = p.x + "px"; ui.glint.style.top = p.y + "px"; }
+    }
+    ui.glint.classList.toggle("on", g);
   }
   function closeFlash() {
     if (!flashOpen) return;
@@ -1378,7 +1460,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (player.c) player.c.squash = -0.25;
   }
   function breakProp(pr) {
-    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash"); Input.rumble && Input.rumble("page");
+    pr.state = "gone"; pr.mesh.visible = false; Sound.sfx("smash");
     if (!shardGeo) shardGeo = new THREE.BoxGeometry(1, 1, 1);
     const col = pr.color || "#b8704a";
     const mat = shardMats[col] || (shardMats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }));
@@ -1480,7 +1562,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     const arr = (Array.isArray(lines) ? lines : [lines]).map((l) => (typeof l === "string" ? { who: e.name, text: l } : { who: e.name, ...l }));
     let pick = arr;
     if (e.cycle) { const i = (e.ti = (e.ti || 0)) % arr.length; e.ti++; pick = [arr[i]]; }
-    say(pick, () => { e.talking = false; if (e.onTalked) e.onTalked(e); if (chapter.onTalk) chapter.onTalk(e, api); }, { speakers: { [e.name]: e, [player.name]: player } });
+    say(pick, () => { e.talking = false; if (e.onTalked) e.onTalked(e); if (chapter.onTalk) chapter.onTalk(e, api); }, { speakers: { [e.name]: e, [player.name]: player }, free: true });
   }
 
   // Doors: walk up, the door swings open, the hero steps through, fade, the room floats in the dark.
@@ -2246,13 +2328,14 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (!cur.interior && !lock) for (const a of cur.areas) if (player.x > a.x0 && player.x < a.x1 && player.z > a.z0 && player.z < a.z1) { if (areaName !== a.name) areaBanner(a.name, a.sub); break; }
     if (areaT > -10) { areaT -= dt; if (areaT <= 0) ui.area.classList.remove("show"); }
     flashUpdate();
+    thinkUpdate(dt);
     // what X does here
     focus = talkQ || noteOpen ? null : findFocus();
     if (focus && !lock) {
       ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
-      if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); focus.fn(); }
+      if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); Input.rumble && Input.rumble("interact"); focus.fn(); }
     } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
     popsUpdate(dt);
     puffsUpdate(dt);
@@ -2911,7 +2994,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
-    itemGet, get moment() { return moment; }, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    itemGet, get moment() { return moment; }, notes: () => notesLog.slice(), addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },
@@ -2957,7 +3040,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     // Every run starts with the fade lifted and no leftover cinema bars.
     ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; if (mapOpen) closeMap(); mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    paused = false; if (mapOpen) closeMap(); mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; thinkQ.length = 0; think = null; if (ui.think) { ui.think.classList.remove("on"); ui.glint.classList.remove("on"); } if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;
@@ -3085,7 +3168,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

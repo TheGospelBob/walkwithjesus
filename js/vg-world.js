@@ -534,18 +534,42 @@ const NazWorld = (() => {
     g.setAttribute("normal", new THREE.Float32BufferAttribute(nr, 3));
     const m = new THREE.Mesh(g, [gmat, VG.mat("hill")]); m.receiveShadow = true; m.castShadow = true; return m;
   }
+  // The well's stone ring as one closed ten-sided wall. It used to be ten overlapping boxes: their tops shared one
+  // plane with different texture coordinates (z-fighting that shimmered along the rim as the camera moved) and thin
+  // end faces poked out at every outer corner (bright seams that flickered). Bobby's videos, 2026-12-19.
+  function wellRing(x, z) {
+    const N = 10, H = 0.85, AO = 1.25, AI = 0.75, s = 1, k = 1 / Math.cos(Math.PI / N);
+    const pos = [], nrm = [], uv = [], bev = [], idx = [];
+    const quad = (p, n, t) => { const b = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(...p[i]); nrm.push(...n); uv.push(...t[i]); bev.push(0, 0, 0, 0); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+    const V = (a, r, y) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    const side = 2 * Math.tan(Math.PI / N);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, a0 = a - Math.PI / N, a1 = a + Math.PI / N, nx = Math.cos(a), nz = Math.sin(a);
+      const ro = AO * k, ri = AI * k, uo = i * side * AO / s, ui = i * side * AI / s;
+      // outer wall (faces out), inner wall (faces in), flat top: no two faces share a plane
+      quad([V(a1, ro, 0), V(a0, ro, 0), V(a0, ro, H), V(a1, ro, H)], [nx, 0, nz], [[uo, 0], [uo + side * AO / s, 0], [uo + side * AO / s, H / s], [uo, H / s]]);
+      quad([V(a0, ri, 0), V(a1, ri, 0), V(a1, ri, H), V(a0, ri, H)], [-nx, 0, -nz], [[ui, 0], [ui + side * AI / s, 0], [ui + side * AI / s, H / s], [ui, H / s]]);
+      const T = [V(a0, ri, H), V(a1, ri, H), V(a1, ro, H), V(a0, ro, H)];
+      quad(T, [0, 1, 0], T.map((q) => [q[0] / s, -q[2] / s]));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("bev", new THREE.Float32BufferAttribute(bev, 4));
+    g.setIndex(idx); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, VG.solidMat("stone")); m.castShadow = true; m.receiveShadow = true; return m;
+  }
   function well(api, out) {
     const b = B(), { x, z } = L.well, g = out.grid;
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; b.cbox("stone", x + Math.cos(a) * 1.0, 0, z + Math.sin(a) * 1.0, 0.75, 0.85, 0.5, { ry: -a + Math.PI / 2, s: 1 }); }
+    out.group.add(wellRing(x, z));
     b.cbox("dark", x, 0.2, z, 1.4, 0.55, 1.4); b.cbox("water", x, 0.25, z, 1.3, 0.3, 1.3);
     b.cbox("wood", x - 1.25, 0, z, 0.2, 2.3, 0.2); b.cbox("wood", x + 1.25, 0, z, 0.2, 2.3, 0.2);
     b.box("wood", x - 1.4, 2.2, z - 0.1, x + 1.4, 2.38, z + 0.1);
     b.cbox("woodD", x, 1.9, z, 0.5, 0.35, 0.35);
     b.box("woodD", x + 1.35, 1.9, z - 0.05, x + 1.7, 2.0, z + 0.05);          // the crank
-    b.build(out.group);
+    b.build(out.group, { solid: true });          // never cut by the see-through circle (it flickered on the posts and beam)
     // the bucket on its rope (animated when water is drawn)
-    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), VG.mat("ropeV")); rope.position.set(x, 1.4, z); out.group.add(rope);
-    const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.mat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
+    const rope = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 0.05), VG.solidMat("ropeV")); rope.position.set(x, 1.4, z); out.group.add(rope);
+    const bucket = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), VG.solidMat("woodD")); bm.castShadow = true; bucket.add(bm); bucket.position.set(x, 1.0, z); out.group.add(bucket);
     g.circle(x, z, 1.35, VG.SOLID);
     jar(b, x + 1.9, 0, z - 0.9, 1.0); jar(b, x - 1.8, 0, z + 1.2, 0.9, "clayL"); b.build(out.group);
     g.rect(x + 1.6, z - 1.2, x + 2.2, z - 0.6, VG.SOLID); g.rect(x - 2.1, z + 0.9, x - 1.5, z + 1.5, VG.SOLID);

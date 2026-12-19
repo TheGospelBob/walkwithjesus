@@ -725,7 +725,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     sun = new THREE.DirectionalLight("#ffe2b8", 2.4);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
-    const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 110;
+    const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 170;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
     scene.add(sun); scene.add(sun.target);
     pmrem = new THREE.PMREMGenerator(renderer);
@@ -1562,9 +1562,13 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     const d = sun.userData.dir || [-14, 22, 10];
     const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
     const tex = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
-    const a = Math.round((camT.x * right.x + camT.z * right.z) / tex) * tex, bb = Math.round((camT.x * up.x + camT.z * up.z) / tex) * tex, c = camT.x * fwd.x + camT.z * fwd.z;
-    SV.p.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, bb).addScaledVector(fwd, c);
-    sun.target.position.copy(SV.p); sun.position.set(SV.p.x + d[0], SV.p.y + d[1], SV.p.z + d[2]);
+    // Only slide sideways in light space (snapped to texels). The depth along the sun's rays stays fixed: following
+    // the view in depth too changed how every surface's depth rounded in the shadow map each step, so walls, the
+    // well and the ground speckled with flickering self-shadow while walking and calmed when standing still
+    // (Bobby's reports, 2026-12-19). The sun sits 60 m back so the whole village fits in its depth range.
+    const a = Math.round((camT.x * right.x + camT.z * right.z) / tex) * tex, bb = Math.round((camT.x * up.x + camT.z * up.z) / tex) * tex;
+    SV.p.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, bb);
+    sun.target.position.copy(SV.p); sun.position.copy(SV.p).addScaledVector(fwd, -60);
   }
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {

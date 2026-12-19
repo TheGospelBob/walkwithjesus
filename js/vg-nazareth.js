@@ -515,6 +515,12 @@ const Nazareth = (() => {
     { id: "potter", icon: "pot", x: 36.8, z: 45.3, title: "The potter's wheel", text: "Potters shaped jars, lamps and bowls on a wheel and fired them in a kiln. Jeremiah watched a potter whose vessel was marred, \"so he made it again another vessel\" (Jeremiah 18:3-4).", tag: "Scripture: Jeremiah 18:1-6" },
     { id: "weaver", icon: "spindle", x: 53.8, z: 35.6, title: "Spinning and weaving", text: "Wool and flax were spun with a spindle and woven on a loom at home, mostly by women (Proverbs 31:13, 19). At the cross, Jesus' coat was \"without seam, woven from the top throughout\" (John 19:23).", tag: "Scripture: Proverbs 31:19, John 19:23" },
   ];
+  // Picking things up: the first of each kind is an item-get moment with a card; after that a short notice that fades
+  // by itself, so collecting doesn't stop you every time (Bobby, 2026-12-19)
+  function picked(api, kind, icon, name, firstText, small, text) {
+    let first = false; saveV("k", (v) => { v.seenKinds = v.seenKinds || {}; if (!v.seenKinds[kind]) { v.seenKinds[kind] = 1; first = true; } });
+    if (first) api.itemGet(icon, name, firstText); else api.toast(icon, small, text);
+  }
   function saveV(key, fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   // the player's own map pins (points of interest), kept with the village save: [{ x, z, c: colour index, n: number }]
   function pinsGet() { const p = loadV().pins; return Array.isArray(p) ? p : []; }
@@ -832,7 +838,7 @@ const Nazareth = (() => {
       if (p.map === "out" && Math.hypot(p.x - o.x, p.z - o.z) < 0.8) {
         o.got = true; o.m.parent && o.m.parent.remove(o.m); Sound.sfx("catch");
         let n = 0; saveV("f", (v) => { v.flowers = [...new Set([...(v.flowers || []), o.i])]; n = v.flowers.length; });
-        api.flash(`A red anemone! (${n} of ${FLOWERS.length})`, 2.6);
+        picked(api, "flower", "🌺", "Red anemone", `A red anemone! Wild anemones bloom red across the hills of Galilee in spring. Find them all (${n} of ${FLOWERS.length}).`, "Red anemone", `${n} of ${FLOWERS.length}`);
         if (n >= FLOWERS.length) api.badge("flowers");
       }
     }
@@ -988,7 +994,7 @@ const Nazareth = (() => {
       if (c.got) continue;
       c.t += dt; c.vy -= 16 * dt; c.m.position.y = Math.max(c.y + 0.22, c.m.position.y + c.vy * dt); if (c.m.position.y <= c.y + 0.22) c.vy = 0;
       c.m.rotation.z += dt * 4;
-      if (c.t > 0.45 && p.map === c.map && Math.hypot(p.x - c.x, p.z - c.z) < 0.9) { c.got = true; c.m.parent && c.m.parent.remove(c.m); api.addCoins(1, null); api.flash("A bronze prutah!", 1.6); }
+      if (c.t > 0.45 && p.map === c.map && Math.hypot(p.x - c.x, p.z - c.z) < 0.9) { c.got = true; c.m.parent && c.m.parent.remove(c.m); api.addCoins(1, "A bronze prutah!"); }
     }
   }
   function potterTask(api) {
@@ -1249,7 +1255,7 @@ const Nazareth = (() => {
     if (it.id === "waterjar") { api.state.jarBought = true; saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; }); if (api.state.onJarBought) api.state.onJarBought(); return; }
     saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), it.id])]; });
     if (it.outfit) wearId(api, it.id);
-    else if (it.id === "rope") { api.flash("You coil the rope over your shoulder. It's a tool now: see Lost & Found in the pause menu.", 3.4); }
+    else if (it.id === "rope") { api.itemGet("🪢", "Goat-hair rope", "You coil the rope over your shoulder. It's a tool now: see Lost & Found in the pause menu."); }
     else { placeKeepsakes(api); api.flash(`The ${it.name.toLowerCase()} is waiting in Mary's house.`, 3); }
     if (KEEPSAKES.every(owned)) api.badge("home");
   }
@@ -1325,7 +1331,7 @@ const Nazareth = (() => {
       if (p.map === o.map && Math.hypot(p.x - o.x, p.z - o.z) < 0.85 && Math.abs(p.y - (o.y || 0)) < 1.2) {
         o.got = true; o.m.visible = false; st.pages.push(o.i);
         Sound.sfx("catch"); Input.rumble("page");
-        api.flash(`Page found: ${o.ref}`, 3.2); counts(api);
+        picked(api, "page", "📜", "A page of the account", `Page found: ${o.ref}`, "Page found", o.ref); counts(api);
         saveV("p", (v) => { v.pages = v.pages || {}; v.pages[ch.id] = [...new Set([...(v.pages[ch.id] || []), o.i])]; });
       }
     }

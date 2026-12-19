@@ -216,8 +216,7 @@ const VGLost = (() => {
     rope.visible = false; S.cist.userData.glint.visible = false;
     save((l) => { l.ring = 1; l.known = l.known || {}; l.known.ring = true; });
     api.lock(false); S.busy = false;
-    try { Sound.sfx("chime"); } catch (e) { /* */ }
-    api.toast("💍", "Found!", "A bronze ring on the end of your rope");
+    api.itemGet("💍", "The farmer's wife's ring", "A bronze ring on the end of your rope! Take it back to the farmer's wife.");
     refresh();
   }
   async function brambles(api) {
@@ -233,8 +232,7 @@ const VGLost = (() => {
   }
   function pickWhorl(api) {
     S.whorl.visible = false; save((l) => { l.whorl = 1; l.known = l.known || {}; l.known.whorl = true; });
-    try { Sound.sfx("chime"); } catch (e) { /* */ }
-    api.toast("⚪", "Found!", "A stone spindle whorl"); refresh();
+    api.itemGet("⚪", "A stone spindle whorl", "The weaver's daughter's spindle whorl! Take it back to her."); refresh();
   }
   async function tree(api) {
     if (S.busy || state("bird") > 0) return;
@@ -248,8 +246,7 @@ const VGLost = (() => {
     await api.wait(300); b.visible = false;
     save((l) => { l.bird = 1; l.known = l.known || {}; l.known.bird = true; });
     api.lock(false); S.busy = false;
-    try { Sound.sfx("chime"); } catch (e) { /* */ }
-    api.toast("🐦", "Found!", "A little clay bird whistle"); refresh();
+    api.itemGet("🐦", "A clay bird whistle", "The little boy's clay bird! Take it back to him."); refresh();
   }
 
   // ---------------------------------------------------------------- install
@@ -301,7 +298,7 @@ const VGLost = (() => {
     for (const e of ent(api, "Sweeper")) wrap(e, () => {
       if (hasTool("broom")) return null;
       return { lines: ["Coins in the dust? Every house loses a few. They roll into the corners and hide.", "Here, borrow my spare broom. Sweep the corners of your house and see what turns up!"],
-        done: () => { save((l) => (l.broom = true)); try { Sound.sfx("chime"); } catch (e) { /* */ } api.toast("🧹", "Tool", "Borrowed broom"); } };
+        done: () => { save((l) => (l.broom = true)); api.itemGet("🧹", "Borrowed broom", "You got the sweeper's broom! Sweep the dusty corners of your house for coins."); } };
     });
     // the farmer's wife and her ring
     for (const e of ent(api, "Farmer's wife")) wrap(e, () => {
@@ -327,13 +324,13 @@ const VGLost = (() => {
     // the vine dressers: a pruning hook to lend, and raisins to trade
     for (const e of ent(api, "Vine dresser")) wrap(e, () => {
       if (tradeStep() === 3) return { lines: ["Goat-hair cord? Just what I need to tie up these vines!", "Trade you for a cluster of raisins. Dried them myself last summer."], done: () => trade(api, 4) };
-      if (!hasTool("hook") && (known("whorl") || S.seenBram)) return { lines: ["Brambles on the low terrace? They grow back every spring, the rascals.", "Take my spare pruning hook. Mind your fingers, it's sharp!"], done: () => { save((l) => (l.hook = true)); try { Sound.sfx("chime"); } catch (e) { /* */ } api.toast("🪝", "Tool", "Pruning hook"); } };
+      if (!hasTool("hook") && (known("whorl") || S.seenBram)) return { lines: ["Brambles on the low terrace? They grow back every spring, the rascals.", "Take my spare pruning hook. Mind your fingers, it's sharp!"], done: () => { save((l) => (l.hook = true)); api.itemGet("🪝", "Pruning hook", "You got a pruning hook! It can cut back the brambles."); } };
       return null;
     });
     // the shepherd boy lends his staff once his kid is safe
     for (const e of ent(api, "Shepherd boy")) wrap(e, () => {
       if (hasTool("staff") || !(known("bird") || S.seenTree)) return null;
-      if (H.kidDone()) return { lines: ["A bird in a tree? Ha! Take my staff, it reaches anything.", "You brought my kid back, so it's the least I can do. I'll manage the flock with my sling."], done: () => { save((l) => (l.staff = true)); try { Sound.sfx("chime"); } catch (e) { /* */ } api.toast("🪵", "Tool", "Shepherd's staff"); } };
+      if (H.kidDone()) return { lines: ["A bird in a tree? Ha! Take my staff, it reaches anything.", "You brought my kid back, so it's the least I can do. I'll manage the flock with my sling."], done: () => { save((l) => (l.staff = true)); api.itemGet("🪵", "Shepherd's staff", "You got the shepherd boy's staff! It can reach things high up in the trees."); } };
       if (api.state.kid === "seek") return { lines: ["My staff? I can't lend it while one of my kids is lost! Help me find her first, and then it's yours."] };
       return null;
     });

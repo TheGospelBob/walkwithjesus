@@ -1263,6 +1263,33 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     flashOpen = false; ui.flash.classList.remove("on"); ui.flash.dataset.msg = ""; lock = Math.max(0, lock - 1); drainSay();
     try { Sound.sfx("select"); } catch (e) { /* */ } Input.clear();
   }
+  // A new item: a rising chime, Mary turns to you and holds it up over her head, then a card says what it is
+  // (Bobby, 2026-12-19: "I didn't know I was given a broom"). The card waits for a press like every message.
+  let itemBusy = Promise.resolve();
+  function itemGet(icon, name, text) {
+    itemBusy = itemBusy.then(() => itemShow(icon, name, text)).catch(() => {});
+    return itemBusy;
+  }
+  async function itemShow(icon, name, text) {
+    while (talkQ || noteOpen || flashOpen) await frame();
+    const p = player; lock++;
+    try {
+      p.vx = p.vz = 0; p.speed = 0; p.turn = p.face = 0; p.fidget = null; p.waveT = 0; p.holdT = 2.4;
+      try { Sound.sfx("unlock"); } catch (e) { /* */ }
+      const el = document.createElement("div"); el.className = "vg-itemget";
+      el.style.cssText = "position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:center;z-index:6;transition:opacity .25s;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))";
+      const ic = document.createElement("div"); ic.textContent = icon; ic.style.cssText = "font-size:52px;line-height:1";
+      const nm = document.createElement("div"); nm.textContent = name; nm.style.cssText = "margin-top:4px;padding:3px 12px;border-radius:12px;background:#fff6e0;color:#4a3020;font:800 17px Nunito,sans-serif;white-space:nowrap";
+      el.append(ic, nm); ui.screen.insertBefore(el, ui.fade);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1900) {
+        await frame(); const k = Math.min(1, (performance.now() - t0) / 350);
+        const sp = toScreen(p.x, headY(p) + 0.55 + k * 0.35, p.z); el.style.left = sp.x + "px"; el.style.top = sp.y + "px"; el.style.opacity = String(k);
+      }
+      el.style.opacity = "0"; setTimeout(() => el.remove(), 300);
+    } finally { lock = Math.max(0, lock - 1); }
+    if (text) flash(text);
+  }
   function goal(msg) { ui.goal.textContent = msg; ui.goal.hidden = !msg; const m = quests.find((q) => q.main && !q.done); if (m && msg) m.step = msg; }
   let areaT = 0, areaName = "";
   function areaBanner(name, sub) {
@@ -1781,6 +1808,12 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
       // rising: knees up; falling: legs reach down for the ground
       c.tuck = p.vy > 0 ? 0.7 : Math.max(0, 0.5 + p.vy * 0.08);
       Bd.x += p.vy > 0 ? -0.06 : 0.08;
+    }
+    // holding a new item up over her head (itemGet)
+    if (p.holdT > 0) {
+      p.holdT -= dt; const e = Math.min(1, (2.4 - p.holdT) * 6, p.holdT * 5);
+      if (armsFree) { L.x = R.x = -2.9 * e; L.z = 0.32 * e; R.z = -0.32 * e; F[0].rotation.x = F[1].rotation.x = -0.25 * e; }
+      Hd.x -= 0.22 * e; Bd.x -= 0.06 * e; return;
     }
     // the wave (action button with nothing to do here)
     if (p.waveT > 0) {
@@ -2848,7 +2881,7 @@ body[data-dev=ps] .vg-prompt b[data-k="□"]{color:#e88ad8}body[data-dev=ps] .vg
     coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
-    addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    itemGet, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },

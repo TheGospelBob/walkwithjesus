@@ -27,18 +27,125 @@
 </head>
 <body>
   <!-- BETA ACCESS GATE -->
-<div id="beta-gate" style="position:fixed;inset:0;z-index:999999;background:#5C3B28 url('./beta-bg.jpg') center top / cover no-repeat;display:flex;align-items:flex-end;justify-content:center;font-family:Georgia,serif;padding:20px 20px 7vh;box-sizing:border-box;">
-  <div id="beta-box" style="background:rgba(223,213,192,0.94);border:2px solid #8A5A3B;border-radius:14px;padding:24px 28px;max-width:350px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(92,59,40,0.45);color:#5C3B28;">
-    <p style="margin:0 0 14px;font-size:15px;font-weight:bold;letter-spacing:0.3px;">Enter your private beta code to play</p>
-    <input id="beta-input" type="password" placeholder="Access code" style="width:100%;box-sizing:border-box;padding:11px;border-radius:8px;border:2px solid #C9A24B;background:#FFFDF7;color:#5C3B28;font-size:16px;margin-bottom:12px;text-align:center;outline:none;" />
-    <button id="beta-btn" style="width:100%;padding:12px;border-radius:8px;border:none;background:#A6543D;color:#DFD5C0;font-size:16px;font-weight:bold;cursor:pointer;box-shadow:0 3px 0 #5C3B28;">Enter Nazareth</button>
-    <p id="beta-error" style="color:#A6543D;font-size:13px;font-weight:bold;margin:10px 0 0;min-height:18px;"></p>
+<style>
+  #beta-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    background: #5C3B28 url('./beta-screen.jpg') center center / cover no-repeat;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-family: Georgia, serif;
+    box-sizing: border-box;
+  }
+  #beta-panel-wrap {
+    width: 45%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+  }
+  #beta-box {
+    background: rgba(244, 236, 220, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 2px solid #8A5A3B;
+    border-radius: 18px;
+    padding: 32px 28px;
+    max-width: 360px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(68, 40, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    color: #4A2E1E;
+  }
+  #beta-badge {
+    display: inline-block;
+    background: #C9A24B;
+    color: #3E2414;
+    font-family: sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 0 #8A5A3B;
+  }
+  #beta-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border-radius: 10px;
+    border: 2px solid #C9A24B;
+    background: #FFFDF7;
+    color: #4A2E1E;
+    font-size: 16px;
+    margin-bottom: 14px;
+    text-align: center;
+    outline: none;
+    letter-spacing: 1px;
+  }
+  #beta-input:focus {
+    border-color: #A6543D;
+    box-shadow: 0 0 0 3px rgba(166, 84, 61, 0.2);
+  }
+  #beta-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    border: none;
+    background: #A6543D;
+    color: #FFFDF7;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #5C3B28;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+  }
+  #beta-btn:hover {
+    background: #944732;
+  }
+  #beta-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #5C3B28;
+  }
+  /* Mobile & narrow screen fallback */
+  @media (max-width: 820px) {
+    #beta-gate {
+      background-position: 25% center;
+      justify-content: center;
+      align-items: flex-end;
+      padding-bottom: 6vh;
+    }
+    #beta-panel-wrap {
+      width: 100%;
+      height: auto;
+    }
+  }
+</style>
+
+<div id="beta-gate">
+  <div id="beta-panel-wrap">
+    <div id="beta-box">
+      <div id="beta-badge">Private Beta</div>
+      <h2 style="margin:0 0 8px;font-size:22px;">Welcome, Tester</h2>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.45;color:#6A4631;">
+        Enter your access key to begin your journey.
+      </p>
+      <input id="beta-input" type="password" placeholder="Enter beta key" autocomplete="off" />
+      <button id="beta-btn">Unlock Game</button>
+      <p id="beta-error" style="color:#A6543D;font-size:13px;font-weight:bold;margin:12px 0 0;min-height:18px;"></p>
+    </div>
   </div>
 </div>
 
 <script>
   (function () {
-    const BETA_CODE = "JESUS27"; // Change this to whatever code you want (case-insensitive)
+    const BETA_CODE = "JESUS27"; // Change this to your chosen key (case-insensitive)
     const EXPIRES = new Date("2026-12-27T23:59:59"); // Expires end of Sunday, Dec 27
     const gate = document.getElementById("beta-gate");
     const box = document.getElementById("beta-box");
@@ -47,7 +154,10 @@
     const err = document.getElementById("beta-error");
 
     if (new Date() > EXPIRES) {
-      box.innerHTML = "<h3 style='margin:0 0 8px;'>Beta Test Ended</h3><p style='margin:0;font-size:14px;'>Thank you for helping test A Day in Nazareth!</p>";
+      box.innerHTML =
+        "<div id='beta-badge'>Beta Ended</div>" +
+        "<h2 style='margin:0 0 8px;font-size:22px;'>Thank You for Testing</h2>" +
+        "<p style='margin:0;font-size:14px;line-height:1.5;color:#6A4631;'>This private beta has closed. We appreciate your feedback!</p>";
       return;
     }
 
@@ -61,7 +171,7 @@
         sessionStorage.setItem("wwj_beta_unlocked", BETA_CODE.toUpperCase());
         gate.remove();
       } else {
-        err.textContent = "Invalid code. Please try again.";
+        err.textContent = "Invalid key. Please try again.";
         input.value = "";
         input.focus();
       }
@@ -74,6 +184,7 @@
   })();
 </script>
 <!-- END BETA ACCESS GATE -->
+
 
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
   <script src="js/logo-loader.js?v=2026-12-20j"></script>

@@ -26,6 +26,55 @@
   <link rel="stylesheet" href="css/vg-ending.css?v=4">
 </head>
 <body>
+  <!-- BETA ACCESS GATE -->
+<div id="beta-gate" style="position:fixed;inset:0;z-index:999999;background:#5C3B28 url('./beta-bg.jpg') center top / cover no-repeat;display:flex;align-items:flex-end;justify-content:center;font-family:Georgia,serif;padding:20px 20px 7vh;box-sizing:border-box;">
+  <div id="beta-box" style="background:rgba(223,213,192,0.94);border:2px solid #8A5A3B;border-radius:14px;padding:24px 28px;max-width:350px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(92,59,40,0.45);color:#5C3B28;">
+    <p style="margin:0 0 14px;font-size:15px;font-weight:bold;letter-spacing:0.3px;">Enter your private beta code to play</p>
+    <input id="beta-input" type="password" placeholder="Access code" style="width:100%;box-sizing:border-box;padding:11px;border-radius:8px;border:2px solid #C9A24B;background:#FFFDF7;color:#5C3B28;font-size:16px;margin-bottom:12px;text-align:center;outline:none;" />
+    <button id="beta-btn" style="width:100%;padding:12px;border-radius:8px;border:none;background:#A6543D;color:#DFD5C0;font-size:16px;font-weight:bold;cursor:pointer;box-shadow:0 3px 0 #5C3B28;">Enter Nazareth</button>
+    <p id="beta-error" style="color:#A6543D;font-size:13px;font-weight:bold;margin:10px 0 0;min-height:18px;"></p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const BETA_CODE = "JESUS27"; // Change this to whatever code you want (case-insensitive)
+    const EXPIRES = new Date("2026-12-27T23:59:59"); // Expires end of Sunday, Dec 27
+    const gate = document.getElementById("beta-gate");
+    const box = document.getElementById("beta-box");
+    const input = document.getElementById("beta-input");
+    const btn = document.getElementById("beta-btn");
+    const err = document.getElementById("beta-error");
+
+    if (new Date() > EXPIRES) {
+      box.innerHTML = "<h3 style='margin:0 0 8px;'>Beta Test Ended</h3><p style='margin:0;font-size:14px;'>Thank you for helping test A Day in Nazareth!</p>";
+      return;
+    }
+
+    if (sessionStorage.getItem("wwj_beta_unlocked") === BETA_CODE.toUpperCase()) {
+      gate.remove();
+      return;
+    }
+
+    function checkCode() {
+      if (input.value.trim().toUpperCase() === BETA_CODE.toUpperCase()) {
+        sessionStorage.setItem("wwj_beta_unlocked", BETA_CODE.toUpperCase());
+        gate.remove();
+      } else {
+        err.textContent = "Invalid code. Please try again.";
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    btn.addEventListener("click", checkCode);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkCode();
+    });
+  })();
+</script>
+<!-- END BETA ACCESS GATE -->
+
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
   <script src="js/logo-loader.js?v=2026-12-20j"></script>
   <div id="stage">

@@ -23,6 +23,7 @@ const Input = (() => {
     Shift: ["run"], l: ["run"], L: ["run"],
     Escape: ["pause"], p: ["pause"], P: ["pause"],
     m: ["map"], M: ["map"], Tab: ["map"],
+    q: ["back"], Q: ["back"], Backspace: ["back"],
     "+": ["zin"], "=": ["zin"], "-": ["zout"], "_": ["zout"], c: ["padx"], C: ["padx"], g: ["pady"], G: ["pady"],
   };
   function onKey(e) {

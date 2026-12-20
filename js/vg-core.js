@@ -455,6 +455,12 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
 .vg-bubble.coin{background:linear-gradient(#5a3820,#3e2614);border:2px solid #f0c75e;color:#fff3d6}
 .vg-bubble.coin::after{bottom:-11px;border-width:10px 9px 0;border-top-color:#f0c75e}
 .vg-bubble.coin::before{content:"";position:absolute;left:calc(50% + var(--tail, 0px));bottom:-7px;margin-left:-7px;border:8px solid transparent;border-width:8px 7px 0;border-top-color:#3e2614;z-index:1}
+.vg-bubble.vg-ask{pointer-events:auto;min-width:260px}.vg-ask .q{margin-bottom:6px}
+.vg-ask .who{font:800 11px Nunito,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#f0c75e;opacity:.85;margin:2px 0 3px;border-top:1px dashed rgba(240,199,94,.45);padding-top:6px}
+.vg-ask .op{display:flex;align-items:center;gap:8px;width:100%;margin:3px 0 0;padding:5px 8px;border:1.5px solid rgba(240,199,94,.45);border-radius:10px;background:rgba(255,243,214,.06);color:#fff3d6;font:700 14.5px/1.25 Nunito,sans-serif;text-align:left;cursor:pointer}
+.vg-ask .op:hover{background:rgba(240,199,94,.18)}.vg-ask .op b{flex:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#f0c75e;color:#3e2614;display:inline-grid;place-items:center;font:900 11px Nunito,sans-serif}
+.vg-ask .op em{margin-left:auto;font:700 11px Nunito,sans-serif;font-style:normal;color:#f0c75e;opacity:.8;white-space:nowrap}
+body.vg-asking #tc .tc-right{display:none}
 .vg-bubble.coin .n{color:#f0c75e}.vg-bubble.coin .more{position:static;display:block;margin-top:3px;text-align:right;font:800 12px Nunito,sans-serif;color:#f0c75e;animation:none}
 .vg-meter{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:340px;padding:10px 16px 12px;border-radius:14px;background:rgba(22,16,20,.9);border:2px solid rgba(240,199,94,.6);color:#fff3d6;text-align:center;font:700 15px Nunito,sans-serif;pointer-events:none}
 .vg-meter[hidden],.vg-qlog[hidden]{display:none}.vg-meter .bar{margin-top:7px;height:14px;border-radius:7px;background:#2a1e18;border:2px solid #8d7a52;overflow:hidden}.vg-meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d8b060,#f6e0a0)}
@@ -1147,9 +1153,10 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (talkQ || flashOpen || resultOpen || hourOpen) { sayQ.push([lines, done, opt]); return; }
     // everyday talk with a villager (Bobby, 2026-12-19): Mary can keep walking, the talk button shows the next
     // line and walking away ends it. Scripture, narration, scenes and anything asked while Mary is held still lock.
-    const free = !!opt.free && !lock && !cine && !opt.narrate && lines.every((l) => !l.ref && !l.box && (!l.text || l.who));
+    const free = opt.free !== false && !lock && !cine && !opt.narrate && lines.every((l) => !l.ref && !l.box && (!l.text || l.who));
     const npc = free ? Object.values(opt.speakers || {}).find((e) => e && e !== player && e.x != null) : null;
-    talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate, free: free && !!npc, npc };
+    talkQ = { lines, i: -1, done, speakers: opt.speakers || {}, narrate: opt.narrate, free, npc, npcWas: npc && npc.talking };
+    if (npc) npc.talking = true;                  // whoever Mary talks with stays put for the talk
     try { if (typeof Narration !== "undefined" && Narration.prefetch) { const id = Bible.current().id; for (const l of lines) if (l && l.ref && !l.text) Narration.prefetch(id, l.ref); } } catch (e) { /* optional */ }
     if (!talkQ.free) lock++;
     nextLine();
@@ -1164,6 +1171,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     while (q.i < q.lines.length && q.lines[q.i].do && !q.lines[q.i].text && !q.lines[q.i].ref) { q.lines[q.i].do(); q.i++; }
     if (q.i >= q.lines.length) {
       ui.bubble.hidden = true; ui.narr.hidden = true; talkQ = null; if (!q.free) lock = Math.max(0, lock - 1);
+      if (q.npc) q.npc.talking = q.npcWas;
       try { if (typeof Narration !== "undefined") Narration.stop(); } catch (e) { /* */ }
       Input.clear();
       if (q.done) q.done();
@@ -1203,7 +1211,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
       if (n !== typeShown) { typeShown = n; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull.slice(0, n); if (n % 4 === 0 && !hummed) Sound.sfx("talk"); }
     }
     if (q.cur && q.cur.sp && !ui.bubble.hidden) bubbleAt(ui.bubble, q.cur.sp, 0.35);
-    if (q.free && (q.npc.map !== player.map || Math.hypot(q.npc.x - player.x, q.npc.z - player.z) > 3.5)) { endFreeTalk(q); return; }
+    if (q.free && q.npc && (q.npc.map !== player.map || Math.hypot(q.npc.x - player.x, q.npc.z - player.z) > 3.5)) { endFreeTalk(q); return; }
     if (Input.pressed("act") || (!q.free && Input.pressed("hop")) || clickAct) {
       if (typeShown < typeFull.length) { typeShown = typeFull.length; typeT = 1e9; (ui.bubble.hidden ? ui.nText : ui.bText).textContent = typeFull; }
       else nextLine();
@@ -1323,7 +1331,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
       ui.glint = document.createElement("div"); ui.glint.className = "vg-glint";
       ui.screen.insertBefore(ui.think, ui.fade); ui.screen.insertBefore(ui.glint, ui.fade);
     }
-    const hold = !!(talkQ || flashOpen || resultOpen || hourOpen || noteOpen || moment || cine);
+    const hold = !!(talkQ || askOpen || flashOpen || resultOpen || hourOpen || noteOpen || moment || cine);
     if (!think && thinkQ.length && !hold) {
       const msg = thinkQ.shift(), words = msg.split(/\s+/).length;
       ui.think.querySelector(".tx").textContent = msg;
@@ -1345,6 +1353,45 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
       if (!p.behind) { g = true; ui.glint.style.left = p.x + "px"; ui.glint.style.top = p.y + "px"; }
     }
     ui.glint.classList.toggle("on", g);
+  }
+  // A question with answers (Bobby, 2026-12-19: "make everything uniform"): the same brown and gold card over the
+  // speaker, and Mary keeps moving. The talk button picks the first answer, B (Q or Backspace on a keyboard) the
+  // last, a click or tap any; walking away also gives the last answer ("another time").
+  let askOpen = null;
+  function askTalk(sp, q, opts) {
+    return new Promise(async (resolve) => {
+      while (talkQ || flashOpen || resultOpen || hourOpen || askOpen) await frame();
+      const el = document.createElement("div"); el.className = "vg-bubble coin vg-ask";
+      el.innerHTML = '<div class="n"><span></span></div><div class="q"></div><div class="who">Mary</div>';
+      el.querySelector(".n span").textContent = (q && q.who) || ""; el.querySelector(".q").textContent = (q && q.text) || "";
+      if (!q || !q.text) el.querySelector(".q").remove();
+      const last = opts.length - 1, dev = Input.device ? Input.device() : "kbd";
+      const chip = (i) => i === 0 ? Input.glyph("act") : i === last ? (dev === "pad" ? Input.glyph("back") : dev === "touch" ? "" : "Q") : "";
+      opts.forEach((label, i) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "op";
+        const k = chip(i); b.innerHTML = (k ? "<b></b>" : "") + "<span></span>" + (i === last ? "<em>or walk away</em>" : "");
+        if (k) b.querySelector("b").textContent = k; b.querySelector("span").textContent = label;
+        const pick = (e) => { e.preventDefault(); e.stopPropagation(); finish(i); };
+        b.addEventListener("pointerdown", pick); b.addEventListener("touchstart", pick, { passive: false });
+        el.appendChild(b);
+      });
+      ui.screen.insertBefore(el, ui.fade); document.body.classList.add("vg-asking");
+      const finish = (i) => {
+        if (!askOpen) return; askOpen = null; el.remove(); document.body.classList.remove("vg-asking"); if (sp) sp.talking = was;
+        try { Sound.sfx(i === 0 ? "select" : "back"); } catch (e) { /* */ }
+        Input.clear(); clickAct = false; resolve(i);
+      };
+      const was = sp && sp.talking; if (sp) sp.talking = true;          // the one asking waits for the answer
+      askOpen = { el, sp, at: performance.now(), finish, last };
+      Input.clear(); bubbleAt(el, sp, 0.35);
+    });
+  }
+  function askUpdate() {
+    const a = askOpen; if (!a) return;
+    if (!a.sp || a.sp.map !== player.map || Math.hypot(a.sp.x - player.x, a.sp.z - player.z) > 3.5) { a.finish(a.last); return; }
+    bubbleAt(a.el, a.sp, 0.35);
+    if (performance.now() - a.at < 250) { Input.pressed("act"); Input.pressed("back"); return; }
+    if (Input.pressed("act")) a.finish(0); else if (Input.pressed("back")) a.finish(a.last);
   }
   function closeFlash() {
     if (!flashOpen) return;
@@ -2328,15 +2375,15 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     if (!cur.interior && !lock) for (const a of cur.areas) if (player.x > a.x0 && player.x < a.x1 && player.z > a.z0 && player.z < a.z1) { if (areaName !== a.name) areaBanner(a.name, a.sub); break; }
     if (areaT > -10) { areaT -= dt; if (areaT <= 0) ui.area.classList.remove("show"); }
     flashUpdate();
-    thinkUpdate(dt);
+    thinkUpdate(dt); askUpdate();
     // what X does here
-    focus = talkQ || noteOpen ? null : findFocus();
+    focus = talkQ || noteOpen || askOpen ? null : findFocus();
     if (focus && !lock) {
       ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
       const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
       if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); Input.rumble && Input.rumble("interact"); focus.fn(); }
-    } else { ui.prompt.hidden = true; if (!talkQ && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
+    } else { ui.prompt.hidden = true; if (!talkQ && !askOpen && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
     popsUpdate(dt);
     puffsUpdate(dt);
     camUpdate(dt);
@@ -2994,7 +3041,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     coins, addCoins, shop, setLook,
     quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
-    itemGet, get moment() { return moment; }, notes: () => notesLog.slice(), addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
+    itemGet, get moment() { return moment; }, notes: () => notesLog.slice(), askTalk, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
     openMap: () => openMap(),
     cine: (o) => { cine = o || null; if (!o) snapCam(); },
@@ -3040,7 +3087,7 @@ body.vg-moment #tc :is(.tc-btn,.tc-sm){opacity:.3;transition:opacity .25s}
     // Every run starts with the fade lifted and no leftover cinema bars.
     ui.fade.style.transitionDuration = "0ms"; ui.fade.classList.remove("on"); ui.screen.classList.remove("vg-cine");
     keysShown = false; keysT = 0; if (ui && ui.keys) ui.keys.classList.add("off");
-    paused = false; if (mapOpen) closeMap(); mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; thinkQ.length = 0; think = null; if (ui.think) { ui.think.classList.remove("on"); ui.glint.classList.remove("on"); } if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
+    paused = false; if (mapOpen) closeMap(); mapOpen = false; mapFrom = null; noteOpen = null; talkQ = null; sayQ.length = 0; flashQ.length = 0; flashOpen = false; thinkQ.length = 0; think = null; if (askOpen) askOpen.finish(askOpen.last); if (ui.think) { ui.think.classList.remove("on"); ui.glint.classList.remove("on"); } if (resultOpen) { resultOpen.remove(); resultOpen = null; } ui.flash.classList.remove("on"); hourQ.length = 0; if (hourOpen) { hourOpen.el.remove(); hourOpen = null; } ui.screen.querySelectorAll(".vg-hour").forEach((el) => el.remove()); lock = 0; cine = null; camZoom = camZoomTarget = 1;
     for (const k of Object.keys(state)) delete state[k];
     for (const e of [...ents]) removeEnt(e);
     clearProps(); solids.length = 0; ui.coins.textContent = coins(); quests.length = 0; toastQ.length = 0; toastT = 0; ui.toast.classList.remove("on"); ui.meterEl.hidden = true; ui.qlog.hidden = true;

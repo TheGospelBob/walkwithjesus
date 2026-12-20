@@ -184,7 +184,7 @@ const VGHide = (() => {
       if (G) return G.phase === "seek" ? ["Shh! You're still looking, Mary!"] : t0 && (typeof t0 === "function" ? t0(ee) : t0);
       if (H.jarOn() || api.held) return typeof t0 === "function" ? t0(ee) : t0 || ["Put that down and come play with us, Mary!"];
       if (H.busy()) return ["Come and play with us when you are free, Mary!"];
-      ee.hsGo = true; return V().plays ? ASK_AGAIN : ASK;
+      ee.hsGo = true; return api.askTalk ? [] : V().plays ? ASK_AGAIN : ASK;      // the question comes with the answers (api.askTalk)
     };
     e.onTalked = (ee) => { if (ee.hsGo) { ee.hsGo = false; offer(api, ee); return; } if (o0) o0(ee); };
   }
@@ -222,7 +222,9 @@ const VGHide = (() => {
   }
   async function offer(api, kid) {
     if (G || S.busy) return;
-    const i = await choose(api, [YES, NO], { who: "Child:", text: V().plays ? ASK_AGAIN[0] : ASK[0] });
+    // the same brown and gold card over the child's head as every talk; Mary can keep moving (Bobby, 2026-12-19)
+    const q = V().plays ? ASK_AGAIN[0] : ASK[0];
+    const i = api.askTalk ? await api.askTalk(kid, { who: "Child", text: q }, [YES.label, NO.label]) : await choose(api, [YES, NO], { who: "Child:", text: q });
     // Mary's answer (and the child's reply) stay up until the player moves them on (Bobby, 2026-12-19)
     const sp = { Mary: api.player, Child: kid };
     if (i === 0) api.say([{ who: "Mary", text: YES.say }], () => { if (!G && !H.busy()) start(api); }, { speakers: sp });

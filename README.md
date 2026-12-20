@@ -1,32 +1,47 @@
+# Walk with Jesus — A Day in Nazareth
+
+> *"And in the sixth month the angel Gabriel was```markdown
 # Walk with Jesus
-A pixel 2.5D adventure game that follows Jesus's ministry through the Gospels, with Scripture-based puzzles
 
-## Run it
+**A Day in Nazareth** — an interactive 3D browser game inspired by **Luke 1:26**, rendered in a warm, hand-sculpted blocky clay art style.
 
-The game is plain HTML and JavaScript. Browsers block loading the verse files from a `file://` page, so serve the folder locally:
+**[Play Live on GitHub Pages](https://thegospelbob.github.io/walkwithjesus/)**
 
-```
-python3 -m http.server 8000
-```
+---
 
-Then open http://localhost:8000. Click or press a key to start the sound (browsers block it until then). Arrow keys or the mouse move through the menu, Enter picks, Esc leaves Options.
+## About the Game
 
-## Your character
+In this first chapter, **A Day in Nazareth**, you step into the shoes of young **Mary** as she goes about her daily chores and explores the first-century Galilean village of Nazareth.
 
-Start Game opens a character creator. You play as your own young follower from Galilee (name, home town, trade, skin, hair, beard, robe and belt), who writes an "orderly account" of what they witness (Luke 1:1-4). Each trade gives one small ability: a fisher jumps higher, a shepherd runs faster, a potter floats longer, and a carpenter picks up pages from farther away. The character is saved with the game in `wwj.save.player`.
+* **Play as Young Mary:** Move through the village lanes, talk with neighbors, and complete everyday tasks—from carrying jars and grinding grain to helping the potter's apprentice clear out cracked kiln jars.
+* **Explore the Village of Nazareth:** Wander freely across an interconnected village map featuring:
+  * **Mary's House** and the **Threshing Floor**
+  * **The Village Well** at the heart of town
+  * **Joseph's House** and the **Carpenter's Shop**
+  * **The Synagogue**, **Weaver's Home**, and **Marketplace** along the trading road
+  * **Olive Grove**, **Sheep Pasture**, **Fields**, **Farmhouse**, and the **Terraced Hills**
 
-In the levels Jesus walks ahead to each story event and speaks only Scripture. Called disciples follow him. Code: `js/player.js` (data and abilities), `js/creator.js` (the screen), and the guide in `js/story.js`.
+---
 
-## Level 1: Fishers of Men
+## Art Style
 
-Start Game opens Level 1, based on Luke 5:1-11, Matthew 4:18-22 and Mark 1:16-20. Walk the shore through the crowd to Simon's boat, teach from it, let down the nets in the deep water, haul in the great catch and signal James and John, then call them from Zebedee's boat. It ends with a verse challenge: catch the words of Matthew 4:19 in order. Scripture lines come from the translation picked in Options.
+*Walk with Jesus* uses a cozy, hand-sculpted, faceted **blocky clay** aesthetic inspired by classic stop-motion claymation and first-century Galilee. Characters, buildings, props, and terrain are crafted with matte clay surfaces—sun-baked plaster, dry-stacked stone walls, tightly packed cobblestones, dusty tan paths, woven textiles, and muted olive foliage—lit by warm golden sunlight.
 
-Controls: arrow keys or WASD to move, Space or Enter to act and advance text, Esc to pause. You can also click to walk, talk and advance text.
+---
 
-## Level 2: Authority in Capernaum
+## Controls
 
-Finishing Level 1 leads into Level 2, based on Mark 1:21-34 (and Luke 4:31-41). Walk through Capernaum on the Sabbath to the synagogue, teach with authority and free the man with the unclean spirit, lift Simon's mother-in-law from her fever, then heal the sick the town brings to the door at sunset. It ends at night: light the street lamps in the order of the words of Mark 1:22. Continue on the title screen starts the next level you haven't finished.
+| Action | Keyboard | Gamepad / Controller |
+| :--- | :--- | :--- |
+| **Move / Walk** | `W` `A` `S` `D` or Arrow Keys | Left Stick / D-Pad |
+| **Jump** | `Space` | `A` |
+| **Talk / Interact** | `E` | `B` |
+| **Pause / Menu** | `Esc` | `Start` |
 
-## 2.5D test level
+---
 
-The original 2.5D test (js/proto3d.js, no longer on the title menu) is a short side-scrolling test in the new 2.5D style: blocky 3D characters modeled on the Walk with Jesus figure, built with [three.js](https://threejs.org) (r160, MIT license, vendored in `js/vendor/`). Run, jump (hold for higher), collect scrolls, and talk to people on the way to Simon's boat. Works with a keyboard or a gamepad.
+## Playing on Android TV / Google TV
+
+*Walk with Jesus* runs in desktop browsers and can also be played on Android TV / Google TV devices with a paired Bluetooth controller via a TV browser or the Android WebView wrapper app.
+
+---

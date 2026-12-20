@@ -150,6 +150,7 @@ void main(){
   }
 
   function frame(now) {
+    if (host.clientWidth !== cw || host.clientHeight !== ch) resize();   // never draw at a stale size
     const t = (now - t0) / 1000, to = (now - tOpen) / 1000;
     // events
     for (let i = 0; i < 4; i++) if (t > sched.blink[i] + .3) sched.blink[i] = t + rnd(3, 7.5);
@@ -238,5 +239,15 @@ void main(){
     replay() { tOpen = performance.now(); },
     close() { running = false; cancelAnimationFrame(raf); },
   };
-  window.addEventListener("resize", () => { if (running) resize(); });
+  // Keep the canvas matched to the screen. On iPhone, turning the phone fires "resize" before the page has its new size,
+  // so the canvas kept its old (portrait) shape and the browser stretched it to fill the landscape screen. Also watch
+  // the art box itself (ResizeObserver fires after the new layout), and check again once the turn has settled.
+  const refit = () => { if (running) resize(); };
+  window.addEventListener("resize", refit);
+  window.addEventListener("orientationchange", () => { refit(); setTimeout(refit, 250); setTimeout(refit, 700); });
+  if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+  let ro = null;
+  const watch = (el) => { if (ro || !el || !window.ResizeObserver) return; ro = new ResizeObserver(refit); ro.observe(el); };
+  const open0 = window.ChapterFX.open;
+  window.ChapterFX.open = function (el, fresh) { watch(el); return open0.call(this, el, fresh); };
 })();

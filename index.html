@@ -145,23 +145,49 @@
 
 <script>
   (function () {
-    const BETA_CODE = "JESUS27"; // Change this to your chosen key (case-insensitive)
-    const EXPIRES = new Date("2026-12-27T23:59:59"); // Expires end of Sunday, Dec 27
+    // ---- Settings -------------------------------------------------------------------------------------------
+    // The beta key is kept only as a scrambled hash, so it isn't readable in the page source. To change the key,
+    // open the game, press F12 (or Option+Cmd+I on the Mac) and type  wwjBetaHash("NEWKEY")  in the console,
+    // then paste the answer below. Keys are not case-sensitive. This keeps casual visitors out; it is not real
+    // security (the game files are public).
+    const KEY_HASH = "z669pw4erf";       // the testers' beta key
+    const OWNER_HASH = "23br9isudy9";    // Bobby's owner pass: ?owner=<owner code> skips the gate on that device for good
+    const EXPIRES = new Date("2026-12-27T23:59:59"); // Beta ends at the end of Sunday, Dec 27 (each player's local time)
+    const FEEDBACK_URL = "https://github.com/TheGospelBob/walkwithjesus/issues"; // where the end screen sends testers
+    // -----------------------------------------------------------------------------------------------------------
+
+    const LS_KEY = "wwj_beta_key", LS_OWNER = "wwj_beta_owner";
+    function hash(str) {       // cyrb53, salted. Not cryptographic; it only hides the key from a quick look.
+      str = "wwj-beta:" + String(str).trim().toUpperCase();
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+    }
+    window.wwjBetaHash = hash;
+    const store = {            // private browsing can refuse storage; the gate still works for that visit
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* */ } },
+      del(k) { try { localStorage.removeItem(k); } catch (_) { /* */ } },
+    };
+
     const gate = document.getElementById("beta-gate");
     const box = document.getElementById("beta-box");
     const input = document.getElementById("beta-input");
     const btn = document.getElementById("beta-btn");
     const err = document.getElementById("beta-error");
 
+    function open() {
+      gate.remove();
+      window.removeEventListener("keydown", gateKeys, true);
+      window.removeEventListener("keyup", gateKeys, true);
+    }
+
     // While the gate is up, keys (and controller buttons, which arrive as keys) go only to the gate, never to the
     // loading screen or chapter select behind it. This listener is added before any game script, so it runs first.
-    // Without it, lowercase w/a/s/d moved focus to a chapter card and Enter opened Chapter 1 behind the gate.
     function gateKeys(e) {
-      if (!document.getElementById("beta-gate")) {
-        window.removeEventListener("keydown", gateKeys, true);
-        window.removeEventListener("keyup", gateKeys, true);
-        return;
-      }
+      if (!document.getElementById("beta-gate")) { open(); return; }
       e.stopImmediatePropagation();
       if (e.type === "keydown" && e.key === "Enter" && !e.repeat && document.activeElement === input) {
         e.preventDefault();
@@ -171,23 +197,47 @@
     window.addEventListener("keydown", gateKeys, true);
     window.addEventListener("keyup", gateKeys, true);
 
+    // ---- Links: ?key=XXXX unlocks in one tap; ?owner=CODE gives this device the owner pass (?owner=off removes it)
+    const url = new URL(location.href);
+    const linkKey = url.searchParams.get("key"), linkOwner = url.searchParams.get("owner");
+    if (linkKey !== null || linkOwner !== null) {
+      if (linkOwner !== null) {
+        if (linkOwner.toLowerCase() === "off") store.del(LS_OWNER);
+        else if (hash(linkOwner) === OWNER_HASH) store.set(LS_OWNER, OWNER_HASH);
+      }
+      if (linkKey !== null && hash(linkKey) === KEY_HASH) store.set(LS_KEY, KEY_HASH);
+      url.searchParams.delete("key"); url.searchParams.delete("owner");   // keep the key out of the address bar
+      try { history.replaceState(history.state, "", url.pathname + url.search + url.hash); } catch (_) { /* */ }
+    }
+
+    // ---- Owner pass: always in, even after the beta ends
+    if (store.get(LS_OWNER) === OWNER_HASH) { open(); return; }
+
+    // ---- Beta over: a thank-you screen for everyone else
     if (new Date() > EXPIRES) {
+      store.del(LS_KEY);
       box.innerHTML =
         "<div id='beta-badge'>Beta Ended</div>" +
-        "<h2 style='margin:0 0 8px;font-size:22px;'>Thank You for Testing</h2>" +
-        "<p style='margin:0;font-size:14px;line-height:1.5;color:#6A4631;'>This private beta has closed. We appreciate your feedback!</p>";
+        "<h2 style='margin:0 0 8px;font-size:22px;'>Thank You for Testing!</h2>" +
+        "<p style='margin:0 0 18px;font-size:14px;line-height:1.5;color:#6A4631;'>This private beta has closed. " +
+        "Your time in Nazareth helped shape the game. We'd love to hear what you thought.</p>" +
+        "<a id='beta-btn' href='" + FEEDBACK_URL + "' target='_blank' rel='noopener' " +
+        "style='display:block;text-decoration:none;box-sizing:border-box;'>Send Feedback</a>";
       return;
     }
 
-    if (sessionStorage.getItem("wwj_beta_unlocked") === BETA_CODE.toUpperCase()) {
-      gate.remove();
+    // ---- Remembered on this device until the beta ends (older tabs that unlocked with the first gate count too)
+    let legacy = null; try { legacy = sessionStorage.getItem("wwj_beta_unlocked"); } catch (_) { /* */ }
+    if (store.get(LS_KEY) === KEY_HASH || (legacy && hash(legacy) === KEY_HASH)) {
+      store.set(LS_KEY, KEY_HASH);
+      open();
       return;
     }
 
     function checkCode() {
-      if (input.value.trim().toUpperCase() === BETA_CODE.toUpperCase()) {
-        sessionStorage.setItem("wwj_beta_unlocked", BETA_CODE.toUpperCase());
-        gate.remove();
+      if (hash(input.value) === KEY_HASH) {
+        store.set(LS_KEY, KEY_HASH);
+        open();
       } else {
         err.textContent = "Invalid key. Please try again.";
         input.value = "";

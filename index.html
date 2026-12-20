@@ -153,6 +153,24 @@
     const btn = document.getElementById("beta-btn");
     const err = document.getElementById("beta-error");
 
+    // While the gate is up, keys (and controller buttons, which arrive as keys) go only to the gate, never to the
+    // loading screen or chapter select behind it. This listener is added before any game script, so it runs first.
+    // Without it, lowercase w/a/s/d moved focus to a chapter card and Enter opened Chapter 1 behind the gate.
+    function gateKeys(e) {
+      if (!document.getElementById("beta-gate")) {
+        window.removeEventListener("keydown", gateKeys, true);
+        window.removeEventListener("keyup", gateKeys, true);
+        return;
+      }
+      e.stopImmediatePropagation();
+      if (e.type === "keydown" && e.key === "Enter" && !e.repeat && document.activeElement === input) {
+        e.preventDefault();
+        checkCode();
+      }
+    }
+    window.addEventListener("keydown", gateKeys, true);
+    window.addEventListener("keyup", gateKeys, true);
+
     if (new Date() > EXPIRES) {
       box.innerHTML =
         "<div id='beta-badge'>Beta Ended</div>" +
@@ -178,9 +196,6 @@
     }
 
     btn.addEventListener("click", checkCode);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") checkCode();
-    });
   })();
 </script>
 <!-- END BETA ACCESS GATE -->

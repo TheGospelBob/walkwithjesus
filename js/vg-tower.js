@@ -179,7 +179,7 @@ const VGTower = (() => {
   }
   async function lookout(api) {
     if (S.busy) return; S.busy = true; api.lock(true);
-    const p = api.player, back = { x: p.x, z: p.z };
+    const p = api.player, first = !S.view;
     await api.fade(true, 380);
     api.gotoMap("out", TW.x + 0.2, TW.z + 0.4, Math.PI); p.y = 5.5; p.camY = null;
     const left = H.flowersLeft();
@@ -199,10 +199,12 @@ const VGTower = (() => {
     await api.fade(true, 380);
     pins.forEach((c) => { c.parent && c.parent.remove(c); });
     api.cine(null);
-    api.gotoMap("tower", back.x, back.z, 0);
+    // down in the middle of the room, out of reach of both the ladder and the page: back at the ladder's foot the same
+    // button climbed again or opened the page, over and over (Bobby, 2026-12-20)
+    api.gotoMap("tower", ROOM.w / 2 + 0.2, ROOM.d / 2 + 0.4, 0);
     await api.fade(false, 380);
     api.lock(false); S.busy = false;
-    if (left.length && api.openMap) setTimeout(() => api.openMap(), 300);          // the map, with the flowers on it
+    if (first && left.length && api.openMap) api.openMap();          // the map with the flowers on it, once; after that it's one button away
   }
 
   // a red anemone in a soft glow, floating over a hidden flower during the watchman's view

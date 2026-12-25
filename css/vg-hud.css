@@ -36,6 +36,9 @@ body.vh-on #village-screen .vg-count i { color: #b07a1e; }
 .vh-t i { font-style: normal; color: #b07a1e; font-size: 13px; margin-top: 2px; }
 .vh-t span { flex: 1; } .vh-t b { display: block; } .vh-t small { display: block; font: 700 13px/1.3 Nunito, sans-serif; color: #6a4a2a; }
 .vh-t small:empty { display: none; }
+.vh-t small.vh-step.ok { color: #4a8a2a; font-weight: 900; }
+.vh-doneh { padding: 9px 8px 3px; border-top: 1px solid rgba(160, 102, 30, .25); font: 900 12px Nunito, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #4a8a2a; }
+.vh-t.done { cursor: default; padding: 4px 8px; border-top: 0; color: #6a5a48; } .vh-t.done i { color: #4a8a2a; font-weight: 900; } .vh-t.done b { font-weight: 700; }
 .vh-t .new { flex: none; font-style: normal; padding: 1px 7px; border-radius: 7px; background: #c8382e; color: #fff; font: 900 11px/18px Nunito, sans-serif; letter-spacing: .5px; }
 .vh-pop {
   position: absolute; left: 50%; top: 78px; transform: translate(-50%, -140px); z-index: 13; pointer-events: none;

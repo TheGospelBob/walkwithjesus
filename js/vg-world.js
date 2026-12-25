@@ -275,7 +275,7 @@ const NazWorld = (() => {
       if (i < n) { const u2 = (i + 1) / n, x2 = x0 + (x1 - x0) * u2, z2 = z0 + (z1 - z0) * u2; if (!(gap && gap(x2, z2))) { b.box("wood", Math.min(x, x2) - 0.06, 0.55, Math.min(z, z2) - 0.06, Math.max(x, x2) + 0.06, 0.66, Math.max(z, z2) + 0.06); b.box("wood", Math.min(x, x2) - 0.06, 0.88, Math.min(z, z2) - 0.06, Math.max(x, x2) + 0.06, 0.98, Math.max(z, z2) + 0.06); } }
     }
     const pts = Math.ceil(len / 0.4);
-    for (let i = 0; i <= pts; i++) { const u = i / pts, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; if (gap && gap(x, z)) continue; grid.rect(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 1.4); }   // above the jump's reach (0.93 + a 0.34 step): at 1.15 Mary could land on the rail and stand on air
+    for (let i = 0; i <= pts; i++) { const u = i / pts, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; if (gap && gap(x, z)) continue; grid.rect(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0.98); }   // the top rail, as high as it looks
   }
   function lowWall(b, grid, x0, z0, x1, z1, h = 0.7) {
     b.box("stone", x0, 0, z0, x1, h, z1, { s: 1.2 }); b.box("stone", x0 - 0.05, h, z0 - 0.05, x1 + 0.05, h + 0.12, z1 + 0.05, { s: 1.2 });
@@ -305,12 +305,12 @@ const NazWorld = (() => {
         if (along) b.box("stone", a, y, z0, c + 0.01, y + hh, z1, { s: 1.2 }); else b.box("stone", x0, y, a, x1, y + hh, c + 0.01, { s: 1.2 });
       }
       b.box("stone", x0 - 0.05, y + h, z0 - 0.05, x1 + 0.05, y + h + 0.1, z1 + 0.05, { s: 1.2 });
-      // higher than it looks, so nobody hops over it. It has to be above the jump's reach (0.93 + a 0.34 step):
-      // at h + 0.45 (1.25 m) Mary could land on top and stand on air above the stones (Bobby's report, 2026-12-19)
-      g.rect(x0, z0, x1, z1, y + h + 0.6);
+      // exactly as high as it looks: Mary can hop up, stand on the capstones and drop down the other side. Any extra
+      // height here is thin air she can stand on or bump into (Bobby's reports, 2026-12-19 and 20)
+      g.rect(x0, z0, x1, z1, y + h + 0.1);
     }
     // gate piers
-    const P = (x, z) => { b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, VG.SOLID); };
+    const P = (x, z) => { b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, y + h + 0.45); };
     const G = M.gates || {}, t2 = (M.t || 0.5) / 2;
     const inX = (x) => x > M.x0 + 0.3 && x < M.x1 - 0.3, inZ = (z) => z > M.z0 + 0.3 && z < M.z1 - 0.3;      // no pier where a gateway runs to a corner
     for (const x of G.n || []) if (inX(x)) P(x, M.z0 + t2); for (const x of G.s || []) if (inX(x)) P(x, M.z1 - t2); for (const z of G.w || []) if (inZ(z)) P(M.x0 + t2, z); for (const z of G.e || []) if (inZ(z)) P(M.x1 - t2, z);
@@ -334,11 +334,11 @@ const NazWorld = (() => {
     // jars and baskets below stay on the grid: it used to be written last and wiped them, so Mary could walk straight
     // off a roof (Bobby, 2026-12-19)
     grid.rect(x0, z0, x1, z1, top);
-    // parapet with a gap where the stairs arrive (1.6 m on the grid: higher than a hop, so nobody hops over it)
+    // parapet with a gap where the stairs arrive. Solid on the grid: as a height (top + 1.6) she could climb it and stand on air (Bobby, 2026-12-19)
     // The gap is 1.6 m: at 1.3 the side parapet's grid cells and the back parapet's left only one 0.5 m cell open on
     // houses that sit on whole metres, too narrow to step through, so their roofs couldn't be reached (Bobby, 2026-12-19)
     const pw = 0.24, ph = 0.36, gapEnd = z0 + 1.6;
-    const par = (ax, az, bx, bz) => { b.box(col, ax, top, az, bx, top + ph, bz); grid.rect(ax, az, bx, bz, top + 1.6); };
+    const par = (ax, az, bx, bz) => { b.box(col, ax, top, az, bx, top + ph, bz); grid.rect(ax, az, bx, bz, VG.SOLID); };
     par(x0, z0, x1, z0 + pw); par(x0, z1 - pw, x1, z1);
     if (h.stairs === "w") { par(x0, gapEnd, x0 + pw, z1); } else par(x0, z0, x0 + pw, z1);
     if (h.stairs === "e") { par(x1 - pw, gapEnd, x1, z1); } else par(x1 - pw, z0, x1, z1);
@@ -384,7 +384,7 @@ const NazWorld = (() => {
       grid.rect(gx0, z0 - 0.3, gx1, z0, VG.SOLID);
       // the ramp rounds out to whole 0.5 m cells and spilled over the roof's edge, so you could step off the roof
       // onto the stairs anywhere along that side: put the parapet back on top of it (only the landing stays open)
-      grid.rect(e ? x1 - pw : x0, gapEnd, e ? x1 : x0 + pw, z1, top + 1.6);
+      grid.rect(e ? x1 - pw : x0, gapEnd, e ? x1 : x0 + pw, z1, VG.SOLID);
     }
     // roof clutter: a mat of drying figs or flax, jars, a basket
     const rb = (z0 + z1) / 2;
@@ -420,8 +420,8 @@ const NazWorld = (() => {
     const S = (ax, az, bx, bz) => grid.rect(ax, az, bx, bz, VG.SOLID), top = y0 + h.h;
     b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
     b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.6 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 15.98 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
-    S(15.5, 18.7, 16.9, 19.9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.8 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 16.18 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
+    S(15.8, 18.75, 17.05, 19.85);          // 0.9 m clear of the stairs: at 0.6 m whoever dropped off them was shut in behind the oven (Bobby, 2026-12-20)
     b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
     jar(b, 7.5, y0, 23.25, 1.2); jar(b, 8.3, y0, 23.35, 0.85, "clayL"); S(7.1, 22.85, 8.6, 23.65);
     jar(b, 16.75, y0, 23.2, 1.1); jar(b, 16.0, y0, 23.4, 0.8, "clayL"); S(15.7, 22.8, 17.1, 23.65);
@@ -644,21 +644,22 @@ const NazWorld = (() => {
     b.box("thatch", s.x0 - 0.2, h + 0.14, s.z0 - 0.2, s.x1 + 0.2, h + 0.2, s.z0 + 1.6, { s: 1.2 });
     b.box("thatch", s.x1 - 2.2, h + 0.14, s.z0 + 1.6, s.x1 + 0.2, h + 0.2, s.z0 + 2.6, { s: 1.2 });
     // the workbench, a saw horse, beams and planks, tools on the back wall
-    b.box("wood", s.x0 + 1.2, 0.25, s.z0 + 1.4, s.x0 + 4.2, 1.05, s.z0 + 2.3); b.box("woodD", s.x0 + 1.3, 0.25, s.z0 + 1.5, s.x0 + 1.5, 1.0, s.z0 + 2.2); b.box("woodD", s.x0 + 3.9, 0.25, s.z0 + 1.5, s.x0 + 4.1, 1.0, s.z0 + 2.2);
+    b.box("wood", s.x0 + 1.55, 0.25, s.z0 + 1.4, s.x0 + 4.2, 1.05, s.z0 + 2.3); b.box("woodD", s.x0 + 1.65, 0.25, s.z0 + 1.5, s.x0 + 1.85, 1.0, s.z0 + 2.2); b.box("woodD", s.x0 + 3.9, 0.25, s.z0 + 1.5, s.x0 + 4.1, 1.0, s.z0 + 2.2);
     b.box("wood", s.x0 + 2.0, 1.05, s.z0 + 1.6, s.x0 + 3.2, 1.12, s.z0 + 2.0);
     for (let i = 0; i < 4; i++) b.box("woodD", s.x0 + 1 + i * 0.9, 1.3, s.z0 + 0.36, s.x0 + 1.12 + i * 0.9, 1.9, s.z0 + 0.42);
     for (let i = 0; i < 5; i++) b.box("wood", s.x1 + 0.4, i * 0.24, s.z0 + 0.3, s.x1 + 0.7 + (i % 2) * 0.1, i * 0.24 + 0.22, s.z1 - 1.0);   // a stack of beams by the wall
     b.cbox("woodD", s.x0 + 5.0, 0.25, s.z0 + 2.4, 0.9, 0.6, 0.35); b.cbox("wood", s.x0 + 5.0, 0.85, s.z0 + 2.4, 1.6, 0.12, 0.3);  // saw horse with a plank
     for (let i = 0; i < 18; i++) b.cbox("straw", s.x0 + 1 + rnd() * 4.5, 0.26, s.z0 + 1 + rnd() * 3, 0.15, 0.02, 0.06, { ry: rnd() * 3 });   // shavings
     // a half-made door and a yoke leaning on the front post
-    b.box("wood", s.x0 - 0.9, 0, s.z1 - 2.6, s.x0 - 0.75, 1.9, s.z1 - 1.4, { ry: 0 });
+    b.box("wood", s.x0 - 0.18, 0, s.z1 - 2.8, s.x0 - 0.03, 1.9, s.z1 - 1.6, { ry: 0 });
     b.build(out.group, { own: true }).forEach(() => {});
     g.rect(s.x0, s.z0, s.x1, s.z0 + 0.35, VG.SOLID); g.rect(s.x0, s.z0, s.x0 + 0.35, s.z1 - 1.5, VG.SOLID); g.rect(s.x1 - 0.35, s.z0, s.x1, s.z1 - 1.5, VG.SOLID);
     g.rect(s.x0 + 0.35, s.z0 + 0.35, s.x1 - 0.35, s.z1, 0.25);
-    g.rect(s.x0 + 1.2, s.z0 + 1.4, s.x0 + 4.2, s.z0 + 2.3, VG.SOLID); g.rect(s.x0 + 4.4, s.z0 + 2.15, s.x0 + 5.8, s.z0 + 2.65, VG.SOLID);
-    g.rect(s.x1, s.z0 + 0.3, s.x1 + 0.8, s.z1 - 1.0, 1.4);
+    g.rect(s.x0 + 1.55, s.z0 + 1.4, s.x0 + 4.2, s.z0 + 2.3, VG.SOLID);          // the way round the bench is 1.2 m wide (it was barely wider than Mary: Bobby, 2026-12-19)
+    g.rect(s.x0 + 4.4, s.z0 + 2.15, s.x0 + 5.8, s.z0 + 2.65, VG.SOLID);
+    g.rect(s.x1, s.z0 + 0.3, s.x1 + 0.8, s.z1 - 1.0, 1.18);
     for (const x of [s.x0 + 0.2, s.x1 - 0.2]) g.solid(x - 0.2, s.z1 - 0.4, x + 0.2, s.z1);
-    g.solid(s.x0 - 0.95, s.z1 - 2.6, s.x0 - 0.7, s.z1 - 1.4);
+    g.solid(s.x0 - 0.18, s.z1 - 2.8, s.x0, s.z1 - 1.6);          // flat against the wall, so the lane beside Joseph's house stays open
   }
 
   // ------------------------------------------------------------ the outdoor map
@@ -668,6 +669,7 @@ const NazWorld = (() => {
     const g = out.grid, b = B();
     out.areas = L.areas.slice().sort((a, c) => (a.x1 - a.x0) * (a.z1 - a.z0) - (c.x1 - c.x0) * (c.z1 - c.z0));
     out.title = null;
+    out.home = { x: L.well.x, z: L.well.z + 4.5 };          // open ground in the middle of the village ("I'm stuck" measures from here)
     // ground: the painted texture on a big slab, and the land beyond the village
     const gtex = new THREE.CanvasTexture(paintGround()); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
     // a soft mask of the lanes (4 px a metre): the stone floor texture is laid along them in the 3D view
@@ -678,10 +680,12 @@ const NazWorld = (() => {
     b.box(gmat, 0, -0.6, 0, W, 0, D, { ground: GT });
     const EDGE = typeof VGEdges !== "undefined" ? VGEdges.mode() : "", BANKS = typeof VGEdges !== "undefined" ? VGEdges.banksMode() : "";   // edge scenery mockups (not live)
     for (let i = L.trees.length - 1; i >= 0; i--) if (L.trees[i].edge) L.trees.splice(i, 1);
+    let edgeRocks = [];
     if (EDGE) {
       const ter = VGEdges.terrain(EDGE, W, D); out.group.add(ter);
       const sc = VGEdges.scatter(EDGE, W, D, ter.userData.height); out.group.add(sc.grp);
       for (const t of sc.trees) L.trees.push({ ...t, edge: true });
+      edgeRocks = sc.rock;
     }
     if (!EDGE) {
     const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), VG.hillDetail(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 })));
@@ -717,6 +721,8 @@ const NazWorld = (() => {
     } else b.box("hill", 0, -0.6, 0, W, 3.4, 1.5, { s: 2 });
     g.rect(0, 0, W, 1.5, VG.SOLID);
     if (!EDGE) b.box("hill", W - 1.5, -0.6, 0, W, 2.0, D, { s: 2 }); g.rect(W - 1.5, 0, W, D, VG.SOLID);
+    // boulders of the hills that reach over the village's edge: solid where they stand (Mary walked through them, Bobby 2026-12-19)
+    for (const [x, , z, r] of edgeRocks) if (r > 0.35 && x > 1 && x < W && z > 4 && z < D + 1) g.circle(x, z, r * 0.95, VG.SOLID);
     g.rect(0, D - 0.8, 44.5, D, VG.SOLID); g.rect(51.5, D - 0.8, W, D, VG.SOLID);
     lowWall(b, g, 2.6, 70.5, 44, 71.2, 0.75); lowWall(b, g, 52, 70.5, 93, 71.2, 0.75);
     for (let i = 0; i < 26; i++) { const x = 1 + rnd() * 2, z = rnd() * D; const w = 1 + rnd(), h = 1.2 + rnd(), d = 1 + rnd(), ry = rnd(); if (!EDGE) b.cbox("hill", x, -1, z, w, h, d, { ry }); }

@@ -63,16 +63,21 @@ const VGHud = (() => {
     if (tab === "notes") { renderNotes(); return; }
     $(".vh-hint", root).textContent = Input.device() === "pad" ? "RB: notes" : "tap a task to follow it";
     const ts = tasks().slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
-    if (!ts.length) { list.innerHTML = `<div class="vh-t none">Nothing to do right now. Explore Nazareth!</div>`; return; }
+    if (!ts.length) list.innerHTML = `<div class="vh-t none">Nothing to do right now. Explore Nazareth!</div>`;
     for (const q of ts) {
       const d = document.createElement("button"); d.type = "button"; d.className = "vh-t" + (f && q.id === f.id ? " on" : "");
       d.innerHTML = `<i>${f && q.id === f.id ? "◆" : "◇"}</i><span><b></b><small></small></span>${seen.has(q.id) || q.silent ? "" : '<em class="new">NEW</em>'}`;
       $("b", d).textContent = q.title + (f && q.id === f.id ? "  · guiding" : "");
       $("small", d).textContent = f && q.id === f.id ? q.step || "" : "";
+      if (f && q.id === f.id) for (const o of api().questSteps(q)) { const s = document.createElement("small"); s.className = "vh-step" + (o.ok ? " ok" : ""); s.textContent = (o.ok ? "✓ " : "○ ") + o.name; $("span", d).appendChild(s); }
       d.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); follow = q.id; Sound.sfx("select"); renderList(); });
       d.addEventListener("click", (e) => { if (e.detail === 0) { follow = q.id; renderList(); } });
       list.appendChild(d);
     }
+    // finished tasks stay in sight, ticked and not for following (Bobby, 2026-12-20)
+    const ds = api().quests().filter((q) => q.done);
+    if (ds.length) { const h = document.createElement("div"); h.className = "vh-doneh"; h.textContent = `Completed (${ds.length})`; list.appendChild(h); }
+    for (const q of ds) { const d = document.createElement("div"); d.className = "vh-t done"; d.innerHTML = "<i>✓</i><span><b></b></span>"; $("b", d).textContent = q.title; list.appendChild(d); }
   }
 
   // ---- the pop-up: drops in, holds, then flies into the 📜 button

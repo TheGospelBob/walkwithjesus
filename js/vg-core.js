@@ -322,7 +322,16 @@ const VG = (() => {
   // ---------------------------------------------------------------- height grid (shared by everyone who walks)
   // top[i] is the standing height of the cell. SOLID marks trunks, posts and walls nobody can stand on.
   const SOLID = 99;
+  // Two grids are filled by the same calls: the 0.5 m one that villagers plan their paths on, and .fine, 1/8 m cells,
+  // that Mary and loose things touch. A shape fills every cell it reaches into, so on 0.5 m cells a wall or a fence was
+  // up to half a metre fatter than it looks: an invisible barrier beside it, and thin air to stand on
+  // (Bobby's reports, 2026-12-19 and 20).
   function Grid(x0, z0, w, d, cell = 0.5) {
+    const g = GridLayer(x0, z0, w, d, cell), f = GridLayer(x0, z0, w, d, 0.125), both = (k) => (...a) => { g[k](...a); f[k](...a); };
+    return { ...g, rect: both("rect"), solid: both("solid"), ramp: both("ramp"), circle: both("circle"), fine: f };
+  }
+  const gridFor = (e) => { const g = maps[e.map].grid; return e.kind === "player" ? g.fine : g; };
+  function GridLayer(x0, z0, w, d, cell) {
     const W = Math.ceil(w / cell), D = Math.ceil(d / cell);
     const top = new Float32Array(W * D);
     const tag = new Uint8Array(W * D);          // 1 water, 2 indoor floor ...
@@ -580,7 +589,9 @@ body.vg-asking #tc .tc-right{display:none}
 .vp-q .s{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e2cfaa;color:#6a3a08;font:900 15px Nunito,sans-serif}.vp-q.main .s{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
 .vp-q .t{flex:1;min-width:0}.vp-q b{display:block;font:900 16.5px/1.15 Nunito,sans-serif;color:#3b2a1c}.vp-q i{display:block;margin-top:2px;font:700 13.5px/1.2 Nunito,sans-serif;font-style:normal;color:#6a5038}
 .vp-q em{flex:none;font:900 11px Nunito,sans-serif;font-style:normal;color:#fff;background:#5a9a3a;border-radius:7px;padding:3px 7px}
-.vp-q.done{opacity:.55}
+.vp-q.done{background:rgba(110,160,70,.2)}.vp-q.done .s{background:#5a9a3a;color:#fff}.vp-q.done b{color:#6a5a48;text-decoration:line-through;text-decoration-color:rgba(90,154,58,.8)}
+.vp-qh{margin:4px 2px 0;font:900 12px Nunito,sans-serif;letter-spacing:1.3px;text-transform:uppercase;color:#a0661e}.vp-qh.ok{margin-top:8px;color:#4a8a2a}
+.vp-steps{list-style:none;margin:6px 0 4px;padding:0}.vp-steps li{padding:1px 0;font:800 14.5px/1.25 Nunito,sans-serif;color:#3b2a1c}.vp-steps li::before{content:"○";display:inline-block;width:22px;color:#a0661e}.vp-steps li.ok{color:#4a8a2a}.vp-steps li.ok::before{content:"✓";font-weight:900}
 .vp-q.sel{background:#fff6dc;box-shadow:0 0 0 3px #f0a828}
 .vp-q:focus{outline:none}body.nav-pad .vp-q:focus,.vp-q:focus-visible{box-shadow:0 0 0 3px #f0a828,0 0 0 7px rgba(255,243,204,.9)}
 .vp-acts2{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
@@ -934,7 +945,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
   function place(e, mapId, x, z, face) {
     const m = maps[mapId]; e.map = mapId; e.x = x; e.z = z; if (face != null) { e.face = face; e.turn = face; }
-    e.y = m.grid.maxAt(x, z, e.r * 0.6); if (e.y > 50) e.y = 0; e.vy = 0;
+    e.y = gridFor(e).maxAt(x, z, e.r * 0.6); if (e.y > 50) e.y = 0; e.vy = 0;
     if (e.mesh) { m.group.add(e.mesh); e.mesh.position.set(x, e.y, z); e.mesh.rotation.y = e.turn; }
   }
   // swap a character's look (an outfit), keeping position; extra things on the old rig move across
@@ -951,7 +962,7 @@ body.vg-asking #tc .tc-right{display:none}
   const STEP = 0.34;
   // Move by (dx, dz) with sliding. Returns true if it moved at all.
   function moveEnt(e, dx, dz) {
-    const g = maps[e.map].grid;
+    const g = gridFor(e);
     const can = (x, z) => {
       const top = g.maxAt(x, z, e.r);
       if (top > e.y + STEP) return false;
@@ -986,7 +997,7 @@ body.vg-asking #tc .tc-right{display:none}
     return false;
   }
   function gravity(e, dt) {
-    const g = maps[e.map].grid, under = g.maxAt(e.x, e.z, e.r * 0.55);
+    const g = gridFor(e), under = g.maxAt(e.x, e.z, e.r * 0.55);
     const ground = under > 50 ? e.y : under;
     // walking down stairs or a slope: a small drop under someone on the ground is a step down, not a fall
     // (a fall for one frame flashed the arms-up jump pose on every stair, Bobby's report 2026-12-11)
@@ -1481,7 +1492,7 @@ body.vg-asking #tc .tc-right{display:none}
   function addProp(o) {
     const pr = { r: 0.3, y: 0, vx: 0, vy: 0, vz: 0, state: "rest", kind: "pot", breakable: true, respawn: 45, ...o };
     pr.home = { map: pr.map, x: pr.x, z: pr.z };
-    const m = maps[pr.map]; pr.y = Math.max(0, m.grid.maxAt(pr.x, pr.z, 0.05)); if (pr.y > 50) pr.y = 0;
+    const m = maps[pr.map]; pr.y = Math.max(0, m.grid.fine.maxAt(pr.x, pr.z, 0.05)); if (pr.y > 50) pr.y = 0;
     pr.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; });
     m.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z);
     props.push(pr); return pr;
@@ -1497,7 +1508,7 @@ body.vg-asking #tc .tc-right{display:none}
     const pr = held; if (!pr) return;
     const fx = Math.sin(player.face), fz = Math.cos(player.face), sp = 7.5;
     if (soft) {          // set it down just in front, if there's floor there
-      const g = maps[pr.map].grid, x = player.x + fx * (player.r + pr.r + 0.15), z = player.z + fz * (player.r + pr.r + 0.15), top = g.maxAt(x, z, pr.r);
+      const g = maps[pr.map].grid.fine, x = player.x + fx * (player.r + pr.r + 0.15), z = player.z + fz * (player.r + pr.r + 0.15), top = g.maxAt(x, z, pr.r);
       if (top > 50 || Math.abs(top - player.y) > 0.4 || ents.some((e) => e !== player && e.map === pr.map && Math.hypot(e.x - x, e.z - z) < e.r + pr.r)) { flash("No room to set it down here."); return; }
       held = null; pr.x = x; pr.z = z; pr.y = top; pr.state = "rest"; pr.mesh.position.set(x, top, z); Sound.sfx("thud"); return;
     }
@@ -1532,7 +1543,7 @@ body.vg-asking #tc .tc-right{display:none}
     for (const pr of props) {
       if (pr.state === "gone") {
         if (pr.back != null && (pr.back -= dt) <= 0) {          // a fresh one turns up where it stood
-          const h = pr.home, hm = maps[h.map]; pr.back = null; pr.map = h.map; pr.x = h.x; pr.z = h.z; pr.y = Math.max(0, hm.grid.maxAt(h.x, h.z, 0.05)); if (pr.y > 50) pr.y = 0;
+          const h = pr.home, hm = maps[h.map]; pr.back = null; pr.map = h.map; pr.x = h.x; pr.z = h.z; pr.y = Math.max(0, hm.grid.fine.maxAt(h.x, h.z, 0.05)); if (pr.y > 50) pr.y = 0;
           hm.group.add(pr.mesh); pr.mesh.position.set(pr.x, pr.y, pr.z); pr.mesh.rotation.set(0, 0, 0); pr.mesh.visible = true; pr.state = "rest";
         }
         continue;
@@ -1696,7 +1707,8 @@ body.vg-asking #tc .tc-right{display:none}
   function tween(ms, fn) { return new Promise((r) => { const t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / ms); fn(u * u * (3 - 2 * u)); if (u < 1) frameWaiters.push(step); else r(); }; step(); }); }
 
   function gotoMap(id, x, z, face) {
-    if (cur) cur.group.visible = false;
+    if (mapOpen) closeMap();                          // the village map puts its own view back first
+    for (const m of Object.values(maps)) m.group.visible = false;
     for (const p of pops) p.t = 0;
     cur = maps[id]; cur.group.visible = true;
     place(player, id, x, z, face);
@@ -1788,7 +1800,7 @@ body.vg-asking #tc .tc-right{display:none}
   // ---- never trapped: squeezed between walls, or dropped into a pocket with no way out
   // How much open ground can she reach from here by walking, stepping and hopping (dropping down is always fine)?
   function reachCount(e, cap) {
-    const g = maps[e.map].grid, R = e.r, HOP = 1.15, W = g.W, D = g.D, c = g.cell;
+    const g = maps[e.map].grid.fine, R = e.r, HOP = 1.15, c = 0.25, W = Math.ceil(g.w / c), D = Math.ceil(g.d / c);
     const si = Math.floor((e.x - g.x0) / c), sj = Math.floor((e.z - g.z0) / c);
     if (si < 0 || sj < 0 || si >= W || sj >= D) return cap;
     const seen = new Set([sj * W + si]), q = [[si, sj, e.y]];
@@ -1807,7 +1819,7 @@ body.vg-asking #tc .tc-right{display:none}
   // Walls overlapping her body (a hop that ended in a narrow slot): slide to the nearest spot she fits.
   function unwedge(p) {
     if (p.ghost) return false;                       // walking through a doorway on a cutscene path: leave her be
-    const g = maps[p.map].grid;
+    const g = maps[p.map].grid.fine;
     if (g.maxAt(p.x, p.z, p.r) <= p.y + STEP) return false;
     for (let rad = 0.1; rad <= 1.6; rad += 0.1) for (let a = 0; a < 16; a++) {
       const x = p.x + Math.cos(a / 16 * Math.PI * 2) * rad, z = p.z + Math.sin(a / 16 * Math.PI * 2) * rad, top = g.maxAt(x, z, p.r);
@@ -1825,7 +1837,7 @@ body.vg-asking #tc .tc-right{display:none}
     try {
       await fade(true, 300);
       // step back from the edge she fell from, so she doesn't tip straight over it again
-      const g = maps[p.map].grid, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
+      const g = maps[p.map].grid.fine, dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
       let x = to.x, z = to.z;
       for (const k of [0.9, 0.6, 0.3]) { const cx = to.x + dx / d * k, cz = to.z + dz / d * k; if (Math.abs(g.maxAt(cx, cz, p.r) - to.y) < 0.06) { x = cx; z = cz; break; } }
       if (p.map === to.map) { p.x = x; p.z = z; p.y = to.y; p.vx = p.vz = p.vy = 0; p.ground = true; }
@@ -1834,6 +1846,54 @@ body.vg-asking #tc .tc-right{display:none}
       flash("Mary climbs back out.", 2.2);
     } catch (err) { console.error("rescue", err); if (window.Report) Report.error(err, { where: "rescue" }); perf.err = String(err && err.message || err); }
     finally { clearTimeout(guard); release(); }
+  }
+  // "I'm stuck" in the pause menu. It used to go back to the last open spot, which could be the trap itself (Bobby,
+  // 2026-12-22, behind the oven). Now it finds the nearest ground that joins the rest of the village by plain walking.
+  // A second press within a minute goes to a sure place: the chapter's start, or outside when in a room.
+  let stuckAt = -1e9;
+  function openGround(m, x, z) {
+    // every 0.25 m cell that can be walked both ways from (x, z), no hops
+    const g = m.grid.fine, c = 0.25, W = Math.ceil(g.w / c), D = Math.ceil(g.d / c), R = player.r + 0.05;
+    const h = (i, j) => { const px = g.x0 + (i + 0.5) * c, pz = g.z0 + (j + 0.5) * c, top = g.maxAt(px, pz, R); return top > 50 || g.at(px, pz) < top - STEP || solidNear({ map: m.id, r: player.r }, px, pz, 0.05) ? null : top; };
+    let si = Math.floor((x - g.x0) / c), sj = Math.floor((z - g.z0) / c), h0 = null;
+    for (let r = 0; r < 8 && h0 == null; r++) for (let j = -r; j <= r && h0 == null; j++) for (let i = -r; i <= r; i++) { const v = h(si + i, sj + j); if (v != null) { si += i; sj += j; h0 = v; break; } }
+    const seen = new Map(); if (h0 == null) return [];
+    seen.set(sj * W + si, h0); const q = [[si, sj, h0]];
+    for (let n = 0; n < q.length; n++) {
+      const [i, j, y] = q[n];
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + a, nj = j + b, k = nj * W + ni; if (ni < 0 || nj < 0 || ni >= W || nj >= D || seen.has(k)) continue;
+        const v = h(ni, nj); if (v == null || Math.abs(v - y) > STEP) continue;
+        seen.set(k, v); q.push([ni, nj, v]);
+      }
+    }
+    return q.map(([i, j, y]) => ({ x: g.x0 + (i + 0.5) * c, z: g.z0 + (j + 0.5) * c, y }));
+  }
+  async function unstick() {
+    if (rescuing) return; rescuing = true;
+    if (mapOpen) closeMap();
+    const p = player, again = performance.now() - stuckAt < 60000; stuckAt = performance.now();
+    const st = chapter.start, door = cur.interior ? (maps.out.doors || []).find((d) => d.to && d.to.map === cur.id) : null;
+    let to = null;
+    try {
+      if (cur.interior && again) to = door ? { map: "out", x: door.x - Math.sin(door.face) * 1.0, z: door.z - Math.cos(door.face) * 1.0, face: door.face + Math.PI } : st;
+      else if (cur.interior && door) to = door.to;
+      else if (!cur.interior && !again) {
+        let bd = 1e9;
+        const base = cur.home || st;
+        for (const o of openGround(cur, base.x, base.z)) { const d = Math.hypot(o.x - p.x, o.z - p.z), k = d + Math.abs(o.y - p.y) * 0.5; if (d > 2.5 && k < bd && !blockedByOthers({ ...p, x: 1e6, z: 1e6 }, o.x, o.z)) { bd = k; to = { map: cur.id, x: o.x, z: o.z, y: o.y, face: p.face }; } }
+      }
+    } catch (err) { console.error("unstick", err); if (window.Report) Report.error(err, { where: "unstick" }); }
+    if (!to) to = st;
+    lock++;
+    try {
+      await fade(true, 300);
+      p.move = null; p.ghost = false; p.vx = p.vz = p.vy = 0; p.speed = 0; cine = null;
+      gotoMap(to.map, to.x, to.z, to.face || 0);
+      p.ground = true; p.airT = 0; p.camY = p.y; p.safe = p.safeOpen = null; p.stuckLong = p.stuckT = 0;
+      await fade(false, 300);
+      flash("Mary finds her way back.", 2.2);
+    } finally { ui.fade.classList.remove("on"); lock = Math.max(0, lock - 1); rescuing = false; }
   }
   // ---- acrobatic movement (2026-12-12 test build, Bobby: "like Rayman Legends")
   // One button jumps (hold for the full height, tap for a small hop), one runs, one acts.
@@ -1986,7 +2046,7 @@ body.vg-asking #tc .tc-right{display:none}
     }
   }
   function controlPlayer(dt) {
-    const p = player, g = maps[p.map].grid;
+    const p = player, g = maps[p.map].grid.fine;
     let ax = 0, az = 0;
     const free = !lock && !paused && !p.move;
     if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
@@ -2045,11 +2105,11 @@ body.vg-asking #tc .tc-right{display:none}
     if (!p.ground && p.y < p.camY - 0.05) p.camY = p.y;      // falling below where she started: the view follows down
     if (p.ground) unwedge(p);
     p.openT = (p.openT || 0) + dt;
-    if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 160) >= 160) p.safeOpen = { ...p.safe }; }
+    if (p.ground && !rescuing && p.openT > 1 && p.safe && p.safe.x === p.x) { p.openT = 0; if (reachCount(p, 640) >= 640) p.safeOpen = { ...p.safe }; }
     // landed after a real drop: if the spot has no way out (a gap between houses), lift her back to where she jumped from
     // (no rescue on landing any more: a normal hop down a terrace must never trigger it)
     // pushing for a while without getting anywhere, on the ground, in a spot with no way out: lift her back
-    if (!lock && p.ground && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 3 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 400) < 160) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
+    if (!lock && p.ground && mag > 0.6 && p.speed < 0.15) { p.stuckLong = (p.stuckLong || 0) + dt; if (p.stuckLong > 3 && p.safeOpen && p.safeOpen.map === p.map) { p.stuckLong = 0; if (reachCount(p, 640) < 640) rescue(p, p.safeOpen); } } else if (p.speed > 0.5) p.stuckLong = 0;
     // safety net: pushing hard against something without moving for a while gives a free hop out of any snag
     if (!lock && mag > 0.6 && p.ground && p.speed < 0.15) { p.stuckT = (p.stuckT || 0) + dt; if (p.stuckT > 1.4) { p.stuckT = 0; p.vy = 6.4; p.ground = false; p.vx = tvx * 0.6; p.vz = tvz * 0.6; } } else p.stuckT = 0;
     // footsteps (quicker and dustier at a run)
@@ -2075,7 +2135,7 @@ body.vg-asking #tc .tc-right{display:none}
       e.blob = new THREE.Mesh(blobGeo, blobMat); e.blob.castShadow = false; e.blob.receiveShadow = false; e.blob.renderOrder = 1;
     }
     const b = e.blob, par = maps[e.map].group; if (b.parent !== par) par.add(b);
-    const gy = e.ground ? e.y : maps[e.map].grid.maxAt(e.x, e.z, 0.05), up = Math.max(0, e.y - gy);
+    const gy = e.ground ? e.y : gridFor(e).maxAt(e.x, e.z, 0.05), up = Math.max(0, e.y - gy);
     const r = (e.r || 0.32) * 4.4 * Math.max(0.5, 1 - up * 0.35);
     b.visible = true; b.position.set(e.x, (gy > 50 ? e.y : gy) + 0.08, e.z); b.scale.set(r, 1, r);
   }
@@ -2755,6 +2815,8 @@ body.vg-asking #tc .tc-right{display:none}
     }, Math.max(0, all.findIndex((b) => !got.includes(b.id))));
   }
 
+  // the parts of a task, ticked as they're finished (Mary's day: its four chores)
+  function questSteps(q) { try { return (q.main && !q.done && chapter.questSteps && chapter.questSteps(q)) || []; } catch (e) { return []; } }
   function questAt(q) {
     let at = q.at;
     if (q.main && chapter.mapExtra) { try { const ex = chapter.mapExtra(); if (ex && ex.goalAt) at = { map: "out", ...ex.goalAt }; } catch (e) { /* */ } }
@@ -2769,24 +2831,27 @@ body.vg-asking #tc .tc-right{display:none}
     const show = (q, btn) => {
       ql.querySelectorAll(".vp-q").forEach((x) => x.classList.toggle("sel", x === btn));
       const at = q.done ? null : questAt(q), following = q.id === fid;
-      info.innerHTML = '<h5></h5><p></p><div class="vp-acts2"></div>';
-      info.querySelector("h5").textContent = q.title; info.querySelector("p").textContent = q.done ? "Done. Well done!" : q.step || "";
+      info.innerHTML = '<h5></h5><p></p><ul class="vp-steps"></ul><div class="vp-acts2"></div>';
+      const steps = questSteps(q), ul = info.querySelector(".vp-steps"); ul.hidden = !steps.length;
+      for (const o of steps) { const li = document.createElement("li"); if (o.ok) li.className = "ok"; li.textContent = o.name; ul.appendChild(li); }
+      info.querySelector("h5").textContent = q.title; info.querySelector("p").textContent = q.done ? "✓ Completed. Well done!" : q.step || "";
       const acts = info.querySelector(".vp-acts2");
       const act = (label, ico, fn, gold) => { const b = document.createElement("button"); b.type = "button"; b.className = "vp-clay vp-act" + (gold ? " vp-gold" : ""); b.innerHTML = `<span>${ico}</span>`; b.append(label); b.onclick = fn; acts.appendChild(b); return b; };
       if (!q.done) act(following ? "Following" : "Follow", "🧭", () => { if (typeof VGHud !== "undefined" && VGHud.follow) VGHud.follow(q.id); Sound.sfx("select"); renderJournal(q.id); const f = ql.querySelector(".vp-q.sel"); const fb = info.querySelector(".vp-act"); (fb || f).focus(); }, !following);
       if (at) act("Map", "🗺️", () => { mapFrom = "pause"; closePause(); openMap(); mapView.zt = 2.2; mapFocus(at.x, at.z); });
     };
-    let first = null;
+    let first = null, part = null;
     for (const q of list) {
+      if (part !== q.done) { part = q.done; const h = document.createElement("div"); h.className = "vp-qh" + (q.done ? " ok" : ""); h.textContent = q.done ? "Completed" : "To do"; ql.appendChild(h); }
       const b = document.createElement("button"); b.type = "button"; b.className = "vp-q" + (q.done ? " done" : "") + (q.main ? " main" : "");
       b.innerHTML = '<span class="s"></span><span class="t"><b></b><i></i></span>' + (q.id === fid && !q.done ? '<em>Following</em>' : "");
-      b.querySelector(".s").textContent = q.main ? "★" : q.done ? "✓" : "•"; b.querySelector("b").textContent = q.title; b.querySelector("i").textContent = q.done ? "Done" : q.step || "";
+      b.querySelector(".s").textContent = q.done ? "✓" : q.main ? "★" : "•"; b.querySelector("b").textContent = q.title; b.querySelector("i").textContent = q.done ? "Completed" : q.step || "";
       b.onfocus = b.onmouseenter = () => show(q, b);
       b.onclick = () => { Sound.sfx("move"); show(q, b); const a = info.querySelector(".vp-act"); if (a && Input.device() !== "touch") a.focus(); };
       ql.appendChild(b);
       if ((selId && q.id === selId) || (!selId && !first && q.id === fid)) first = [q, b];
     }
-    first = first || [list[0], ql.firstChild];
+    first = first || [list[0], ql.querySelector(".vp-q")];
     show(first[0], first[1]);
   }
   let confirmBack = "vg-p-quit";
@@ -2870,7 +2935,7 @@ body.vg-asking #tc .tc-right{display:none}
     const f = scene.fog, sc = sun.shadow.camera;
     if (f && dio.fog) { if (f.isFogExp2) f.density = dio.fog.density; else { f.near = dio.fog.near; f.far = dio.fog.far; } }
     [sc.left, sc.right, sc.top, sc.bottom, sc.far] = dio.box; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
-    if (dio.inside) { dio.out.group.visible = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
+    if (dio.inside && cur === dio.inside) { dio.out.group.visible = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
     const cv = ui.map.querySelector("canvas"); cv.width = 1920; cv.height = 1080;
     ui.map.classList.remove("dio"); dio = null;
   }
@@ -2887,7 +2952,7 @@ body.vg-asking #tc .tc-right{display:none}
     try { renderFrame(); } finally { camera = keep; }
   }
   function openMap() {
-    if (!chapter.drawMap) return;
+    if (!chapter.drawMap || mapOpen || paused || lock || noteOpen) return;      // never under the pause menu or over a scene
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
     if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; mapMouse(); }
     if (chapter.drawDiorama) dioBegin();
@@ -3039,7 +3104,7 @@ body.vg-asking #tc .tc-right{display:none}
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
     coins, addCoins, shop, setLook,
-    quest, questDone, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
+    quest, questDone, questSteps, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },
     itemGet, get moment() { return moment; }, notes: () => notesLog.slice(), askTalk, addProp, addSolid, clearProps, props: () => props, get held() { return held; }, throwHeld, breakProp,
     camZoom: (z) => (camZoomTarget = z),
@@ -3110,8 +3175,7 @@ body.vg-asking #tc .tc-right{display:none}
     const seg = (id, fn) => ui.pause.querySelectorAll(`#${id} .vp-clay`).forEach((b) => (b.onclick = () => { Sound.sfx("move"); fn(b.dataset.v); renderView(); }));
     seg("vg-p-view", (v) => { if (v !== VIEW.k) setView(v); });
     seg("vg-p-fps", (v) => { perf.counter = v === "on"; try { localStorage.setItem("wwj.fps2", perf.counter ? "1" : "0"); } catch (_) {} if (perf.el) perf.el.hidden = !(perf.show || perf.counter); });
-    $("#vg-p-stuck").onclick = () => { closePause(); const p = player, s = p.safeOpen && p.safeOpen.map === p.map ? p.safeOpen : null;
-      if (s) rescue(p, s); else { const st = chapter.start; rescuing = false; fade(true, 300).then(() => { gotoMap(st.map, st.x, st.z, st.face || 0); fade(false, 300); }); } };
+    $("#vg-p-stuck").onclick = () => { closePause(); unstick(); };
     $("#vg-p-report").onclick = () => { if (!window.Report) return; ui.pause.hidden = true; ui.qlog.hidden = true;
       Report.open({ snap: () => { renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); }, onClose: () => { ui.pause.hidden = false; ui.qlog.hidden = false; $("#vg-p-report").focus(); } }); };
     $("#vg-p-reset").onclick = () => confirm("Reset settings?", "Sound, Bible, play and graphics go back to how they started. Your game is not touched.", () => { ui.qlog.hidden = false; Settings.reset(); setVolumes(); renderSettings(); renderView(); $("#vg-p-reset").focus(); }, "vg-p-reset");

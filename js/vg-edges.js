@@ -194,7 +194,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     // scrub: three lumps per bush
     const sl = []; for (const [x, y, z, r, a] of scrub) for (let j = 0; j < 2; j++) sl.push([x + Math.cos(a * 9 + j * 2.1) * r * 0.6, y, z + Math.sin(a * 9 + j * 2.1) * r * 0.6, r * (0.75 + 0.25 * j), a + j]);
     grp.add(chunked(sg, sm, sl, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 3, 0)); mt.compose(new THREE.Vector3(x, y + r * 0.25, z), q, new THREE.Vector3(r, r * 0.8, r)); }, (a, c) => c.setHSL(0.17 + (a[4] % 1) * 0.06, 0.42, 0.17 + (a[4] % 1) * 0.07), false));
-    return { grp, trees };
+    return { grp, trees, rock };
   }
 
   // ---------------------------------------------------------------- terrace banks

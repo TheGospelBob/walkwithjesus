@@ -1601,7 +1601,8 @@ const Nazareth = (() => {
       canPickUp(pr) { if (jar && jar.visible) return "Your hands are busy holding the water jar on your head."; if (pr && pr.kind === "reject" && !A.state.potterOK) return "Those cracked jars belong to the potter. Ask his apprentice first."; return true; },
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
-      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : null, heroColor: "#3f6fae" }; },
+      questSteps: () => (["dusk", "angel", "done", "road", "leaving"].includes(A.state.stage) ? [] : chores(A).map((c) => ({ ok: c.ok, name: { water: "Fetch the water", bread: "Bake the bread", wool: "Wool for the weaver", kid: "Find the lost kid" }[c.id] }))),
+      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : A.state.stage === "home" ? choreAt(A) : null, heroColor: "#3f6fae" }; },
       pins: pinsGet, setPins: pinsSet,
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
@@ -1740,7 +1741,7 @@ const Nazareth = (() => {
       api.result(stars === 3 ? "Not a drop wasted!" : stars === 2 ? "Well carried!" : "Home at last", `${pct}% of the water made it home`, stars);
       Sound.sfx("chime");
       if (st.extra) { st.extra = false; st.empty = false; api.goal(""); return; }
-      st.stage = "home"; st.waterDone = true; api.goal("");
+      st.stage = "home"; st.waterDone = true; api.goal(""); api.toast("✅", "Task complete", "Water for the house");
       } finally { refilling = false; api.lock(false); }          // Bobby: Mary froze here (the lock was never let go)
       await api.wait(1200);
       api.flash("The household jar is full. Now for the rest of the day's work.", 4);
@@ -1825,6 +1826,15 @@ const Nazareth = (() => {
         { id: "wool", name: "wool", ok: done("wool"), hint: inv("yarn") > 0 ? "Give the yarn to the weaver" : inv("wool") > 0 ? "Spin the wool at the weaver's house" : st.woolGiven ? "Spin the wool at the weaver's house" : done("bread") ? "Take a loaf to the shepherd boy" : "Wool for the weaver (the shepherd boy trades wool for bread)" },
         { id: "kid", name: "the lost kid", ok: st.kid === "done", hint: st.kid === "offer" ? "Ask the shepherd boy in the pasture what's wrong" : "Bring the lost kid back to the pasture" },
       ];
+    }
+    // where the next chore is, for the map pin and the guide: once the water was home "Mary's day" pointed nowhere
+    // (Bobby, 2026-12-20). A chore with its own task is wherever that task is.
+    function choreAt(api) {
+      const c = chores(api).find((o) => !o.ok); if (!c) return null;
+      const q = api.quests().find((o) => !o.done && (o.id === c.id || (c.id === "bread" && o.id === "barley")));
+      let at = (q && q.at) || (c.id === "bread" ? { x: 41.6, z: 53.2 } : { x: 80.6, z: 36.8 });
+      if (at.map && at.map !== "out") { const d = api.maps.out.doors.find((o) => o.to && o.to.map === at.map); if (!d) return null; at = d; }
+      return { x: at.x, z: at.z };
     }
     let dayT = 0;
     function dayTick(dt, api) {

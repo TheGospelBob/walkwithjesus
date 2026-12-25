@@ -3,11 +3,13 @@
 // and Jesus with His friends on the left, a soft haze on the right); the chapter cards sit in the haze under
 // "Chapters". Choosing A Day in Nazareth plays a short activation and opens Mary's title screen (New Game,
 // Continue, Load Game, Options), which is unchanged. Back (Escape / B) on that title returns here.
+// Chapter 2, A Fisher of Men (2026-12-25), is its own page in fisher/, so only one 3D world is ever loaded. Its card
+// opens that page; its "Chapters" button comes back here with its card lit.
 // Everything animates with transform and opacity only, so the compositor keeps it at 60 fps.
 (() => {
   const CHAPTERS = [
-    { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story · Luke 1:26" },
-    { id: "soon", n: 2, soon: true, name: "More chapters", sub: "Coming soon" },
+    { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story", ref: "Luke 1:26" },
+    { id: "fisher", n: 2, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=1", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11" },
   ];
   const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
   const $ = (s) => document.querySelector(s);
@@ -23,8 +25,8 @@
              <span class="ch-name">${c.name}</span><span class="ch-sub">${c.sub}</span></button>`
         : `<button type="button" class="ch-card" data-ch="${c.id}" aria-label="Chapter ${c.n}: ${c.name}">
              <span class="ch-glow" aria-hidden="true"></span><span class="ch-shine" aria-hidden="true"></span>
-             <span class="ch-num">Chapter ${c.n}</span><span class="ch-logo-wrap"><span class="ch-sun" aria-hidden="true"><span class="ch-sun-glow"></span><img class="ch-rays" src="${c.rays}" alt="" decoding="async"></span><img class="ch-logo" src="${c.logo}" alt="" decoding="async"></span>
-             <span class="ch-sub">${c.sub}</span></button>`).join("")}</div>
+             <span class="ch-logo-wrap">${c.rays ? `<span class="ch-sun" aria-hidden="true"><span class="ch-sun-glow"></span><img class="ch-rays" src="${c.rays}" alt="" decoding="async"></span>` : ""}<img class="ch-logo" src="${c.logo}" alt="" decoding="async"></span>
+             <span class="ch-text"><span class="ch-num">Chapter ${c.n}</span><span class="ch-sub">${c.sub}</span><span class="ch-ref">${c.ref}</span></span></button>`).join("")}</div>
       <div class="ch-hint"><span class="ch-key" data-k="ok">Enter</span> Choose</div>
     </div><div class="ch-flash" aria-hidden="true"></div>`;
   document.body.appendChild(el);
@@ -38,22 +40,33 @@
   }
   el.addEventListener("focusin", (e) => { const c = e.target.closest && e.target.closest(".ch-card.soon"); if (c) wiggle(c); });
   let open = false, busy = false;
+  // back from another chapter's page: its card is the one lit
+  const LAST = "wwj.chapter", ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (_) { /* storage off */ } return null; };
+  const lit = () => { const id = ss(LAST); return cards().find((c) => c.dataset.ch === id) || cards()[0]; };
+  window.addEventListener("pageshow", (e) => { if (e.persisted && busy) show(false); });
 
   function show(first) {
     open = true; busy = false;
-    el.hidden = false; el.classList.remove("go", "leave");
+    el.hidden = false; el.classList.remove("go", "leave", "away"); cards().forEach((c) => c.classList.remove("picked"));
     if (!first) { el.classList.add("enter"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter"))); }
     title.hidden = true; scene.hidden = true;            // the title's video pauses while this is up
     try { if (fx()) fx().open(el.querySelector(".ch-bg")); } catch (_) { /* */ }
     // Bobby's "Walk with Jesus - Main Menu" song plays here, and only here; no beeps on this screen (his request, 2026-12-19)
     try { if (typeof Sound !== "undefined") { Sound.trackLevel(1); Sound.track(MENU_SONG); } } catch (_) { /* */ }
-    setTimeout(() => { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); }, 30);
+    setTimeout(() => { const c = lit(); if (c) c.focus({ preventScroll: true }); }, 30);
   }
   function choose(card) {
     if (!card) return;
     if (card.classList.contains("soon")) { wiggle(card); return; }
     if (busy || card.disabled) return; busy = true;
     card.classList.add("picked"); el.classList.add("go");          // card pops, light blooms from it
+    const ch = CHAPTERS.find((c) => c.id === card.dataset.ch); ss(LAST, card.dataset.ch);
+    if (ch && ch.href) {
+      try { if (typeof Sound !== "undefined") Sound.track(null); } catch (_) { /* */ }
+      setTimeout(() => el.classList.add("away"), 620);              // the light covers the screen, then the chapter's page opens
+      setTimeout(() => { location.href = ch.href + "?v=" + (window.WWJ_BUILD || ""); }, 1000);
+      return;
+    }
     setTimeout(() => {
       try { if (typeof Sound !== "undefined") Sound.track(null); } catch (_) { /* */ }   // the menu song fades; Mary's title starts its own
       scene.hidden = false; title.hidden = false;                   // Mary's title screen, unchanged
@@ -95,5 +108,5 @@
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
   window.WWJChapters = { show, isOpen: () => open };
   show(true);
-  document.addEventListener("logoloaderdone", () => { if (open && fx()) fx().replay(); if (open) { const c = cards()[0]; if (c) c.focus({ preventScroll: true }); } });
+  document.addEventListener("logoloaderdone", () => { if (open && fx()) fx().replay(); if (open) { const c = lit(); if (c) c.focus({ preventScroll: true }); } });
 })();

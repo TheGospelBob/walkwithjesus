@@ -14,11 +14,23 @@
   // Coming back from an update reload: drop the ?build= marker from the address.
   try {
     const u = new URL(location.href);
-    if (u.searchParams.has("build")) { u.searchParams.delete("build"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
+    if (u.searchParams.has("build")) { if (window.fetch) setTimeout(primeCache, 1500); u.searchParams.delete("build"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
   } catch (_) { /* */ }
 
   const KEY = "wwj.update.later";     // build id the player chose "Later" for (this visit only)
   const TRIED = "wwj.update.tried";   // build id we already reloaded for, so a stale server copy can't loop
+  // Home Screen app (2026-12-20): it opens the plain address "./", and iPhone keeps that page in its cache for up to
+  // ~10 minutes, so closing and reopening the app after an update showed the old build and the card again, in a loop.
+  // Now: (1) an update also refreshes the cached copy of "./" and "index.html"; (2) once the player has tapped Update
+  // for a build on this device (DONE, kept in localStorage), an old cached copy goes straight to it without asking.
+  const DONE = "wwj.update.to";
+  const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } },
+               set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* */ } } };
+  const base = location.pathname.replace(/[^/]*$/, "");
+  function primeCache() {   // fetch the plain addresses fresh, so the next app launch gets this build, not the cached one
+    const t = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 2500))]);
+    return t(Promise.all([base, base + "index.html"].map((x) => fetch(x, { cache: "reload", credentials: "same-origin" }).catch(() => null))));
+  }
   const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
                set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (_) { /* */ } } };
   // Build ids sort as text: 2026-12-19zf > 2026-12-19ze > 2026-12-18k. Only a newer one prompts,
@@ -32,7 +44,6 @@
     if (Date.now() - lastCheck < 20000) return;
     checking = true; lastCheck = Date.now();
     try {
-      const base = location.pathname.replace(/[^/]*$/, "");
       const r = await fetch(base + "index.html?check=" + Date.now(), { cache: "no-store", credentials: "same-origin" });
       if (!r.ok) return;
       const m = /WWJ_BUILD\s*=\s*"([^"]+)"/.exec(await r.text());
@@ -40,6 +51,7 @@
       if (!newer(live)) return;
       if (ss.get(KEY) === live) return;
       if (ss.get(TRIED) === live) return;   // reloaded for it once already and still old: the server copy is lagging
+      if (ls.get(DONE) === live) { update(live); return; }   // already updated to it on this device: an old cached launch, go straight there
       show(live);
     } catch (_) { /* offline or blocked: try again next time */ } finally { checking = false; }
   }
@@ -58,9 +70,10 @@
   }
   function hide() { if (card) { card.remove(); card = null; } }
 
-  function update(live) {
-    ss.set(TRIED, live);
+  async function update(live) {
+    ss.set(TRIED, live); ls.set(DONE, live);
     const go = card && card.querySelector(".up-go"); if (go) { go.disabled = true; go.textContent = "Updating…"; }
+    await primeCache();
     // A new address skips any cached copy of index.html (a plain reload can reuse it on iPhone).
     // The scripts and styles carry ?v=<build>, so the new page fetches the new ones.
     const u = new URL(location.href); u.searchParams.set("build", live);

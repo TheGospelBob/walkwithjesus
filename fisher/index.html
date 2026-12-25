@@ -6,7 +6,7 @@
   // Opened from the chapter select (../js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("../"); })();
-  window.WWJ_BUILD = "2026-12-25b"; window.VER = "?v=2026-12-25b"; window.WWJ_HOME = "../";
+  window.WWJ_BUILD = "2026-12-25c"; window.VER = "?v=2026-12-25c"; window.WWJ_HOME = "../";
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -92,12 +92,17 @@ button:focus-visible,.nav button:focus{outline:4px solid var(--gold);outline-off
 body:not(.on) #pad{display:none}.dawned #menuB{opacity:0;pointer-events:none}
 @media(max-aspect-ratio:1/1){#intro{flex-direction:column;gap:2vh;justify-content:center;background:rgba(60,32,12,.28)}#logo{height:auto;width:min(84vw,50vh)}#menu{width:min(360px,86vw)}}
 @media(max-height:430px){#menu{gap:7px;width:min(320px,40vw)}#go{min-height:46px;font-size:19px}#parts{gap:5px;padding:8px 10px;margin-top:0}#parts button{min-height:40px;font-size:16px}#ph{font-size:15px}.stack{gap:7px;margin-top:10px}.stack button{min-height:42px}#sub{font-size:18px}}
+/* landscape only: held upright, a phone or tablet shows the same turn-your-phone screen as Mary's chapter */
+#turn{display:none}
+@media (orientation:portrait) and (hover:none) and (pointer:coarse){#turn{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 40%,#2c2230,#141118 70%);color:#fff3d6;text-align:center;padding:24px;touch-action:none}#turn b{font:800 24px/1.2 Alegreya,Georgia,serif;color:#f6d488}#turn span{font-size:16px;opacity:.85}#turn .ph{width:54px;height:92px;border:4px solid #f6d488;border-radius:12px;position:relative;margin-bottom:14px;animation:turn 2.4s ease-in-out infinite}#turn .ph i{position:absolute;left:50%;bottom:6px;width:12px;height:4px;margin-left:-6px;border-radius:2px;background:#f6d488}}
+@keyframes turn{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media(prefers-reduced-motion:reduce){#turn .ph{animation:none;transform:rotate(-90deg)}}
 </style>
 </head>
 <body>
 <canvas id="gl" aria-label="Simon on the shore of the Sea of Galilee"></canvas>
 <ul id="gear" aria-label="Fishing gear"></ul>
-<div id="tally"><img alt="Net weights" src="art/s_weight.webp?v=2026-12-25b"><span id="cnt">0 / 41</span></div>
+<div id="tally"><img alt="Net weights" src="art/s_weight.webp?v=2026-12-25c"><span id="cnt">0 / 41</span></div>
 <button id="menuB" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M14 10v20M26 10v20"/></svg></button>
 <div id="say" role="status"></div>
 <div id="verse" role="status"><b id="vref"></b><p id="vtext"></p></div>
@@ -108,7 +113,7 @@ body:not(.on) #pad{display:none}.dawned #menuB{opacity:0;pointer-events:none}
 <div id="fade"></div>
 <div id="pad" aria-label="Touch controls"><div id="zoneL"></div><div id="zoneR"></div><div id="stick"><i id="knob"></i></div><div id="pJ"><svg viewBox="0 0 40 40"><path d="M20 33V9M9 19 20 8l11 11"/></svg></div></div>
 <section id="intro" aria-label="A Fisher of Men"><button id="home" class="clay" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Chapters</button>
-<img id="logo" src="art/logo-fisher.webp?v=2026-12-25b" alt="A Fisher of Men" width="1000" height="1011">
+<img id="logo" src="art/logo-fisher.webp?v=2026-12-25c" alt="A Fisher of Men" width="1000" height="1011">
 <div id="menu">
 <p id="sub">A Simon and Andrew story</p>
 <div id="bar"><i></i></div>
@@ -138,16 +143,17 @@ body:not(.on) #pad{display:none}.dawned #menuB{opacity:0;pointer-events:none}
 <div class="row"><button id="dhome" hidden>Back to Chapters</button><button id="magain">See the morning again</button><button id="fagain" class="quiet">Fish the night again</button><button id="frun" class="quiet">Back to the gear run</button></div>
 <small>From Scripture: Luke 5:1 to 11, King James Version, read by Hope. Jesus speaks only his words from that passage, and so does Simon when he answers him. Imagined for the game: what the brothers say to each other in the night, how the people look, and Andrew being in the boat, since Luke does not name him here.</small>
 </div></section>
+<div id="turn" role="alert"><div class="ph"><i></i></div><b>Turn your phone sideways</b><span>A Fisher of Men plays in landscape.</span></div>
 <script src="../js/settings.js?v=2026-12-20m"></script>
 <script src="../js/vendor/sentry.min.js?v=11.26.0"></script>
 <script src="../js/report.js?v=2026-12-20m"></script>
 <script src="../js/vendor/three.min.js?v=2026-12-20m"></script>
 <script src="../js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
-<script src="level.js?v=2026-12-25b"></script>
-<script src="scripture.js?v=2026-12-25b"></script>
-<script src="scene.js?v=2026-12-25b"></script>
-<script src="simon.js?v=2026-12-25b"></script>
-<script src="fishing.js?v=2026-12-25b"></script>
-<script src="game.js?v=2026-12-25b"></script>
+<script src="level.js?v=2026-12-25c"></script>
+<script src="scripture.js?v=2026-12-25c"></script>
+<script src="scene.js?v=2026-12-25c"></script>
+<script src="simon.js?v=2026-12-25c"></script>
+<script src="fishing.js?v=2026-12-25c"></script>
+<script src="game.js?v=2026-12-25c"></script>
 </body>
 </html>

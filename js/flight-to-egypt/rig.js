@@ -34,8 +34,7 @@ const FlightRig = (() => {
     if (a === "down") { if (S.air >= 0) { S.fall = true; S.want = 1; on.slam && on.slam(); return true; } S.duck = DUCK_T; on.duck && on.duck(); return true; }
   }
   const hold = (a) => { S.buf = a; S.bufT = BUFFER; return false; };
-  function bounceBack() { S.lane = S.prevLane; S.from = S.x; S.st = 0; }
-  function stumble(shake) { S.jolt = 0; S.flash = 1.2; S.swayV += 5; }
+  function stumble() { S.jolt = 0; S.swayV += 5; }
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   function rein(i, hx) {
     const n = reins.userData.n, p = reins.geometry.attributes.position, d = S.duckK;
@@ -68,10 +67,10 @@ const FlightRig = (() => {
     legs.FL.rotation.x += ((up ? 1.05 : Math.sin(p) * sw) - legs.FL.rotation.x) * Math.min(1, dt * 30); legs.BR.rotation.x += ((up ? -.85 : Math.sin(p + .25) * sw) - legs.BR.rotation.x) * Math.min(1, dt * 30); legs.FR.rotation.x += ((up ? .8 : Math.sin(p + Math.PI) * sw) - legs.FR.rotation.x) * Math.min(1, dt * 30); legs.BL.rotation.x += ((up ? -1.05 : Math.sin(p + Math.PI + .25) * sw) - legs.BL.rotation.x) * Math.min(1, dt * 30);
     donkey.position.y = S.air < 0 ? Math.abs(Math.sin(p)) * .045 * clamp(speed / 10, 0, 1) : 0; donkey.rotation.z = Math.sin(p) * .018 * m; head.rotation.x = Math.sin(p * 2 + .6) * .05 * clamp(speed / 10, 0, 1) - .72 * d + (up ? .08 : 0);
     rein(0, -.23); rein(1, .23);
-    S.flash = Math.max(0, S.flash - dt); body.visible = !(S.flash > 0 && !calm && S.ward <= 0 && speed > .5 && Math.floor(S.flash * 11) % 2 === 1);
+    S.flash = Math.max(0, S.flash - dt);
     if (bubble.visible) { bubble.rotation.y = t * .3; bubble.material.uniforms.k.value = S.ward > 0 ? .75 * S.ward / 1.2 : 1 + .1 * Math.sin(t * 3); }
     if (S.ward > 0 && (S.ward -= dt) <= 0) bubble.visible = false;   // a broken shield fades out, and nothing can hurt the cart until it has
     blob.position.x = S.x; const k = 1 - S.y / JUMP_H * .45; blob.scale.set(k, k, 1); blob.material.opacity = .9 * k;
   }
-  return { init, reset, act, update, stumble, bounceBack, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };
+  return { init, reset, act, update, stumble, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };
 })();

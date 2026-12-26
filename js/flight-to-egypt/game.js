@@ -5,7 +5,7 @@
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem("wwj.flight." + k); localStorage.setItem("wwj.flight." + k, v); } catch (_) { /* storage off */ } return null; };
   const media = (q) => window.matchMedia ? matchMedia(q) : { matches: false };
   let calm = store("calm") ? store("calm") === "1" : media("(prefers-reduced-motion: reduce)").matches;
-  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, seen: {} }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
+  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, crashes: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, seen: {} }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
 
   // ---- the stage: 9:16, or the whole screen of a tall phone; never stretched
   function size() {
@@ -34,13 +34,13 @@
   function fade(fn) { const f = $("#fade"); f.classList.add("on"); setTimeout(() => { fn(); setTimeout(() => f.classList.remove("on"), 60); }, 250); }
   function menu() { G.state = "menu"; A.song(false); G.dist = 6; G.speed = 3.4; G.heat = G.danger = G.dawn = 0; W.setDawn(0); R.reset(); T.reset(5, 1); $("#hud").hidden = true; best(); show("#intro"); }
   function start(mode) {
-    lockUp(); fade(() => { A.song(true); Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
+    lockUp(); fade(() => { A.song(true); Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, food: 0, shields: 0, extra: 0, crashes: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
   }
   const touch = () => media("(pointer: coarse)").matches;
   function hint(s, secs) { const h = $("#hint"); h.textContent = s; h.classList.add("on"); hintT = secs; }
   function pause(quiet) {
     if (G.state !== "play") return; G.state = "pause"; A.hush(true); const calmT = () => "Reduce motion: " + (calm ? "On" : "Off"), snd = () => "Sound: " + (A.muted ? "Off" : "On"), mus = () => "Music: " + (A.music ? "On" : "Off");
-    card("Paused", legend([["lamp", "+10", "Oil lamp"], ["provisions", "+50", "Provisions, and the patrol falls back"], ["shield", "+1", "Shield, saves you from one crash"]]), [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [mus(), "link", (b) => { A.setMusic(!A.music); b.textContent = mus(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
+    card("Paused", legend([["lamp", "+10", "Oil lamp"], ["provisions", "+50", "Provisions, and the patrol falls back"], ["shield", "+1", "Shield, takes one crash for you"]]), [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [mus(), "link", (b) => { A.setMusic(!A.music); b.textContent = mus(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
   }
   function resume() { if (G.state !== "pause") return; lockUp(); A.hush(false); show(null); G.state = "play"; last = 0; G.slow = Math.min(G.slow, .55); }
   function mute(m) { A.mute(m); stage.classList.toggle("muted", m); }
@@ -48,18 +48,17 @@
   // ---- what happens on the road
   const shake = () => { if (!calm) shakeT = 0; };
   function buzz(ms) { try { if (navigator.vibrate && (typeof Settings === "undefined" || Settings.get("rumble") !== "off")) navigator.vibrate(ms); } catch (_) { /* */ } }
-  function hit(o, side) {
-    const rs = R.S; if (rs.flash > 0 && o.code !== "F") { o.passed = true; return; }
-    const z = -(o.s - G.dist);
-    if (G.shield) { G.shield = false; rs.ward = 1.2; T.strike(o); A.shatter(); buzz(30); X.shatter(rs.x, rs.y + 1, -.35); rs.flash = 1.2; return; }
-    if (rs.flash > 0) { T.strike(o); return; }
-    if (o.code === "F" && !side) return caught(true);
-    if (G.danger > 0) { if (side) R.bounceBack(); else T.strike(o); return caught(false); }
-    if (side) R.bounceBack(); else T.strike(o, Math.sign(LANE(o.lane) - rs.x) || 0);
-    R.stumble(); shake(); A.stumble(); buzz(45); X.puff(rs.x, 0, z, 9, 1.3, 4); G.danger = 6; G.slow = .62;
+  // Nothing on the road stops the cart: it breaks apart and the cart loses speed. The patrol gains on every crash and
+  // falls back while the road is clear; three crashes close together and they have caught up.
+  const CAUGHT = 3, FALLBACK = 1 / 6;
+  function hit(o) {
+    const rs = R.S, z = -(o.s - G.dist); T.strike(o); X.smash(o.kind, o.g.position.x, z, o.g.rotation.y, rs.x, G.speed); A.crash(o.kind);
+    if (G.shield) { G.shield = false; rs.ward = 1.2; rs.flash = 1.2; A.shatter(); buzz(30); X.shatter(rs.x, rs.y + 1, -.35); return; }
+    if (rs.flash > 0) return;
+    G.crashes++; rs.flash = .55; R.stumble(); shake(); buzz(45); G.speed *= .55; G.slow = .5; G.danger = Math.min(CAUGHT, G.danger + 1);
+    if (G.danger >= CAUGHT - .25) return caught(); if (G.danger > 1.5) hint("The patrol is right behind you!", 1.8);
   }
-  const LANE = (i) => R.LANES[i];
-  function caught(headOn) { G.state = "over"; overT = 0; G.ended = true; G.speed = headOn ? -3.2 : G.speed * .5; G.danger = 6; if (headOn) { R.stumble(); R.S.flash = 0; shake(); A.stumble(); X.puff(R.S.x, 0, -2.6, 12, 1.4, 3); } buzz(70); A.caught(); A.songTo(.35, .3); }
+  function caught() { G.state = "over"; overT = 0; G.ended = true; G.speed *= .6; G.danger = CAUGHT; buzz(70); A.caught(); A.songTo(.35, .3); }
   function overCard() {
     G.state = "end"; $("#hud").hidden = true; const d = Math.floor(G.dist), s = score(); let rec = ""; if (G.mode === "endless") { const bd = +store("best.dist") || 0; if (d > bd) rec = "<p>A new best distance.</p>"; store("best.dist", Math.max(bd, d)); store("best.score", Math.max(+store("best.score") || 0, s)); }
     card("Spotted by Patrol!", stats([["Distance", num(d) + "m"], ["Score", num(s)], ["Time", clock(G.time)]]) + finds() + rec, [["Try Again", "clay", () => start(G.mode)], [G.mode === "story" ? "Endless Mode" : "Story Mode", "clay sand", () => start(G.mode === "story" ? "endless" : "story")], ["Leave", "link", () => fade(menu)]]);
@@ -85,17 +84,17 @@
   function step(dt) {
     t += dt; const S = R.S, playing = G.state === "play", moving = playing || G.state === "win" || G.state === "over" || G.state === "menu"; if (!moving && G.state !== "end") return;
     if (playing) {
-      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = G.mode === "story" ? 15 + 5 * k : 15 + 12 * k, hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .7); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); G.danger = Math.max(0, G.danger - dt); G.magnet = Math.max(0, G.magnet - dt);
+      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = 15 + (G.mode === "story" ? 12 : 17) * Math.pow(k, .6), hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .38); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); G.danger = Math.max(0, G.danger - dt * FALLBACK); G.magnet = Math.max(0, G.magnet - dt);
       if (!store("taught")) teach(); if (G.mode === "story" && G.dist >= GOAL - 2) { G.state = "win"; overT = 0; G.danger = 0; A.win(); A.songTo(.45, .5); store("taught", "1"); }
     } else if (G.state === "over") { G.speed += (0 - G.speed) * Math.min(1, dt * 7); if ((overT += dt) > 1.25) overCard(); }
     else if (G.state === "win") { overT += dt; G.dawn = Math.min(1, overT / 2.6); W.setDawn(G.dawn); G.speed += (7 - G.speed) * Math.min(1, dt * 1.2); if (overT > 3.6) winCard(); }
     else if (G.state === "end") { if (G.dawn > 0) G.speed += (5 - G.speed) * Math.min(1, dt); else G.speed = 0; }
-    G.dist += G.speed * dt; G.heat += ((G.state === "over" || (G.state === "end" && !G.dawn) ? 1.9 : G.danger > 0 ? 1 : 0) - G.heat) * Math.min(1, dt * 2.2);
+    G.dist += G.speed * dt; G.heat += ((G.state === "over" || (G.state === "end" && !G.dawn) ? 1.9 : G.danger > 0 ? Math.min(1.5, .4 + .5 * G.danger) : 0) - G.heat) * Math.min(1, dt * 2.2);
     R.update(dt, G.speed, t, calm); T.update(dt, G.dist, t, S, G.magnet > 0, playing, hooks); W.update(G.dist, t, G.mode === "story" && G.state !== "menu" ? GOAL : null);
     if (S.air < 0 && G.speed > 4 && (dustT -= dt * G.speed) < 0) { dustT = 1.7; X.puff(S.x - .74, 0, .62, 2, 1, G.speed * .22); X.puff(S.x + .74, 0, .62, 2, 1, G.speed * .22); }
     // the camera: behind the cart, following most of each lane change, never bouncing with a jump
     if (G.state === "menu") { cam.position.set(-4.6, 2.5, -10.2); cam.lookAt(.1, .55, -.9); } else { camX += (S.x * .62 - camX) * (1 - Math.exp(-dt * (calm ? 5 : 8))); shakeT += dt; const q = shakeT < .28 ? (1 - shakeT / .28) * .055 : 0; cam.position.set(camX + q * Math.sin(shakeT * 80), 4.6 + q * Math.sin(shakeT * 67 + 1), 6.8); cam.lookAt(camX, 1.4, -12); }
-    X.update(dt, t, G.heat, cam); $("#dusk").style.opacity = (Math.min(1, G.heat) * (.62 + .1 * Math.sin(t * 9))).toFixed(2); A.ride(dt, G.speed, S.air < 0); hud(dt);
+    X.update(dt, t, G.heat, cam, G.speed); $("#dusk").style.opacity = (Math.min(1, G.heat) * (.62 + .1 * Math.sin(t * 9))).toFixed(2); A.ride(dt, G.speed, S.air < 0); hud(dt);
   }
   function teach() {
     if (G.seen.up && G.seen.down) { if (G.dist > 400) store("taught", "1"); return; } let near = null; for (const o of T.list) if (o.on && !o.hit && o.s > G.dist && (!near || o.s < near.s)) near = o; if (!near || near.s - G.dist > 24) return;

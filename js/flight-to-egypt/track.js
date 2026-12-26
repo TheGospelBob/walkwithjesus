@@ -84,11 +84,10 @@ const FlightTrack = (() => {
       if (!o.on) continue; const rel = o.s - dist; if (rel < -13) { o.on = false; o.g.visible = false; continue; }
       o.g.position.z = -rel; if (o.veil) { const a = Math.max(.12, Math.min(1, (rel - .4) / 2.4)); o.veil.opacity = a; o.veil.depthWrite = a > .95; }   // cloth thins as it passes over the cart, so the road is never hidden
       if (o.flame) { o.flame.scale.set(1 + .05 * Math.sin(t * 9 + o.s), 1 + .12 * Math.sin(t * 12 + o.s) + .06 * Math.sin(t * 19), 1); const d = Math.abs(rel - 4); if (d < nd) { nd = d; near = o; } }
-      if (o.hit) { o.hit += dt; const k = Math.min(1, o.hit * 2.2); if (o.kind === "awning") o.g.rotation.x = .5 * k; else { o.g.position.x = LANES[o.lane] + o.side * 1.9 * k; o.g.position.y = 1.4 * k * (1 - k) - (o.hit > .45 ? (o.hit - .45) * 3 : 0); o.g.rotation.z = -o.side * 1.2 * k; } continue; }
       if (!live || o.passed) continue; const ahead = o.kind === "crates" ? 2.55 : 1.55; if (rel - o.half > ahead) continue; if (rel + o.half < -.55) { o.passed = true; continue; }
       const dx = Math.abs(rig.x - LANES[o.lane]); if (dx > (o.kind === "crates" ? 1.42 : 1.2)) continue;
       if (o.code === "L" && rig.y > .60) continue; if (o.code === "H" && (rig.duck > 0 || rig.duckK > .55) && rig.y < .5) continue; if (o.code === "H" && rig.y > 2.6) continue;
-      hooks.hit(o, rig.st < 1 && rig.lane === o.lane && dx > .35);
+      hooks.hit(o);
     }
     if (near && nd < 60) { fireLight.position.set(near.g.position.x, 1.1, near.g.position.z); fireLight.intensity += (13 * (1 + .1 * Math.sin(t * 14)) - fireLight.intensity) * Math.min(1, dt * 8); } else fireLight.intensity *= .9;
     let n = 0, nn = 0, nf = 0; for (const l of lamps) {
@@ -100,7 +99,7 @@ const FlightTrack = (() => {
     for (const p of provs) { if (!p.on) continue; const rel = p.s - dist; if (rel < -6) { p.on = false; p.g.visible = false; continue; } p.g.position.set(LANES[p.lane], p.y + .08 * Math.sin(t * 2.2 + p.s), -rel); p.g.rotation.y = t * .9; p.g.scale.setScalar(.95 * Math.max(.01, Math.min(1, (rel + 2.6) / 1.8))); if (live && rel < 2.4 && rel > -1.1 && Math.abs(LANES[p.lane] - rig.x) < 1.25 && (p.y > 1 ? rig.y > .75 : rig.y < 1)) { p.on = false; p.g.visible = false; hooks.provisions(LANES[p.lane], p.y + .6, -rel); } }
     for (const k in powers) { const p = powers[k]; if (!p.on) continue; const rel = p.s - dist; if (rel < -6) { p.on = false; p.g.visible = false; continue; } p.g.position.set(LANES[p.lane], .75 + .12 * Math.sin(t * 2.4), -rel); p.g.rotation.y = Math.sin(t * 1.6) * .45; { const q = p.size * (1 + .10 * Math.sin(t * 2.6)); p.s1.scale.set(q, q, 1); } if (live && rel < 2.6 && rel > -1 && Math.abs(LANES[p.lane] - rig.x) < 1.2 && rig.y < 1.6) { p.on = false; p.g.visible = false; hooks.power(k, LANES[p.lane], 1.2, -rel); } }
   }
-  function strike(o, side) { o.hit = .001; o.side = side || (o.lane === 0 ? -1 : o.lane === 2 ? 1 : R() < .5 ? -1 : 1); }
+  function strike(o) { o.hit = 1; o.on = false; o.g.visible = false; }
   function clear(from, to) { for (const o of list) if (o.on && o.s > from && o.s < to) { o.on = false; o.g.visible = false; } }
   return { init, reset, lay, update, strike, clear, PATTERNS, list, lamps, powers, provs, get next() { return next; } };
 })();

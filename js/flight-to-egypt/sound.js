@@ -39,6 +39,11 @@ const FlightSound = (() => {
     lamp() { if (!ac) return; const t = ac.currentTime; if (t - lastLamp < .07) return; run = t - lastLamp < .9 ? run + 1 : 0; lastLamp = t; key(NOTES[run % NOTES.length], .13 * Math.max(.6, 1 - run * .08)); },
     water() { [[622, 0], [831, .09], [740, .17], [932, .26]].forEach(([f, a]) => drop(f, .09, a)); hiss(700, 1500, .32, .05, 1.2); key(415.3, .08, .12, .5); key(622.25, .06, .24, .6); },
     power() { [0, 5, 7, 12].forEach((n, i) => key(311.13 * Math.pow(2, n / 12), .11, i * .08, .8)); hiss(500, 1600, .5, .05, 1); }, shatter() { [12, 7, 10, 5, 0].forEach((n, i) => key(415.3 * Math.pow(2, n / 12), .10, i * .045, .35)); hiss(3200, 900, .35, .14, 1); tone(120, .18, .22, "sine", 0, 60); },
+    // what it was made of: splitting wood and cloth, breaking clay, knocking stone, scattered embers
+    crash(kind) {
+      tone(kind === "boulder" ? 88 : 112, .24, .42, "sine", 0, 40); hiss(420, 170, .22, .26, .8);
+      if (kind === "crates" || kind === "awning") [0, .035, .08, .14].forEach((a, i) => hiss(1100 - i * 160, 520, .055, .30 - i * .05, 2.2, a)); else if (kind === "jars") [[830, 0], [622, .04], [1108, .07], [740, .12]].forEach(([f, a]) => { key(f, .09, a, .08); hiss(2300, 1300, .05, .10, 1.8, a); }); else if (kind === "boulder") [0, .06, .13].forEach((a) => tone(190, .08, .20, "triangle", a, 80)); else hiss(1500, 500, .4, .16, .9, .02);
+    },
     stumble() { tone(96, .26, .5, "sine", 0, 40); tone(180, .1, .16, "triangle", .02, 90); hiss(500, 200, .2, .3, .9); }, caught() { tone(110, .5, .4, "sine", 0, 42); [0, -3, -7].forEach((n, i) => tone(311.13 * Math.pow(2, n / 12), .9, .10, "triangle", .15 + i * .22)); },
     win() { [[0, 0], [.16, 4], [.32, 7], [.48, 12], [.8, 7], [.96, 12], [1.12, 16]].forEach(([t, n]) => bell(415.3 * Math.pow(2, n / 12), .16, t, 1.4)); [0, 4, 7, 12, 16].forEach((n) => { tone(207.65 * Math.pow(2, n / 12), 3.4, .07, "triangle", 1.35); bell(415.3 * Math.pow(2, n / 12), .10, 1.35, 3); }); }, tap() { tone(420, .06, .10, "triangle", 0, 300); },
   };

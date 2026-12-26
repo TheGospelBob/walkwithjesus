@@ -84,7 +84,7 @@
   function step(dt) {
     t += dt; const S = R.S, playing = G.state === "play", moving = playing || G.state === "win" || G.state === "over" || G.state === "menu"; if (!moving && G.state !== "end") return;
     if (playing) {
-      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = 15 + (G.mode === "story" ? 12 : 17) * Math.pow(k, .6), hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .38); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); G.danger = Math.max(0, G.danger - dt * FALLBACK); G.magnet = Math.max(0, G.magnet - dt);
+      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = 15 + (G.mode === "story" ? 12 : 17) * Math.pow(k, .6), hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .38); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); A.pace(aim, G.slow); G.danger = Math.max(0, G.danger - dt * FALLBACK); G.magnet = Math.max(0, G.magnet - dt);
       if (!store("taught")) teach(); if (G.mode === "story" && G.dist >= GOAL - 2) { G.state = "win"; overT = 0; G.danger = 0; A.win(); A.songTo(.45, .5); store("taught", "1"); }
     } else if (G.state === "over") { G.speed += (0 - G.speed) * Math.min(1, dt * 7); if ((overT += dt) > 1.25) overCard(); }
     else if (G.state === "win") { overT += dt; G.dawn = Math.min(1, overT / 2.6); W.setDawn(G.dawn); G.speed += (7 - G.speed) * Math.min(1, dt * 1.2); if (overT > 3.6) winCard(); }

@@ -35,7 +35,7 @@
              <span class="ch-name">${c.name}</span><span class="ch-sub">${c.sub}</span></button>`
         : `<button type="button" class="ch-card" data-ch="${c.id}" aria-label="Chapter ${c.n}: ${c.name}">
              <span class="ch-glow" aria-hidden="true"></span><span class="ch-shine" aria-hidden="true"></span>
-             <span class="ch-logo-wrap">${c.rays ? `<span class="ch-sun" aria-hidden="true"><span class="ch-sun-glow"></span><img class="ch-rays" src="${c.rays}" alt="" decoding="async"></span>` : ""}<img class="ch-logo" src="${c.logo}" alt="" decoding="async"></span>
+             <span class="ch-logo-wrap">${c.rays ? `<span class="ch-sun" aria-hidden="true"><span class="ch-sun-glow"></span><img loading="lazy" class="ch-rays" src="${c.rays}" alt="" decoding="async"></span>` : ""}<img loading="lazy" class="ch-logo" src="${c.logo}" alt="" decoding="async"></span>
              <span class="ch-text"><span class="ch-num">Chapter ${c.n}</span><span class="ch-sub">${c.sub}</span><span class="ch-ref">${c.ref}</span></span></button>`).join("")}</div>
       <div class="ch-hint"><span class="ch-key" data-k="ok">Enter</span> Choose</div>
     </div>

@@ -2,6 +2,9 @@
 :root { --u: 4px; --cream: #fff1d6; --ink: #3a2212; --wood: #6b4227; --clay: #c0643c; --gold: #f2b544; --sand: #e2bd86; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
+html { background: #2b211b; }   /* the colour iOS shows outside the page: the title's own bottom edge */
+/* iPhone Home Screen app: fill the whole screen, no band along the bottom (see css/style.css) */
+@media (display-mode: standalone), (display-mode: fullscreen) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
 body { overflow: hidden; background: linear-gradient(100deg, #18222C, #2C3A47 50%, #18222C); font-family: Nunito, system-ui, sans-serif; font-weight: 800; color: var(--cream); user-select: none; -webkit-user-select: none; touch-action: none; }
 [hidden] { display: none !important; }
 #stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; background: #22303d; }

@@ -20,9 +20,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="data/chapters/walk-with-jesus.webp?v=1" media="(orientation: landscape)">
   <link rel="preload" as="image" href="data/chapters/logo-walk-with-jesus.webp?v=1" media="(orientation: portrait)">
-    <link rel="stylesheet" href="css/style.css?v=2026-12-26w">
+  <link rel="preload" as="image" href="data/chapters/shelf-bg.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/shelf-frame.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/shelf-rim.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/shelf-nazareth.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/shelf-flight.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/shelf-fisher.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/card-nazareth.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/card-flight.webp?v=1" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="data/chapters/card-fisher.webp?v=1" media="(orientation: portrait)">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-26y">
   <link rel="stylesheet" href="css/touch.css?v=8">
-  <link rel="stylesheet" href="css/shelf.css?v=2026-12-26x">
+  <link rel="stylesheet" href="css/shelf.css?v=2026-12-26y">
   <link rel="stylesheet" href="css/journals.css?v=2026-12-20m">
   <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-25a">
   <link rel="stylesheet" href="css/vg-ending.css?v=4">
@@ -254,8 +263,8 @@
 
 
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
-  <script src="js/logo-loader.js?v=2026-12-26x"></script>
-  <div id="stage">
+  <script src="js/logo-loader.js?v=2026-12-26y"></script>
+  <div id="stage" class="vidtitle">
     <div id="scene" aria-hidden="true">
       <canvas id="ti-bg" class="st-layer"></canvas>
       <canvas id="ti-gl" class="st-layer" width="960" height="540"></canvas>
@@ -265,13 +274,13 @@
         <div class="ta-sky"></div>
         <div class="ta-clouds" id="ta-clouds"></div>
         <div class="ta-birds" id="ta-birds"></div>
-        <img class="ta-fg" src="data/title/fg.webp?v=4" alt="">
-        <img class="ta-sway" src="data/title/treeHill.webp?v=4" alt="" style="left:63.88%;top:25.82%;width:5.62%;--d:5.2s;--a:.9deg">
-        <img class="ta-sway" src="data/title/treeM.webp?v=4" alt="" style="left:51.20%;top:30.61%;width:11.48%;--d:6.4s;--a:.7deg">
-        <img class="ta-sway" src="data/title/bushR.webp?v=4" alt="" style="left:88.64%;top:39.11%;width:11.36%;--d:7.1s;--a:.6deg;animation-delay:-2s">
-        <img class="ta-sway" src="data/title/treeL.webp?v=4" alt="" style="left:0;top:49.10%;width:18.24%;--d:6.8s;--a:.55deg;animation-delay:-3.5s">
-        <img class="ta-figure" src="data/title/fig-disciple.webp" alt="" style="left:60.646%;top:55.473%;width:8.493%;--d:3.7s;animation-delay:-1.2s">
-        <img class="ta-figure" src="data/title/fig-jesus.webp" alt="" style="left:50.957%;top:56.217%;width:10.108%;--d:4.3s">
+        <img loading="lazy" class="ta-fg" src="data/title/fg.webp?v=4" alt="">
+        <img loading="lazy" class="ta-sway" src="data/title/treeHill.webp?v=4" alt="" style="left:63.88%;top:25.82%;width:5.62%;--d:5.2s;--a:.9deg">
+        <img loading="lazy" class="ta-sway" src="data/title/treeM.webp?v=4" alt="" style="left:51.20%;top:30.61%;width:11.48%;--d:6.4s;--a:.7deg">
+        <img loading="lazy" class="ta-sway" src="data/title/bushR.webp?v=4" alt="" style="left:88.64%;top:39.11%;width:11.36%;--d:7.1s;--a:.6deg;animation-delay:-2s">
+        <img loading="lazy" class="ta-sway" src="data/title/treeL.webp?v=4" alt="" style="left:0;top:49.10%;width:18.24%;--d:6.8s;--a:.55deg;animation-delay:-3.5s">
+        <img loading="lazy" class="ta-figure" src="data/title/fig-disciple.webp" alt="" style="left:60.646%;top:55.473%;width:8.493%;--d:3.7s;animation-delay:-1.2s">
+        <img loading="lazy" class="ta-figure" src="data/title/fig-jesus.webp" alt="" style="left:50.957%;top:56.217%;width:10.108%;--d:4.3s">
         <div class="ta-fx" id="ta-fx"></div>
         <div class="ta-glint"></div>
         <div class="ta-grade"></div>
@@ -279,10 +288,11 @@
       </div>
       <!-- Animated title: a looping clip of the real village at the well (A Day in Nazareth, 2026-12-18), recorded
            from the game with the new Mary. The wooden sign logo and the menu are real elements on top.
+           It starts loading only when its title opens (title.js), so the opening screen never waits for it.
            title.js fit() sizes it and sets --vy/--vw/--vh so the logo and menu line up with it. -->
       <div id="ti-vfill"></div>
-      <video id="ti-video" muted loop playsinline autoplay preload="auto" disablepictureinpicture
-        poster="data/title/title-wide-poster.jpg?v=2" src="data/title/title-wide.mp4?v=2"></video>
+      <video id="ti-video" muted loop playsinline preload="none" disablepictureinpicture
+        data-poster="data/title/title-wide-poster.webp?v=1" data-src="data/title/title-wide.mp4?v=3"></video>
     </div>
 
     <!-- Title screen -->
@@ -294,7 +304,7 @@
       </header>
 
       <!-- Bobby's own clay logo (2026-12-18) -->
-      <div class="ti-sign"><img class="ts-logo" src="data/title/logo-nazareth-v3.webp?v=1" alt="A Day in Nazareth"></div>
+      <div class="ti-sign"><img loading="lazy" class="ts-logo" src="data/title/logo-nazareth-v3.webp?v=1" alt="A Day in Nazareth"></div>
 
       <nav class="panel menu" aria-label="Main menu">
         <button type="button" class="menu-item" data-action="continue" hidden><span class="ico play" aria-hidden="true"></span><svg class="pk-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2c0-1 1.1-1.6 2-1.1l9.4 6.6c.8.6.8 1.8 0 2.4L10 19.8c-.9.6-2-.1-2-1.1z" fill="#f2e0c0"/></svg>Continue <span class="note"></span></button>
@@ -589,7 +599,7 @@
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
-  <script>window.WWJ_BUILD = "2026-12-26x";</script>
+  <script>window.WWJ_BUILD = "2026-12-26y";</script>
   <script src="js/vendor/three.min.js?v=2026-12-20m"></script>
   <script src="js/bible.js?v=2026-12-20m"></script>
   <script src="js/settings.js?v=2026-12-20m"></script>
@@ -631,9 +641,9 @@
   <script src="js/vg-bread.js?v=2026-12-20m"></script>
   <script src="js/vg-nazareth.js?v=2026-12-25a"></script>
   <script src="js/journal-ui.js?v=2026-12-20m"></script>
-  <script src="js/title.js?v=2026-12-20m"></script>
+  <script src="js/title.js?v=2026-12-26y"></script>
   <script src="js/chapters-fx.js?v=2026-12-20n"></script>
-  <script src="js/chapters.js?v=2026-12-26x"></script>
+  <script src="js/chapters.js?v=2026-12-26y"></script>
   <script src="js/update-check.js?v=2026-12-20o"></script>
 </body>
 </html>

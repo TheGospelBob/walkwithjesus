@@ -51,13 +51,15 @@
   const VIDEO_RATIO = 16 / 9;
   (function titleVideo() {
     const vid = document.getElementById("ti-video");
-    if (!vid || !vid.canPlayType || !vid.canPlayType("video/mp4")) return;
+    if (!vid || !vid.canPlayType || !vid.canPlayType("video/mp4")) { stage.classList.remove("vidtitle"); return; }
     const off = () => { stage.classList.remove("vidtitle"); fit(); };   // any load failure brings the painting back
     vid.addEventListener("error", off);
     stage.classList.add("vidtitle");
     vid.muted = true;                                                    // the title theme plays instead of the video's own sound
     const sync = () => {
       const show = !document.getElementById("scene").hidden && stage.classList.contains("vidtitle");
+      if (show && !vid.src && !document.documentElement.classList.contains("wwj-front")) { vid.poster = vid.dataset.poster; vid.src = vid.dataset.src; }
+      if (!vid.src) return;                                              // not asked for yet: the opening screen comes first
       if (show) { const p = vid.play(); if (p && p.catch) p.catch(() => {}); } else vid.pause();
     };
     new MutationObserver(sync).observe(document.getElementById("scene"), { attributes: true, attributeFilter: ["hidden"] });
@@ -79,7 +81,7 @@
     const rnd = (a, b) => a + Math.random() * (b - a);
     const clouds = $("#ta-clouds"), motes = $("#ta-motes"), birds = $("#ta-birds");
     for (let i = 0; i < 6; i++) {                    // clouds drift right across the sky band, behind the hills
-      const c = document.createElement("img"); c.className = "ta-cloud"; c.src = "data/title/cloud.webp?v=2"; c.alt = "";
+      const c = document.createElement("img"); c.className = "ta-cloud"; c.loading = "lazy"; c.src = "data/title/cloud.webp?v=2"; c.alt = "";
       const w = rnd(70, 170), dur = rnd(90, 160);
       c.style.cssText = `width:${w}px; left:${-w}px; top:${rnd(-6, 78)}px; --dx:${960 + w * 2}px; animation-duration:${dur}s; animation-delay:${-rnd(0, dur)}s; opacity:${rnd(.7, .95)}`;
       clouds.appendChild(c);

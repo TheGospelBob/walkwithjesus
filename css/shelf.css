@@ -5,6 +5,7 @@
 #wwj-chapters .sh { display: none; }
 @media (orientation: portrait) {
   #wwj-chapters { background: #ecd2a0; }
+  html.wwj-front { background: #b17c4a; }   /* the painting's own bottom edge, for the moment before iOS gives the page the whole screen */
   #wwj-chapters > .ch-bg, #wwj-chapters > .ch-haze, #wwj-chapters > .ch-side { display: none; }
   #wwj-chapters .ch-flash { background: radial-gradient(circle at 50% 45%, rgba(255, 246, 220, .95), rgba(255, 226, 160, .7) 55%, rgba(255, 214, 140, .2)); z-index: 5; }
   #wwj-chapters .sh { --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
@@ -29,9 +30,9 @@
   .sh-card:active::after, .sh-card.picked::after { background: rgba(255, 240, 205, .28); }
   .sh-logo2 { position: absolute; left: calc(var(--p) * (250 - var(--w) / 2)); top: calc(var(--p) * (180 - var(--h) / 2)); width: calc(var(--p) * var(--w)); height: calc(var(--p) * var(--h));
     background: center / contain no-repeat; filter: drop-shadow(0 calc(var(--p) * 8) calc(var(--p) * 12) rgba(29, 13, 4, .73)); }
-  .sh-card[data-ch="nazareth"] .sh-logo2 { --w: 400; --h: 242; background-image: url(../data/title/logo-nazareth-v3.webp?v=1); }
-  .sh-card[data-ch="flight"] .sh-logo2 { --w: 330; --h: 330; background-image: url(../data/chapters/logo-flight.webp?v=1); }
-  .sh-card[data-ch="fisher"] .sh-logo2 { --w: 318; --h: 320; background-image: url(../data/chapters/logo-fisher.webp?v=2); }
+  .sh-card[data-ch="nazareth"] .sh-logo2 { --w: 400; --h: 242; background-image: url(../data/chapters/card-nazareth.webp?v=1); }
+  .sh-card[data-ch="flight"] .sh-logo2 { --w: 330; --h: 330; background-image: url(../data/chapters/card-flight.webp?v=1); }
+  .sh-card[data-ch="fisher"] .sh-logo2 { --w: 318; --h: 320; background-image: url(../data/chapters/card-fisher.webp?v=1); }
   .sh-tag { position: absolute; right: calc(var(--p) * 30); bottom: calc(var(--p) * 30); width: calc(var(--p) * 356); height: calc(var(--p) * 190); border-radius: calc(var(--p) * 26);
     background: rgba(79, 42, 25, .94); box-shadow: inset 0 calc(var(--p) * 3) calc(var(--p) * 2) rgba(255, 255, 255, .19), 0 calc(var(--p) * 6) calc(var(--p) * 12) rgba(0, 0, 0, .4);
     display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; }
@@ -46,7 +47,7 @@
 
   .sh-foot { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--p) * 40); animation: sh-in .7s ease .35s both; }
   #wwj-chapters .sh-go { width: calc(var(--p) * 620); height: calc(var(--p) * 175); display: flex; align-items: center; justify-content: center; gap: calc(var(--p) * 26); padding-bottom: calc(var(--p) * 5);
-    background: url(../data/title/title-plank-gold.webp) center / 100% 100% no-repeat; font-size: calc(var(--p) * 63); font-weight: 900; color: #fff6e2;
+    background: url(../data/title/title-plank-gold.webp?v=1) center / 100% 100% no-repeat; font-size: calc(var(--p) * 63); font-weight: 900; color: #fff6e2;
     text-shadow: 0 calc(var(--p) * -2) 1px #5a2f16, 0 calc(var(--p) * 3) calc(var(--p) * 5) rgba(90, 47, 22, .7); }
   .sh-go svg { width: calc(var(--p) * 58); height: calc(var(--p) * 58); }
   #wwj-chapters .sh-gear { width: calc(var(--p) * 136); height: calc(var(--p) * 136); display: grid; place-items: center; border-radius: 50%;

@@ -3,12 +3,13 @@
 // wings and halo are tradition.
 const JosephDream = (() => {
   const K = JosephKit, v3 = K.v3, WORDS = ["And she shall bring forth a son,", "and thou shalt call", "his name Jesus:", "for he shall save", "his people", "from their sins."];
-  const SPOTS = [[.18, .23], [.46, .18], [.20, .43], [.47, .39], [.17, .63], [.45, .60]], LAY = [[4, 0, 2, 3, 5, 1], [2, 4, 0, 5, 1, 3], [3, 1, 5, 0, 2, 4]];
+  const SPOTS = [[.19, .22], [.79, .18], [.20, .43], [.78, .40], [.19, .64], [.79, .62]], LAY = [[4, 0, 2, 3, 5, 1], [2, 4, 0, 5, 1, 3], [3, 1, 5, 0, 2, 4]];
+  const OVER = v3(-1, 1.32, -.15), YAW = -.72, UP = v3(0, 1, 0), SIDE = v3(Math.cos(YAW), 0, -Math.sin(YAW));   // he stays in the air over the bed, turned to Joseph
   let set, angel, S, halo, glow, motes, lamp, g, G, layer, line;
   async function load(game) { G = game; [set, angel] = await Promise.all([K.still("dream"), K.figure("angel")]); }
   function build() {
     S = new THREE.Scene(); S.add(set.root, angel.root); S.add(new THREE.HemisphereLight(0xfff2da, 0xd2bcc0, 2.5)); const d = new THREE.DirectionalLight(0xffe6b8, 1.8); d.position.set(-3, 3, 6); S.add(d);
-    angel.root.scale.setScalar(1.15); angel.root.rotation.y = -.42; halo = K.sprite("rgba(255,214,130,.75)", 7.5); glow = K.sprite("rgba(255,244,210,.7)", 3.6); S.add(halo, glow); halo.material.depthTest = glow.material.depthTest = true;
+    angel.root.scale.setScalar(.86); angel.root.rotation.y = YAW; halo = K.sprite("rgba(255,214,130,.75)", 6); glow = K.sprite("rgba(255,244,210,.7)", 3.2); S.add(halo, glow); halo.material.depthTest = glow.material.depthTest = true;
     lamp = K.flame(1); lamp.root.position.copy(set.spot("lamp")); S.add(lamp.root);
     const n = 90, P = new Float32Array(n * 3), q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(P, 3)); motes = new THREE.Points(q, new THREE.PointsMaterial({ color: 0xffdf9a, size: .075, map: K.soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; motes.data = Array.from({ length: n }, () => ({ a: Math.random() * 6.28, r: .7 + Math.random() * 2.6, y: Math.random() * 3.4, s: .1 + Math.random() * .22, z: Math.random() * 2 - 1 })); S.add(motes); set.parts.forEach((p, i) => { p.seed = i * 1.7; });
     layer = document.getElementById("words"); line = document.getElementById("wlines"); return S;
@@ -40,11 +41,11 @@ const JosephDream = (() => {
   }
   function update(dt) {
     g.t += dt; g.come += (g.want - g.come) * Math.min(1, dt * .9); const e = g.come * g.come * (3 - 2 * g.come), t = g.t, calm = G.calm;
-    const T = .55 + .45 * Math.min(1, t / 3) + 0 * e, w = g.game || g.at === 6 ? .62 : 1; g.dim = (g.dim || 1) + (w - (g.dim || 1)) * Math.min(1, dt * 2.5); set.tint.set((T + .02) * g.dim, (T + .02) * g.dim, Math.min(1.02, T + .12) * g.dim);
-    angel.root.position.set(1.95, -.42 + (1 - e) * 2.6 + (calm ? 0 : .05 * Math.sin(t * .9)), -.95 - (1 - e) * 2.2); angel.root.visible = e > .02; angel.move(dt, 0); const s = 1.15 * (.55 + .45 * Math.min(1, e * 1.6)); angel.root.scale.setScalar(s);
-    halo.position.copy(angel.root.position).add(v3(.1, 1.7, -.9)); glow.position.copy(angel.root.position).add(v3(0, 1.75, -.45)); halo.material.opacity = e * (.42 + .04 * Math.sin(t * .8)) * g.dim; glow.material.opacity = e * .42 * g.dim;
+    const T = .82 + .18 * Math.min(1, t / 3), w = g.game || g.at === 6 ? .62 : 1; g.dim = (g.dim || 1) + (w - (g.dim || 1)) * Math.min(1, dt * 2.5); set.tint.set((T + .02) * g.dim, (T + .02) * g.dim, Math.min(1.02, T + .12) * g.dim);
+    set.light(e * .92); const p = angel.root.position.copy(OVER); p.y += (1 - e) * 3.4 + (calm ? 0 : .04 * Math.sin(t * 1.2)); angel.root.visible = e > .02; angel.move(dt, 0); angel.turn("head", UP, -.22); angel.turn("head", SIDE, .2);
+    halo.position.copy(p).add(v3(.05, 1.25, -.75)); glow.position.copy(p).add(v3(0, 1.35, -.45)); halo.material.opacity = e * (.42 + .04 * Math.sin(t * .8)) * g.dim; glow.material.opacity = e * .4 * g.dim;
     for (const p of set.parts) { const k = calm ? .25 : 1; p.position.set(.07 * Math.sin(t * .33 + p.seed) * k, .13 * Math.sin(t * .5 + p.seed * 2) * k, 0); }
-    const A = motes.geometry.attributes.position; motes.data.forEach((q, i) => { q.y += q.s * dt; if (q.y > 3.6) q.y = 0; A.setXYZ(i, 2.05 + Math.cos(q.a + t * .08) * q.r, q.y, -1 + q.z); }); A.needsUpdate = true; motes.material.opacity = e * .9; lamp.set(dt, 1);
+    const A = motes.geometry.attributes.position; motes.data.forEach((q, i) => { q.y += q.s * dt; if (q.y > 3.6) q.y = 0; A.setXYZ(i, OVER.x + Math.cos(q.a + t * .08) * q.r, q.y + .6, OVER.z + q.z * .8); }); A.needsUpdate = true; motes.material.opacity = e * .9; lamp.set(dt, 1);
   }
-  return { load, build, start, update, steer, words, still: () => set.J, song: "dream", drift: true, get playing() { return g && g.game; }, stop() { if (layer) layer.hidden = true; }, get state() { return g; } };
+  return { load, build, start, update, steer, words, still: () => set.J, song: "dream", drift: true, lift: -.06, get playing() { return g && g.game; }, stop() { if (layer) layer.hidden = true; }, get state() { return g; } };
 })();

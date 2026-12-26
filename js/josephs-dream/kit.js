@@ -23,14 +23,15 @@ const JosephKit = (() => {
 
   async function still(name) {
     const [J, g, map] = await Promise.all([once(name + ".json", () => get(DIR + name + ".json", "json")), model(DIR + name + ".glb"), texture(DIR + name + ".webp")]);
-    const uni = { map: { value: map }, uP: { value: projector(J) }, uTint: { value: v3(1, 1, 1) } };
+    const lit = J.lit ? await texture(DIR + J.lit) : null;   // the same room in another light, faded in with `light`
+    const uni = { map: { value: map }, lit: { value: lit || map }, uLit: { value: 0 }, uP: { value: projector(J) }, uTint: { value: v3(1, 1, 1) } };
     const mat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide,
       vertexShader: "uniform mat4 uP;varying vec4 q;void main(){q=uP*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: "uniform sampler2D map;uniform vec3 uTint;varying vec4 q;void main(){vec2 uv=clamp(q.xy/q.w*.5+.5,.001,.999);gl_FragColor=vec4(texture2D(map,uv).rgb*uTint,1.);\n#include <colorspace_fragment>\n}" });
+      fragmentShader: "uniform sampler2D map,lit;uniform float uLit;uniform vec3 uTint;varying vec4 q;void main(){vec2 uv=clamp(q.xy/q.w*.5+.5,.001,.999);vec3 c=texture2D(map,uv).rgb;if(uLit>0.)c=mix(c,texture2D(lit,uv).rgb,uLit);gl_FragColor=vec4(c*uTint,1.);\n#include <colorspace_fragment>\n}" });
     const root = new THREE.Group(), parts = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => { if (!o.isMesh) return; const k = new THREE.Mesh(o.geometry, mat); k.name = o.name; k.frustumCulled = false; root.add(k); if (o.name !== "static") { o.geometry.computeBoundingSphere(); parts.push(k); } });
-    return { root, J, parts, tint: uni.uTint.value, spot: (n) => v3(...J.spots[n]) };
+    return { root, J, parts, tint: uni.uTint.value, light(k) { uni.uLit.value = k; }, spot: (n) => v3(...J.spots[n]) };
   }
 
   // ---- the night street

@@ -13,7 +13,7 @@
 (() => {
   const CHAPTERS = [
     { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story", ref: "Luke 1:26", hold: "side" },
-    { id: "joseph", n: 2, href: "josephs-dream.html", logo: "data/chapters/logo-joseph.webp?v=1", name: "Joseph's Dream", sub: "Joseph's story", ref: "Matthew 1:18–25", hold: "side" },
+    { id: "joseph", n: 2, href: "josephs-dream.html", logo: "data/joseph/logo.webp?v=1", name: "Joseph's Dream", sub: "Joseph's story", ref: "Matthew 1:18–25", hold: "side" },
     { id: "flight", n: 3, href: "flight-to-egypt.html", logo: "data/chapters/logo-flight.webp?v=1", name: "The Flight to Egypt", sub: "Joseph and Mary's journey", ref: "Matthew 2:13–15", hold: "up" },
     { id: "fisher", n: 4, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11", hold: "side" },
   ];

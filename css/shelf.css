@@ -32,7 +32,7 @@
   .sh-logo2 { position: absolute; left: calc(var(--p) * (250 - var(--w) / 2)); top: calc(var(--p) * (132 - var(--h) / 2)); width: calc(var(--p) * var(--w)); height: calc(var(--p) * var(--h));
     background: center / contain no-repeat; filter: drop-shadow(0 calc(var(--p) * 8) calc(var(--p) * 12) rgba(29, 13, 4, .73)); }
   .sh-card[data-ch="nazareth"] .sh-logo2 { --w: 370; --h: 224; background-image: url(../data/chapters/card-nazareth.webp?v=1); }
-  .sh-card[data-ch="joseph"] .sh-logo2 { --w: 244; --h: 244; background-image: url(../data/chapters/card-joseph.webp?v=1); }
+  .sh-card[data-ch="joseph"] .sh-logo2 { --w: 256; --h: 256; background-image: url(../data/chapters/card-joseph.webp?v=2); }
   .sh-card[data-ch="flight"] .sh-logo2 { --w: 246; --h: 246; background-image: url(../data/chapters/card-flight.webp?v=1); }
   .sh-card[data-ch="fisher"] .sh-logo2 { --w: 247; --h: 248; background-image: url(../data/chapters/card-fisher.webp?v=1); }
   .sh-tag { position: absolute; right: calc(var(--p) * 30); bottom: calc(var(--p) * 38); width: calc(var(--p) * 372); height: calc(var(--p) * 186); border-radius: calc(var(--p) * 26);

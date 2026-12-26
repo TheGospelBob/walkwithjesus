@@ -5,9 +5,9 @@ const JosephDream = (() => {
   const K = JosephKit, v3 = K.v3, WORDS = ["And she shall bring forth a son,", "and thou shalt call", "his name Jesus:", "for he shall save", "his people", "from their sins."];
   const SPOTS = [[.18, .23], [.46, .18], [.20, .43], [.47, .39], [.17, .63], [.45, .60]], LAY = [[4, 0, 2, 3, 5, 1], [2, 4, 0, 5, 1, 3], [3, 1, 5, 0, 2, 4]];
   let set, angel, S, halo, glow, motes, lamp, g, G, layer, line;
-  async function load(game) { G = game; [set, angel] = await Promise.all([K.still("dream"), K.figure("gabriel")]); }
+  async function load(game) { G = game; [set, angel] = await Promise.all([K.still("dream"), K.figure("angel")]); }
   function build() {
-    S = new THREE.Scene(); S.add(set.root, angel.root); S.add(new THREE.HemisphereLight(0xfff0d0, 0x8a90d0, 2.1)); const d = new THREE.DirectionalLight(0xffe0a8, 1.5); d.position.set(-2, 4, 6); S.add(d);
+    S = new THREE.Scene(); S.add(set.root, angel.root); S.add(new THREE.HemisphereLight(0xfff2da, 0xd2bcc0, 2.5)); const d = new THREE.DirectionalLight(0xffe6b8, 1.8); d.position.set(-3, 3, 6); S.add(d);
     angel.root.scale.setScalar(1.15); angel.root.rotation.y = -.42; halo = K.sprite("rgba(255,214,130,.75)", 7.5); glow = K.sprite("rgba(255,244,210,.7)", 3.6); S.add(halo, glow); halo.material.depthTest = glow.material.depthTest = true;
     lamp = K.flame(1); lamp.root.position.copy(set.spot("lamp")); S.add(lamp.root);
     const n = 90, P = new Float32Array(n * 3), q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(P, 3)); motes = new THREE.Points(q, new THREE.PointsMaterial({ color: 0xffdf9a, size: .075, map: K.soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; motes.data = Array.from({ length: n }, () => ({ a: Math.random() * 6.28, r: .7 + Math.random() * 2.6, y: Math.random() * 3.4, s: .1 + Math.random() * .22, z: Math.random() * 2 - 1 })); S.add(motes); set.parts.forEach((p, i) => { p.seed = i * 1.7; });

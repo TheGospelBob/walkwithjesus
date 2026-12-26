@@ -1,5 +1,25 @@
 // King James Version text, with Hope's reading of each verse cut from the main game's own recordings.
 const SCRIPTURE={
+ "John 1:40": {
+  "text": "One of the two which heard John speak, and followed him, was Andrew, Simon Peter's brother.",
+  "file": "john-1-40.mp3",
+  "secs": 5.71
+ },
+ "John 1:41": {
+  "text": "He first findeth his own brother Simon, and saith unto him, We have found the Messias, which is, being interpreted, the Christ.",
+  "file": "john-1-41.mp3",
+  "secs": 7.76
+ },
+ "John 1:42": {
+  "text": "And he brought him to Jesus. And when Jesus beheld him, he said, Thou art Simon the son of Jona: thou shalt be called Cephas, which is by interpretation, A stone.",
+  "file": "john-1-42.mp3",
+  "secs": 11.23
+ },
+ "Mark 1:14": {
+  "text": "Now after that John was put in prison, Jesus came into Galilee, preaching the gospel of the kingdom of God,",
+  "file": "mark-1-14.mp3",
+  "secs": 7.17
+ },
  "Matthew 4:13": {
   "text": "And leaving Nazareth, he came and dwelt in Capernaum, which is upon the sea coast, in the borders of Zabulon and Nephthalim:",
   "file": "matthew-4-13.mp3",
@@ -20,25 +40,10 @@ const SCRIPTURE={
   "file": "matthew-4-17.mp3",
   "secs": 6.25
  },
- "Mark 1:14": {
-  "text": "Now after that John was put in prison, Jesus came into Galilee, preaching the gospel of the kingdom of God,",
-  "file": "mark-1-14.mp3",
-  "secs": 7.17
- },
  "Mark 1:15": {
   "text": "And saying, The time is fulfilled, and the kingdom of God is at hand: repent ye, and believe the gospel.",
   "file": "mark-1-15.mp3",
   "secs": 7.06
- },
- "Mark 1:16": {
-  "text": "Now as he walked by the sea of Galilee, he saw Simon and Andrew his brother casting a net into the sea: for they were fishers.",
-  "file": "mark-1-16.mp3",
-  "secs": 8.13
- },
- "Luke 1:78-79": {
-  "text": "Through the tender mercy of our God; whereby the dayspring from on high hath visited us, To give light to them that sit in darkness and in the shadow of death, to guide our feet into the way of peace.",
-  "file": "luke-1-78-79.mp3",
-  "secs": 12.52
  },
  "Luke 5:1": {
   "text": "And it came to pass, that, as the people pressed upon him to hear the word of God, he stood by the lake of Gennesaret,",

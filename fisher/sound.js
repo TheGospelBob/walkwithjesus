@@ -48,12 +48,15 @@ const Sound = (() => {
       baa(x, v) { const f = 235 * v * rnd(0.94, 1.06), n = 10; for (let i = 0; i < n; i++) { const k = sin((i + 0.7) / (n + 0.4) * PI); tone({ at: i * 0.062, f: f * (1.03 - i * 0.012), to: f * (0.97 - i * 0.012), len: 0.07, vol: 0.013 * k, type: "sawtooth", x, a: 0.012, echo: 0.6 }); hiss({ at: i * 0.062, f: 950, len: 0.05, vol: 0.008 * k, q: 3, x }); } },
       plop(x, v) { tone({ f: 260, to: 640, len: 0.07, vol: 0.045 * v, x, echo: 0.3 }); hiss({ f: 1500, to: 600, len: 0.22, vol: 0.05 * v, q: 0.6, x, a: 0.01 }); },
     });
+    // thunder a long way off: a low roll with no crack in it
+    K.thunder = (x, v) => { for (let i = 0; i < 5; i++) hiss({ at: i * rnd(0.28, 0.5), f: rnd(90, 150), to: 60, len: rnd(0.9, 1.5), vol: 0.20 * v * (1 - i * 0.15), q: 0.6, x, a: 0.25 }); };
     const nature = (n, x, v = 1) => { dest = amb; try { K[n](x, v); } finally { dest = out; } };
     // ---- what is always there: a breeze, the lake close by, gulls by day and crickets once the lamps are lit
     const loop = (b, f, type, q) => { const s = ac.createBufferSource(), g = ac.createGain(), k = ac.createBiquadFilter(); s.buffer = b; s.loop = true; k.type = type; k.frequency.value = f; k.Q.value = q; g.gain.value = 0; s.connect(k); k.connect(g); g.connect(amb); s.start(); return g; };
-    const wind = loop(white, 420, "bandpass", 0.5), chirp = loop(buf(2.2, (d) => { for (const [t0, f, v] of [[0.05, 4300, 1], [0.62, 4300, 0.8], [1.30, 4650, 0.5], [1.72, 4300, 0.9]]) for (let k = 0; k < 4; k++) { const a = Math.floor((t0 + k * 0.045) * N), l = Math.floor(0.03 * N); for (let i = 0; i < l && a + i < d.length; i++) d[a + i] += v * sin(2 * PI * f * i / N) * sin(PI * i / l); } }), 4300, "bandpass", 1.2); let lapT = 1, gullT = 5, t = 0;
+    const wind = loop(white, 420, "bandpass", 0.5), chirp = loop(buf(2.2, (d) => { for (const [t0, f, v] of [[0.05, 4300, 1], [0.62, 4300, 0.8], [1.30, 4650, 0.5], [1.72, 4300, 0.9]]) for (let k = 0; k < 4; k++) { const a = Math.floor((t0 + k * 0.045) * N), l = Math.floor(0.03 * N); for (let i = 0; i < l && a + i < d.length; i++) d[a + i] += v * sin(2 * PI * f * i / N) * sin(PI * i / l); } }), 4300, "bandpass", 1.2); rain = loop(white, 2300, "bandpass", 0.35), gale = loop(white, 300, "bandpass", 0.7); let lapT = 1, gullT = 5, t = 0;
+    const storm = (k, g) => { rain.gain.setTargetAtTime(0.030 * k, ac.currentTime, 0.5); gale.gain.setTargetAtTime(k * (0.05 + 0.10 * g), ac.currentTime, 0.35); };
     function ambient(dt, eve, wet_, quiet) { t += dt; dest = amb; wind.gain.setTargetAtTime((0.020 + 0.012 * sin(t * 0.31) + 0.007 * sin(t * 0.83)) * (1 - 0.4 * eve), ac.currentTime, 0.6); chirp.gain.setTargetAtTime(quiet ? 0 : max(0, eve - 0.45) * 0.030, ac.currentTime, 1.2); lapT -= dt; if (lapT < 0) { lapT = rnd(1.1, 3.4) / (0.5 + wet_); const v = where(); K.lap(v.x + rnd(-6, 6), 0.35 + 0.75 * wet_); } gullT -= dt; if (gullT < 0) { gullT = rnd(9, 22); if (eve < 0.7 && !quiet) { const v = where(); K.gull(v.x + rnd(-9, 9), 1 - eve); } } dest = out; }
-    return { play: (n, x, v = 1, o) => { if (K[n]) K[n](x, v, o); }, ambient, nature, pluck, get live() { return live; } };
+    return { play: (n, x, v = 1, o) => { if (K[n]) K[n](x, v, o); }, ambient, nature, storm, pluck, get live() { return live; } };
   }
 
   // ---- haptics. Controllers rumble; Android phones buzz. An iPhone gives web pages neither: all it has is the small tick

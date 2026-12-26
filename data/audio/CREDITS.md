@@ -58,6 +58,7 @@ permission before any audio of them is made.
 `music/morning-in-nazareth.mp3`: "Morning in Nazareth" (3:12 version, 2026-12-09), made by the game's creator with Suno. Used as the village overworld song in every Nazareth chapter.
 (re-encoded to 128 kbps, cover art removed). Commercial use depends on the Suno plan the song
 was made on (paid plans grant ownership of the output; free-plan songs are non-commercial).
+`music/moonlit-caravan.mp3`: "Moonlit Caravan Dash" (1:06, 2026-12-26), made by the game's creator with Suno. Loops during the runs of The Flight to Egypt (first bars lifted a little and the end blended into the start for the loop, 128 kbps, cover art and tags removed). Same Suno plan note as above.
 `music/credits.mp3`: "Walk with Jesus — Main Title Theme" (3:28, 2026-12-10), made by the game's creator with Suno. Plays under the credits roll after a chapter ends (re-encoded to 128 kbps, cover art and tags removed). Same Suno plan note as above.
 `music/spinning-song.mp3`: "Spinning song" (2026-12-12), made by the game's creator with Suno. The spinning rhythm game at the weaver's house uses its first 62 s (fade at the end, 128 kbps, cover art removed); the notes follow its 105 BPM beat. Same Suno plan note as above.
 

@@ -32,15 +32,15 @@
   const stats = (rows) => `<div class="stats">${rows.map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join("")}</div>`;
   function best() { const d = +store("best.dist") || 0, s = +store("best.score") || 0; $("#best").textContent = d ? `Best ${num(d)}m, score ${num(s)}` : "How far can you go?"; }
   function fade(fn) { const f = $("#fade"); f.classList.add("on"); setTimeout(() => { fn(); setTimeout(() => f.classList.remove("on"), 60); }, 250); }
-  function menu() { G.state = "menu"; G.dist = 6; G.speed = 3.4; G.heat = G.danger = G.dawn = 0; W.setDawn(0); R.reset(); T.reset(5, 1); $("#hud").hidden = true; best(); show("#intro"); }
+  function menu() { G.state = "menu"; A.song(false); G.dist = 6; G.speed = 3.4; G.heat = G.danger = G.dawn = 0; W.setDawn(0); R.reset(); T.reset(5, 1); $("#hud").hidden = true; best(); show("#intro"); }
   function start(mode) {
-    lockUp(); fade(() => { Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
+    lockUp(); fade(() => { A.song(true); Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
   }
   const touch = () => media("(pointer: coarse)").matches;
   function hint(s, secs) { const h = $("#hint"); h.textContent = s; h.classList.add("on"); hintT = secs; }
   function pause(quiet) {
-    if (G.state !== "play") return; G.state = "pause"; A.hush(true); const calmT = () => "Reduce motion: " + (calm ? "On" : "Off"), snd = () => "Sound: " + (A.muted ? "Off" : "On");
-    card("Paused", legend([["lamp", "+10", "Oil lamp"], ["provisions", "+50", "Provisions, and the patrol falls back"], ["shield", "+1", "Shield, saves you from one crash"]]), [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
+    if (G.state !== "play") return; G.state = "pause"; A.hush(true); const calmT = () => "Reduce motion: " + (calm ? "On" : "Off"), snd = () => "Sound: " + (A.muted ? "Off" : "On"), mus = () => "Music: " + (A.music ? "On" : "Off");
+    card("Paused", legend([["lamp", "+10", "Oil lamp"], ["provisions", "+50", "Provisions, and the patrol falls back"], ["shield", "+1", "Shield, saves you from one crash"]]), [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [mus(), "link", (b) => { A.setMusic(!A.music); b.textContent = mus(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
   }
   function resume() { if (G.state !== "pause") return; lockUp(); A.hush(false); show(null); G.state = "play"; last = 0; G.slow = Math.min(G.slow, .55); }
   function mute(m) { A.mute(m); stage.classList.toggle("muted", m); }
@@ -59,7 +59,7 @@
     R.stumble(); shake(); A.stumble(); buzz(45); X.puff(rs.x, 0, z, 9, 1.3, 4); G.danger = 6; G.slow = .62;
   }
   const LANE = (i) => R.LANES[i];
-  function caught(headOn) { G.state = "over"; overT = 0; G.ended = true; G.speed = headOn ? -3.2 : G.speed * .5; G.danger = 6; if (headOn) { R.stumble(); R.S.flash = 0; shake(); A.stumble(); X.puff(R.S.x, 0, -2.6, 12, 1.4, 3); } buzz(70); A.caught(); }
+  function caught(headOn) { G.state = "over"; overT = 0; G.ended = true; G.speed = headOn ? -3.2 : G.speed * .5; G.danger = 6; if (headOn) { R.stumble(); R.S.flash = 0; shake(); A.stumble(); X.puff(R.S.x, 0, -2.6, 12, 1.4, 3); } buzz(70); A.caught(); A.songTo(.35, .3); }
   function overCard() {
     G.state = "end"; $("#hud").hidden = true; const d = Math.floor(G.dist), s = score(); let rec = ""; if (G.mode === "endless") { const bd = +store("best.dist") || 0; if (d > bd) rec = "<p>A new best distance.</p>"; store("best.dist", Math.max(bd, d)); store("best.score", Math.max(+store("best.score") || 0, s)); }
     card("Spotted by Patrol!", stats([["Distance", num(d) + "m"], ["Score", num(s)], ["Time", clock(G.time)]]) + finds() + rec, [["Try Again", "clay", () => start(G.mode)], [G.mode === "story" ? "Endless Mode" : "Story Mode", "clay sand", () => start(G.mode === "story" ? "endless" : "story")], ["Leave", "link", () => fade(menu)]]);
@@ -86,7 +86,7 @@
     t += dt; const S = R.S, playing = G.state === "play", moving = playing || G.state === "win" || G.state === "over" || G.state === "menu"; if (!moving && G.state !== "end") return;
     if (playing) {
       G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = G.mode === "story" ? 15 + 5 * k : 15 + 12 * k, hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .7); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); G.danger = Math.max(0, G.danger - dt); G.magnet = Math.max(0, G.magnet - dt);
-      if (!store("taught")) teach(); if (G.mode === "story" && G.dist >= GOAL - 2) { G.state = "win"; overT = 0; G.danger = 0; A.win(); store("taught", "1"); }
+      if (!store("taught")) teach(); if (G.mode === "story" && G.dist >= GOAL - 2) { G.state = "win"; overT = 0; G.danger = 0; A.win(); A.songTo(.45, .5); store("taught", "1"); }
     } else if (G.state === "over") { G.speed += (0 - G.speed) * Math.min(1, dt * 7); if ((overT += dt) > 1.25) overCard(); }
     else if (G.state === "win") { overT += dt; G.dawn = Math.min(1, overT / 2.6); W.setDawn(G.dawn); G.speed += (7 - G.speed) * Math.min(1, dt * 1.2); if (overT > 3.6) winCard(); }
     else if (G.state === "end") { if (G.dawn > 0) G.speed += (5 - G.speed) * Math.min(1, dt); else G.speed = 0; }
@@ -127,7 +127,7 @@
   });
   let padWas = {}; function pad() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, n = { left: b(14) || x < -.55, right: b(15) || x > .55, up: b(12) || y < -.55, down: b(13) || y > .55, a: b(0), b: b(1), start: b(9) }; for (const k in n) { if (n[k] && !padWas[k]) { A.wake(); if (k === "start") { G.state === "play" ? pause() : resume(); } else if (G.state === "play") act(k === "a" ? "up" : k === "b" ? "down" : k); else if (k === "a") { const f = document.activeElement; if (f && f.tagName === "BUTTON") f.click(); } else if (k !== "b") menuKey(k); } } padWas = n; }
   setInterval(pad, 16);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); }); addEventListener("resize", size); addEventListener("orientationchange", () => setTimeout(size, 120));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); A.sleep(document.hidden); }); addEventListener("resize", size); addEventListener("orientationchange", () => setTimeout(size, 120));
   $("#b-pause").onclick = () => pause(); $("#b-mute").onclick = () => { A.wake(); mute(!A.muted); }; $("#intro").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; A.wake(); A.tap(); b.dataset.go === "home" ? home() : start(b.dataset.go); });
 
   async function boot() {
@@ -137,7 +137,7 @@
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(56, 9 / 16, .3, 260); scene.add(cam); await FlightKit.load((k) => { $("#lfill").style.transform = `scaleX(${Math.max(.03, k * .9)})`; });
       const S1 = P("pickup_guiding_light", null).glow; icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
       W.init(scene); R.init(scene); T.init(scene); X.init(scene); { const r = R.root, par = r.parent; R.update(.016, 0, 0, true); const bl = r.children[0]; icons.cart = picture([r], [1, .22, .3], .5); par.add(r); }
-      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); renderer.compile(scene, cam); renderer.render(scene, cam); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); requestAnimationFrame(loop);
+      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); renderer.compile(scene, cam); renderer.render(scene, cam); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); A.load(); requestAnimationFrame(loop);
     } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "The road could not be loaded. Check your connection and open the chapter again."; console.error(e); }
   }
   window.FlightGame = { G, step, act, start, pause, resume, menu, draw: () => renderer.render(scene, cam), info: () => renderer.info.render, get cam() { return cam; }, setCalm(v) { calm = v; }, get quality() { return quality; } };

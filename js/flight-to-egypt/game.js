@@ -8,8 +8,9 @@
   const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, crashes: 0, time: 0, heat: 0, danger: 0, shield: 0, magnet: 0, dawn: 0, slow: 1, seen: {}, leg: 0, streak: 0, mult: 1, lampPts: 0, clean: 0, close: 0, unbanked: 0, snap: null, stop: 0 }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
 
   // ---- the stage: 9:16, or the whole screen of a tall phone; never stretched
+  let sizedW = 0, sizedH = 0;   // the window size last used: an iPhone can report the old one right after a turn
   function size() {
-    const w = innerWidth, h = innerHeight, a = Math.max(.44, Math.min(9 / 16, w / h)); ch = Math.min(h, Math.round(w / a)); cw = Math.min(w, Math.round(ch * a)); stage.style.width = cw + "px"; stage.style.height = ch + "px"; stage.classList.toggle("boxed", cw < w - 2); stage.classList.toggle("short", cw / ch > .5); document.documentElement.style.setProperty("--u", Math.min(cw / 100, ch / 178 * 1.06) + "px");
+    const w = sizedW = innerWidth, h = sizedH = innerHeight, a = Math.max(.44, Math.min(9 / 16, w / h)); ch = Math.min(h, Math.round(w / a)); cw = Math.min(w, Math.round(ch * a)); stage.style.width = cw + "px"; stage.style.height = ch + "px"; stage.classList.toggle("boxed", cw < w - 2); stage.classList.toggle("short", cw / ch > .5); document.documentElement.style.setProperty("--u", Math.min(cw / 100, ch / 178 * 1.06) + "px");
     if (renderer) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 2, 1.5, 1.1, .85][quality])); renderer.setSize(cw, ch, false); cam.aspect = cw / ch; cam.fov = 2 * Math.atan(Math.tan(28 * Math.PI / 180) * .5625 / cam.aspect) * 180 / Math.PI; cam.updateProjectionMatrix(); }
     const wrong = media("(pointer: coarse)").matches && w > h * 1.05; if (wrong) { if (G.state === "play") pause(true); $("#turn").hidden = false; } else if (!$("#turn").hidden) $("#turn").hidden = true;
   }
@@ -174,7 +175,7 @@
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { map: { value: null }, k: { value: 1 } }, vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: "uniform sampler2D map; uniform float k; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(map, u).rgb, k); }" })); quad.frustumCulled = false; melt = { quad, view: new THREE.Camera() };
   }
   function loop(now) {
-    requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 1 / 60; last = now; if (G.state === "pause" || !$("#turn").hidden) return; step(Math.min(.045, raw)); draw();
+    requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 1 / 60; last = now; if (innerWidth !== sizedW || innerHeight !== sizedH) size(); if (G.state === "pause" || !$("#turn").hidden) return; step(Math.min(.045, raw)); draw();
     // if frames run slow for two seconds, ease the load: first the shadows, then the sharpness
     if (raw < .2 && G.state === "play") { slowMs += raw; frames++; if (slowMs > 2) { const fps = frames / slowMs; slowMs = frames = 0; if (fps < 52 && quality < 4) { quality++; W.dir.castShadow = false; if (quality > 2) W.shorten(); size(); } } }
   }

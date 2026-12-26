@@ -156,7 +156,7 @@ const Fishing = (() => {
     }
 
     const view = { w: 18, h: 11.5 };
-    function size() { const w = innerWidth, h = innerHeight, a = w / h; view.base = max(12, 10.2 / a); view.h = view.base * zoom; view.w = view.h * a; Object.assign(cam, { left: -view.w / 2, right: view.w / 2, top: view.h / 2, bottom: -view.h / 2 }); cam.updateProjectionMatrix(); }
+    function size() { const c = $("#gl"), a = (c.clientWidth || innerWidth) / (c.clientHeight || innerHeight); view.base = max(12, 10.2 / a); view.h = view.base * zoom; view.w = view.h * a; Object.assign(cam, { left: -view.w / 2, right: view.w / 2, top: view.h / 2, bottom: -view.h / 2 }); cam.updateProjectionMatrix(); }
     const calm = () => !!Scene2D.kit.calm; let ut = 0;   // Reduce motion, from the settings
     const CS = () => mix(view.base > 14 ? .9 : .72, view.h * .5 - 1.75, sat((1 - zoom) / .3)); function lean(want, dt) { const a = innerWidth / innerHeight, bw = max(12, 10.2 / a) * a, t = calm() ? 1 : max(min(1, 13 / bw), want); if (abs(t - zoom) < .0004 && abs(zv) < .0004) return; const w = 1.5, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), c = zoom - t, tm = (zv + w * c) * dt; zv = (zv - w * tm) * e; zoom = t + (c + tm) * e; size(); }
 

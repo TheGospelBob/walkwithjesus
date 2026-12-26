@@ -68,7 +68,7 @@
     sync();
   })();
   window.addEventListener("resize", fit);
-  window.addEventListener("orientationchange", () => setTimeout(fit, 200));
+  window.addEventListener("orientationchange", () => { setTimeout(fit, 200); setTimeout(fit, 700); });
   new MutationObserver(fit).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
   fit();
   // Safety net for older browsers without overflow:clip: never let the stage or page sit scrolled

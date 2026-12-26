@@ -22,6 +22,8 @@
     onPlane(pt, y) { const o = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), d = new THREE.Vector3(pt.x / W * 2 - 1, 1 - pt.y / H * 2, .5).unproject(cam).sub(o); if (Math.abs(d.y) < 1e-4) return null; const t = (y - o.y) / d.y; return t > 0 ? o.addScaledVector(d, t) : null; },
     // waits on the game's own clock, so a pause holds it too
     wait: (s) => new Promise((ok) => { timers.push({ at: clock + s, ok, run }); }),
+    // a short dip to dark while something changes
+    async blink(f) { const me = run; await cover(); if (me === run) { f(); uncover(); } },
     star(id, on) { S.stars[id] = on; if (on && !save.best.includes(id)) { save.best.push(id); keep(); } },
     say, next,
   };
@@ -53,7 +55,7 @@
   const row = (on) => `<div class="stars">${[["work", "Steady hands"], ["night", "Flame kept"], ["dream", "Words remembered"]].map(([k, t]) => `<div class="${on(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div>`;
   function finish() {
     save.done = true; save.part = "work"; keep(); S.screen = "end"; $("#hud").hidden = true;
-    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors and the flowers. Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
+    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the light, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
   }
   function leave(page, id) { try { sessionStorage.setItem("wwj.chapter", id || "joseph"); if (id) localStorage.setItem("wwj.lastChapter", id); } catch (_) { /* storage off */ } A.music(""); cover().then(() => { location.href = page ? HOME + page + "?v=" + (window.WWJ_BUILD || "") : HOME; }); }
 

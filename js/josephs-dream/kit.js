@@ -31,7 +31,23 @@ const JosephKit = (() => {
     const root = new THREE.Group(), parts = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => { if (!o.isMesh) return; const k = new THREE.Mesh(o.geometry, mat); k.name = o.name; k.frustumCulled = false; root.add(k); if (o.name !== "static") { o.geometry.computeBoundingSphere(); parts.push(k); } });
-    return { root, J, parts, tint: uni.uTint.value, light(k) { uni.uLit.value = k; }, spot: (n) => v3(...J.spots[n]) };
+    return { root, J, parts, proj: uni.uP.value, tint: uni.uTint.value, light(k) { uni.uLit.value = k; }, spot: (n) => v3(...J.spots[n]) };
+  }
+
+  // ---- loose bricks: each wears its own piece of a second painting of the same room, taken with the wall still whole
+  async function bricks(name, proj) {
+    const [g, map] = await Promise.all([model(DIR + name + ".glb"), texture(DIR + name + ".webp")]), uni = { map: { value: map }, uP: { value: proj }, uLit: { value: 0 }, uDim: { value: 1 } };
+    const mat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide,
+      vertexShader: "uniform mat4 uP;varying vec4 q;varying vec3 wp;void main(){q=uP*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
+      fragmentShader: "uniform sampler2D map;uniform float uLit,uDim;varying vec4 q;varying vec3 wp;void main(){vec3 k=texture2D(map,clamp(q.xy/q.w*.5+.5,.001,.999)).rgb;vec3 c=k*mix(vec3(1.),vec3(2.,2.,2.3)+vec3(5.6,4.,1.9)*smoothstep(7.,1.,distance(wp,vec3(-.6,2.6,-1.))),uLit)+vec3(.012,.018,.045)*uLit;gl_FragColor=vec4(c*uDim,1.);\n#include <colorspace_fragment>\n}" });
+    const root = new THREE.Group(), list = [];
+    g.scene.traverse((o) => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); const at = o.geometry.boundingBox.getCenter(v3()), p = new THREE.Group(), m = new THREE.Mesh(o.geometry, mat); m.frustumCulled = false; m.position.copy(at).negate(); p.add(m); p.position.copy(at); root.add(p); const i = list.length, r = (n) => { const s = Math.sin(i * n + n) * 43758.5; return s - Math.floor(s); }; list.push({ p, at, a: r(12.9), b: r(78.2), c: r(37.7), stays: r(5.3) < .26, far: Math.hypot(at.x + .1, (at.y - 2.1) * 1.1) }); });
+    const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    // t: seconds since the wall began to open. It starts in the middle; most bricks drift off, a few stay afloat
+    return { root, set(t, clock, lit, dim, calm) { uni.uLit.value = lit; uni.uDim.value = dim; for (const b of list) {
+      const k = ease((t - b.far * .62 - b.a * .35) / 3.6), u = k * k * (1.6 - .6 * k), dx = b.at.x + .1, dy = b.at.y - 2.1, l = Math.hypot(dx, dy) + .35; b.p.visible = b.stays || k < .985; if (!b.p.visible) continue;
+      b.p.position.set(b.at.x + dx / l * u * (1.5 + b.b * 1.8), b.at.y + dy / l * u * 1.1 + u * (.5 + b.c) + (calm ? 0 : .06 * Math.sin(clock * .7 + b.c * 6) * k), b.at.z - u * (.6 + b.b * 3.4)); b.p.rotation.set(u * (b.a - .5) * 1.7, u * (b.b - .5) * 1.9, u * (b.c - .5) * 1.5); b.p.scale.setScalar(b.stays ? 1 - .25 * k : 1 - ease((k - .45) / .53));
+    } } };
   }
 
   // ---- the night street
@@ -120,5 +136,5 @@ void main(){s=position.x;e=position.y;float u=uHead-uTail*(1.-s);vec2 p=way(u),t
   // ---- little wooden things made here
   function wood(base, dark, w, h) { const c = document.createElement("canvas"); c.width = w || 256; c.height = h || 64; const x = c.getContext("2d"); x.fillStyle = base; x.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 46; i++) { x.strokeStyle = dark; x.globalAlpha = .05 + Math.random() * .13; x.lineWidth = .6 + Math.random() * 2; const y = Math.random() * c.height; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(c.width * .3, y + Math.random() * 6 - 3, c.width * .7, y + Math.random() * 6 - 3, c.width, y); x.stroke(); } x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   function box(w, h, d, m, r) { r = r || Math.min(w, h, d) * .16; const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -d / 2 + r); const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / w + .5, (p.getY(i) + p.getZ(i)) / (h + d) + .5); return new THREE.Mesh(g, m); }
-  return { still, night, frame, figure, model, texture, soft, sprite, blob, flame, gusts, wood, box, v3 };
+  return { still, bricks, night, frame, figure, model, texture, soft, sprite, blob, flame, gusts, wood, box, v3 };
 })();

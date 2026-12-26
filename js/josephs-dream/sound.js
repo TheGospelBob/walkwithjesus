@@ -50,6 +50,7 @@ const JosephSound = (() => {
     lamp(i) { const f = [220, 261.6, 293.7, 349.2, 440][i % 5]; key(f, .16, 0, .7); key(f * 1.5, .09, .12, .9); hiss(600, 1500, .3, .06, 1); }, out() { hiss(1600, 300, .4, .2, 1); tone(196, .5, .12, { to: 110 }); }, cover() { hiss(500, 300, .12, .06, 1); },
     wind(k) { if (windG) { windG.gain.setTargetAtTime(k * .55, ac.currentTime, .25); windF.frequency.setTargetAtTime(300 + k * 420, ac.currentTime, .3); } },
     step() { hiss(700 + Math.random() * 300, 300, .06, .035, 1.2); }, crickets(dt) { if (!ac) return; crick -= dt; if (crick < 0) { crick = .9 + Math.random() * 2.2; const f = 3900 + Math.random() * 500; for (let i = 0; i < 4; i++) tone(f, .03, .010, { at: i * .055 }); } },
+    stones() { for (let i = 0; i < 11; i++) { const at = i * .3 + Math.random() * .14; tone(66 + Math.random() * 34, .3, .13, { at, to: 46 }); hiss(420, 190, .3, .05, 1, at); } },
     glory() { [174.6, 261.6, 349.2, 440, 523.3, 698.5].forEach((f, i) => tone(f, 4, .05, { at: i * .12, a: .7, type: "triangle" })); hiss(500, 2600, 2, .05, .8); },
     star(i) { const f = [261.6, 293.7, 329.6, 392, 440, 523.3][i % 6]; key(f, .16, 0, .7); key(f * 2, .05, .04, .9); }, no() { key(196, .12, 0, .25); key(174.6, .1, .1, .3); },
     joy() { [[0, 0], [.16, 4], [.32, 7], [.48, 12], [.8, 7], [.96, 12], [1.12, 16]].forEach(([t, n]) => key(261.6 * Math.pow(2, n / 12), .15, t, .9)); }, cheer() { for (let i = 0; i < 16; i++) hiss(1200 + Math.random() * 1400, 1000, .03, .10, 2.5, i * .11 + Math.random() * .06); },

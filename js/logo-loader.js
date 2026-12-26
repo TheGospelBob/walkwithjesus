@@ -56,6 +56,7 @@
   }
 
   // ---- the boot screen: shown before the rest of the page's scripts run
+  document.documentElement.classList.add("wwj-front");   // the opening screens work upright too: no "turn your phone" note over them (touch.css)
   const b = open({ text: "Loading", label: "Loading Walk with Jesus", art: true });
   // Progress: each stylesheet, script and image counts as it arrives. Scripts sit at the end of the page and run one
   // by one, so until the page is parsed the bar eases toward 80% as they come in; then the rest are counted exactly.

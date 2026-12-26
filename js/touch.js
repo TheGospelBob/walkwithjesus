@@ -36,8 +36,13 @@
 
   const rot = document.createElement("div");
   rot.id = "tc-rotate";
-  rot.innerHTML = `<div class="ph"><i></i></div><b>Turn your phone sideways</b><span>Walk with Jesus plays in landscape.</span>`;
+  rot.innerHTML = `<div class="ph"><i></i></div><b>Turn your phone sideways</b><span>A Day in Nazareth plays in landscape.</span><button type="button" hidden>Back to chapters</button>`;
   document.body.appendChild(rot);
+  // on Mary's title screen the note can also go back to the shelf (in play it can't, so nothing is lost by a tap)
+  const rotBack = rot.querySelector("button"), titleUp = () => { const t = document.getElementById("title-screen"); rotBack.hidden = !t || t.hidden; };
+  rotBack.addEventListener("click", () => { if (window.WWJChapters) WWJChapters.show(false); });
+  if (document.getElementById("title-screen")) new MutationObserver(titleUp).observe(document.getElementById("title-screen"), { attributes: true, attributeFilter: ["hidden"] });
+  titleUp();
 
   const $ = (s) => root.querySelector(s);
   const stick = $(".tc-stick"), knob = $(".tc-knob");

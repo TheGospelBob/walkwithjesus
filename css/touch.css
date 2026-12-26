@@ -72,6 +72,9 @@ body.touch .vg-prompt b { font-size: 13px; color: #ffe7a8; }
   #tc-rotate .ph { width: 54px; height: 92px; border: 4px solid #f6d488; border-radius: 12px; position: relative; margin-bottom: 14px; animation: tcRot 2.4s ease-in-out infinite; }
   #tc-rotate .ph i { position: absolute; left: 50%; bottom: 6px; width: 12px; height: 4px; margin-left: -6px; border-radius: 2px; background: #f6d488; }
 }
+/* the loading screen and the chapter shelf are made for an upright phone (js/chapters.js takes the class off when a chapter opens) */
+html.wwj-front #tc-rotate { display: none; }
+#tc-rotate button { margin-top: 18px; min-height: 48px; padding: 0 22px; border: 2px solid rgba(246, 212, 136, .6); border-radius: 14px; background: transparent; color: #f6d488; font: 900 16px Nunito, system-ui, sans-serif; }
 @keyframes tcRot { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 
 /* iPhone: how to play full screen (a Home Screen web app) */

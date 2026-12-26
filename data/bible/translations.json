@@ -6,14 +6,24 @@
       "name": "King James Version",
       "abbr": "KJV",
       "file": "gospels.kjv.json",
-      "license": "Public Domain"
+      "license": "Public Domain",
+      "about": "1611. The classic English Bible, with majestic older wording (thee, thou, hath). The game's narrators read this one."
     },
     {
       "id": "bsb",
       "name": "Berean Standard Bible",
       "abbr": "BSB",
       "file": "gospels.bsb.json",
-      "license": "Public Domain"
+      "license": "Public Domain",
+      "about": "2016, updated 2023. A modern, careful word-for-word translation from the Hebrew and Greek. Clear and easy to read."
+    },
+    {
+      "id": "web",
+      "name": "World English Bible",
+      "abbr": "WEB",
+      "file": "gospels.web.json",
+      "license": "Public Domain",
+      "about": "2000. An update of the 1901 American Standard Version into everyday modern English. Close to the original wording."
     }
   ]
 }

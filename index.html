@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Walk with Jesus">
+  <meta name="theme-color" content="#141118">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="data/icons/icon10-180.png">
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="data/icons/icon10-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon10-192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="data/icons/icon10-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="data/icons/icon10-48.png">
+  <title>Walk with Jesus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="data/chapters/walk-with-jesus.webp?v=1">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-26w">
+  <link rel="stylesheet" href="css/touch.css?v=7">
+  <link rel="stylesheet" href="css/journals.css?v=2026-12-20m">
+  <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-25a">
+  <link rel="stylesheet" href="css/vg-ending.css?v=4">
+</head>
+<body>
+  <!-- BETA ACCESS GATE -->
+<style>
+  #beta-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    background: #5C3B28 url('./beta-screen.jpg') center center / cover no-repeat;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-family: Georgia, serif;
+    box-sizing: border-box;
+  }
+  #beta-panel-wrap {
+    width: 45%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+  }
+  #beta-box {
+    background: rgba(244, 236, 220, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 2px solid #8A5A3B;
+    border-radius: 18px;
+    padding: 32px 28px;
+    max-width: 360px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(68, 40, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    color: #4A2E1E;
+  }
+  #beta-badge {
+    display: inline-block;
+    background: #C9A24B;
+    color: #3E2414;
+    font-family: sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 0 #8A5A3B;
+  }
+  #beta-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border-radius: 10px;
+    border: 2px solid #C9A24B;
+    background: #FFFDF7;
+    color: #4A2E1E;
+    font-size: 16px;
+    margin-bottom: 14px;
+    text-align: center;
+    outline: none;
+    letter-spacing: 1px;
+  }
+  #beta-input:focus {
+    border-color: #A6543D;
+    box-shadow: 0 0 0 3px rgba(166, 84, 61, 0.2);
+  }
+  #beta-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    border: none;
+    background: #A6543D;
+    color: #FFFDF7;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #5C3B28;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+  }
+  #beta-btn:hover {
+    background: #944732;
+  }
+  #beta-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #5C3B28;
+  }
+  /* Mobile & narrow screen fallback */
+  @media (max-width: 820px) {
+    #beta-gate {
+      background-position: 25% center;
+      justify-content: center;
+      align-items: flex-end;
+      padding-bottom: 6vh;
+    }
+    #beta-panel-wrap {
+      width: 100%;
+      height: auto;
+    }
+  }
+</style>
+
+<div id="beta-gate">
+  <div id="beta-panel-wrap">
+    <div id="beta-box">
+      <div id="beta-badge">Private Beta</div>
+      <h2 style="margin:0 0 8px;font-size:22px;">Welcome, Tester</h2>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.45;color:#6A4631;">
+        Enter your access key to begin your journey.
+      </p>
+      <input id="beta-input" type="password" placeholder="Enter beta key" autocomplete="off" />
+      <button id="beta-btn">Unlock Game</button>
+      <p id="beta-error" style="color:#A6543D;font-size:13px;font-weight:bold;margin:12px 0 0;min-height:18px;"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    // ---- Settings -------------------------------------------------------------------------------------------
+    // The beta key is kept only as a scrambled hash, so it isn't readable in the page source. To change the key,
+    // open the game, press F12 (or Option+Cmd+I on the Mac) and type  wwjBetaHash("NEWKEY")  in the console,
+    // then paste the answer below. Keys are not case-sensitive. This keeps casual visitors out; it is not real
+    // security (the game files are public).
+    const KEY_HASH = "z669pw4erf";       // the testers' beta key
+    const OWNER_HASH = "23br9isudy9";    // Bobby's owner pass: ?owner=<owner code> skips the gate on that device for good
+    const EXPIRES = new Date("2026-12-27T23:59:59"); // Beta ends at the end of Sunday, Dec 27 (each player's local time)
+    const FEEDBACK_URL = "https://github.com/TheGospelBob/walkwithjesus/issues"; // where the end screen sends testers
+    // -----------------------------------------------------------------------------------------------------------
+
+    const LS_KEY = "wwj_beta_key", LS_OWNER = "wwj_beta_owner";
+    function hash(str) {       // cyrb53, salted. Not cryptographic; it only hides the key from a quick look.
+      str = "wwj-beta:" + String(str).trim().toUpperCase();
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+    }
+    window.wwjBetaHash = hash;
+    const store = {            // private browsing can refuse storage; the gate still works for that visit
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* */ } },
+      del(k) { try { localStorage.removeItem(k); } catch (_) { /* */ } },
+    };
+
+    const gate = document.getElementById("beta-gate");
+    const box = document.getElementById("beta-box");
+    const input = document.getElementById("beta-input");
+    const btn = document.getElementById("beta-btn");
+    const err = document.getElementById("beta-error");
+
+    function open() {
+      gate.remove();
+      window.removeEventListener("keydown", gateKeys, true);
+      window.removeEventListener("keyup", gateKeys, true);
+    }
+
+    // While the gate is up, keys (and controller buttons, which arrive as keys) go only to the gate, never to the
+    // loading screen or chapter select behind it. This listener is added before any game script, so it runs first.
+    function gateKeys(e) {
+      if (!document.getElementById("beta-gate")) { open(); return; }
+      e.stopImmediatePropagation();
+      if (e.type === "keydown" && e.key === "Enter" && !e.repeat && document.activeElement === input) {
+        e.preventDefault();
+        checkCode();
+      }
+    }
+    window.addEventListener("keydown", gateKeys, true);
+    window.addEventListener("keyup", gateKeys, true);
+
+    // ---- Links: ?key=XXXX unlocks in one tap; ?owner=CODE gives this device the owner pass (?owner=off removes it)
+    const url = new URL(location.href);
+    const linkKey = url.searchParams.get("key"), linkOwner = url.searchParams.get("owner");
+    if (linkKey !== null || linkOwner !== null) {
+      if (linkOwner !== null) {
+        if (linkOwner.toLowerCase() === "off") store.del(LS_OWNER);
+        else if (hash(linkOwner) === OWNER_HASH) store.set(LS_OWNER, OWNER_HASH);
+      }
+      if (linkKey !== null && hash(linkKey) === KEY_HASH) store.set(LS_KEY, KEY_HASH);
+      url.searchParams.delete("key"); url.searchParams.delete("owner");   // keep the key out of the address bar
+      try { history.replaceState(history.state, "", url.pathname + url.search + url.hash); } catch (_) { /* */ }
+    }
+
+    // ---- Owner pass: always in, even after the beta ends
+    if (store.get(LS_OWNER) === OWNER_HASH) { open(); return; }
+
+    // ---- Beta over: a thank-you screen for everyone else
+    if (new Date() > EXPIRES) {
+      store.del(LS_KEY);
+      box.innerHTML =
+        "<div id='beta-badge'>Beta Ended</div>" +
+        "<h2 style='margin:0 0 8px;font-size:22px;'>Thank You for Testing!</h2>" +
+        "<p style='margin:0 0 18px;font-size:14px;line-height:1.5;color:#6A4631;'>This private beta has closed. " +
+        "Your time in Nazareth helped shape the game. We'd love to hear what you thought.</p>" +
+        "<a id='beta-btn' href='" + FEEDBACK_URL + "' target='_blank' rel='noopener' " +
+        "style='display:block;text-decoration:none;box-sizing:border-box;'>Send Feedback</a>";
+      return;
+    }
+
+    // ---- Remembered on this device until the beta ends (older tabs that unlocked with the first gate count too)
+    let legacy = null; try { legacy = sessionStorage.getItem("wwj_beta_unlocked"); } catch (_) { /* */ }
+    if (store.get(LS_KEY) === KEY_HASH || (legacy && hash(legacy) === KEY_HASH)) {
+      store.set(LS_KEY, KEY_HASH);
+      open();
+      return;
+    }
+
+    function checkCode() {
+      if (hash(input.value) === KEY_HASH) {
+        store.set(LS_KEY, KEY_HASH);
+        open();
+      } else {
+        err.textContent = "Invalid key. Please try again.";
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    btn.addEventListener("click", checkCode);
+  })();
+</script>
+<!-- END BETA ACCESS GATE -->
+
+
+  <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
+  <script src="js/logo-loader.js?v=2026-12-20m"></script>
+  <div id="stage">
+    <div id="scene" aria-hidden="true">
+      <canvas id="ti-bg" class="st-layer"></canvas>
+      <canvas id="ti-gl" class="st-layer" width="960" height="540"></canvas>
+      <canvas id="ti-fg" class="st-layer"></canvas>
+      <!-- Title art (Bobby's painting, 2026-12-10), cut into layers so the sky, light and trees can move -->
+      <div id="ti-art">
+        <div class="ta-sky"></div>
+        <div class="ta-clouds" id="ta-clouds"></div>
+        <div class="ta-birds" id="ta-birds"></div>
+        <img class="ta-fg" src="data/title/fg.webp?v=4" alt="">
+        <img class="ta-sway" src="data/title/treeHill.webp?v=4" alt="" style="left:63.88%;top:25.82%;width:5.62%;--d:5.2s;--a:.9deg">
+        <img class="ta-sway" src="data/title/treeM.webp?v=4" alt="" style="left:51.20%;top:30.61%;width:11.48%;--d:6.4s;--a:.7deg">
+        <img class="ta-sway" src="data/title/bushR.webp?v=4" alt="" style="left:88.64%;top:39.11%;width:11.36%;--d:7.1s;--a:.6deg;animation-delay:-2s">
+        <img class="ta-sway" src="data/title/treeL.webp?v=4" alt="" style="left:0;top:49.10%;width:18.24%;--d:6.8s;--a:.55deg;animation-delay:-3.5s">
+        <img class="ta-figure" src="data/title/fig-disciple.webp" alt="" style="left:60.646%;top:55.473%;width:8.493%;--d:3.7s;animation-delay:-1.2s">
+        <img class="ta-figure" src="data/title/fig-jesus.webp" alt="" style="left:50.957%;top:56.217%;width:10.108%;--d:4.3s">
+        <div class="ta-fx" id="ta-fx"></div>
+        <div class="ta-glint"></div>
+        <div class="ta-grade"></div>
+        <div class="ta-motes" id="ta-motes"></div>
+      </div>
+      <!-- Animated title: a looping clip of the real village at the well (A Day in Nazareth, 2026-12-18), recorded
+           from the game with the new Mary. The wooden sign logo and the menu are real elements on top.
+           title.js fit() sizes it and sets --vy/--vw/--vh so the logo and menu line up with it. -->
+      <div id="ti-vfill"></div>
+      <video id="ti-video" muted loop playsinline autoplay preload="auto" disablepictureinpicture
+        poster="data/title/title-wide-poster.jpg?v=2" src="data/title/title-wide.mp4?v=2"></video>
+    </div>
+
+    <!-- Title screen -->
+    <section id="title-screen" class="screen" aria-label="Title screen">
+      <header class="ti-title">
+        <div class="ti-kicker">An orderly account of the Gospels</div>
+        <h1>A DAY IN NAZARETH</h1>
+        <div class="ti-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+      </header>
+
+      <!-- Bobby's own clay logo (2026-12-18) -->
+      <div class="ti-sign"><img class="ts-logo" src="data/title/logo-nazareth-v3.webp?v=1" alt="A Day in Nazareth"></div>
+
+      <nav class="panel menu" aria-label="Main menu">
+        <button type="button" class="menu-item" data-action="continue" hidden><span class="ico play" aria-hidden="true"></span><svg class="pk-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2c0-1 1.1-1.6 2-1.1l9.4 6.6c.8.6.8 1.8 0 2.4L10 19.8c-.9.6-2-.1-2-1.1z" fill="#f2e0c0"/></svg>Continue <span class="note"></span></button>
+        <button type="button" class="menu-item" data-action="start"><span class="ico plus" aria-hidden="true"></span><svg class="pk-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="#f2e0c0" stroke-width="4.4" stroke-linecap="round"/></svg>New Game</button>
+        <button type="button" class="menu-item" data-action="load"><span class="ico book" aria-hidden="true"></span><svg class="pk-ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#f2e0c0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="6.5" y="5" width="11" height="14" rx="1"/><rect x="3.5" y="3.5" width="4" height="17" rx="2"/><rect x="16.5" y="3.5" width="4" height="17" rx="2"/><path d="M9.5 9h5M9.5 12h5M9.5 15h3.5"/></g></svg>Load Game <span class="note"></span></button>
+        <button type="button" class="menu-item" data-action="options"><span class="ico gear" aria-hidden="true"></span><svg class="pk-ico" viewBox="0 0 64 64" aria-hidden="true"><path fill="#f2e0c0" fill-rule="evenodd" d="M28 5h8l1.5 7 5 2 6-4 5.6 5.6-4 6 2 5 7 1.5v8l-7 1.5-2 5 4 6-5.6 5.6-6-4-5 2L36 59h-8l-1.5-7-5-2-6 4-5.6-5.6 4-6-2-5L5 36v-8l7-1.5 2-5-4-6L15.6 9.9l6 4 5-2zM32 23a9 9 0 1 0 0 18a9 9 0 1 0 0-18z"/></svg>Options</button>
+      </nav>
+      <!-- back to the Walk with Jesus chapter select (js/chapters.js); Escape / B do the same -->
+      <button type="button" class="clay-round ti-chapters" id="ti-chapters" aria-label="Back to chapters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="#3b2a1c" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Chapters</span><span class="ti-key" data-glyph="back" aria-hidden="true">Esc</span></button>
+      <button type="button" class="clay-round ti-sound" id="ti-sound" aria-label="Sound on" aria-pressed="false">
+        <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3b2a1c"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#3b2a1c" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      </button>
+
+      <aside class="panel verse-panel" aria-live="polite">
+        <div class="ref" id="title-ref">Matthew 4:19</div>
+        <div class="text" id="title-verse">Follow me, and I will make you fishers of men.</div>
+      </aside>
+
+      <div class="panel hint">
+        <div class="hint-key">Press <span data-glyph="select">Enter</span></div>
+        <div class="hint-sub" hidden><span id="hint-abbr">KJV</span></div>
+      </div>
+    </section>
+
+    <!-- Options screen: a wooden sign, a round Back button and three tabs that each fit on a phone -->
+    <section id="options-screen" class="screen" aria-label="Options" hidden>
+      <div class="dim"></div>
+      <div class="panel options-panel" data-nav="rows" data-tabs>
+        <div class="op-bar">
+          <button type="button" class="clay-round" id="opt-back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="#3b2a1c" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <h2 class="op-sign">Options</h2>
+          <div class="op-tabs" role="tablist" aria-label="Options sections">
+            <button type="button" class="op-tab" role="tab" data-tab="op-sound" aria-selected="true">Sound</button>
+            <button type="button" class="op-tab" role="tab" data-tab="op-bible" aria-selected="false">Bible</button>
+            <button type="button" class="op-tab" role="tab" data-tab="op-play" aria-selected="false">Play</button>
+            <button type="button" class="op-tab" role="tab" data-tab="op-gfx" aria-selected="false">Graphics</button>
+          </div>
+        </div>
+        <div class="op-card">
+          <section class="op-pane" id="op-sound" role="tabpanel" aria-label="Sound">
+            <div class="row">
+              <label for="opt-music">Music</label>
+              <div class="ctrl slide"><input id="opt-music" type="range" min="0" max="10"><output for="opt-music" id="out-music"></output></div>
+            </div>
+            <div class="row">
+              <label for="opt-sfx">Sound effects</label>
+              <div class="ctrl slide"><input id="opt-sfx" type="range" min="0" max="10"><output for="opt-sfx" id="out-sfx"></output></div>
+            </div>
+            <div class="row">
+              <label for="opt-env">Ambience</label>
+              <div class="ctrl slide"><input id="opt-env" type="range" min="0" max="10"><output for="opt-env" id="out-env"></output></div>
+            </div>
+            <div class="row">
+              <div class="lbl"><label for="opt-narrator">Narrator</label><i>Reads the verses aloud</i></div>
+              <div class="ctrl"><select id="opt-narrator"></select><button type="button" class="pill" id="opt-preview" aria-label="Hear this narrator">&#9654;</button></div>
+            </div>
+          </section>
+          <section class="op-pane" id="op-bible" role="tabpanel" aria-label="Bible" hidden>
+            <div id="tr-list" class="tr-list" role="radiogroup" aria-label="Bible translation"></div>
+            <div class="row">
+              <span class="label" id="refs-label">Verse references</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="refs-label" data-setting="verseRefs">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="label" id="auto-label">Read chapters aloud</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="auto-label" data-setting="autoRead">
+                <button type="button" class="pill" data-value="on">Auto</button>
+                <button type="button" class="pill" data-value="off">On request</button>
+              </div>
+            </div>
+            <span class="reading" hidden>Reading in <span id="reading-name">King James Version</span></span>
+          </section>
+          <section class="op-pane" id="op-play" role="tabpanel" aria-label="Play" hidden>
+            <div class="row">
+              <span class="label" id="speed-label">Text speed</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="speed-label" data-setting="textSpeed">
+                <button type="button" class="pill" data-value="slow">Slow</button>
+                <button type="button" class="pill" data-value="normal">Normal</button>
+                <button type="button" class="pill" data-value="fast">Fast</button>
+              </div>
+            </div>
+            <div class="row">
+              <span class="label" id="voice-label">Speak Scripture in play</span>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="voice-label" data-setting="voiceLines">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="lbl"><span class="label" id="rumble-label">Vibration</span><i>Controller rumble</i></div>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="rumble-label" data-setting="rumble">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="lbl"><span class="label" id="reports-label">Send crash reports</span><i>Anonymous. Version, device and the error only. Off if your browser asks not to be tracked.</i></div>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="reports-label" data-setting="reports">
+                <button type="button" class="pill" data-value="on">On</button>
+                <button type="button" class="pill" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="op-foot"><button type="button" class="pill" id="opt-report">Report a problem</button> <button type="button" class="pill" id="opt-reset">Reset to defaults</button> <button type="button" class="pill" id="opt-quit" hidden>Quit game</button></div>
+          </section>
+          <section class="op-pane" id="op-gfx" role="tabpanel" aria-label="Graphics" hidden>
+            <div class="row">
+              <div class="lbl"><span class="label" id="gfx-label">Detail</span><i>Ultra for strong computers, Performance for slower ones. Auto adjusts as you play.</i></div>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="gfx-label" data-setting="graphics">
+                <button type="button" class="pill" data-value="auto">Auto</button>
+                <button type="button" class="pill" data-value="ultra">Ultra</button>
+                <button type="button" class="pill" data-value="high">High</button>
+                <button type="button" class="pill" data-value="medium">Medium</button>
+                <button type="button" class="pill" data-value="low">Low</button>
+                <button type="button" class="pill" data-value="performance">Performance</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="lbl"><span class="label" id="res-label">Resolution</span><i>Sharper costs more. Auto is HD on computers and Standard on phones.</i></div>
+              <div class="ctrl pills" role="radiogroup" aria-labelledby="res-label" data-setting="resolution">
+                <button type="button" class="pill" data-value="auto">Auto</button>
+                <button type="button" class="pill" data-value="720">Standard</button>
+                <button type="button" class="pill" data-value="1080">HD</button>
+                <button type="button" class="pill" data-value="screen">Sharpest</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Character creator: the player's own follower -->
+    <section id="creator-screen" class="screen" aria-label="Create your character" hidden>
+      <div class="dim"></div>
+      <div class="panel cr-preview">
+        <canvas id="cr-view" width="600" height="760" aria-hidden="true"></canvas>
+        <div class="cr-who"><div id="cr-who-name" class="a"></div><div id="cr-who-sub" class="b"></div></div>
+      </div>
+      <div class="panel cr-panel" id="cr-step1" data-nav="rows">
+        <div class="cr-head">
+          <h2>Who are you?</h2>
+          <p>You are a young follower in Galilee. You will see what Jesus does, and write it down.</p>
+        </div>
+        <div class="cr-rows">
+          <div class="cr-row"><label for="cr-name">Name</label>
+            <div class="cr-ctrl"><input id="cr-name" maxlength="14" autocomplete="off" spellcheck="false"><button type="button" class="pill" id="cr-dice">Random</button></div></div>
+          <div class="cr-row"><span class="label">Home town</span><div class="cr-ctrl" data-cycle="home"></div></div>
+          <div class="cr-row tall"><span class="label">Trade</span><div class="cr-ctrl col"><div class="cr-ctrl" data-cycle="trade"></div><div class="cr-ability" id="cr-ability"></div></div></div>
+          <div class="cr-row"><span class="label">Skin</span><div class="cr-ctrl swatches" data-swatch="skin"></div></div>
+          <div class="cr-row"><span class="label">Hair</span><div class="cr-ctrl" data-cycle="hairStyle"></div></div>
+          <div class="cr-row"><span class="label">Hair color</span><div class="cr-ctrl swatches" data-swatch="hair"></div></div>
+          <div class="cr-row"><span class="label">Beard</span><div class="cr-ctrl" data-cycle="beard"></div></div>
+          <div class="cr-row"><span class="label">Robe</span><div class="cr-ctrl swatches" data-swatch="robe"></div></div>
+          <div class="cr-row"><span class="label">Belt</span><div class="cr-ctrl swatches" data-swatch="sash"></div></div>
+        </div>
+        <div class="cr-foot">
+          <button type="button" class="btn-back" id="cr-back">Back</button>
+          <button type="button" class="btn-go" id="cr-next">Done</button>
+        </div>
+      </div>
+      <div class="panel cr-panel" id="cr-step2" hidden>
+        <div class="cr-head"><h2>An orderly account</h2></div>
+        <div class="cr-verse"><div class="ref" id="cr-verse-ref">Luke 1:3</div><div id="cr-verse"></div></div>
+        <p class="cr-story" id="cr-story"></p>
+        <p class="cr-story dim-text">Each page you find is part of your account. At the end of a level you can read it beside the Gospel.</p>
+        <div class="cr-foot">
+          <button type="button" class="btn-back" id="cr-back2">Back</button>
+          <button type="button" class="btn-go" id="cr-begin">Begin</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level 1 -->
+    <section id="level-screen" class="screen" aria-label="Level" hidden>
+      <canvas id="level-view" width="960" height="540"></canvas>
+      <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div id="lv-loc-a" class="a">SEA OF GALILEE</div><div id="lv-loc-b" class="b">Lake of Gennesaret</div></div></div>
+      <div class="panel lv-goal" id="lv-goal"><div class="k">Goal</div><div id="lv-goal-text"></div></div>
+      <div class="panel lv-prompt" id="lv-prompt" hidden></div>
+      <div class="panel lv-meter" id="lv-meter" hidden><div class="lbl" id="lv-meter-label">Haul!</div><div class="bar"><div class="fill" id="lv-meter-fill"></div></div></div>
+      <div class="panel lv-words" id="lv-words" hidden></div>
+      <div class="panel lv-flash" id="lv-flash" role="status" hidden></div>
+      <div class="panel lv-banner" id="lv-banner" hidden><div id="lv-banner-a" class="a"></div><div id="lv-banner-b" class="b"></div></div>
+      <div class="panel lv-dialog" id="lv-dialog" aria-live="polite" hidden>
+        <div class="head"><span id="lv-name" class="name"></span><span id="lv-ref" class="ref"></span></div>
+        <div id="lv-text" class="text"></div>
+        <div id="lv-more" class="more" aria-hidden="true">&#9660;</div>
+      </div>
+      <div class="lv-help">Arrows or WASD to move · Space or Enter to act · Esc to pause</div>
+      <div id="lv-fade" class="lv-fade"></div>
+      <div class="panel lv-pause" id="lv-pause" hidden>
+        <h2>Paused</h2>
+        <button type="button" class="menu-item selected" id="lv-resume">Resume</button>
+        <button type="button" class="menu-item" id="lv-quit">Back to title</button>
+      </div>
+      <div class="panel lv-end" id="lv-end" hidden>
+        <h2 id="lv-end-h">Level complete</h2>
+        <p class="sub" id="lv-end-sub"></p>
+        <div class="verse"><div class="ref" id="lv-end-ref"></div><div id="lv-end-verse"></div></div>
+        <p class="sub" id="lv-end-note">Verse unlocked.</p>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="lv-end-next">Next level</button>
+          <button type="button" class="pill" id="lv-end-again">Play again</button>
+          <button type="button" class="pill" id="lv-end-title">Back to title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.5D test level -->
+    <section id="proto-screen" class="screen" aria-label="3D test level" hidden>
+      <canvas id="proto-view" width="960" height="540"></canvas>
+      <div class="panel lv-loc"><span class="cross" aria-hidden="true">+</span><div><div class="a">SEA OF GALILEE</div><div class="b">2.5D test level</div></div></div>
+      <div class="panel p3-count"><span class="k">Scrolls</span> <span id="p3-count">0 / 5</span></div>
+      <div class="panel p3-prompt" id="p3-prompt" hidden><span id="p3-prompt-name"></span><span class="key" id="p3-prompt-key">E</span></div>
+      <div class="panel p3-bubble" id="p3-bubble" aria-live="polite" hidden>
+        <div class="head"><span id="p3-name" class="name"></span><span id="p3-ref" class="ref"></span></div>
+        <div id="p3-text" class="text"></div>
+        <div id="p3-more" class="more" aria-hidden="true">&#9660;</div>
+      </div>
+      <div class="panel lv-flash p3-flash" id="p3-flash" role="status" hidden></div>
+      <div class="lv-help">Arrows or stick to run · Space or A to jump (hold for higher) · E or B to talk · Esc or Start to pause</div>
+      <div class="panel lv-pause" id="p3-pause" hidden>
+        <h2>Paused</h2>
+        <button type="button" class="menu-item selected" id="p3-resume">Resume</button>
+        <button type="button" class="menu-item" id="p3-quit">Back to title</button>
+      </div>
+      <div class="panel lv-end" id="p3-end" hidden>
+        <h2>End of the 3D test</h2>
+        <p class="sub">You reached Simon's boat and found <strong id="p3-end-count">0 of 5</strong> scrolls.</p>
+        <p class="sub">This is a short test of the new 2.5D look. Once the style feels right, Levels 1 and 2 get rebuilt this way.</p>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="p3-end-title">Back to title</button>
+          <button type="button" class="pill" id="p3-end-again">Play again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Story levels: painted 2.5D side-scrollers -->
+    <section id="story-screen" class="screen" aria-label="Level" hidden>
+      <canvas id="st-bg" class="st-layer"></canvas>
+      <canvas id="st-gl" class="st-layer" width="960" height="540"></canvas>
+      <canvas id="st-post" class="st-layer" style="mix-blend-mode:screen;pointer-events:none"></canvas>
+      <canvas id="st-fg" class="st-layer"></canvas>
+      <canvas id="st-mini" class="st-layer" width="960" height="540" hidden></canvas>
+      <!-- clean HUD: floating text and icons, no boxes -->
+      <div class="st-loc"><div id="st-loc-a" class="a"></div><div id="st-loc-b" class="b"></div><div class="st-goal" id="st-goal"><span id="st-goal-text"></span></div></div>
+      <div class="st-journey" id="st-journey"></div>
+      <div class="st-pages" title="Pages of your account"><span class="leaf" aria-hidden="true"><i></i><i></i><i></i></span><span id="st-count">0 / 5</span></div>
+      <div class="panel p3-prompt" id="st-prompt" hidden><span id="st-prompt-name"></span><span class="key" id="st-prompt-key">E</span></div>
+      <div class="panel p3-bubble" id="st-bubble" aria-live="polite" hidden>
+        <div class="head"><span id="st-name" class="name"></span><span id="st-ref" class="ref"></span></div>
+        <div id="st-text" class="text"></div>
+        <div id="st-more" class="more" aria-hidden="true">&#9660;</div>
+      </div>
+      <div class="panel lv-flash p3-flash st-flash" id="st-flash" role="status" hidden></div>
+      <div class="panel lv-banner" id="st-banner" hidden><div class="a"></div><div class="b"></div></div>
+      <div class="lv-help">Arrows or stick to run · Space or A to jump (hold for higher) · E or B to talk · Esc or Start to pause</div>
+      <div class="panel lv-pause" id="st-pause" hidden>
+        <h2>Paused</h2>
+        <button type="button" class="menu-item selected" id="st-resume">Resume</button>
+        <button type="button" class="menu-item" id="st-recap">Scripture recap</button>
+        <button type="button" class="menu-item" id="st-options">Options</button>
+        <button type="button" class="menu-item" id="st-quit">Quit to title</button>
+      </div>
+      <div class="panel st-reader" id="st-reader" data-linear hidden>
+        <div class="st-reader-top"><h2 id="st-reader-h"></h2><button type="button" class="pill st-read" id="st-reader-read" hidden>&#9654; Read aloud</button></div>
+        <p class="sub" id="st-reader-sub"></p>
+        <div class="st-reader-body" id="st-reader-body" tabindex="-1" data-scroll></div>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="st-reader-next">Next level</button>
+          <button type="button" class="pill" id="st-reader-back">Go back for missing pages</button>
+          <button type="button" class="pill" id="st-reader-title">Back to title</button>
+          <button type="button" class="btn-back" id="st-reader-close" hidden>Back to pause menu</button>
+        </div>
+        <p class="credit" id="st-reader-credit"></p>
+        <p class="st-keys" id="st-reader-keys"></p>
+      </div>
+      <div class="dim st-confirm-dim" id="st-confirm-dim" hidden></div>
+      <div class="panel st-confirm" id="st-confirm" data-linear role="alertdialog" aria-labelledby="st-confirm-h" hidden>
+        <h2 id="st-confirm-h"></h2>
+        <p id="st-confirm-p"></p>
+        <div class="row-btns">
+          <button type="button" class="btn-back" id="st-confirm-no">Stay</button>
+          <button type="button" class="pill" id="st-confirm-yes">Leave</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="pad-hint" class="pad-hint" hidden><span class="gl gl-a" data-glyph="select">A</span> Select <span class="gl gl-b" data-glyph="back">B</span> Back</div>
+    <div id="toast" class="panel toast" role="status" hidden></div>
+  </div>
+
+  <script>window.WWJ_BUILD = "2026-12-26w";</script>
+  <script src="js/vendor/three.min.js?v=2026-12-20m"></script>
+  <script src="js/bible.js?v=2026-12-20m"></script>
+  <script src="js/settings.js?v=2026-12-20m"></script>
+  <script src="js/journals.js?v=2026-12-20m"></script>
+  <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
+  <script src="js/report.js?v=2026-12-20m"></script>
+  <script src="js/narration.js?v=2026-12-20m"></script>
+  <script src="js/input.js?v=2026-12-20m"></script>
+  <script src="js/touch.js?v=8"></script>
+  <script src="js/audio.js?v=2026-12-20m"></script>
+  <script src="js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
+  <script src="js/vendor/SkeletonUtils.js?v=2026-12-20m"></script>
+  <script src="js/figures.js?v=2026-12-20m"></script>
+  <script src="js/blocky.js?v=2026-12-20m"></script>
+  <script src="js/player.js?v=2026-12-20m"></script>
+  <script src="js/creator.js?v=2026-12-20m"></script>
+  <script src="js/titlescene.js?v=2026-12-20m"></script>
+  <script src="js/proto3d.js?v=2026-12-20m"></script>
+  <script src="js/backdrop.js?v=2026-12-20m"></script>
+  <script src="js/world3d.js?v=2026-12-20m"></script>
+  <script src="js/journey.js?v=2026-12-20m"></script>
+  <script src="js/fishing.js?v=2026-12-20m"></script>
+  <script src="js/written.js?v=2026-12-20m"></script>
+  <script src="js/story.js?v=2026-12-20m"></script>
+  <script src="js/levels.js?v=2026-12-20m"></script>
+  <script src="js/prologue.js?v=2026-12-20m"></script>
+  <script src="js/vg-core.js?v=2026-12-25a"></script>
+  <script src="js/vg-hud.js?v=2026-12-25a"></script>
+  <script src="js/vg-ending.js?v=2026-12-20m"></script>
+  <script src="js/vg-cave.js?v=2026-12-20m"></script>
+  <script src="js/vg-tower.js?v=2026-12-25a"></script>
+  <script src="js/vg-lost.js?v=2026-12-20m"></script>
+  <script src="js/vg-hide.js?v=2026-12-20m"></script>
+  <script src="js/vg-cheer.js?v=2026-12-20m"></script>
+  <script src="js/vg-edges.js?v=2026-12-25a"></script>
+  <script src="js/vg-world.js?v=2026-12-25a"></script>
+  <script src="js/vg-sound.js?v=2026-12-20m"></script>
+  <script src="js/vg-spin.js?v=2026-12-20m"></script>
+  <script src="js/vg-bread.js?v=2026-12-20m"></script>
+  <script src="js/vg-nazareth.js?v=2026-12-25a"></script>
+  <script src="js/journal-ui.js?v=2026-12-20m"></script>
+  <script src="js/title.js?v=2026-12-20m"></script>
+  <script src="js/chapters-fx.js?v=2026-12-20n"></script>
+  <script src="js/chapters.js?v=2026-12-26w"></script>
+  <script src="js/update-check.js?v=2026-12-20o"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 /* The Chapter Shelf (Bobby's pick, 2026-12-26): the opening screen when the phone is held upright. The Walk with Jesus
-   sign on top, the three chapters in a clay shelf, Continue and Settings below. Turned sideways, or on a computer, the
+   sign on top, the four chapters in a clay shelf, Continue and Settings below. Turned sideways, or on a computer, the
    wide painting and its cards show instead (style.css). js/chapters.js drives both.
    Sizes are in --p: one pixel of the 1080-wide mockup. Three blocks share the spare height, so it fits every phone. */
 #wwj-chapters .sh { display: none; }
@@ -20,20 +20,22 @@
     filter: drop-shadow(0 calc(var(--p) * 14) calc(var(--p) * 18) rgba(90, 48, 15, .4)); animation: ch-drop .7s cubic-bezier(.2, .7, .2, 1) .1s both; }
 
   .sh-shelf { flex: none; position: relative; width: calc(var(--p) * 1080); height: calc(var(--p) * 1210); margin-top: calc(var(--p) * -10); animation: sh-in .7s ease .2s both; }
-  .sh-frame { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--p) * 1250); background: url(../data/chapters/shelf-frame.webp?v=1) center / 100% 100% no-repeat; pointer-events: none; }
-  .sh-card { position: absolute; left: calc(var(--p) * 60); top: calc(var(--p) * (54 + 382 * var(--i))); width: calc(var(--p) * 960); height: calc(var(--p) * 358);
-    border-radius: calc(var(--p) * 44); overflow: hidden; background: #6b4630 center / 100% 100% no-repeat; }
+  .sh-frame { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--p) * 1250); background: url(../data/chapters/shelf-frame4.webp?v=1) center / 100% 100% no-repeat; pointer-events: none; }
+  .sh-card { position: absolute; left: calc(var(--p) * 60); top: calc(var(--p) * (54 + 288 * var(--i))); width: calc(var(--p) * 960); height: calc(var(--p) * 264);
+    border-radius: calc(var(--p) * 44); overflow: hidden; background: #6b4630 center / cover no-repeat; }
   .sh-card[data-ch="nazareth"] { background-image: url(../data/chapters/shelf-nazareth.webp?v=1); }
+  .sh-card[data-ch="joseph"] { background-image: url(../data/chapters/shelf-joseph.webp?v=1); }
   .sh-card[data-ch="flight"] { background-image: url(../data/chapters/shelf-flight.webp?v=1); }
   .sh-card[data-ch="fisher"] { background-image: url(../data/chapters/shelf-fisher.webp?v=1); }
   .sh-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 calc(var(--p) * 10) calc(var(--p) * 26) rgba(42, 20, 8, .66); background: rgba(255, 240, 205, 0); transition: background .15s ease; }
   .sh-card:active::after, .sh-card.picked::after { background: rgba(255, 240, 205, .28); }
-  .sh-logo2 { position: absolute; left: calc(var(--p) * (250 - var(--w) / 2)); top: calc(var(--p) * (180 - var(--h) / 2)); width: calc(var(--p) * var(--w)); height: calc(var(--p) * var(--h));
+  .sh-logo2 { position: absolute; left: calc(var(--p) * (250 - var(--w) / 2)); top: calc(var(--p) * (132 - var(--h) / 2)); width: calc(var(--p) * var(--w)); height: calc(var(--p) * var(--h));
     background: center / contain no-repeat; filter: drop-shadow(0 calc(var(--p) * 8) calc(var(--p) * 12) rgba(29, 13, 4, .73)); }
-  .sh-card[data-ch="nazareth"] .sh-logo2 { --w: 400; --h: 242; background-image: url(../data/chapters/card-nazareth.webp?v=1); }
-  .sh-card[data-ch="flight"] .sh-logo2 { --w: 330; --h: 330; background-image: url(../data/chapters/card-flight.webp?v=1); }
-  .sh-card[data-ch="fisher"] .sh-logo2 { --w: 318; --h: 320; background-image: url(../data/chapters/card-fisher.webp?v=1); }
-  .sh-tag { position: absolute; right: calc(var(--p) * 30); bottom: calc(var(--p) * 30); width: calc(var(--p) * 356); height: calc(var(--p) * 190); border-radius: calc(var(--p) * 26);
+  .sh-card[data-ch="nazareth"] .sh-logo2 { --w: 370; --h: 224; background-image: url(../data/chapters/card-nazareth.webp?v=1); }
+  .sh-card[data-ch="joseph"] .sh-logo2 { --w: 244; --h: 244; background-image: url(../data/chapters/card-joseph.webp?v=1); }
+  .sh-card[data-ch="flight"] .sh-logo2 { --w: 246; --h: 246; background-image: url(../data/chapters/card-flight.webp?v=1); }
+  .sh-card[data-ch="fisher"] .sh-logo2 { --w: 247; --h: 248; background-image: url(../data/chapters/card-fisher.webp?v=1); }
+  .sh-tag { position: absolute; right: calc(var(--p) * 30); bottom: calc(var(--p) * 38); width: calc(var(--p) * 372); height: calc(var(--p) * 186); border-radius: calc(var(--p) * 26);
     background: rgba(79, 42, 25, .94); box-shadow: inset 0 calc(var(--p) * 3) calc(var(--p) * 2) rgba(255, 255, 255, .19), 0 calc(var(--p) * 6) calc(var(--p) * 12) rgba(0, 0, 0, .4);
     display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; }
   .sh-tag b { font-size: calc(var(--p) * 45); line-height: 1.18; font-weight: 900; }
@@ -41,8 +43,8 @@
   .sh-tag em { font-style: normal; font-size: calc(var(--p) * 35); line-height: 1.3; display: flex; align-items: center; gap: calc(var(--p) * 10); }
   .sh-tag svg { width: calc(var(--p) * 34); height: calc(var(--p) * 34); fill: none; stroke: #f8ead0; stroke-width: 2.2; stroke-linecap: round; }
   /* the gold rim marks the chapter that Continue opens; it fades from one to the next, nothing slides or bounces */
-  .sh-rim { position: absolute; left: calc(var(--p) * 30); top: calc(var(--p) * (24 + 382 * var(--i))); width: calc(var(--p) * 1020); height: calc(var(--p) * 418);
-    background: url(../data/chapters/shelf-rim.webp?v=1) center / 100% 100% no-repeat; opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+  .sh-rim { position: absolute; left: calc(var(--p) * 30); top: calc(var(--p) * (24 + 288 * var(--i))); width: calc(var(--p) * 1020); height: calc(var(--p) * 324);
+    background: url(../data/chapters/shelf-rim4.webp?v=1) center / 100% 100% no-repeat; opacity: 0; transition: opacity .25s ease; pointer-events: none; }
   .sh-rim.lit { opacity: 1; }
 
   .sh-foot { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--p) * 40); animation: sh-in .7s ease .35s both; }

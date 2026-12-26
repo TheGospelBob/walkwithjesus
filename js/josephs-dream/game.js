@@ -1,0 +1,145 @@
+// Joseph's Dream (Matthew 1:18-25), Chapter 2. Joseph works, walks home at night with a heavy heart, hears the angel of
+// the Lord in a dream, and takes Mary home. This file holds the screens, the controls, the saves and the clock; each part
+// has its own file. Verses are the King James Version, word for word, and wait for a button.
+(() => {
+  const $ = (s) => document.querySelector(s), K = JosephKit, A = JosephSound, HOME = window.WWJ_HOME || "./", PARTS = ["work", "night", "dream", "home"], MOD = { work: JosephWork, night: JosephNight, dream: JosephDream, home: JosephHome };
+  const NAMES = { work: "The workshop", night: "The walk home", dream: "The dream", home: "The morning" }, STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5.600 13.200L44 18.500 33 28l3.400 14L24 34.500 11.600 42 15 28 4 18.500l14.400-1.300z"/></svg>';
+  const save = Object.assign({ part: "work", best: [], seen: ["work"], done: false, calm: null }, (() => { try { return JSON.parse(localStorage.getItem("wwj.joseph")) || {}; } catch (_) { return {}; } })()), keep = () => { try { localStorage.setItem("wwj.joseph", JSON.stringify(save)); } catch (_) { /* storage off */ } };
+  const media = (q) => window.matchMedia ? matchMedia(q).matches : false; if (save.calm === null) save.calm = media("(prefers-reduced-motion: reduce)");
+  let renderer, cam, scene, last = 0, W = 0, H = 0, ratio = 0, slow = 0, frames = 0, clock = 0, run = 0, device = media("(pointer: coarse)") ? "touch" : "keys", waiting = null, popT = 0;
+  const S = { screen: "load", part: "dream", paused: false, talk: false, stars: {} }, built = {}, ready = {};
+
+  // ---- what each part may use
+  const G = {
+    get touch() { return device === "touch"; }, get calm() { return save.calm; }, get part() { return S.screen === "play" ? S.part : null; }, get busy() { return S.talk || S.screen !== "play"; }, hintKind: "", stick: null,
+    hint(text, kind, label) { kind = text ? kind || "" : ""; const key = text + kind + device; if (key === G.hinted) return; G.hinted = key; G.hintKind = kind; G.label = label; if (text) $("#h-text").textContent = text; const k = device === "touch" ? "" : kind === "act" ? (device === "pad" ? "A" : "Space") : kind === "work" || (kind === "walk" && S.part !== "dream") ? (device === "pad" ? "Stick" : "← →") : ""; $("#h-key").hidden = !k; $("#h-key").textContent = k; $("#hint").classList.toggle("on", !!text); button(); },
+    task(name, n, of) { $("#task").hidden = !name; if (!name) return; $("#t-name").textContent = name; $("#t-num").textContent = of ? n + " of " + of : ""; $("#t-bar").hidden = !!of; if (!of) $("#t-fill").style.transform = `scaleX(${Math.max(0, Math.min(1, n)).toFixed(3)})`; },
+    pop(text) { if (!text) return; $("#pop").textContent = text; $("#pop").classList.add("on"); popT = 1.1; },
+    pieces(list, ref, low) { const b = $("#pieces"); b.classList.toggle("on", list.length > 0); if (!list.length) return; b.classList.toggle("low", !!low); const p = $("#p-text"); p.textContent = ""; list.forEach((s, i) => { const e = document.createElement("span"); e.textContent = (i ? " " : "") + s; if (i === list.length - 1 && !low) e.className = "new"; p.appendChild(e); }); $("#p-ref").textContent = ref || ""; },
+    buzz(ms) { try { if (Settings.get("rumble") === "off") return; if (device === "pad") { const g = pads(); if (g && g.vibrationActuator) { const q = g.vibrationActuator.playEffect("dual-rumble", { duration: ms * 3, strongMagnitude: .35, weakMagnitude: .5 }); if (q && q.catch) q.catch(() => {}); } } else if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* no buzz here */ } },
+    ring(r) { const e = $("#ring"); e.hidden = !r; if (!r) return; e.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px)`; const b = e.lastElementChild; b.style.opacity = r.r > 0 ? 1 : 0; b.style.transform = `translate(-50%,-50%) scale(${(1 + r.r * 2.4).toFixed(3)})`; e.classList.toggle("near", r.r > 0 && r.r < .17); },
+    toScreen(v) { const p = v.project(cam); return { x: (p.x * .5 + .5) * W, y: (.5 - p.y * .5) * H }; },
+    onPlane(pt, y) { const o = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), d = new THREE.Vector3(pt.x / W * 2 - 1, 1 - pt.y / H * 2, .5).unproject(cam).sub(o); if (Math.abs(d.y) < 1e-4) return null; const t = (y - o.y) / d.y; return t > 0 ? o.addScaledVector(d, t) : null; },
+    // waits on the game's own clock, so a pause holds it too
+    wait: (s) => new Promise((ok) => { timers.push({ at: clock + s, ok, run }); }),
+    star(id, on) { S.stars[id] = on; if (on && !save.best.includes(id)) { save.best.push(id); keep(); } },
+    say, next,
+  };
+  let timers = [];
+
+  // ---- a verse or a line, held until the button is pressed. A part that was left never hears back.
+  function say(o) {
+    S.talk = true; G.hint(""); const me = run; $("#s-who").textContent = o.who || ""; $("#s-who").hidden = !o.who; $("#s-text").textContent = o.text; $("#s-ref").textContent = o.ref || ""; $("#s-ref").hidden = !o.ref; $("#s-note").textContent = o.note || ""; $("#s-note").hidden = !o.note; $("#s-go").textContent = o.go || "Continue";
+    $("#say").hidden = true; void $("#say").offsetWidth; $("#say").hidden = false; focus($("#s-go")); if (o.voice) A.read(...o.voice); else A.page(); const born = performance.now();
+    return new Promise((ok) => { waiting = () => { if (performance.now() - born < 350) return; waiting = null; $("#say").hidden = true; S.talk = false; A.hush(); A.tap(); if (me === run) ok(); }; });
+  }
+  $("#s-go").onclick = () => { if (waiting && !S.paused) waiting(); };
+  const focus = (b) => { if (b && device !== "touch") b.focus({ preventScroll: true }); };
+
+  // ---- parts, one after another
+  const quiet = () => { run++; timers = []; waiting = null; S.talk = false; A.hush(); A.wind(0); $("#say").hidden = true; G.hint(""); G.pieces([]); G.ring(null); G.task(null); MOD.dream.stop(); release(); };
+  function prepare(p) { return ready[p] || (ready[p] = MOD[p].load(G).then(() => { built[p] = MOD[p].build(); }).catch((e) => { delete ready[p]; throw e; })); }
+  async function cover(light) { const f = $("#fade"); f.classList.toggle("light", !!light); f.classList.add("on"); await new Promise((ok) => setTimeout(ok, 600)); }
+  const uncover = () => $("#fade").classList.remove("on");
+  async function go(p, light) {
+    S.screen = "between"; await cover(light); quiet(); show(null); const me = run;
+    if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light)); } $("#loading").classList.add("gone"); } if (me !== run) return;
+    S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
+    const n = PARTS[PARTS.indexOf(p) + 1]; if (n) prepare(n).catch(() => {});
+    if (p === "work") { const hint = [$("#h-text").textContent, G.hintKind]; await say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (hint[0]) G.hint(hint[0], hint[1]); }
+  }
+  const VOICES = { work: ["v18", "v19a"], night: ["v19a", "v19b", "v19c", "v19d", "v20a"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c", "v23b"], home: ["v24", "v25"] };
+  function next(light) { const n = PARTS[PARTS.indexOf(S.part) + 1]; if (n) go(n, light); else finish(); }
+  const row = (on) => `<div class="stars">${[["work", "Steady hands"], ["night", "Flame kept"], ["dream", "Words remembered"]].map(([k, t]) => `<div class="${on(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div>`;
+  function finish() {
+    save.done = true; save.part = "work"; keep(); S.screen = "end"; $("#hud").hidden = true;
+    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors and the flowers. Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
+  }
+  function leave(page, id) { try { sessionStorage.setItem("wwj.chapter", id || "joseph"); if (id) localStorage.setItem("wwj.lastChapter", id); } catch (_) { /* storage off */ } A.music(""); cover().then(() => { location.href = page ? HOME + page + "?v=" + (window.WWJ_BUILD || "") : HOME; }); }
+
+  // ---- screens
+  function show(id) { for (const s of ["intro", "card"]) $("#" + s).hidden = s !== id; }
+  function card(title, body, btns) { $("#c-title").textContent = title; $("#c-body").innerHTML = body; const b = $("#c-btns"); b.textContent = ""; for (const [t, c, f] of btns) { const e = document.createElement("button"); e.className = c; e.textContent = t; e.onclick = () => { A.wake(); A.tap(); f(e); }; b.appendChild(e); } $("#card").hidden = false; $("#card .slab").scrollTop = 0; focus(b.firstElementChild); }
+  function menu() { quiet(); S.screen = "menu"; S.paused = false; $("#hud").hidden = true; S.part = "dream"; scene = built.dream; renderer.shadowMap.enabled = false; MOD.dream.start(); quiet(); A.music("dream"); show("intro"); const mid = save.part !== "work"; $("#m-go").textContent = mid ? "Continue" : "Play"; $("#m-parts").hidden = save.seen.length < 2; focus($("#m-go")); }
+  $("#m-go").onclick = () => { A.wake(); A.tap(); full(); if (save.part === "work") S.stars = {}; go(save.part); };
+  $("#m-parts").onclick = () => { A.wake(); A.tap(); show(null); card("Choose a part", `<div class="parts">${PARTS.map((p, i) => `<button data-p="${p}" ${save.seen.includes(p) ? "" : "disabled"}><span>${i + 1}. ${NAMES[p]}</span><small>${save.seen.includes(p) ? (save.best.includes(p) ? "Star earned" : p === "home" ? "Matthew 1:24" : "Star to earn") : "Not reached yet"}</small></button>`).join("")}</div>`, [["Back", "clay sand", () => { $("#card").hidden = true; show("intro"); focus($("#m-go")); }]]); $("#c-body").querySelectorAll("[data-p]").forEach((b) => { b.onclick = () => { A.tap(); full(); go(b.dataset.p); }; }); };
+  $("#m-set").onclick = () => { A.wake(); A.tap(); show(null); settings(() => { $("#card").hidden = true; show("intro"); focus($("#m-go")); }); };
+  $("#m-home").onclick = $("#turn-home").onclick = () => leave();
+  const get = (k) => { try { return Settings.get(k); } catch (_) { return "on"; } }, set = (k, v) => { try { Settings.set(k, v); } catch (_) { /* storage off */ } A.refresh(); };
+  function settings(back) {
+    const vol = (k, t) => `<div>${t}<span><button data-k="${k}" data-d="-1" aria-label="${t} down">−</button><output data-k="${k}"></output><button data-k="${k}" data-d="1" aria-label="${t} up">+</button></span></div>`, sw = (k, t) => `<div>${t}<button data-t="${k}"></button></div>`;
+    card("Settings", `<div class="rows">${vol("music", "Music")}${vol("sfx", "Sound effects")}${sw("voiceLines", "Hope reads aloud")}${sw("rumble", "Vibration")}${sw("calm", "Reduce motion")}${sw("muted", "Sound")}</div>`, [["Done", "clay", back]]);
+    const paint = () => { $("#c-body").querySelectorAll("output").forEach((o) => { o.textContent = get(o.dataset.k); }); $("#c-body").querySelectorAll("[data-t]").forEach((b) => { const k = b.dataset.t, on = k === "calm" ? save.calm : k === "muted" ? get(k) !== "on" : get(k) !== "off"; b.textContent = on ? "On" : "Off"; b.setAttribute("aria-pressed", String(on)); }); };
+    $("#c-body").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; A.wake(); if (b.dataset.k) set(b.dataset.k, Math.max(0, Math.min(10, +get(b.dataset.k) + +b.dataset.d))); else if (b.dataset.t === "calm") { save.calm = !save.calm; keep(); } else if (b.dataset.t === "muted") set("muted", get("muted") === "on" ? "off" : "on"); else if (b.dataset.t) { set(b.dataset.t, get(b.dataset.t) === "off" ? "on" : "off"); if (b.dataset.t === "voiceLines") A.hush(); } A.tap(); paint(); }; paint();
+  }
+  function pause() {
+    if (S.screen !== "play" || S.paused) return; S.paused = true; release(); A.sleep(true); $("#c-body").onclick = null;
+    card("Paused", `<p>${NAMES[S.part]}</p>`, [["Resume", "clay big", resume], ["Start this part over", "clay sand", () => { A.sleep(false); $("#card").hidden = true; go(S.part); }], ["Settings", "clay sand", () => { A.sleep(false); settings(() => { S.paused = false; pause(); }); }], ["Report a problem", "clay sand", () => { try { Report.open({ onClose: () => {} }); } catch (_) { /* not here */ } }], ["Title", "clay sand", async () => { A.sleep(false); S.screen = "between"; await cover(); $("#card").hidden = true; menu(); uncover(); }]]);
+  }
+  function resume() { if (!S.paused) return; S.paused = false; $("#card").hidden = true; A.sleep(false); last = 0; if (!$("#say").hidden) focus($("#s-go")); }
+  $("#b-pause").onclick = () => { A.wake(); pause(); };
+  function full() { if (device !== "touch" || document.fullscreenElement) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: "hide" }); if (p && p.then) p.then(() => { try { const q = screen.orientation.lock("landscape"); if (q && q.catch) q.catch(() => {}); } catch (_) { /* not on this phone */ } }).catch(() => {}); } catch (_) { /* not on this phone */ } }
+  function trouble(e, again) { $("#loading").classList.remove("gone"); $("#lmsg").hidden = false; $("#lmsg").innerHTML = 'This part could not load. <button class="clay sand">Try again</button>'; $("#lmsg button").onclick = again; console.warn(e); }
+
+  // ---- controls: touch, keys, controller. All of them fill the same small list of wishes.
+  const keys = {}, touch = { x: 0, y: 0 }, pad = { x: 0, y: 0 }; let hit = false, hold = false, point = null, down = false, stickId = null, dragId = null, padWas = {}, holdKey = false, holdPad = false;
+  function release() { for (const k in keys) keys[k] = false; touch.x = touch.y = 0; down = hold = holdKey = holdPad = false; hit = false; stickId = dragId = null; point = null; G.stick = null; $("#stick").hidden = true; $("#act").classList.remove("down"); }
+  function using(d) { if (device === d) return; device = d; const t = $("#h-text").textContent; if (G.hintKind) { const k = G.hintKind; G.hinted = ""; G.hint(t.replace(/^Slide your left thumb to walk$/, "Walk right, and light the lamps"), k, G.label); } button(); }
+  function button() { const b = $("#act"), on = device === "touch" && S.screen === "play" && !S.talk && (S.part === "night" || (S.part === "work" && G.hintKind === "act")); b.hidden = !on; const l = G.hintKind === "act" ? G.label : S.part === "night" ? "Shield" : G.label || ""; if (b.textContent !== l) b.textContent = l; b.classList.toggle("dim", G.hintKind !== "act"); }
+  const act = $("#act"); act.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); A.wake(); hit = hold = true; act.classList.add("down"); try { act.setPointerCapture(e.pointerId); } catch (_) { /* gone */ } }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) act.addEventListener(n, () => { hold = false; act.classList.remove("down"); });
+  const gl = $("#gl");
+  gl.addEventListener("pointerdown", (e) => {
+    A.wake(); if (e.pointerType === "touch") using("touch"); else if (device === "touch") using("keys"); if (S.screen !== "play" || S.paused || S.talk) return; const p = { x: e.clientX, y: e.clientY };
+    try { gl.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
+    if (S.part === "work") { if (G.hintKind === "act") hit = true; dragId = e.pointerId; point = p; down = true; }
+    else if ((S.part === "night" || S.part === "home") && stickId === null) { if (S.part === "night" && p.x > W * .62) return; stickId = e.pointerId; G.stick = p; const s = $("#stick"); s.hidden = false; s.style.transform = `translate(${p.x}px,${p.y}px)`; s.firstElementChild.style.transform = ""; }
+  });
+  gl.addEventListener("pointermove", (e) => {
+    if (e.pointerId === dragId) point = { x: e.clientX, y: e.clientY };
+    if (e.pointerId === stickId) { let x = e.clientX - G.stick.x, y = e.clientY - G.stick.y; const d = Math.hypot(x, y), R = 46; if (d > R) { x *= R / d; y *= R / d; } touch.x = Math.abs(x) < 7 ? 0 : x / R; touch.y = Math.abs(y) < 9 ? 0 : -y / R; $("#stick i").style.transform = `translate(${x}px,${y}px)`; }
+  });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) gl.addEventListener(n, (e) => { if (e.pointerId === dragId) { dragId = null; down = false; point = null; } if (e.pointerId === stickId) { stickId = null; G.stick = null; touch.x = touch.y = 0; $("#stick").hidden = true; } });
+  gl.addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("touchmove", (e) => { if (!e.target.closest(".slab")) e.preventDefault(); }, { passive: false });
+  const WAY = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" }, D = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+  const front = () => S.paused || !$("#card").hidden ? $("#card") : !$("#say").hidden ? $("#say") : !$("#intro").hidden ? $("#intro") : null;
+  function steer(w) { const box = front(); if (box) { const list = [...box.querySelectorAll("button:not([hidden]):not(:disabled)")], a = document.activeElement; if (!list.length) return; if (!list.includes(a)) { list[0].focus(); return; } const r = a.getBoundingClientRect(), [dx, dy] = D[w]; let best = null, bd = 1e9; for (const o of list) { if (o === a) continue; const q = o.getBoundingClientRect(), x = q.x + q.width / 2 - r.x - r.width / 2, y = q.y + q.height / 2 - r.y - r.height / 2, al = x * dx + y * dy; if (al < 6) continue; const d = al + Math.abs(x * dy - y * dx) * 2; if (d < bd) { bd = d; best = o; } } if (best) best.focus(); return; } if (S.part === "dream" && MOD.dream.playing) MOD.dream.steer(...D[w]); }
+  function press() { const box = front(), a = document.activeElement; if (box) { if (a && a.tagName === "BUTTON" && box.contains(a)) a.click(); else { const b = box.querySelector("#s-go, #m-go, #c-btns button"); if (b) b.click(); } return; } if (S.part === "dream" && MOD.dream.playing) { if (a && a.closest("#words")) a.click(); return; } hit = true; }
+  const reporting = () => { const r = $("#wwj-report"); return r && !r.hidden; };
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || reporting()) return; A.wake(); const w = WAY[e.code], go2 = e.code === "Space" || e.code === "Enter" || e.code === "KeyE"; if (w || go2 || e.code === "Escape") { e.preventDefault(); using("keys"); } if (S.screen === "between" || S.screen === "load") return;
+    if (e.code === "Escape" || e.code === "KeyP") { if (S.paused) resume(); else if (S.screen === "play") pause(); else if (S.screen === "menu" && !$("#card").hidden) $("#c-btns").lastElementChild.click(); return; }
+    if (w) { if (!e.repeat || front()) steer(w); keys[w] = true; } if (go2 && !e.repeat) { press(); holdKey = true; }
+  });
+  addEventListener("keyup", (e) => { const w = WAY[e.code]; if (w) keys[w] = false; if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") holdKey = false; }); addEventListener("blur", release);
+  function pads() { try { return [...navigator.getGamepads()].filter((g) => g && g.connected).sort((a, b) => (b.mapping === "standard") - (a.mapping === "standard"))[0]; } catch (_) { return null; } }
+  function readPad() {
+    const g = pads(); if (!g) { pad.x = pad.y = 0; holdPad = false; return; } const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0, ay = g.axes[1] || 0, m = Math.hypot(ax, ay), k = m < .24 ? 0 : (m - .24) / .76 / m;
+    pad.x = b(15) ? 1 : b(14) ? -1 : Math.max(-1, Math.min(1, ax * k * 1.08)); pad.y = b(12) ? 1 : b(13) ? -1 : Math.max(-1, Math.min(1, -ay * k * 1.08)); const n = { l: b(14) || ax < -.55, r: b(15) || ax > .55, u: b(12) || ay < -.55, d: b(13) || ay > .55, a: b(0) || b(2), start: b(9), b: b(1) }; if (Object.values(n).some(Boolean) || k) { using("pad"); }
+    if (S.screen !== "between" && S.screen !== "load" && !reporting()) for (const q in n) if (n[q] && !padWas[q]) { A.wake(); if (q === "start") { if (S.paused) resume(); else pause(); } else if (q === "a") press(); else if (q === "b") { if (S.paused) resume(); } else steer(q); } holdPad = n.a; padWas = n;
+  }
+
+  // ---- the picture
+  function size() { const w = gl.clientWidth, h = gl.clientHeight, r = Math.min(window.devicePixelRatio || 1, 2) * [1, .8, .62][slow]; if (w === W && h === H && r === ratio) return; W = w; H = h; ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
+  function step(dt) {
+    if (W && H > W) return; readPad(); if (popT > 0 && (popT -= dt) <= 0) $("#pop").classList.remove("on");
+    if (!S.paused && (S.screen === "play" || S.screen === "menu" || S.screen === "end" || S.screen === "between")) {
+      clock += dt; for (const t of timers.filter((q) => q.at <= clock)) { timers.splice(timers.indexOf(t), 1); if (t.run === run) t.ok(); }
+      const x = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) || pad.x || touch.x, y = (keys.u ? 1 : 0) - (keys.d ? 1 : 0) || pad.y || touch.y; if (scene) MOD[S.part].update(dt, { x, y, hit, hold: hold || holdKey || holdPad, point, down }); hit = false; if (S.screen === "play") button();
+    }
+  }
+  function draw() { if (!scene) return; size(); if (!W || !H) return; const M = MOD[S.part]; if (M.camera) M.camera(cam, W, H); else { const k = M.drift && !save.calm ? .035 : 0, t = clock * .11; K.frame(cam, M.still(), W, H, [Math.sin(t) * k, Math.sin(t * .7) * k * .4, 0], M.zoom, M.lift); } renderer.render(scene, cam); }
+  function tick(now) {
+    requestAnimationFrame(tick); if (window.JosephManual) return; const ms = last ? now - last : 16; last = now; step(Math.min(.05, ms / 1000)); draw();
+    if (S.screen === "play" && ms < 250) { run2 += ms; if (++frames === 90) { if (run2 / 90 > 24 && slow < 2) slow++; frames = 0; run2 = 0; } }
+  }
+  let run2 = 0;
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); A.sleep(true); } else if (!S.paused) A.sleep(false); }); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+  async function boot() {
+    try { renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: "high-performance" }); } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "This device could not start the 3D view."; return; }
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap; cam = new THREE.PerspectiveCamera(40, 2, .3, 600); let n = .1; const f = $("#lfill"), bar = setInterval(() => { n += (.9 - n) * .06; f.style.transform = `scaleX(${n})`; }, 120);
+    try { await prepare("dream"); if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('20px "Lilita One"'), document.fonts.load("800 20px Nunito")]), new Promise((ok) => setTimeout(ok, 1500))]); } catch (e) { clearInterval(bar); return trouble(e, () => location.reload()); }
+    clearInterval(bar); f.style.transform = "scaleX(1)"; menu(); requestAnimationFrame(tick); setTimeout(() => $("#loading").classList.add("gone"), 250); prepare(save.part).then(() => prepare("work")).catch(() => {});
+  }
+  window.JosephGame = { G, S, MOD, go, step, draw, menu, finish, save, get cam() { return cam; }, renderer: () => renderer }; boot();
+})();

@@ -3,18 +3,19 @@
 // and Jesus with His friends on the left, a soft haze on the right); the chapter cards sit in the haze under
 // "Chapters". Choosing A Day in Nazareth plays a short activation and opens Mary's title screen (New Game,
 // Continue, Load Game, Options), which is unchanged. Back (Escape / B) on that title returns here.
-// The chapters follow the order of the Gospels. Chapter 2, The Flight to Egypt (2026-12-26), is its own upright 9:16 page,
-// flight-to-egypt.html, and Chapter 3, A Fisher of Men (2026-12-25), its own page in fisher/, so only one 3D world is ever
-// loaded. A card opens its page; the "Chapters" button there comes back here with that card lit.
-// Held upright (Bobby, 2026-12-26) the same three chapters sit in the Chapter Shelf instead (css/shelf.css): a tap on one opens
-// it, and Continue opens the one with the gold rim, the last one played on this device. Chapter 2 is played upright; 1 and 3
-// ask for the phone to be turned once they open, so the shelf says which way to hold it.
+// The chapters follow the order of the Gospels. Joseph's Dream (Chapter 2, josephs-dream.html), The Flight to Egypt
+// (Chapter 3, upright 9:16, flight-to-egypt.html) and A Fisher of Men (Chapter 4, fisher/) are pages of their own, so only
+// one 3D world is ever loaded. A card opens its page; the "Chapters" button there comes back here with that card lit.
+// Held upright (Bobby, 2026-12-26) the same chapters sit in the Chapter Shelf instead (css/shelf.css): a tap on one opens
+// it, and Continue opens the one with the gold rim, the last one played on this device. The Flight to Egypt is played
+// upright; the others ask for the phone to be turned once they open, so the shelf says which way to hold it.
 // Everything animates with transform and opacity only, so the compositor keeps it at 60 fps.
 (() => {
   const CHAPTERS = [
     { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story", ref: "Luke 1:26", hold: "side" },
-    { id: "flight", n: 2, href: "flight-to-egypt.html", logo: "data/chapters/logo-flight.webp?v=1", name: "The Flight to Egypt", sub: "Joseph and Mary's journey", ref: "Matthew 2:13–15", hold: "up" },
-    { id: "fisher", n: 3, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11", hold: "side" },
+    { id: "joseph", n: 2, href: "josephs-dream.html", logo: "data/chapters/logo-joseph.webp?v=1", name: "Joseph's Dream", sub: "Joseph's story", ref: "Matthew 1:18–25", hold: "side" },
+    { id: "flight", n: 3, href: "flight-to-egypt.html", logo: "data/chapters/logo-flight.webp?v=1", name: "The Flight to Egypt", sub: "Joseph and Mary's journey", ref: "Matthew 2:13–15", hold: "up" },
+    { id: "fisher", n: 4, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11", hold: "side" },
   ];
   const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
   const HOLD = {

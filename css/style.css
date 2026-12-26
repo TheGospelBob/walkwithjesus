@@ -744,6 +744,14 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
 #wwj-chapters .ch-list:has(> :nth-child(3)) .ch-card { height: calc(var(--u) * 12.7); padding: calc(var(--u) * .7) calc(var(--u) * 1.6); }
 #wwj-chapters .ch-list:has(> :nth-child(3)) .ch-logo-wrap { width: calc(var(--u) * 17.4); }
 #wwj-chapters .ch-list:has(> :nth-child(3)) .ch-card:not([data-ch="nazareth"]) .ch-logo-wrap { width: calc(var(--u) * 11.6); margin: 0 calc(var(--u) * 2.9); }
+/* four chapters: lower again */
+#wwj-chapters:has(.ch-list > :nth-child(4)) .ch-side { padding-top: calc(var(--u) * 2.6); }
+#wwj-chapters:has(.ch-list > :nth-child(4)) .ch-head { margin-bottom: calc(var(--u) * 1.7); }
+#wwj-chapters .ch-list:has(> :nth-child(4)) { gap: calc(var(--u) * 1.1); }
+#wwj-chapters .ch-list:has(> :nth-child(4)) .ch-card { height: calc(var(--u) * 9.7); padding: calc(var(--u) * .35) calc(var(--u) * 1.6); }
+#wwj-chapters .ch-list:has(> :nth-child(4)) .ch-logo-wrap { width: calc(var(--u) * 14.6); margin: 0 calc(var(--u) * 1.2); }
+#wwj-chapters .ch-list:has(> :nth-child(4)) .ch-card:not([data-ch="nazareth"]) .ch-logo-wrap { width: calc(var(--u) * 9.2); margin: 0 calc(var(--u) * 3.9); }
+#wwj-chapters .ch-list:has(> :nth-child(4)) .ch-text { gap: calc(var(--u) * .5); }
 #wwj-chapters .ch-text { display: flex; flex-direction: column; gap: calc(var(--u) * .8); flex: 1; text-align: center; }
 #wwj-chapters .ch-sub { font-size: calc(var(--u) * 1.75); }
 #wwj-chapters .ch-ref { font: 800 calc(var(--u) * 1.4)/1.2 Nunito, sans-serif; color: #9a5a18; }

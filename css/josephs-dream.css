@@ -87,7 +87,7 @@ kbd { font: inherit; padding: calc(var(--u) * .5) calc(var(--u) * 1.9); border-r
 .screen { position: absolute; inset: 0; }
 .shade { display: grid; place-items: center; padding: var(--st) var(--sr) var(--sb) var(--sl); background: rgba(22, 14, 36, .6); }
 #intro { background: linear-gradient(90deg, rgba(20, 18, 58, .0) 50%, rgba(20, 18, 58, .0)); }
-#intro .sign { position: absolute; left: 69%; top: calc(var(--st) + var(--u) * 1.5); height: min(76%, 42vw); transform: translateX(-50%); filter: drop-shadow(0 calc(var(--u) * 1.6) calc(var(--u) * 2.6) rgba(12, 6, 30, .55)); }
+#intro .sign { position: absolute; left: 69%; top: calc(var(--st) + var(--u) * 1.5); height: min(76%, 42vw, calc(100% - var(--st) - var(--sb) - 92px)); transform: translateX(-50%); filter: drop-shadow(0 calc(var(--u) * 1.6) calc(var(--u) * 2.6) rgba(12, 6, 30, .55)); }
 #intro .foot { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + var(--u) * 2); display: flex; justify-content: center; align-items: center; gap: calc(var(--u) * 3); padding: 0 var(--sr) 0 var(--sl); }
 #card .slab { width: min(100%, calc(var(--u) * 152)); max-height: 100%; overflow: auto; padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 5); text-align: center; }
 #card h2 { margin: 0 0 calc(var(--u) * 1.6); font: 400 calc(var(--u) * 7.4)/1.1 "Lilita One", Nunito, sans-serif; color: var(--wood); }

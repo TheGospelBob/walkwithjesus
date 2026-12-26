@@ -29,7 +29,7 @@ const FlightTrack = (() => {
   ];
   const KINDS = { campfire: { lane: "L", half: .62, n: 7 }, jars: { lane: "L", half: .42, n: 7 }, boulder: { lane: "L", half: .55, n: 7 }, awning: { lane: "H", half: 1.0, n: 9 }, crates: { lane: "F", half: .72, n: 12 } };
   const MODEL = { campfire: ["obstacle_campfire", "campfire", "flame"], jars: ["obstacle_terracotta_jars", "jars"], boulder: ["obstacle_boulder", "boulder"], awning: ["obstacle_tent_awning", "awning"], crates: ["obstacle_crate_stack", "crates"] };
-  const LAMPS = 130, pools = {}, list = []; let lampClay, lampGlow, fireLight, powers = {}, next = 0, lampAt = 0, seed = 1, lastPower = 0, endAt = Infinity, lastRow = null, lastKind = "", halos, safeWas = -1, rowWas = 0;
+  const LAMPS = 130, pools = {}, list = []; let lampClay, lampFar, lampGlow, fireLight, powers = {}, next = 0, lampAt = 0, seed = 1, lastProv = 0, provs = [], lastPower = 0, endAt = Infinity, lastRow = null, lastKind = "", halos, safeWas = -1, rowWas = 0;
   const lamps = []; const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3();
   function init(scene) {
@@ -40,19 +40,21 @@ const FlightTrack = (() => {
         const sh = new THREE.Mesh(shG, shM); sh.scale.set(k === "awning" ? 3 : 2.9, 1, k === "awning" ? 3 : KINDS[k].half * 2 + 1.3); sh.position.y = .03; sh.renderOrder = 1; g.add(sh); g.visible = false; scene.add(g); pools[k].push({ g, veil: k === "awning" ? m.material : null, flame, kind: k, code: KINDS[k].lane, half: KINDS[k].half, on: false, s: 0, lane: 0, hit: 0, tilt: 0 }); }
       list.push(...pools[k]);
     }
-    const L = FlightKit.part("pickup_oil_lamp", "oil_lamp"), LF = FlightKit.part("pickup_oil_lamp", "flame"); lampClay = new THREE.InstancedMesh(L.clay, new THREE.MeshLambertMaterial({ map: mats.clay.map, vertexColors: true, side: THREE.DoubleSide, emissive: "#b06a10", emissiveIntensity: .62 }), LAMPS); lampGlow = new THREE.InstancedMesh(LF.glow, mats.glow, LAMPS); halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: FlightKit.soft("rgba(255,180,80,.55)", "rgba(0,0,0,0)"), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), LAMPS);
-    for (const o of [lampClay, lampGlow, halos]) { o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); } for (let i = 0; i < LAMPS; i++) lamps.push({ on: false, s: 0, x: 0, y: 0, pull: false });
-    for (const [k, r] of [["shield", "pickup_angel_watch"], ["magnet", "pickup_guiding_light"]]) { const A = FlightKit.part(r, null), g = new THREE.Group(); if (A.clay) g.add(new THREE.Mesh(A.clay, mats.clay)); if (A.glow) g.add(new THREE.Mesh(A.glow, mats.glow)); const s = FlightWorld.glowSprite("rgba(255,214,120,.8)", 2.6); s.position.y = .45; g.add(s); g.scale.setScalar(1.25); g.visible = false; scene.add(g); powers[k] = { g, on: false, s: 0, lane: 1, kind: k }; }
+    const L = FlightKit.part("pickup_oil_lamp", "oil_lamp"), LF = FlightKit.part("pickup_oil_lamp", "flame"); lampClay = new THREE.InstancedMesh(L.clay, new THREE.MeshLambertMaterial({ map: mats.clay.map, vertexColors: true, side: THREE.DoubleSide, emissive: "#c07a18", emissiveIntensity: .66 }), LAMPS); lampFar = new THREE.InstancedMesh(FlightKit.part("lod_oil_lamp", "oil_lamp").clay, lampClay.material, LAMPS); lampGlow = new THREE.InstancedMesh(LF.glow, mats.glow, LAMPS); halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: FlightKit.soft("rgba(255,180,80,.55)", "rgba(0,0,0,0)"), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), LAMPS);
+    for (const o of [lampClay, lampFar, lampGlow, halos]) { o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); } for (let i = 0; i < LAMPS; i++) lamps.push({ on: false, s: 0, x: 0, y: 0, pull: false });
+    const bright = Object.assign(mats.clay.clone(), { emissive: new THREE.Color("#ffd9a0"), emissiveMap: mats.clay.map, emissiveIntensity: .34 });
+    { const A = FlightKit.part("pickup_desert_provisions", null); for (let i = 0; i < 3; i++) { const g = new THREE.Group(), s = FlightWorld.glowSprite("rgba(150,205,235,.55)", 2.7); g.add(new THREE.Mesh(A.clay, bright), s); s.position.y = .6; g.visible = false; scene.add(g); provs.push({ g, on: false, s: 0, lane: 1, y: 0 }); } }
+    for (const [k, r] of [["shield", "pickup_angels_shield"], ["magnet", "pickup_guiding_light"]]) { const A = FlightKit.part(r, null), g = new THREE.Group(); if (A.clay) g.add(new THREE.Mesh(A.clay, k === "shield" ? Object.assign(bright.clone(), { emissiveIntensity: .48 }) : bright)); if (A.glow) g.add(new THREE.Mesh(A.glow, mats.glow)); const s = FlightWorld.glowSprite("rgba(255,214,120,.8)", 2.6); s.position.set(0, k === "shield" ? .72 : .45, k === "shield" ? -.7 : 0); g.add(s); g.scale.setScalar(k === "shield" ? 1.1 : 1.25); g.visible = false; scene.add(g); powers[k] = { g, s1: s, size: k === "shield" ? 3.2 : 2.6, on: false, s: 0, lane: 1, kind: k }; }
     fireLight = new THREE.PointLight("#FFA84C", 0, 11, 1.5); scene.add(fireLight);
   }
-  function reset(sd, end) { seed = Math.max(1, sd | 0); endAt = end || Infinity; next = 46; lampAt = 0; lastPower = 60; lastRow = null; safeWas = -1; for (const o of list) { o.on = false; o.g.visible = false; } for (const l of lamps) l.on = false; for (const k in powers) { powers[k].on = false; powers[k].g.visible = false; } }
+  function reset(sd, end) { seed = Math.max(1, sd | 0); endAt = end || Infinity; next = 46; lampAt = 0; lastPower = 60; lastProv = 30; lastRow = null; for (const p of provs) { p.on = false; p.g.visible = false; } safeWas = -1; for (const o of list) { o.on = false; o.g.visible = false; } for (const l of lamps) l.on = false; for (const k in powers) { powers[k].on = false; powers[k].g.visible = false; } }
   function lamp(s, lane, y, x) { if (s > endAt + 12) return; for (const l of lamps) if (!l.on) { l.on = true; l.s = s; l.x = x === undefined ? LANES[lane] : x; l.y = y; l.pull = false; return; } }
   function place(code, lane, s) {
     let k = code === "H" ? "awning" : code === "F" ? "crates" : null; if (!k) { const c = ["campfire", "jars", "boulder"].filter((q) => q !== lastKind); k = c[Math.floor(R() * c.length)]; lastKind = k; }
     const o = pools[k].find((q) => !q.on); if (!o) return; o.on = true; o.s = s; o.lane = lane; o.hit = 0; o.tilt = 0; o.passed = false; o.g.visible = true; o.g.position.set(LANES[lane], 0, -999); o.g.rotation.set(0, k === "crates" ? (R() < .5 ? .06 : -.05) : k === "awning" ? 0 : (R() - .5) * .5, 0); o.g.scale.set(1, k === "crates" ? 1 : 1, 1);
   }
   // lays rows until the road ahead is full; speed sets the spacing, so a row always leaves time to land and turn
-  function lay(dist, speed, hard) {
+  function lay(dist, speed, hard, shielded) {
     while (next < dist + 175 && next < endAt - 36) {
       let tot = 0; for (const p of PATTERNS) if (hard >= p.from && hard <= p.to) tot += p.w; let r = R() * tot, pat = PATTERNS[0]; for (const p of PATTERNS) if (hard >= p.from && hard <= p.to) { r -= p.w; if (r <= 0) { pat = p; break; } }
       const mirror = R() < .5;
@@ -66,9 +68,11 @@ const FlightTrack = (() => {
           else if (code === "H") for (let i = -2; i <= 2; i++) lamp(next + i * 1.7, safe, .28);
           else for (let i = -2; i <= 3; i++) lamp(next + i * step, safe, .55);
         }
+        // desert provisions: never on the lamps' own lane; at the top of a jump, or low under an awning
+        if (next - lastProv > 150 && R() < .6) { const at = [0, 1, 2].filter((i) => i !== safe && row[i] === "L"), un = [0, 1, 2].filter((i) => i !== safe && row[i] === "H"), c = at.length ? at : un, p = provs.find((q) => !q.on); if (c.length && p) { p.on = true; p.s = next; p.lane = c[Math.floor(R() * c.length)]; p.y = at.length ? 2.4 : .3; p.g.visible = true; lastProv = next; } }
         const pressure = 1.22 - .30 * hard; lastRow = row; next += Math.max(17, sp * Math.max(1.0, gap * pressure)); }
       // now and then, a rare help in an open stretch between two patterns
-      if (next - lastPower > 240 && R() < .55 && next < endAt - 90) { const k = R() < .5 ? "shield" : "magnet", p = powers[k]; if (!p.on) { p.on = true; p.s = next - sp0(speed); p.lane = Math.floor(R() * 3); p.g.visible = true; lastPower = next; } }
+      if (next - lastPower > 240 && R() < .55 && next < endAt - 90) { const k = R() < .5 && !shielded ? "shield" : "magnet", p = powers[k]; if (!p.on) { p.on = true; p.s = next - sp0(speed); p.lane = Math.floor(R() * 3); p.g.visible = true; lastPower = next; } }
       else if (R() < .4) { const l = Math.floor(R() * 3); next += 6; for (let i = 0; i < 5; i++) lamp(next - 8 + i * 2.15, l, .55); next += 8; }
     }
   }
@@ -87,15 +91,16 @@ const FlightTrack = (() => {
       hooks.hit(o, rig.st < 1 && rig.lane === o.lane && dx > .35);
     }
     if (near && nd < 60) { fireLight.position.set(near.g.position.x, 1.1, near.g.position.z); fireLight.intensity += (13 * (1 + .1 * Math.sin(t * 14)) - fireLight.intensity) * Math.min(1, dt * 8); } else fireLight.intensity *= .9;
-    let n = 0; for (const l of lamps) {
+    let n = 0, nn = 0, nf = 0; for (const l of lamps) {
       if (!l.on) continue; let rel = l.s - dist; if (rel < -6) { l.on = false; continue; }
       if (live) { const dx = Math.abs(l.x - rig.x); if (magnet && rel < 15 && rel > -2) l.pull = true; if (l.pull) { const k = Math.min(1, dt * 9); l.x += (rig.x - l.x) * k; l.y += (rig.y + .8 - l.y) * k; l.s += (dist + 1 - l.s) * k * .6; rel = l.s - dist; } if (rel < 3.0 && rel > -1.2 && dx < 1.3 && Math.abs(l.y - .7 - rig.y) < 1.25) { l.on = false; hooks.lamp(l.x, l.y, -rel); continue; } }
-      P.set(l.x, l.y + .09 * Math.sin(t * 3 + l.s * .5), -rel); E.set(0, t * 1.9 + l.s * .22, 0); Q.setFromEuler(E); Z.setScalar(Math.max(.01, Math.min(1, (rel + 2.6) / 1.8))); M.compose(P, Q, Z); lampClay.setMatrixAt(n, M); lampGlow.setMatrixAt(n, M); M.makeScale(Z.x, Z.x, Z.x); M.setPosition(P.x, P.y + .28, P.z + .02); halos.setMatrixAt(n, M); n++;
+      P.set(l.x, l.y + .09 * Math.sin(t * 3 + l.s * .5), -rel); E.set(0, t * 1.9 + l.s * .22, 0); Q.setFromEuler(E); Z.setScalar(Math.max(.01, Math.min(1, (rel + 2.6) / 1.8))); M.compose(P, Q, Z); if (rel < 24) lampClay.setMatrixAt(nn++, M); else lampFar.setMatrixAt(nf++, M); lampGlow.setMatrixAt(n, M); M.makeScale(Z.x, Z.x, Z.x); M.setPosition(P.x, P.y + .28, P.z + .02); halos.setMatrixAt(n, M); n++;
     }
-    lampClay.count = lampGlow.count = halos.count = n; lampClay.instanceMatrix.needsUpdate = lampGlow.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
-    for (const k in powers) { const p = powers[k]; if (!p.on) continue; const rel = p.s - dist; if (rel < -6) { p.on = false; p.g.visible = false; continue; } p.g.position.set(LANES[p.lane], .75 + .12 * Math.sin(t * 2.4), -rel); p.g.rotation.y = Math.sin(t * 1.6) * .6; if (live && rel < 2.6 && rel > -1 && Math.abs(LANES[p.lane] - rig.x) < 1.2 && rig.y < 1.6) { p.on = false; p.g.visible = false; hooks.power(k, LANES[p.lane], 1.2, -rel); } }
+    lampClay.count = nn; lampFar.count = nf; lampGlow.count = halos.count = n; lampClay.instanceMatrix.needsUpdate = lampFar.instanceMatrix.needsUpdate = lampGlow.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
+    for (const p of provs) { if (!p.on) continue; const rel = p.s - dist; if (rel < -6) { p.on = false; p.g.visible = false; continue; } p.g.position.set(LANES[p.lane], p.y + .08 * Math.sin(t * 2.2 + p.s), -rel); p.g.rotation.y = t * .9; p.g.scale.setScalar(.95 * Math.max(.01, Math.min(1, (rel + 2.6) / 1.8))); if (live && rel < 2.4 && rel > -1.1 && Math.abs(LANES[p.lane] - rig.x) < 1.25 && (p.y > 1 ? rig.y > .75 : rig.y < 1)) { p.on = false; p.g.visible = false; hooks.provisions(LANES[p.lane], p.y + .6, -rel); } }
+    for (const k in powers) { const p = powers[k]; if (!p.on) continue; const rel = p.s - dist; if (rel < -6) { p.on = false; p.g.visible = false; continue; } p.g.position.set(LANES[p.lane], .75 + .12 * Math.sin(t * 2.4), -rel); p.g.rotation.y = Math.sin(t * 1.6) * .45; { const q = p.size * (1 + .10 * Math.sin(t * 2.6)); p.s1.scale.set(q, q, 1); } if (live && rel < 2.6 && rel > -1 && Math.abs(LANES[p.lane] - rig.x) < 1.2 && rig.y < 1.6) { p.on = false; p.g.visible = false; hooks.power(k, LANES[p.lane], 1.2, -rel); } }
   }
   function strike(o, side) { o.hit = .001; o.side = side || (o.lane === 0 ? -1 : o.lane === 2 ? 1 : R() < .5 ? -1 : 1); }
   function clear(from, to) { for (const o of list) if (o.on && o.s > from && o.s < to) { o.on = false; o.g.visible = false; } }
-  return { init, reset, lay, update, strike, clear, PATTERNS, list, lamps, powers, get next() { return next; } };
+  return { init, reset, lay, update, strike, clear, PATTERNS, list, lamps, powers, provs, get next() { return next; } };
 })();

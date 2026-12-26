@@ -3,7 +3,7 @@ const FlightRig = (() => {
   const WHEEL = .52, LANES = [-2.3, 0, 2.3], JUMP_H = 2.3, JUMP_T = .55, DUCK_T = .60, SWITCH_T = .12, FALL = 24, BUFFER = .17;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => 1 - (1 - t) * (1 - t) * (1 - t), smooth = (t) => t * t * (3 - 2 * t);
   let root, body, cart, donkey, head, legs = {}, wheels = [], lantern, joseph, mary, baby, light, glow, bubble, reins, blob;
-  const S = { lane: 1, from: 0, x: 0, y: 0, st: 1, air: -1, fall: false, duck: 0, want: 0, buf: null, bufT: 0, land: 9, trot: 0, roll: 0, yaw: 0, pitch: 0, flash: 0, jolt: 9, duckK: 0, sway: 0, swayV: 0, prevLane: 1 };
+  const S = { lane: 1, from: 0, x: 0, y: 0, st: 1, air: -1, fall: false, duck: 0, want: 0, buf: null, bufT: 0, land: 9, trot: 0, roll: 0, yaw: 0, pitch: 0, flash: 0, ward: 0, jolt: 9, duckK: 0, sway: 0, swayV: 0, prevLane: 1 };
   const on = {};                                                   // callbacks: jump, duck, move, land
   const mesh = (g, m) => { const o = new THREE.Mesh(g, m || FlightKit.mats.clay); o.castShadow = true; return o; };
   function init(scene) {
@@ -27,7 +27,7 @@ const FlightRig = (() => {
     blob = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 5.0), new THREE.MeshBasicMaterial({ map: FlightKit.soft("rgba(18,16,22,.62)", "rgba(18,16,22,0)"), transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.set(0, .035, -1.0); blob.renderOrder = 1; scene.add(blob);
     reset();
   }
-  function reset() { Object.assign(S, { lane: 1, prevLane: 1, from: 0, x: 0, y: 0, st: 1, air: -1, fall: false, duck: 0, buf: null, bufT: 0, land: 9, roll: 0, yaw: 0, pitch: 0, flash: 0, jolt: 9, duckK: 0, sway: 0, swayV: 0 }); bubble.visible = false; }
+  function reset() { Object.assign(S, { lane: 1, prevLane: 1, from: 0, x: 0, y: 0, st: 1, air: -1, fall: false, duck: 0, buf: null, bufT: 0, land: 9, roll: 0, yaw: 0, pitch: 0, flash: 0, ward: 0, jolt: 9, duckK: 0, sway: 0, swayV: 0 }); bubble.visible = false; }
   function act(a) {
     if (a === "left" || a === "right") { if (S.st < .72) return hold(a); const to = S.lane + (a === "left" ? -1 : 1); if (to < 0 || to > 2) { S.jolt = Math.min(S.jolt, 9); return true; } S.prevLane = S.lane; S.from = S.x; S.lane = to; S.st = 0; S.swayV += (a === "left" ? 1 : -1) * 3.2; on.move && on.move(); return true; }
     if (a === "up") { if (S.y > 0 || S.air >= 0) return hold(a); S.duck = 0; S.air = 0; S.fall = false; on.jump && on.jump(); return true; }
@@ -68,8 +68,9 @@ const FlightRig = (() => {
     legs.FL.rotation.x += ((up ? 1.05 : Math.sin(p) * sw) - legs.FL.rotation.x) * Math.min(1, dt * 30); legs.BR.rotation.x += ((up ? -.85 : Math.sin(p + .25) * sw) - legs.BR.rotation.x) * Math.min(1, dt * 30); legs.FR.rotation.x += ((up ? .8 : Math.sin(p + Math.PI) * sw) - legs.FR.rotation.x) * Math.min(1, dt * 30); legs.BL.rotation.x += ((up ? -1.05 : Math.sin(p + Math.PI + .25) * sw) - legs.BL.rotation.x) * Math.min(1, dt * 30);
     donkey.position.y = S.air < 0 ? Math.abs(Math.sin(p)) * .045 * clamp(speed / 10, 0, 1) : 0; donkey.rotation.z = Math.sin(p) * .018 * m; head.rotation.x = Math.sin(p * 2 + .6) * .05 * clamp(speed / 10, 0, 1) - .72 * d + (up ? .08 : 0);
     rein(0, -.23); rein(1, .23);
-    S.flash = Math.max(0, S.flash - dt); body.visible = !(S.flash > 0 && speed > .5 && Math.floor(S.flash * 11) % 2 === 1);
-    if (bubble.visible) { bubble.rotation.y = t * .3; bubble.material.uniforms.k.value = 1 + .1 * Math.sin(t * 3); }
+    S.flash = Math.max(0, S.flash - dt); body.visible = !(S.flash > 0 && !calm && S.ward <= 0 && speed > .5 && Math.floor(S.flash * 11) % 2 === 1);
+    if (bubble.visible) { bubble.rotation.y = t * .3; bubble.material.uniforms.k.value = S.ward > 0 ? .75 * S.ward / 1.2 : 1 + .1 * Math.sin(t * 3); }
+    if (S.ward > 0 && (S.ward -= dt) <= 0) bubble.visible = false;   // a broken shield fades out, and nothing can hurt the cart until it has
     blob.position.x = S.x; const k = 1 - S.y / JUMP_H * .45; blob.scale.set(k, k, 1); blob.material.opacity = .9 * k;
   }
   return { init, reset, act, update, stumble, bounceBack, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };

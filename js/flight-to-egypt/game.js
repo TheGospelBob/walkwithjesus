@@ -5,7 +5,7 @@
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem("wwj.flight." + k); localStorage.setItem("wwj.flight." + k, v); } catch (_) { /* storage off */ } return null; };
   const media = (q) => window.matchMedia ? matchMedia(q) : { matches: false };
   let calm = store("calm") ? store("calm") === "1" : media("(prefers-reduced-motion: reduce)").matches;
-  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, seen: {} }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
+  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, seen: {} }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
 
   // ---- the stage: 9:16, or the whole screen of a tall phone; never stretched
   function size() {
@@ -26,19 +26,21 @@
   // ---- screens
   const screens = ["#intro", "#card"]; function show(id) { screens.forEach((s) => { $(s).hidden = s !== id; }); if (id) { const b = $(id).querySelector("button"); if (b) setTimeout(() => b.focus({ preventScroll: true }), 30); } }
   function card(title, body, btns) { $("#c-title").textContent = title; $("#c-body").innerHTML = body; const c = $("#c-btns"); c.textContent = ""; btns.forEach(([label, cls, fn]) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = () => { A.wake(); A.tap(); fn(b); }; c.appendChild(b); }); show("#card"); }
-  const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"), num = (n) => n.toLocaleString("en-US"), score = () => Math.floor(G.dist * 1.55) + G.lamps * 10;
+  const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"), num = (n) => n.toLocaleString("en-US"), score = () => Math.floor(G.dist * 1.55) + G.lamps * 10 + G.extra;
+  // the three collectibles, from Bobby's own pictures
+  const IC = (k) => `data/flight/icon_${k}.webp?v=1`, legend = (rows) => `<div class="stats finds">${rows.map(([k, b, a]) => `<div><img src="${IC(k)}" alt=""><b>${b}</b>${a}</div>`).join("")}</div>`, finds = () => legend([["lamp", G.lamps, "Lamps"], ["provisions", G.food, "Provisions"], ["shield", G.shields, "Shields"]]);
   const stats = (rows) => `<div class="stats">${rows.map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join("")}</div>`;
   function best() { const d = +store("best.dist") || 0, s = +store("best.score") || 0; $("#best").textContent = d ? `Best ${num(d)}m, score ${num(s)}` : "How far can you go?"; }
   function fade(fn) { const f = $("#fade"); f.classList.add("on"); setTimeout(() => { fn(); setTimeout(() => f.classList.remove("on"), 60); }, 250); }
   function menu() { G.state = "menu"; G.dist = 6; G.speed = 3.4; G.heat = G.danger = G.dawn = 0; W.setDawn(0); R.reset(); T.reset(5, 1); $("#hud").hidden = true; best(); show("#intro"); }
   function start(mode) {
-    lockUp(); fade(() => { Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
+    lockUp(); fade(() => { Object.assign(G, { state: "play", mode, dist: 0, speed: 9, lamps: 0, food: 0, shields: 0, extra: 0, time: 0, heat: 0, danger: 0, shield: false, magnet: 0, dawn: 0, slow: 1, ended: false }); camX = 0; overT = 0; W.setDawn(0); R.reset(); T.reset(Date.now() % 99991, mode === "story" ? GOAL : 0); stage.classList.toggle("endless", mode === "endless"); $("#hud").hidden = false; $("#power").hidden = true; shownLamps = shownScore = shownDist = -1; show(null); if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); });
   }
   const touch = () => media("(pointer: coarse)").matches;
   function hint(s, secs) { const h = $("#hint"); h.textContent = s; h.classList.add("on"); hintT = secs; }
   function pause(quiet) {
     if (G.state !== "play") return; G.state = "pause"; A.hush(true); const calmT = () => "Reduce motion: " + (calm ? "On" : "Off"), snd = () => "Sound: " + (A.muted ? "Off" : "On");
-    card("Paused", "", [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
+    card("Paused", legend([["lamp", "+10", "Oil lamp"], ["provisions", "+50", "Provisions, and the patrol falls back"], ["shield", "+1", "Shield, saves you from one crash"]]), [["Resume", "clay", resume], ["Start over", "clay sand", () => { A.hush(false); start(G.mode); }], [snd(), "link", (b) => { mute(!A.muted); b.textContent = snd(); }], [calmT(), "link", (b) => { calm = !calm; store("calm", calm ? "1" : "0"); b.textContent = calmT(); }], ["Leave", "link", () => { A.hush(false); fade(menu); }]]);
   }
   function resume() { if (G.state !== "pause") return; lockUp(); A.hush(false); show(null); G.state = "play"; last = 0; G.slow = Math.min(G.slow, .55); }
   function mute(m) { A.mute(m); stage.classList.toggle("muted", m); }
@@ -49,7 +51,7 @@
   function hit(o, side) {
     const rs = R.S; if (rs.flash > 0 && o.code !== "F") { o.passed = true; return; }
     const z = -(o.s - G.dist);
-    if (G.shield) { G.shield = false; R.bubble.visible = false; T.strike(o); A.shatter(); buzz(30); X.sparkle(rs.x, 1, -1.2, 26, 4.2); rs.flash = .5; return; }
+    if (G.shield) { G.shield = false; rs.ward = 1.2; T.strike(o); A.shatter(); buzz(30); X.shatter(rs.x, rs.y + 1, -.35); rs.flash = 1.2; return; }
     if (rs.flash > 0) { T.strike(o); return; }
     if (o.code === "F" && !side) return caught(true);
     if (G.danger > 0) { if (side) R.bounceBack(); else T.strike(o); return caught(false); }
@@ -60,26 +62,30 @@
   function caught(headOn) { G.state = "over"; overT = 0; G.ended = true; G.speed = headOn ? -3.2 : G.speed * .5; G.danger = 6; if (headOn) { R.stumble(); R.S.flash = 0; shake(); A.stumble(); X.puff(R.S.x, 0, -2.6, 12, 1.4, 3); } buzz(70); A.caught(); }
   function overCard() {
     G.state = "end"; $("#hud").hidden = true; const d = Math.floor(G.dist), s = score(); let rec = ""; if (G.mode === "endless") { const bd = +store("best.dist") || 0; if (d > bd) rec = "<p>A new best distance.</p>"; store("best.dist", Math.max(bd, d)); store("best.score", Math.max(+store("best.score") || 0, s)); }
-    card("Spotted by Patrol!", stats([["Distance", num(d) + "m"], ["Lamps", G.lamps], ["Score", num(s)]]) + rec, [["Try Again", "clay", () => start(G.mode)], [G.mode === "story" ? "Endless Mode" : "Story Mode", "clay sand", () => start(G.mode === "story" ? "endless" : "story")], ["Leave", "link", () => fade(menu)]]);
+    card("Spotted by Patrol!", stats([["Distance", num(d) + "m"], ["Score", num(s)], ["Time", clock(G.time)]]) + finds() + rec, [["Try Again", "clay", () => start(G.mode)], [G.mode === "story" ? "Endless Mode" : "Story Mode", "clay sand", () => start(G.mode === "story" ? "endless" : "story")], ["Leave", "link", () => fade(menu)]]);
   }
   function winCard() {
-    G.state = "end"; $("#hud").hidden = true; store("done", "1"); card("Chapter Complete", stats([["Lamps", G.lamps], ["Score", num(score())], ["Time", clock(G.time)]]) + `<p>“And was there until the death of Herod: that it might be fulfilled which was spoken of the Lord by the prophet, saying, Out of Egypt have I called my son.” <cite>Matthew 2:15</cite></p><p class="note">Scripture tells of the journey by night. The cart, the patrol and the archway are imagined.</p>`, [["Play Endless Mode", "clay", () => start("endless")], ["Replay", "clay sand", () => start("story")], ["Chapters", "link", home]].slice(0, window.WWJ_SOLO ? 2 : 3));
-  }
-  function shieldMesh() {
-    const s = (k) => { const o = new THREE.Shape(); o.moveTo(0, .62 * k); o.lineTo(.5 * k, .42 * k); o.lineTo(.47 * k, -.1 * k); o.lineTo(.27 * k, -.45 * k); o.lineTo(0, -.66 * k); o.lineTo(-.27 * k, -.45 * k); o.lineTo(-.47 * k, -.1 * k); o.lineTo(-.5 * k, .42 * k); o.closePath(); return o; };
-    const g = new THREE.Group(), add = (k, c, z) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s(k), { depth: .08, bevelEnabled: true, bevelSize: .06, bevelThickness: .07, bevelSegments: 1 }), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: .25, flatShading: true })); m.position.z = z; g.add(m); }; add(1, "#c98a2c", 0); add(.7, "#ffd06a", .12); return g;
+    G.state = "end"; $("#hud").hidden = true; store("done", "1"); card("Chapter Complete", stats([["Score", num(score())], ["Time", clock(G.time)]]) + finds() + `<p>“And was there until the death of Herod: that it might be fulfilled which was spoken of the Lord by the prophet, saying, Out of Egypt have I called my son.” <cite>Matthew 2:15</cite></p><p class="note">Scripture tells of the journey by night. The cart, the patrol and the archway are imagined.</p>`, [["Play Endless Mode", "clay", () => start("endless")], ["Replay", "clay sand", () => start("story")], ["Chapters", "link", home]].slice(0, window.WWJ_SOLO ? 2 : 3));
   }
   function home() { try { sessionStorage.setItem("wwj.chapter", "flight"); } catch (_) { /* */ } location.href = HOME; }
   const hooks = {
-    hit, lamp(x, y, z) { G.lamps++; A.lamp(); X.sparkle(x, y + .3, z, 5, 1.6); },
-    power(k, x, y, z) { A.power(); X.sparkle(x, y, z, 18, 3); buzz(20); if (k === "shield") { G.shield = true; R.bubble.visible = true; } else G.magnet = 8; $("#i-power").src = icons[k]; },
+    hit, lamp(x, y, z) { G.lamps++; A.lamp(); X.sparkle(x, y + .3, z, 5, 1.6); pop("lamp"); },
+    provisions(x, y, z) { G.food++; G.extra += 50; A.water(); buzz(15); X.sparkle(x, y, z, 14, 2.4); G.danger = 0; pop("food"); },
+    power(k, x, y, z) { A.power(); X.sparkle(x, y, z, 18, 3); buzz(20); if (k === "shield") { G.shield = true; G.shields++; R.S.ward = 0; R.bubble.visible = true; pop("shield"); } else G.magnet = 8; },
   };
+  // the small "+10" over the cart. A line of lamps shares one label that counts up, so the road stays clear to see
+  const pops = {}, pv = new THREE.Vector3(); function pop(k) {
+    const p = pops[k] || (pops[k] = { e: document.createElement("div"), a: 9, n: 0 }); if (!p.e.parentNode) { p.e.className = "gain"; $("#hud").appendChild(p.e); }
+    if (k === "lamp") { p.n = p.a < .6 ? p.n + 10 : 10; p.e.textContent = "+" + p.n; } else p.e.innerHTML = k === "food" ? `<img src="${IC("provisions")}" alt="">+50` : `<img src="${IC("shield")}" alt="">+1 SHIELD`; p.a = 0;
+  }
+  for (const k of ["provisions", "shield"]) new Image().src = IC(k);
+  function floatPops(dt) { let row = 0; for (const k of ["lamp", "food", "shield"]) { const p = pops[k]; if (!p) continue; p.a += dt; const life = k === "lamp" ? .8 : 1.3; if (p.a > life) { p.e.style.opacity = 0; continue; } pv.set(R.S.x, 2.75 + R.S.y * .8, -.6).project(cam); p.e.style.opacity = Math.min(1, (life - p.a) / .3); p.e.style.transform = `translate(${(pv.x * .5 + .5) * cw}px, ${(.5 - pv.y * .5) * ch - (calm || k === "lamp" ? 0 : Math.min(1, p.a / .5) * ch * .02) - row++ * ch * .05}px) translate(-50%, -100%)`; } }
   R.on.jump = () => { A.jump(); X.puff(R.S.x, 0, .5, 5, .9, 4); }; R.on.duck = () => A.duck(); R.on.move = () => A.move(); R.on.slam = () => A.jump(); R.on.land = (hard) => { A.land(hard); X.puff(R.S.x - .7, 0, .3, hard ? 9 : 4, hard ? 1.5 : 1, 5); X.puff(R.S.x + .7, 0, .3, hard ? 9 : 4, hard ? 1.5 : 1, 5); };
 
   function step(dt) {
     t += dt; const S = R.S, playing = G.state === "play", moving = playing || G.state === "win" || G.state === "over" || G.state === "menu"; if (!moving && G.state !== "end") return;
     if (playing) {
-      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = G.mode === "story" ? 15 + 5 * k : 15 + 12 * k, hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .7); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard); G.danger = Math.max(0, G.danger - dt); G.magnet = Math.max(0, G.magnet - dt);
+      G.time += dt; const k = Math.min(1, G.dist / (G.mode === "story" ? GOAL : 1700)), aim = G.mode === "story" ? 15 + 5 * k : 15 + 12 * k, hard = G.mode === "story" ? .02 + .74 * k : Math.min(1, .05 + G.dist / 1300); G.slow = Math.min(1, G.slow + dt * .7); G.speed += (aim * G.slow - G.speed) * Math.min(1, dt * 3.4); T.lay(G.dist, aim, hard, G.shield); G.danger = Math.max(0, G.danger - dt); G.magnet = Math.max(0, G.magnet - dt);
       if (!store("taught")) teach(); if (G.mode === "story" && G.dist >= GOAL - 2) { G.state = "win"; overT = 0; G.danger = 0; A.win(); store("taught", "1"); }
     } else if (G.state === "over") { G.speed += (0 - G.speed) * Math.min(1, dt * 7); if ((overT += dt) > 1.25) overCard(); }
     else if (G.state === "win") { overT += dt; G.dawn = Math.min(1, overT / 2.6); W.setDawn(G.dawn); G.speed += (7 - G.speed) * Math.min(1, dt * 1.2); if (overT > 3.6) winCard(); }
@@ -96,10 +102,11 @@
     if (near.code === "L" && !G.seen.up) { G.seen.up = 1; hint(touch() ? "Swipe up to jump" : "Up arrow to jump", 2.4); } if (near.code === "H" && !G.seen.down) { G.seen.down = 1; hint(touch() ? "Swipe down to duck" : "Down arrow to duck", 2.4); }
   }
   function hud(dt) {
+    floatPops(dt);
     if (hintT > 0 && (hintT -= dt) <= 0) $("#hint").classList.remove("on"); if ($("#hud").hidden) return; if (G.lamps !== shownLamps) { if (shownLamps >= 0) { const e = $(".h-lamps"); e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop"); } shownLamps = G.lamps; $("#n-lamps").textContent = G.lamps; }
     const s = score(), sh = Math.floor(s / 5) * 5; if (sh !== shownScore) { shownScore = sh; $("#n-score").textContent = String(sh).padStart(5, "0").replace(/(\d+)(\d{3})$/, "$1,$2"); }
     const d = Math.floor(G.mode === "story" ? Math.min(G.dist, GOAL) : G.dist); if (d !== shownDist) { shownDist = d; $("#n-dist").textContent = G.mode === "story" ? `${num(d)}m / 1,200m` : num(d) + "m"; if (G.mode === "story") { const k = d / GOAL; $("#fill").style.transform = `scaleX(${k})`; $("#i-cart").style.transform = `translateX(${k * $("#bar").clientWidth}px)`; } }
-    const on = G.magnet > 0 || G.shield; $("#power").hidden = !on; if (on) { const m = G.magnet > 0; const src = icons[m ? "magnet" : "shield"]; if ($("#i-power").src !== src) $("#i-power").src = src; $("#ring").style.strokeDashoffset = m ? 100 - G.magnet / 8 * 100 : 0; }
+    $("#i-shield").hidden = !G.shield; const on = G.magnet > 0; $("#power").hidden = !on; if (on) $("#ring").style.strokeDashoffset = 100 - G.magnet / 8 * 100;
   }
   function loop(now) {
     requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 1 / 60; last = now; if (G.state === "pause" || !$("#turn").hidden) return; step(Math.min(.045, raw)); renderer.render(scene, cam);
@@ -128,9 +135,9 @@
     try {
       renderer = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor("#2C3A47");
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(56, 9 / 16, .3, 260); scene.add(cam); await FlightKit.load((k) => { $("#lfill").style.transform = `scaleX(${Math.max(.03, k * .9)})`; });
-      const L = P("pickup_oil_lamp", "oil_lamp").clay, LF = P("pickup_oil_lamp", "flame").glow; icons.lamp = picture([mm(L), mm(LF, GL())], [-.35, .5, 1]); const W1 = P("pickup_angel_watch", null), S1 = P("pickup_guiding_light", null).glow; icons.shield = picture([shieldMesh()], [-.25, .2, 1], .82); icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
+      const S1 = P("pickup_guiding_light", null).glow; icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
       W.init(scene); R.init(scene); T.init(scene); X.init(scene); { const r = R.root, par = r.parent; R.update(.016, 0, 0, true); const bl = r.children[0]; icons.cart = picture([r], [1, .22, .3], .5); par.add(r); }
-      $("#i-lamp").src = icons.lamp; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); renderer.compile(scene, cam); renderer.render(scene, cam); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); requestAnimationFrame(loop);
+      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); renderer.compile(scene, cam); renderer.render(scene, cam); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); requestAnimationFrame(loop);
     } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "The road could not be loaded. Check your connection and open the chapter again."; console.error(e); }
   }
   window.FlightGame = { G, step, act, start, pause, resume, menu, draw: () => renderer.render(scene, cam), info: () => renderer.info.render, get cam() { return cam; }, setCalm(v) { calm = v; }, get quality() { return quality; } };

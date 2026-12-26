@@ -2,9 +2,9 @@
 const FlightWorld = (() => {
   const LEN = 40, COUNT = 6, WALL = 4.35, BACK = 24;
   const C = (h) => new THREE.Color(h), rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const NIGHT = { top: C("#182b42"), mid: C("#2C4358"), low: C("#6E828E"), fog: C("#5d7282"), moon: C("#B8D0E8"), sky: C("#a3b4c8"), ground: C("#a88160") };
+  const NIGHT = { top: C("#10264a"), mid: C("#1f416b"), low: C("#587a98"), fog: C("#4f6a84"), moon: C("#B8D0E8"), sky: C("#a8b0c0"), ground: C("#b98455") };
   const DAWN = { top: C("#5f86a8"), mid: C("#d9a877"), low: C("#ffdc9a"), fog: C("#f0bd86"), moon: C("#ffd9a0"), sky: C("#ffe2bd"), ground: C("#b98a5c") };
-  let scene, sky, stars, moon, moonGlow, sun, dir, hemi, chunks = [], arch, archFlames, scouts, ridges, dawn = -1, near = false; const now = {}; for (const k in NIGHT) now[k] = NIGHT[k].clone();
+  let scene, sky, stars, moon, moonGlow, sun, dir, hemi, chunks = [], arch, archMat, archFlames, scouts, ridges, dawn = -1, near = false; const now = {}; for (const k in NIGHT) now[k] = NIGHT[k].clone();
 
   // ground height either side of the road; repeats every stretch so the joins never show
   function lift(x, z) {
@@ -29,7 +29,7 @@ const FlightWorld = (() => {
     m.onBeforeCompile = (s) => {
       s.uniforms.uDirt = { value: FlightKit.mats.dirt };
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aRoad; varying float vRoad;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRoad = aRoad;");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDirt; varying float vRoad;").replace("#include <map_fragment>", "vec4 sandC = texture2D(map, vMapUv); vec4 dirtC = texture2D(uDirt, vMapUv * 1.4); diffuseColor *= mix(sandC, mix(sandC, dirtC, .55) * vec4(1.06, 1.02, .98, 1.), smoothstep(0., 1., vRoad));");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uDirt; varying float vRoad;").replace("#include <map_fragment>", "vec4 sandC = texture2D(map, vMapUv); vec4 dirtC = texture2D(uDirt, vMapUv * 1.4); diffuseColor *= mix(sandC, mix(sandC, dirtC, .55) * vec4(1.06, 1.0, .94, 1.), smoothstep(0., 1., vRoad)); diffuseColor.rgb *= vec3(1.12, .97, .78);");
     };
     return m;
   }
@@ -57,7 +57,7 @@ const FlightWorld = (() => {
     return new THREE.Mesh(new THREE.SphereGeometry(210, 24, 16), m);
   }
   function starField() {
-    const g = new THREE.OctahedronGeometry(1, 0), n = 170, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, a: { value: 1 } },
+    const g = new THREE.OctahedronGeometry(1, 0), n = 260, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, a: { value: 1 } },
       vertexShader: "attribute float ph; uniform float t; varying float k; varying float f; void main(){ k = .62 + .38 * sin(t * (1. + ph) + ph * 40.); f = .75 + .25 * normal.x + .1 * normal.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position * (.75 + .25 * k), 1.); }",
       fragmentShader: "uniform float a; varying float k; varying float f; void main(){ gl_FragColor = vec4(vec3(1., .96, .86) * f, a * k); }" });
     const o = new THREE.InstancedMesh(g, m, n), R = rand(4242), M = new THREE.Matrix4(), ph = new Float32Array(n);
@@ -81,7 +81,7 @@ const FlightWorld = (() => {
   }
   function init(sc) {
     scene = sc; scene.fog = new THREE.FogExp2(0xffffff, .0066); scene.fog.color = now.fog;
-    sky = skyDome(); sky.renderOrder = -5; stars = starField(); stars.renderOrder = -4; moon = moonMesh(); moon.position.set(24, 29, -170); moon.renderOrder = -3; moonGlow = glowSprite("rgba(190,214,240,.55)", 74); moonGlow.position.copy(moon.position); moonGlow.renderOrder = -4;
+    sky = skyDome(); sky.renderOrder = -5; stars = starField(); stars.renderOrder = -4; moon = moonMesh(); moon.position.set(25, 33, -170); moon.scale.setScalar(.6); moon.renderOrder = -3; moonGlow = glowSprite("rgba(190,214,240,.5)", 46); moonGlow.position.copy(moon.position); moonGlow.renderOrder = -4;
     sun = new THREE.Mesh(new THREE.IcosahedronGeometry(11, 2), new THREE.MeshBasicMaterial({ color: "#fff0c0", fog: false })); sun.position.set(0, -20, -175); sun.renderOrder = -3; const sg = glowSprite("rgba(255,214,140,.8)", 9); sun.add(sg); sg.scale.set(130, 130, 1); sun.visible = false;
     ridges = farHills(); scene.add(sky, stars, moonGlow, moon, sun, ridges);
     dir = new THREE.DirectionalLight(0xffffff, 2.5); dir.color = now.moon; dir.position.set(7, 14, 7); dir.target.position.set(0, 0, -9); dir.castShadow = true; const s = dir.shadow; s.mapSize.set(1024, 1024); s.camera.left = -12; s.camera.right = 12; s.camera.top = 16; s.camera.bottom = -14; s.camera.near = 1; s.camera.far = 50; s.bias = -.0006; s.normalBias = .03;
@@ -89,7 +89,7 @@ const FlightWorld = (() => {
     const G = groundGeo(), GM = groundMat(), SG = [1, 2, 3].map(sceneryGeo);
     for (let i = 0; i < COUNT; i++) { const g = new THREE.Group(), a = new THREE.Mesh(G, GM), b = new THREE.Mesh(SG[i % 3], FlightKit.mats.clay); a.receiveShadow = true; b.receiveShadow = true; g.add(a, b); g.userData.i = i; scene.add(g); chunks.push(g); }
     // the border arch, with its braziers
-    arch = new THREE.Group(); const A = FlightKit.part("env_egypt_border_arch", "arch"), F = FlightKit.part("env_egypt_border_arch", "flame"); arch.add(new THREE.Mesh(A.clay, FlightKit.mats.clay)); archFlames = new THREE.Mesh(F.glow, FlightKit.mats.glow); arch.add(archFlames);
+    arch = new THREE.Group(); const A = FlightKit.part("env_egypt_border_arch", "arch"), F = FlightKit.part("env_egypt_border_arch", "flame"); archMat = FlightKit.mats.clay.clone(); archMat.emissive = C("#ffa04a"); archMat.emissiveMap = archMat.map; arch.add(new THREE.Mesh(A.clay, archMat)); archFlames = new THREE.Mesh(F.glow, FlightKit.mats.glow); arch.add(archFlames);
     for (const x of [-5.4, 5.4]) { const s1 = glowSprite("rgba(255,150,50,.75)", 7); s1.position.set(x, 2.4, 2.7); arch.add(s1); } arch.visible = false; scene.add(arch);
     // patrol torches far off along the ridge
     scouts = new THREE.Group(); for (let i = 0; i < 5; i++) { const s1 = glowSprite("rgba(255,150,60,1)", 1.7); s1.position.set(-27 - i * 2.1, 14.2 + (i % 2) * .5, -96 - i * 5); scouts.add(s1); } scene.add(scouts);
@@ -100,7 +100,9 @@ const FlightWorld = (() => {
   function update(dist, t, archAt) {
     for (const g of chunks) { g.position.z = -(((g.userData.i * LEN - dist + LEN + BACK) % (LEN * COUNT) + LEN * COUNT) % (LEN * COUNT) - LEN - BACK); }
     if (near) for (const g of chunks) g.visible = g.position.z > -125;      // a slow device lays a shorter road
-    stars.material.uniforms.t.value = t; arch.visible = archAt != null && archAt - dist < 215 && archAt - dist > -30; if (arch.visible) arch.position.z = -(archAt - dist);
+    stars.material.uniforms.t.value = t; arch.visible = archAt != null && archAt - dist > -30;
+    // from the first step the arch glows on the horizon: far off it is drawn smaller at a fixed place, and grows into its true size
+    if (arch.visible) { const far = archAt - dist, near = Math.min(far, 150); arch.position.z = -near; archMat.emissiveIntensity = .9 * Math.max(0, Math.min(1, (near - 30) / 100)); arch.scale.setScalar(1 - .45 * Math.min(1, (far - near) / 900)); for (const c of arch.children) if (c.isSprite) c.scale.setScalar(7 + 5 * Math.max(0, Math.min(1, (near - 40) / 110))); }
     archFlames.scale.y = 1 + .06 * Math.sin(t * 11) + .04 * Math.sin(t * 17.3); for (let i = 0; i < scouts.children.length; i++) scouts.children[i].material.opacity = .7 + .3 * Math.sin(t * (5 + i) + i * 2);
   }
   return { init, update, shorten() { near = true; }, setDawn, lift, glowSprite, get dir() { return dir; }, get dawn() { return dawn; }, LEN, COUNT };

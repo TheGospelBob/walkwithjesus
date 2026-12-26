@@ -65,6 +65,10 @@
   function winCard() {
     G.state = "end"; $("#hud").hidden = true; store("done", "1"); card("Chapter Complete", stats([["Lamps", G.lamps], ["Score", num(score())], ["Time", clock(G.time)]]) + `<p>“And was there until the death of Herod: that it might be fulfilled which was spoken of the Lord by the prophet, saying, Out of Egypt have I called my son.” <cite>Matthew 2:15</cite></p><p class="note">Scripture tells of the journey by night. The cart, the patrol and the archway are imagined.</p>`, [["Play Endless Mode", "clay", () => start("endless")], ["Replay", "clay sand", () => start("story")], ["Chapters", "link", home]].slice(0, window.WWJ_SOLO ? 2 : 3));
   }
+  function shieldMesh() {
+    const s = (k) => { const o = new THREE.Shape(); o.moveTo(0, .62 * k); o.lineTo(.5 * k, .42 * k); o.lineTo(.47 * k, -.1 * k); o.lineTo(.27 * k, -.45 * k); o.lineTo(0, -.66 * k); o.lineTo(-.27 * k, -.45 * k); o.lineTo(-.47 * k, -.1 * k); o.lineTo(-.5 * k, .42 * k); o.closePath(); return o; };
+    const g = new THREE.Group(), add = (k, c, z) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s(k), { depth: .08, bevelEnabled: true, bevelSize: .06, bevelThickness: .07, bevelSegments: 1 }), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: .25, flatShading: true })); m.position.z = z; g.add(m); }; add(1, "#c98a2c", 0); add(.7, "#ffd06a", .12); return g;
+  }
   function home() { try { sessionStorage.setItem("wwj.chapter", "flight"); } catch (_) { /* */ } location.href = HOME; }
   const hooks = {
     hit, lamp(x, y, z) { G.lamps++; A.lamp(); X.sparkle(x, y + .3, z, 5, 1.6); },
@@ -82,7 +86,7 @@
     else if (G.state === "end") { if (G.dawn > 0) G.speed += (5 - G.speed) * Math.min(1, dt); else G.speed = 0; }
     G.dist += G.speed * dt; G.heat += ((G.state === "over" || (G.state === "end" && !G.dawn) ? 1.9 : G.danger > 0 ? 1 : 0) - G.heat) * Math.min(1, dt * 2.2);
     R.update(dt, G.speed, t, calm); T.update(dt, G.dist, t, S, G.magnet > 0, playing, hooks); W.update(G.dist, t, G.mode === "story" && G.state !== "menu" ? GOAL : null);
-    if (S.air < 0 && G.speed > 4 && (dustT -= dt * G.speed) < 0) { dustT = 1.5; X.puff(S.x - .72, 0, .55, 1, .8, G.speed * .5); X.puff(S.x + .72, 0, .55, 1, .8, G.speed * .5); }
+    if (S.air < 0 && G.speed > 4 && (dustT -= dt * G.speed) < 0) { dustT = 1.7; X.puff(S.x - .74, 0, .62, 2, 1, G.speed * .22); X.puff(S.x + .74, 0, .62, 2, 1, G.speed * .22); }
     // the camera: behind the cart, following most of each lane change, never bouncing with a jump
     if (G.state === "menu") { cam.position.set(-4.6, 2.5, -10.2); cam.lookAt(.1, .55, -.9); } else { camX += (S.x * .62 - camX) * (1 - Math.exp(-dt * (calm ? 5 : 8))); shakeT += dt; const q = shakeT < .28 ? (1 - shakeT / .28) * .055 : 0; cam.position.set(camX + q * Math.sin(shakeT * 80), 4.6 + q * Math.sin(shakeT * 67 + 1), 6.8); cam.lookAt(camX, 1.4, -12); }
     X.update(dt, t, G.heat, cam); $("#dusk").style.opacity = (Math.min(1, G.heat) * (.62 + .1 * Math.sin(t * 9))).toFixed(2); A.ride(dt, G.speed, S.air < 0); hud(dt);
@@ -124,7 +128,7 @@
     try {
       renderer = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor("#2C3A47");
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(56, 9 / 16, .3, 260); scene.add(cam); await FlightKit.load((k) => { $("#lfill").style.transform = `scaleX(${Math.max(.03, k * .9)})`; });
-      const L = P("pickup_oil_lamp", "oil_lamp").clay, LF = P("pickup_oil_lamp", "flame").glow; icons.lamp = picture([mm(L), mm(LF, GL())], [-.35, .5, 1]); const W1 = P("pickup_angel_watch", null), S1 = P("pickup_guiding_light", null).glow; icons.shield = picture([mm(W1.clay), mm(W1.glow, GL())], [0, .1, 1], .8); icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
+      const L = P("pickup_oil_lamp", "oil_lamp").clay, LF = P("pickup_oil_lamp", "flame").glow; icons.lamp = picture([mm(L), mm(LF, GL())], [-.35, .5, 1]); const W1 = P("pickup_angel_watch", null), S1 = P("pickup_guiding_light", null).glow; icons.shield = picture([shieldMesh()], [-.25, .2, 1], .82); icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
       W.init(scene); R.init(scene); T.init(scene); X.init(scene); { const r = R.root, par = r.parent; R.update(.016, 0, 0, true); const bl = r.children[0]; icons.cart = picture([r], [1, .22, .3], .5); par.add(r); }
       $("#i-lamp").src = icons.lamp; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); renderer.compile(scene, cam); renderer.render(scene, cam); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); requestAnimationFrame(loop);
     } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "The road could not be loaded. Check your connection and open the chapter again."; console.error(e); }

@@ -6,8 +6,6 @@ const FlightRig = (() => {
   const S = { lane: 1, from: 0, x: 0, y: 0, st: 1, air: -1, fall: false, duck: 0, want: 0, buf: null, bufT: 0, land: 9, trot: 0, roll: 0, yaw: 0, pitch: 0, flash: 0, jolt: 9, duckK: 0, sway: 0, swayV: 0, prevLane: 1 };
   const on = {};                                                   // callbacks: jump, duck, move, land
   const mesh = (g, m) => { const o = new THREE.Mesh(g, m || FlightKit.mats.clay); o.castShadow = true; return o; };
-  // each plane of the bubble catches a little more or less light
-  function facets(g) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i += 3) { const y = (g.attributes.position.getY(i) + g.attributes.position.getY(i + 1) + g.attributes.position.getY(i + 2)) / 3, k = .55 + .3 * (y * .5 + .5) + .3 * Math.abs(Math.sin(i * 12.9898)); c.fill(k, i * 3, i * 3 + 9); } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); return g; }
   function init(scene) {
     const M = FlightKit.mats, P = FlightKit.part; root = new THREE.Group(); body = new THREE.Group(); root.add(body); scene.add(root);
     cart = new THREE.Group(); cart.add(mesh(P("wooden_cart_runner", "cart").clay)); body.add(cart);
@@ -18,7 +16,10 @@ const FlightRig = (() => {
     donkey = new THREE.Group(); donkey.position.z = -1.95; body.add(donkey); const D = (n) => { const p = P("donkey_runner", n, n !== "body" && n !== "harness"), g = new THREE.Group(); if (p.own) { const m = D.m = D.m || new THREE.MeshLambertMaterial({ map: p.ownMat.map, flatShading: false }); g.add(mesh(p.own, m)); } if (p.clay) g.add(mesh(p.clay)); if (n !== "body" && n !== "harness") g.position.copy(p.pivot).sub(new THREE.Vector3(0, 0, 0)); donkey.add(g); return g; };
     D("body"); D("harness"); head = D("head"); for (const n of ["FL", "FR", "BL", "BR"]) legs[n] = D("leg_" + n);
     // the golden bubble of the Angel's Watch
-    bubble = new THREE.Mesh(facets(new THREE.IcosahedronGeometry(1, 3)), new THREE.MeshBasicMaterial({ color: "#ffcf66", vertexColors: true, transparent: true, opacity: .3, depthWrite: false, fog: false })); bubble.scale.set(1.36, 1.3, 2.45); bubble.position.set(0, .95, -1.0); bubble.visible = false; body.add(bubble);
+    // clear in the middle, bright at the rim, with its planes only just showing
+    bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.62, 5), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 1 } },
+      vertexShader: "varying vec3 n, e; varying vec3 q; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normalize(position)); e = normalize(-m.xyz); q = m.xyz; gl_Position = projectionMatrix * m; }",
+      fragmentShader: "uniform float k; varying vec3 n, e; varying vec3 q; void main(){ vec3 f = normalize(cross(dFdx(q), dFdy(q))); float r = 1. - abs(dot(normalize(mix(normalize(n), f, .3)), normalize(e))); float a = .07 + .16 * r + .75 * pow(r, 4.5); gl_FragColor = vec4(mix(vec3(1., .66, .2), vec3(1., .80, .36), r), a * k); \n#include <colorspace_fragment>\n }" })); bubble.position.set(0, 1.0, -.35); bubble.visible = false; bubble.renderOrder = 4; body.add(bubble);
     // two braided reins, bent afresh each frame from his hands to the bit
     const n = 9, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(2 * n * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(2 * n * 4 * 2), 2)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(2 * n * 4 * 3).fill(.95), 3)); const ix = [];
     for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const o = (r * n + i) * 4 + k; g.attributes.uv.setXY(o, .02 + .21 * (i / n), .27 + .02 * k); if (i < n - 1) { const p = (r * n + i) * 4 + (k + 1) % 4; ix.push(o, p, o + 4, p, p + 4, o + 4); } }
@@ -68,7 +69,7 @@ const FlightRig = (() => {
     donkey.position.y = S.air < 0 ? Math.abs(Math.sin(p)) * .045 * clamp(speed / 10, 0, 1) : 0; donkey.rotation.z = Math.sin(p) * .018 * m; head.rotation.x = Math.sin(p * 2 + .6) * .05 * clamp(speed / 10, 0, 1) - .72 * d + (up ? .08 : 0);
     rein(0, -.23); rein(1, .23);
     S.flash = Math.max(0, S.flash - dt); body.visible = !(S.flash > 0 && speed > .5 && Math.floor(S.flash * 11) % 2 === 1);
-    if (bubble.visible) { bubble.rotation.x = -t * .35; bubble.material.opacity = .37 + .05 * Math.sin(t * 4); }
+    if (bubble.visible) { bubble.rotation.y = t * .3; bubble.material.uniforms.k.value = 1 + .1 * Math.sin(t * 3); }
     blob.position.x = S.x; const k = 1 - S.y / JUMP_H * .45; blob.scale.set(k, k, 1); blob.material.opacity = .9 * k;
   }
   return { init, reset, act, update, stumble, bounceBack, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };

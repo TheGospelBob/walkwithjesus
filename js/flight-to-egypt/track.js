@@ -29,7 +29,7 @@ const FlightTrack = (() => {
   ];
   const KINDS = { campfire: { lane: "L", half: .62, n: 7 }, jars: { lane: "L", half: .42, n: 7 }, boulder: { lane: "L", half: .55, n: 7 }, awning: { lane: "H", half: 1.0, n: 9 }, crates: { lane: "F", half: .72, n: 12 } };
   const MODEL = { campfire: ["obstacle_campfire", "campfire", "flame"], jars: ["obstacle_terracotta_jars", "jars"], boulder: ["obstacle_boulder", "boulder"], awning: ["obstacle_tent_awning", "awning"], crates: ["obstacle_crate_stack", "crates"] };
-  const LAMPS = 72, pools = {}, list = []; let lampClay, lampGlow, fireLight, powers = {}, next = 0, lampAt = 0, seed = 1, lastPower = 0, endAt = Infinity, lastRow = null, lastKind = "", halos;
+  const LAMPS = 130, pools = {}, list = []; let lampClay, lampGlow, fireLight, powers = {}, next = 0, lampAt = 0, seed = 1, lastPower = 0, endAt = Infinity, lastRow = null, lastKind = "", halos, safeWas = -1, rowWas = 0;
   const lamps = []; const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3();
   function init(scene) {
@@ -45,8 +45,8 @@ const FlightTrack = (() => {
     for (const [k, r] of [["shield", "pickup_angel_watch"], ["magnet", "pickup_guiding_light"]]) { const A = FlightKit.part(r, null), g = new THREE.Group(); if (A.clay) g.add(new THREE.Mesh(A.clay, mats.clay)); if (A.glow) g.add(new THREE.Mesh(A.glow, mats.glow)); const s = FlightWorld.glowSprite("rgba(255,214,120,.8)", 2.6); s.position.y = .45; g.add(s); g.scale.setScalar(1.25); g.visible = false; scene.add(g); powers[k] = { g, on: false, s: 0, lane: 1, kind: k }; }
     fireLight = new THREE.PointLight("#FFA84C", 0, 11, 1.5); scene.add(fireLight);
   }
-  function reset(sd, end) { seed = Math.max(1, sd | 0); endAt = end || Infinity; next = 46; lampAt = 0; lastPower = 60; lastRow = null; for (const o of list) { o.on = false; o.g.visible = false; } for (const l of lamps) l.on = false; for (const k in powers) { powers[k].on = false; powers[k].g.visible = false; } }
-  function lamp(s, lane, y) { if (s > endAt + 12) return; for (const l of lamps) if (!l.on) { l.on = true; l.s = s; l.x = LANES[lane]; l.y = y; l.pull = false; return; } }
+  function reset(sd, end) { seed = Math.max(1, sd | 0); endAt = end || Infinity; next = 46; lampAt = 0; lastPower = 60; lastRow = null; safeWas = -1; for (const o of list) { o.on = false; o.g.visible = false; } for (const l of lamps) l.on = false; for (const k in powers) { powers[k].on = false; powers[k].g.visible = false; } }
+  function lamp(s, lane, y, x) { if (s > endAt + 12) return; for (const l of lamps) if (!l.on) { l.on = true; l.s = s; l.x = x === undefined ? LANES[lane] : x; l.y = y; l.pull = false; return; } }
   function place(code, lane, s) {
     let k = code === "H" ? "awning" : code === "F" ? "crates" : null; if (!k) { const c = ["campfire", "jars", "boulder"].filter((q) => q !== lastKind); k = c[Math.floor(R() * c.length)]; lastKind = k; }
     const o = pools[k].find((q) => !q.on); if (!o) return; o.on = true; o.s = s; o.lane = lane; o.hit = 0; o.tilt = 0; o.passed = false; o.g.visible = true; o.g.position.set(LANES[lane], 0, -999); o.g.rotation.set(0, k === "crates" ? (R() < .5 ? .06 : -.05) : k === "awning" ? 0 : (R() - .5) * .5, 0); o.g.scale.set(1, k === "crates" ? 1 : 1, 1);
@@ -59,6 +59,8 @@ const FlightTrack = (() => {
       for (const [raw, sf, gap] of pat.rows) {
         if (next >= endAt - 36) break; const row = mirror ? raw[2] + raw[1] + raw[0] : raw, safe = mirror ? 2 - sf : sf, sp = speed; for (let i = 0; i < 3; i++) if (row[i] !== ".") place(row[i], i, next);
         const code = row[safe], step = 2.15;
+        // a curving trail across the open road, from the last safe lane to the next one
+        if (safeWas >= 0 && safeWas !== safe && next - rowWas < 60 && R() < .7) { const a = rowWas + 9, b = next - 8, n = Math.floor((b - a) / 2.5); if (n > 2) for (let i = 0; i <= n; i++) { const q = i / n, e = q * q * (3 - 2 * q); lamp(a + (b - a) * q, 0, .5, LANES[safeWas] + (LANES[safe] - LANES[safeWas]) * e); } } safeWas = safe; rowWas = next;
         if (R() < .82) {
           if (code === "L") { const span = sp * .55; for (let i = -3; i <= 3; i++) { const q = i / 3.6, u = .5 + q * .5; lamp(next + q * span * .5, safe, .55 + 2.3 * 4 * u * (1 - u) * .86); } }
           else if (code === "H") for (let i = -2; i <= 2; i++) lamp(next + i * 1.7, safe, .28);
@@ -87,7 +89,7 @@ const FlightTrack = (() => {
     if (near && nd < 60) { fireLight.position.set(near.g.position.x, 1.1, near.g.position.z); fireLight.intensity += (13 * (1 + .1 * Math.sin(t * 14)) - fireLight.intensity) * Math.min(1, dt * 8); } else fireLight.intensity *= .9;
     let n = 0; for (const l of lamps) {
       if (!l.on) continue; let rel = l.s - dist; if (rel < -6) { l.on = false; continue; }
-      if (live) { const dx = Math.abs(l.x - rig.x); if (magnet && rel < 15 && rel > -2) l.pull = true; if (l.pull) { const k = Math.min(1, dt * 9); l.x += (rig.x - l.x) * k; l.y += (rig.y + .8 - l.y) * k; l.s += (dist + 1 - l.s) * k * .6; rel = l.s - dist; } if (rel < 3.0 && rel > -1.2 && dx < 1.15 && Math.abs(l.y - .7 - rig.y) < 1.25) { l.on = false; hooks.lamp(l.x, l.y, -rel); continue; } }
+      if (live) { const dx = Math.abs(l.x - rig.x); if (magnet && rel < 15 && rel > -2) l.pull = true; if (l.pull) { const k = Math.min(1, dt * 9); l.x += (rig.x - l.x) * k; l.y += (rig.y + .8 - l.y) * k; l.s += (dist + 1 - l.s) * k * .6; rel = l.s - dist; } if (rel < 3.0 && rel > -1.2 && dx < 1.3 && Math.abs(l.y - .7 - rig.y) < 1.25) { l.on = false; hooks.lamp(l.x, l.y, -rel); continue; } }
       P.set(l.x, l.y + .09 * Math.sin(t * 3 + l.s * .5), -rel); E.set(0, t * 1.9 + l.s * .22, 0); Q.setFromEuler(E); Z.setScalar(Math.max(.01, Math.min(1, (rel + 2.6) / 1.8))); M.compose(P, Q, Z); lampClay.setMatrixAt(n, M); lampGlow.setMatrixAt(n, M); M.makeScale(Z.x, Z.x, Z.x); M.setPosition(P.x, P.y + .28, P.z + .02); halos.setMatrixAt(n, M); n++;
     }
     lampClay.count = lampGlow.count = halos.count = n; lampClay.instanceMatrix.needsUpdate = lampGlow.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;

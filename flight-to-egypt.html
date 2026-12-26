@@ -6,7 +6,7 @@
   // Opened from the chapter select (js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("./"); })();
-  window.WWJ_BUILD = "2026-12-26w";
+  window.WWJ_BUILD = "2026-12-26z";
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 <title>The Flight to Egypt</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="css/flight-to-egypt.css?v=2026-12-26y">
+<link rel="stylesheet" href="css/flight-to-egypt.css?v=2026-12-26z">
 </head>
 <body>
 <main id="stage" aria-label="The Flight to Egypt">
@@ -33,11 +33,14 @@
   </div>
   <div id="hint" role="status"></div><div id="star" role="status"></div><div id="plan" aria-hidden="true"></div>
   <section id="intro" class="screen" hidden>
-    <img class="logo" src="data/flight/logo.webp?v=1" alt="The Flight to Egypt">
-    <div class="foot"><p class="verse">“Arise, and take the young child and his mother, and flee into Egypt…” <cite>Matthew 2:13</cite></p>
-      <button class="clay" data-go="story">Story Mode<small>Three legs to Egypt, 2,400m</small></button>
-      <button class="clay sand" data-go="endless">Endless Mode<small id="best">How far can you go?</small></button>
-      <div class="row"><button class="link" data-go="cart">Your Cart <svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.4l-6.1 3.4 1.4-6.8L2.2 9.3l6.9-.8z"/></svg><span id="n-stars">0</span></button><button class="link" data-go="home">Chapters</button></div></div>
+    <img class="sign" src="data/flight/sign.webp?v=1" alt="The Flight to Egypt">
+    <div class="foot"><p class="verse">“…and departed into Egypt.” <cite>Matthew 2:14</cite></p>
+      <button class="plank" data-go="story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2c0-1 1.1-1.6 2-1.1l9.4 6.6c.8.6.8 1.8 0 2.4L10 19.8c-.9.6-2-.1-2-1.1z"/></svg>Story Mode</button>
+      <div class="studs">
+        <button data-go="endless"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.2c-5 0-5 7.6 0 7.6 4 0 5.6-7.6 9.6-7.6 5 0 5 7.6 0 7.6-4 0-5.6-7.6-9.6-7.6z"/></svg></i>Endless<small id="best"></small></button>
+        <button data-go="cart"><i><img src="data/flight/icon_lamp.webp?v=1" alt=""></i>Your Cart<small><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.4l-6.1 3.4 1.4-6.8L2.2 9.3l6.9-.8z"/></svg> <span id="n-stars">0</span></small></button>
+        <button data-go="home"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h6.5q1.5 0 1.5 1.5 0-1.5 1.5-1.5H20V18h-6.5q-1.5 0-1.5 1.5 0-1.5-1.5-1.5H4zM12 7v12"/></svg></i>Chapters</button>
+      </div></div>
   </section>
   <section id="rest" class="screen" hidden><div class="foot"><h2 id="r-head"></h2><p id="r-who"></p><p class="verse" id="r-verse"></p><button class="clay" id="r-go"></button></div></section>
   <section id="card" class="screen shade" hidden><div class="slab"><h2 id="c-title"></h2><div id="c-body"></div><div id="c-btns"></div></div></section>
@@ -50,14 +53,15 @@
 <script src="js/settings.js?v=2026-12-20m"></script>
 <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
 <script src="js/report.js?v=2026-12-20m"></script>
-<script src="js/flight-to-egypt/kit.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/journey.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/goals.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/world.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/rig.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/track.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/fx.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/sound.js?v=2026-12-26w"></script>
-<script src="js/flight-to-egypt/game.js?v=2026-12-26w"></script>
+<script src="js/flight-to-egypt/kit.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/journey.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/goals.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/world.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/title.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/rig.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/track.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/fx.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/sound.js?v=2026-12-26z"></script>
+<script src="js/flight-to-egypt/game.js?v=2026-12-26z"></script>
 </body>
 </html>

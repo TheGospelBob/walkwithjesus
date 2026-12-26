@@ -40,6 +40,16 @@ const FlightRig = (() => {
   }
   const hold = (a) => { S.buf = a; S.bufT = BUFFER; return false; };
   function stumble() { S.jolt = 0; S.swayV += 5; }
+  // The title's walk: each hoof stays planted while the ground carries it back, then lifts and swings forward, and the
+  // family breathes. It eases into the trot when a run begins.
+  const REACH = .30, LEG = .98, STAND = .64, ORDER = { BL: 0, FL: .25, BR: .5, FR: .75 }, TAU = Math.PI * 2, foot = {}; let strolling = false, walkK = 0, steps = 0;
+  const mix = (a, b, k) => a + (b - a) * k, swing = (k) => k * k * k * (k * (k * 6 - 15) + 10);
+  function stroll(dt, speed, t, calm) {
+    walkK = strolling ? 1 : Math.max(0, walkK - dt / .5); for (const n in legs) if (foot[n] === undefined) foot[n] = legs[n].position.y; if (!walkK) return; const w = smooth(walkK); steps += speed * dt / (2 * Math.tan(REACH) * LEG / STAND);
+    for (const n in ORDER) { const k = (steps + ORDER[n]) % 1, g = legs[n]; let r, up = 0; if (k < STAND) r = Math.atan(Math.tan(REACH) * (1 - 2 * k / STAND)); else { const q = (k - STAND) / (1 - STAND); r = -REACH + 2 * REACH * swing(q); up = .085 * Math.sin(Math.PI * q); } g.rotation.x = mix(g.rotation.x, r, w); g.position.y = foot[n] + up * w; }
+    const m = calm ? 0 : 1, p = steps * TAU, b = m * Math.sin(t * 1.35), b2 = m * Math.sin(t * 1.35 + 1.1), k = walkK < .02 ? 0 : w; donkey.position.y = mix(donkey.position.y, 0, w); donkey.rotation.z = mix(donkey.rotation.z, .012 * m * Math.sin(p), w); cart.position.y = mix(cart.position.y, 0, w); head.rotation.x = mix(head.rotation.x, .035 * Math.sin(p * 2 + .8) - .03, w); head.rotation.y = k * .03 * m * Math.sin(t * .5);
+    lantern.rotation.z = mix(lantern.rotation.z, .075 * m * Math.sin(t * 1.9), w); lantern.rotation.x = mix(lantern.rotation.x, .05 * m * Math.sin(t * 1.5 + 1), w); joseph.scale.y = mix(joseph.scale.y, 1 + .010 * b, w); mary.scale.y = mix(mary.scale.y, 1 + .010 * b2, w); joseph.rotation.set(0, k * .05 * m * Math.sin(t * .37), k * .014 * m * Math.sin(p)); mary.rotation.set(0, k * .06 * m * Math.sin(t * .31 + 2), k * .014 * m * Math.sin(p + .3));
+  }
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   function rein(i, hx) {
     const n = reins.userData.n, p = reins.geometry.attributes.position, d = S.duckK;
@@ -71,11 +81,12 @@ const FlightRig = (() => {
     S.trot += dt * (speed > .3 ? 5 + speed * 1.05 : 0); const sw = clamp(speed / 14, 0, 1) * .62, p = S.trot, up = S.air >= 0 ? 1 : 0;
     legs.FL.rotation.x += ((up ? 1.05 : Math.sin(p) * sw) - legs.FL.rotation.x) * Math.min(1, dt * 30); legs.BR.rotation.x += ((up ? -.85 : Math.sin(p + .25) * sw) - legs.BR.rotation.x) * Math.min(1, dt * 30); legs.FR.rotation.x += ((up ? .8 : Math.sin(p + Math.PI) * sw) - legs.FR.rotation.x) * Math.min(1, dt * 30); legs.BL.rotation.x += ((up ? -1.05 : Math.sin(p + Math.PI + .25) * sw) - legs.BL.rotation.x) * Math.min(1, dt * 30);
     donkey.position.y = S.air < 0 ? Math.abs(Math.sin(p)) * .045 * clamp(speed / 10, 0, 1) : 0; donkey.rotation.z = Math.sin(p) * .018 * m; head.rotation.x = Math.sin(p * 2 + .6) * .05 * clamp(speed / 10, 0, 1) - .72 * d + (up ? .08 : 0);
+    stroll(dt, speed, t, calm);
     rein(0, -.23); rein(1, .23);
     S.flash = Math.max(0, S.flash - dt);
     if (bubble.visible) { bubble.rotation.y = t * .3; bubble.material.uniforms.k.value = S.ward > 0 ? .75 * S.ward / 1.2 : 1 + .1 * Math.sin(t * 3); }
     if (S.ward > 0 && (S.ward -= dt) <= 0) bubble.visible = false;   // a broken shield fades out, and nothing can hurt the cart until it has
     blob.position.x = S.x; const k = 1 - S.y / JUMP_H * .45; blob.scale.set(k, k, 1); blob.material.opacity = .9 * k;
   }
-  return { init, reset, wear, turn, warm(m) { warmth = m; }, act, update, stumble, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };
+  return { init, set strolling(v) { strolling = v; if (v) walkK = 1; }, reset, wear, turn, warm(m) { warmth = m; }, act, update, stumble, S, on, LANES, get bubble() { return bubble; }, get root() { return root; }, JUMP_T, DUCK_T, SWITCH_T };
 })();

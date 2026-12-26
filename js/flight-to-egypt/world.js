@@ -107,7 +107,7 @@ const FlightWorld = (() => {
   }
   function init(sc) {
     scene = sc; scene.fog = new THREE.FogExp2(0xffffff, .0066); scene.fog.color = now.fog;
-    sky = skyDome(); sky.renderOrder = -5; stars = starField(); stars.renderOrder = -4; moon = moonMesh(); moon.position.set(25, 33, -170); moon.scale.setScalar(.6); moon.renderOrder = -3; moonGlow = glowSprite("rgba(190,214,240,.5)", 46); moonGlow.position.copy(moon.position); moonGlow.renderOrder = -4;
+    sky = skyDome(); sky.renderOrder = -5; stars = starField(); stars.renderOrder = -4; moon = moonMesh(); moon.position.set(...MOON); moon.scale.setScalar(.6); moon.renderOrder = -3; moonGlow = glowSprite("rgba(190,214,240,.5)", 46); moonGlow.position.copy(moon.position); moonGlow.renderOrder = -4;
     sun = new THREE.Mesh(new THREE.IcosahedronGeometry(11, 2), new THREE.MeshBasicMaterial({ color: "#fff0c0", fog: false })); sun.position.set(0, -20, -175); sun.renderOrder = -3; const sg = glowSprite("rgba(255,214,140,.8)", 9); sun.add(sg); sg.scale.set(130, 130, 1); sun.visible = false;
     ridges = farHills(); scene.add(sky, stars, moonGlow, moon, sun, ridges);
     dir = new THREE.DirectionalLight(0xffffff, 2.5); dir.color = now.moon; dir.position.set(7, 14, 7); dir.target.position.set(0, 0, -9); dir.castShadow = true; const s = dir.shadow; s.mapSize.set(1024, 1024); s.camera.left = -12; s.camera.right = 12; s.camera.top = 16; s.camera.bottom = -14; s.camera.near = 1; s.camera.far = 50; s.bias = -.0006; s.normalBias = .03;
@@ -129,19 +129,27 @@ const FlightWorld = (() => {
   }
   function setDawn(k) { if (!mood) { mood = {}; for (const n in NIGHT) mood[n] = NIGHT[n].clone(); } if (k !== dawn) paint(k); }
   // eases towards the country the cart is in; at once when a run starts
-  let moodAt = 0; function weather(dist, dt, storm) { const M = MOODS[FlightRoad.leg(dist)], f = dt ? Math.min(1, dt * .8) : 1, i = FlightRoad.leg(dist); if (i !== moodAt || !dt) { moodAt = i; moodT = 6; } if (storm === gale && moodT <= 0) return; moodT -= dt || 6; gale = storm; for (const n in NIGHT) mood[n].lerp(M[n], f); paint(dawn); } let moodT = 0;
+  let moodAt = 0; function weather(dist, dt, storm) { if (gate) return; const M = MOODS[FlightRoad.leg(dist)], f = dt ? Math.min(1, dt * .8) : 1, i = FlightRoad.leg(dist); if (i !== moodAt || !dt) { moodAt = i; moodT = 6; } if (storm === gale && moodT <= 0) return; moodT -= dt || 6; gale = storm; for (const n in NIGHT) mood[n].lerp(M[n], f); paint(dawn); } let moodT = 0;
+  // the title's own country: the desert, just before dawn, with a great moon behind the gate of Egypt (see title.js)
+  let gate = false, kept = null; const MOON = [25, 33, -170];
+  function gateway(on) {
+    if (on === gate) return; gate = on; for (const g of chunks) g.userData.n = null; const m = on ? [0, 37, -170] : MOON; moon.position.set(...m); moonGlow.position.set(...m); moon.scale.setScalar(on ? 2.6 : .6); moon.material.color.set(on ? "#e9dcc4" : "#ffffff"); moonGlow.scale.setScalar(on ? 148 : 46);
+    if (on) { kept = { mood: {}, dawn, gale }; for (const n in NIGHT) { kept.mood[n] = mood[n].clone(); mood[n].copy(MOODS[2][n]); } gale = 0; paint(.17); hemi.intensity *= 1.15; scouts.visible = sun.visible = false; }
+    else { for (const n in NIGHT) mood[n].copy(kept.mood[n]); gale = kept.gale; paint(kept.dawn); arch.position.y = 0; }
+  }
   function dress(g, n) {
-    const u = g.userData; u.n = n; const k = FlightRoad.look(n), L = looks[k], v = L[k === "bridge" ? (FlightRoad.mirrored(n) ? 1 : 0) : ((n % L.length) + L.length) % L.length]; u.a.geometry = v.ground; u.b.geometry = v.clay; u.c.visible = !!v.glow; if (v.glow) u.c.geometry = v.glow; u.camp = k === "rest";
+    const u = g.userData; u.n = n; const k = gate ? "desert" : FlightRoad.look(n), L = looks[k], v = L[k === "bridge" ? (FlightRoad.mirrored(n) ? 1 : 0) : ((n % L.length) + L.length) % L.length]; u.a.geometry = v.ground; u.b.geometry = v.clay; u.c.visible = !!v.glow; if (v.glow) u.c.geometry = v.glow; u.camp = k === "rest";
   }
   // dist: how far the cart has gone; archAt: where the arch stands, or null
   function update(dist, t, archAt) {
     for (const g of chunks) { g.position.z = -(((g.userData.i * LEN - dist + LEN + BACK) % (LEN * COUNT) + LEN * COUNT) % (LEN * COUNT) - LEN - BACK); const n = Math.round((dist - g.position.z) / LEN); if (n !== g.userData.n) dress(g, n); }
     camp.visible = false; for (const g of chunks) if (g.userData.camp) { camp.visible = true; camp.position.set(5.0, .75, g.position.z - 4.5); camp.material.opacity = .8 + .12 * Math.sin(t * 11); }
     if (near) for (const g of chunks) g.visible = g.position.z > -125;      // a slow device lays a shorter road
-    stars.material.uniforms.t.value = t; arch.visible = archAt != null && archAt - dist > -30;
+    stars.material.uniforms.t.value = t; arch.visible = gate || (archAt != null && archAt - dist > -30);
     // from the first step the arch glows on the horizon: far off it is drawn smaller at a fixed place, and grows into its true size
-    if (arch.visible) { const far = archAt - dist, near = Math.min(far, 150); arch.position.z = -near; archMat.emissiveIntensity = .9 * Math.max(0, Math.min(1, (near - 30) / 100)); arch.scale.setScalar(1 - .45 * Math.min(1, (far - near) / 900)); for (const c of arch.children) if (c.isSprite) c.scale.setScalar(7 + 5 * Math.max(0, Math.min(1, (near - 40) / 110))); }
+    if (gate) { arch.position.set(0, -1, -150); arch.scale.setScalar(3.5); archMat.emissiveIntensity = .75; for (const c of arch.children) if (c.isSprite) c.scale.setScalar(5 + .25 * Math.sin(t * 3 + c.position.x)); }
+    else if (arch.visible) { const far = archAt - dist, near = Math.min(far, 150); arch.position.z = -near; archMat.emissiveIntensity = .9 * Math.max(0, Math.min(1, (near - 30) / 100)); arch.scale.setScalar(1 - .45 * Math.min(1, (far - near) / 900)); for (const c of arch.children) if (c.isSprite) c.scale.setScalar(7 + 5 * Math.max(0, Math.min(1, (near - 40) / 110))); }
     archFlames.scale.y = 1 + .06 * Math.sin(t * 11) + .04 * Math.sin(t * 17.3); for (let i = 0; i < scouts.children.length; i++) scouts.children[i].material.opacity = .7 + .3 * Math.sin(t * (5 + i) + i * 2);
   }
-  return { init, update, weather, shorten() { near = true; }, setDawn, lift, glowSprite, get dir() { return dir; }, get dawn() { return dawn; }, LEN, COUNT };
+  return { init, update, gateway, weather, shorten() { near = true; }, setDawn, lift, glowSprite, get dir() { return dir; }, get dawn() { return dawn; }, LEN, COUNT };
 })();

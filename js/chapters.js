@@ -9,7 +9,7 @@
 (() => {
   const CHAPTERS = [
     { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story", ref: "Luke 1:26" },
-    { id: "fisher", n: 2, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=1", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11" },
+    { id: "fisher", n: 2, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11" },
   ];
   const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
   const $ = (s) => document.querySelector(s);

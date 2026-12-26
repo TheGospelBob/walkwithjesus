@@ -6,7 +6,7 @@
   // Opened from the chapter select (../js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("../"); })();
-  window.WWJ_BUILD = "2026-12-25c"; window.VER = "?v=2026-12-25c"; window.WWJ_HOME = "../";
+  window.WWJ_BUILD = "2026-12-25d"; window.VER = "?v=2026-12-25d"; window.WWJ_HOME = "../";
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,15 +26,15 @@ h1,h2{font:800 clamp(34px,6vw,52px)/1.05 Alegreya,Georgia,serif;margin:0}
 button{font:700 18px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--cream);background:var(--wood);border:0;border-radius:12px;min-height:48px;padding:0 24px;cursor:pointer;box-shadow:0 3px 0 #4f2d18}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #4f2d18}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-#gear{position:fixed;top:14px;left:14px;display:flex;gap:8px;margin:0;padding:8px;list-style:none;background:var(--wood);border-radius:16px;box-shadow:0 4px 0 #4f2d18}
-#gear li{width:clamp(50px,8vw,68px);aspect-ratio:1;border-radius:10px;background:#5b351e;display:grid;place-items:center;position:relative}
-#gear img{width:92%;height:92%;object-fit:contain;filter:brightness(0) opacity(.42)}
-#gear li.got{background:var(--cream)}#gear li.got img{filter:none}
-#say{position:fixed;left:50%;bottom:clamp(20px,5vh,44px);transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 32px));padding:11px 20px;border-radius:14px;background:var(--cream);box-shadow:0 3px 0 #cda86c;text-align:center;font-size:19px;opacity:0;transition:opacity .25s;pointer-events:none}
-#say.on{opacity:1}
-#verse{position:fixed;left:0;right:0;top:104px;margin:0 auto;transform:translateY(-10px);width:min(680px,calc(100vw - 32px));padding:11px 24px 13px;border-radius:16px;background:linear-gradient(#fdf3dc,#f3dfb6);border:2px solid #b98a4e;box-shadow:0 4px 0 #8a5c30;text-align:center;opacity:0;visibility:hidden;transition:opacity .35s,transform .35s,visibility .35s;pointer-events:none}
-#verse.on{opacity:1;visibility:visible;transform:none}#verse b{display:block;font:800 17px/1.2 Alegreya,Georgia,serif;color:#8a4a1e}#verse p{margin:4px 0 0;font:700 clamp(17px,2vw,21px)/1.35 Alegreya,Georgia,serif;text-wrap:balance}
-@media(min-width:1180px){#verse{top:14px;left:494px;right:200px;width:auto;max-width:680px}}
+
+
+
+
+
+
+
+
+
 #fade{position:fixed;inset:0;background:#2e6d70;opacity:0;pointer-events:none;transition:opacity .22s}
 .card{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(72,42,20,.34)}
 .card[hidden]{display:none}
@@ -46,101 +46,156 @@ kbd{font:700 16px/1 "Alegreya Sans",sans-serif;background:#fff8e8;border:1px sol
 #pad{display:none}
 .touch #pad{display:block}.touch .kb{display:none}body:not(.touch) .tp{display:none}
 #pad>*{position:fixed;touch-action:none}#zoneL,#zoneR{top:22%;bottom:0;width:50%}#zoneL{left:0}#zoneR{right:0}
-#stick,#pJ{pointer-events:none;border-radius:50%}
-#stick{left:calc(env(safe-area-inset-left,0px) + 88px);top:calc(100% - env(safe-area-inset-bottom,0px) - 84px);width:112px;height:112px;margin:-56px 0 0 -56px;background:radial-gradient(circle,rgba(40,22,12,.16) 40%,rgba(40,22,12,.40) 70%);border:2px solid rgba(251,238,211,.45);opacity:.65}#stick.live{opacity:1}
-#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff8e6,#e9d4a6 55%,#b8935a);box-shadow:0 3px 8px rgba(40,22,12,.45)}
-#pJ{right:calc(env(safe-area-inset-right,0px) + 28px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:88px;height:88px;display:grid;place-items:center;background:rgba(122,74,43,.74);border:2px solid rgba(251,238,211,.45)}#pJ.on{transform:scale(.92);background:rgba(176,112,58,.9)}#pJ svg{width:36px;height:36px;fill:none;stroke:#fbeed3;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-.touch #say{bottom:auto;top:104px}
-@media(max-height:430px){#gear li{width:46px}.card h1,.card h2{font-size:30px}.card p{margin-top:8px}.card .keys{margin:12px 0}.card small{margin-top:10px}.touch #say{top:74px;left:auto;right:14px;transform:none;max-width:46vw}}
+
+
+
+#pJ svg{width:36px;height:36px;fill:none;stroke:#fbeed3;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+
+@media(max-height:480px){.card h1,.card h2{font-size:30px}.card p{margin-top:8px}.card .keys{margin:12px 0}.card small{margin-top:10px}}
 @media(min-width:900px){#done{place-items:center start;padding-left:4vw;background:none}#done>div{max-width:400px}}
-#tally{position:fixed;top:14px;right:74px;height:48px;padding:0 16px 0 10px;display:flex;align-items:center;gap:8px;border-radius:14px;background:var(--wood);color:var(--cream);font-weight:700;font-size:19px;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 #4f2d18}#tally img{width:30px}
-#menuB{position:fixed;top:14px;right:14px;width:48px;padding:0}#menuB svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}#menuB .x,#menuB[aria-pressed=true] .w{display:none}#menuB[aria-pressed=true] .x{display:inline}
-#gear,#tally,#menuB{opacity:0;transition:opacity .5s}.on #gear,.on #tally,.on #menuB{opacity:1}
+
+#menuB svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}#menuB .x,#menuB[aria-pressed=true] .w{display:none}#menuB[aria-pressed=true] .x{display:inline}
+
 #gl{opacity:0;transition:opacity .8s}.ready #gl{opacity:1}
 #res{display:flex;justify-content:center;gap:26px;margin-top:18px}#res div{font-size:15px;color:#6d4a2e}#res b{display:block;font:800 28px/1.15 Alegreya,serif;color:var(--ink);font-variant-numeric:tabular-nums}
-@media(max-width:560px){#gear{gap:5px;padding:6px}#gear li{width:44px}#tally{top:76px;right:14px;height:40px;font-size:17px}.touch #say{top:128px}}
-@media(max-height:430px){#verse{top:74px;width:min(780px,calc(100vw - 32px));padding:6px 16px 8px}#verse b{font-size:14px}#verse p{font-size:15.5px;line-height:1.25;margin-top:1px}.touch #say.up{top:auto;bottom:16px;left:50%;right:auto;transform:translateX(-50%)}}
-@media(max-width:560px){#verse{top:128px;padding:10px 16px 12px}#gear li{width:40px}.touch #say.up{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}}
+
+
+
 .quiet{background:none;color:var(--wood);box-shadow:none;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 14px;font-size:17px}.quiet:active{box-shadow:none}.quiet:disabled{opacity:.5}.row{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;align-items:center;margin-top:18px}
 /* the night on the lake */
-#night,#catch,#talk,#pull{display:none}.fishing #gear,.fishing #tally{display:none}.fishing #night{display:block}.fishing #catch{display:flex}.fishing #talk{display:block}.fishing #pull{display:block}
-#night,#catch{position:fixed;background:rgba(18,28,52,.78);color:#f3ead6;border-radius:14px}
-#night{top:14px;left:14px;width:clamp(170px,24vw,250px);padding:8px 16px 12px;font-weight:700}#night div{position:relative;height:4px;border-radius:4px;margin:9px 6px 0;background:linear-gradient(90deg,#b8786a,#3a4a78 14%,#3a4a78 78%,#f6c78c)}#moon{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#f6f0da;box-shadow:0 0 10px #f6f0da}
-#catch{top:14px;right:74px;height:48px;align-items:center;gap:18px;padding:0 16px;font-size:16px}#catch b{font:800 21px/1 Alegreya,serif;margin-right:5px;font-variant-numeric:tabular-nums}
+#talk,#pull{display:none}.fishing #talk{display:block}.fishing #pull{display:block}
+
+#night div{position:relative;height:4px;border-radius:4px;margin:9px 6px 0;background:linear-gradient(90deg,#b8786a,#3a4a78 14%,#3a4a78 78%,#f6c78c)}#moon{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#f6f0da;box-shadow:0 0 10px #f6f0da}
+#catch b{font:800 21px/1 Alegreya,serif;margin-right:5px;font-variant-numeric:tabular-nums}
 #talk{position:fixed;left:50%;top:40%;transform:translate(-50%,-100%);width:max-content;max-width:min(300px,70vw);padding:8px 16px;border-radius:14px;background:var(--cream);font-weight:700;font-size:18px;line-height:1.3;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}#talk.on{opacity:1}#talk::after{content:"";position:absolute;left:50%;bottom:-7px;width:16px;height:16px;margin-left:-8px;background:inherit;transform:rotate(45deg);border-radius:3px}
 #pull{position:fixed;left:50%;bottom:clamp(20px,5vh,44px);transform:translateX(-50%);width:min(320px,60vw);height:22px;padding:4px;border-radius:12px;background:rgba(18,28,52,.78);opacity:0;transition:opacity .2s;pointer-events:none}#pull.on{opacity:1}#pull i{display:block;height:100%;width:0;border-radius:8px;background:#e9c46a}#pull.low i{background:#8fa6c8}#pull.red i{background:#e2533a}#pull::after{content:"";position:absolute;top:4px;bottom:4px;left:calc(4px + 34%);width:calc(52% - 8px);border:2px solid rgba(251,238,211,.75);border-radius:7px}
-.fishing #verse{left:0;right:0;top:80px;width:min(680px,calc(100vw - 32px))}.fishing #say,.fishing.touch #say{top:auto;left:50%;right:auto;transform:translateX(-50%);bottom:clamp(64px,13vh,110px);max-width:min(460px,calc(100vw - 32px))}
+
 #dawn{background:none;place-items:end center;padding-bottom:4vh}@media(min-width:900px){#dawn{place-items:end start;padding-left:4vw}#dawn>div{max-width:430px}}
 #dres{display:flex;justify-content:center;gap:24px;margin-top:14px}#dres div{font-size:15px;color:#6d4a2e}#dres b{display:block;font:800 28px/1.15 Alegreya,serif;color:var(--ink)}
-@media(max-width:560px){#catch{top:84px;left:14px;right:auto;height:40px;gap:14px}.fishing #verse{top:136px}.fishing.touch #say,.fishing.touch #pull{bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}.fishing.touch #say{bottom:calc(env(safe-area-inset-bottom,0px) + 206px)}}
-@media(max-height:430px){.fishing #verse{top:70px}#dawn>div{padding:14px 20px}#dawn p{font-size:16px}}
-@media(max-width:560px){.fishing.touch #say{top:136px;bottom:auto}.fishing.touch:has(#verse.on) #say{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 206px)}.dawned #night,.dawned #catch{display:none}.fishing.dawned #verse{top:14px;left:14px;right:76px;width:auto;margin:0}}
-@media(max-height:430px){.dawned #night,.dawned #catch,.fishing:has(#verse.on) #night,.fishing:has(#verse.on) #catch{display:none}.fishing #verse{top:10px;width:min(640px,calc(100vw - 160px))}.fishing.touch #say{font-size:16px;padding:7px 16px;bottom:46px;max-width:52vw}.fishing.touch #pull{bottom:12px;width:36vw}}
-#dres[hidden]{display:none!important}#talk{text-wrap:balance}.morning #catch{display:none}#talk{white-space:normal}.morning #talk{max-width:min(340px,76vw)}
-@media(max-width:560px){.morning #night{display:none}.fishing.morning #verse{top:14px;left:14px;right:76px;width:auto;margin:0}.fishing.touch.morning #say{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}}
+@media(max-width:560px){.fishing.touch #pull{bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}}
+@media(max-height:480px){#dawn>div{padding:14px 20px}#dawn p{font-size:16px}}
+
+@media(max-height:480px){.fishing.touch #pull{bottom:12px;width:36vw}}
+#dres[hidden]{display:none!important}#talk{text-wrap:balance}#talk{white-space:normal}.morning #talk{max-width:min(340px,76vw)}
+
 /* the chapter's title page */
 #intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,90px);padding:3vh 4vw;background:linear-gradient(90deg,rgba(60,32,12,.10),rgba(60,32,12,.42))}#intro[hidden]{display:none}
 #logo{width:auto;height:min(86vh,46vw);filter:drop-shadow(0 10px 18px rgba(50,26,8,.45))}
 #menu{width:min(340px,36vw);display:flex;flex-direction:column;gap:12px;text-align:center}#menu button{width:100%}
 #sub{margin:0;font:800 clamp(20px,2.4vw,27px)/1.2 Alegreya,Georgia,serif;color:var(--cream);text-shadow:0 2px 6px rgba(40,20,5,.8)}
 #go{min-height:62px;font-size:23px}#menu #bar{margin:0;background:rgba(251,238,211,.55)}.ready #menu #bar{display:none}
-#parts{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:14px;border-radius:18px;background:var(--cream);box-shadow:0 4px 0 #cda86c}#ph{font:800 18px/1.2 Alegreya,Georgia,serif;color:#8a4a1e}
-#parts button{background:#f0dcb4;color:var(--ink);box-shadow:0 3px 0 #cda86c;text-align:left}#parts button:disabled,#go:disabled{opacity:.6}
 .clay{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 14px);display:flex;align-items:center;gap:4px;padding:0 20px 0 10px;z-index:2}.clay[hidden]{display:none}.clay svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-#pause{z-index:5}.stack{display:flex;flex-direction:column;gap:10px;margin:18px auto 0;max-width:300px}.stack [hidden]{display:none}#snd,#ptitle,#phome{background:#f0dcb4;color:var(--ink);box-shadow:0 3px 0 #cda86c}
+#pause{z-index:5}.stack{display:flex;flex-direction:column;gap:10px;margin:18px auto 0;max-width:300px}.stack [hidden]{display:none}#go:disabled{opacity:.6}.soft{background:#f0dcb4;color:var(--ink);box-shadow:0 3px 0 #cda86c}
 button:focus-visible,.nav button:focus{outline:4px solid var(--gold);outline-offset:3px}
-body:not(.on) #pad{display:none}.dawned #menuB{opacity:0;pointer-events:none}
+body:not(.on) #pad{display:none}
 @media(max-aspect-ratio:1/1){#intro{flex-direction:column;gap:2vh;justify-content:center;background:rgba(60,32,12,.28)}#logo{height:auto;width:min(84vw,50vh)}#menu{width:min(360px,86vw)}}
-@media(max-height:430px){#menu{gap:7px;width:min(320px,40vw)}#go{min-height:46px;font-size:19px}#parts{gap:5px;padding:8px 10px;margin-top:0}#parts button{min-height:40px;font-size:16px}#ph{font-size:15px}.stack{gap:7px;margin-top:10px}.stack button{min-height:42px}#sub{font-size:18px}}
+@media(max-height:480px){#menu{gap:7px;width:min(320px,40vw)}#go{min-height:46px;font-size:19px}.stack{gap:7px;margin-top:10px}.stack button{min-height:42px}#sub{font-size:18px}}
 /* landscape only: held upright, a phone or tablet shows the same turn-your-phone screen as Mary's chapter */
 #turn{display:none}
 @media (orientation:portrait) and (hover:none) and (pointer:coarse){#turn{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 40%,#2c2230,#141118 70%);color:#fff3d6;text-align:center;padding:24px;touch-action:none}#turn b{font:800 24px/1.2 Alegreya,Georgia,serif;color:#f6d488}#turn span{font-size:16px;opacity:.85}#turn .ph{width:54px;height:92px;border:4px solid #f6d488;border-radius:12px;position:relative;margin-bottom:14px;animation:turn 2.4s ease-in-out infinite}#turn .ph i{position:absolute;left:50%;bottom:6px;width:12px;height:4px;margin-left:-6px;border-radius:2px;background:#f6d488}}
 @keyframes turn{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media(prefers-reduced-motion:reduce){#turn .ph{animation:none;transform:rotate(-90deg)}}
+/* every hand on the net */
+#beat{display:none}.fishing #beat{display:block}#beat{position:fixed;left:50%;bottom:clamp(18px,4vh,36px);transform:translateX(-50%);width:min(460px,56vw);padding:10px 22px 14px;border-radius:18px;background:var(--cream);box-shadow:0 4px 0 #cda86c;text-align:center;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;pointer-events:none}#beat.on{opacity:1;visibility:visible}
+#beat h3{margin:0 0 8px;font:800 22px/1.1 Alegreya,Georgia,serif}#beat .t{position:relative;height:20px;border-radius:10px;background:#e3c792}#beat .t::before{content:"";position:absolute;left:58%;width:28%;top:-4px;bottom:-4px;border-radius:12px;background:var(--gold)}#beat i{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:6px solid var(--wood);background:var(--cream)}#beat.hit i{background:var(--wood)}#beat.hit .t::before{background:#ffd45e;box-shadow:0 0 0 4px rgba(240,180,60,.45)}
+#beat .p{display:flex;justify-content:center;gap:8px;margin-top:12px}#beat b{width:12px;height:12px;border-radius:50%;background:#e3c792}#beat b.on{background:#4b8a96}
+@media(max-height:480px){#beat{padding:6px 16px 9px;bottom:10px;width:44vw}#beat h3{font-size:17px;margin-bottom:6px}#beat .t{height:16px}#beat .p{margin-top:9px}}
+/* calling Andrew to the hoist */
+.on #talk{display:block}#act kbd{background:var(--wood);color:var(--cream);border:0}#act .x,.xb #act .e,.touch #act kbd{display:none}.xb:not(.touch) #act .x{display:inline-block}
+.fishing #act,body:not(.on) #act,body:not(.on) #talk{display:none}
+/* a clear view: no boxes over the picture. Words are captions, one at a time */
+#verse,#say,#tally,#pop,#night,#catch{color:#fff6e0;text-shadow:0 1px 3px #2b1404,0 0 9px rgba(43,20,4,.85)}
+#verse{position:fixed;left:0;right:0;bottom:0;padding:64px max(24px,calc(50vw - 330px)) clamp(16px,4vh,34px);background:linear-gradient(transparent,rgba(38,20,8,.80) 58%);text-align:center;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;pointer-events:none}
+#verse.on{opacity:1;visibility:visible}#verse b{display:block;font:800 17px/1.2 Alegreya,Georgia,serif;color:#ffd98a}#verse p{margin:3px 0 0;font:700 clamp(17px,2vw,23px)/1.3 Alegreya,Georgia,serif;text-wrap:balance}
+#say{position:fixed;left:50%;bottom:clamp(16px,4vh,34px);transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 32px));padding:10px 44px;background:radial-gradient(closest-side,rgba(38,20,8,.62),rgba(38,20,8,.42) 55%,transparent);text-align:center;text-wrap:balance;font-weight:700;font-size:21px;line-height:1.25;opacity:0;transition:opacity .25s;pointer-events:none}#say.on{opacity:1}
+#tally{position:fixed;top:14px;right:72px;height:48px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:21px;font-variant-numeric:tabular-nums}#tally img{width:28px;filter:drop-shadow(0 1px 2px rgba(43,20,4,.7))}
+#menuB{position:fixed;top:14px;right:14px;width:48px;min-height:48px;padding:0;background:none;box-shadow:none;border-radius:50%;z-index:2}#menuB::before{content:"";position:absolute;inset:5px;border-radius:50%;background:rgba(56,30,14,.55)}#menuB svg{position:relative}#menuB:active{box-shadow:none}
+#pop{position:fixed;top:14px;left:14px;display:flex;align-items:center;gap:12px;font-size:17px;line-height:1.2;opacity:0;transition:opacity .3s;pointer-events:none}#pop.on{opacity:1}#pop img{width:56px;height:56px;padding:5px;border-radius:50%;background:var(--cream);object-fit:contain;box-shadow:0 2px 6px rgba(43,20,4,.4)}#pop b{display:block;font:800 21px/1.15 Alegreya,Georgia,serif}
+#tally,#menuB{opacity:0;transition:opacity .5s}.on #tally,.on #menuB{opacity:1}.dawned #menuB{opacity:0;pointer-events:none}body:has(#pause:not([hidden])) :is(#pop,#say,#verse,#pad){visibility:hidden}.under{visibility:hidden}
+#gear{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0 0;padding:0;list-style:none}#gear li{position:relative;aspect-ratio:1;border-radius:10px;background:#ead3a3}#gear img{position:absolute;left:8%;top:8%;width:84%;height:84%;object-fit:contain;filter:brightness(0) opacity(.28)}#gear li.got{background:#fff8e8;box-shadow:inset 0 0 0 2px var(--gold)}#gear li.got img{filter:none}#held{margin-top:8px;font-weight:700}#held,#pop i,#catch b,#tally{font-variant-numeric:lining-nums tabular-nums}.fishing #bag{display:none}
+#stick,#pJ{pointer-events:none;border-radius:50%;border:2px solid rgba(255,246,224,.5)}.dawned #pad{visibility:hidden}#stick{left:calc(env(safe-area-inset-left,0px) + 88px);top:calc(100% - env(safe-area-inset-bottom,0px) - 84px);width:96px;height:96px;margin:-48px 0 0 -48px;opacity:.7;transition:opacity .25s}#stick.live{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,246,224,.5)}#stick.live #knob{background:rgba(255,246,224,.85)}
+#pJ{right:calc(env(safe-area-inset-right,0px) + 28px);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:76px;height:76px;display:grid;place-items:center;background:rgba(56,30,14,.28)}#pJ.on{transform:scale(.92);background:rgba(56,30,14,.6)}#pJ svg{width:29px;height:29px}
+.touch #verse.open{padding-left:max(170px,calc(50vw - 330px));padding-right:max(170px,calc(50vw - 330px))}.touch #say{max-width:calc(100vw - 320px)}
+#act{position:fixed;display:flex;align-items:center;gap:10px;transform:translate(-50%,-100%);opacity:0;pointer-events:none;transition:opacity .2s;background:rgba(56,30,14,.72);color:#fff6e0;box-shadow:none;border-radius:24px;padding:0 18px;white-space:nowrap}#act.on{opacity:1;pointer-events:auto}#act:active{transform:translate(-50%,-100%)}#act kbd{background:var(--cream);color:var(--ink);border:0}
+.touch #act{bottom:calc(env(safe-area-inset-bottom,0px) + 124px)}
+#act{transform:none;left:auto;top:auto;right:calc(env(safe-area-inset-right,0px) + 20px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:3;min-height:48px;font:700 18px/1 "Alegreya Sans",system-ui,sans-serif;cursor:pointer}#act:active{transform:none;background:rgba(56,30,14,.92)}#act.gold{background:#b9791c}
+#beatR{position:absolute;inset:0;border:3px solid var(--gold);border-radius:24px;opacity:0;pointer-events:none}
+/* a real switch lies unseen over each button: on an iPhone it is the only thing that gives a tick under the finger */
+input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}
+/* a verse is one short line until it is opened */
+#verse{z-index:2}#vbox{position:relative;pointer-events:none;cursor:pointer}#verse.on #vbox{pointer-events:auto}#vbox svg{flex:none;width:20px;height:20px;fill:none;stroke:#ffd98a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#verse.open #vbox svg{display:block;margin:2px auto 0;transform:rotate(180deg)}
+#verse:not(.open){background:none;padding:0 0 clamp(10px,2.6vh,22px)}#verse:not(.open) #vbox{display:flex;align-items:center;gap:9px;width:min(400px,44vw);min-height:44px;margin:0 auto;padding:0 16px;border-radius:22px;background:rgba(56,30,14,.58)}#verse:not(.open) b{flex:none;font-size:16px}#verse:not(.open) p{flex:1;margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;text-wrap:nowrap}
+.fishing #verse:not(.open){padding:12px 0 0;background:none}.fishing #vbox svg{transform:rotate(180deg)}.fishing #verse.open #vbox svg{transform:none}
+/* on the lake the water below the boat is the playing field, so there the verse is read above the sky line */
+.fishing #tally,.fishing #pop{display:none}#night,#catch{display:none}.fishing #night{display:block}.fishing #catch{display:flex}
+#night,#catch{position:fixed;transition:opacity .3s}#night{top:14px;left:18px;width:clamp(150px,20vw,220px);font-weight:700}#catch{top:14px;right:76px;height:48px;align-items:center;gap:18px;font-size:16px}.fishing:has(#verse.open) #night,.fishing:has(#verse.open) #catch{opacity:0}.dawned #night,.dawned #catch,.morning #night,.morning #catch{display:none}
+.fishing #verse{top:0;bottom:auto}.fishing #verse.open{padding-top:clamp(10px,2.4vh,20px);padding-bottom:56px;background:linear-gradient(rgba(20,16,30,.78) 45%,transparent)}.fishing #say{bottom:clamp(58px,11vh,96px)}.fishing:has(#beat.on) #say{opacity:0}
+@media(max-height:480px){#verse.open{padding-top:44px;padding-bottom:12px}#verse b{font-size:14px}#verse p{font-size:17px;line-height:1.25;margin-top:1px}#say{font-size:18px;bottom:10px}.fishing #say{bottom:42px;font-size:17px}#tally{font-size:18px}#tally img{width:24px}#pop img{width:46px;height:46px}#pop{font-size:15px}#pop b{font-size:18px}
+#pause>div{max-width:720px;padding:12px 24px}#pause .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px;align-items:center}#pause .cols .stack{margin-top:0}.fishing #pause .cols{grid-template-columns:1fr}#gear{grid-template-columns:repeat(3,1fr);max-width:210px;margin:6px auto 0}#pause .tp{font-size:15px;text-wrap:balance}#pause p.kb{display:none}#pause .keys{margin:10px 0 0;font-size:15px;gap:6px 14px}}
+/* settings */
+#settings{z-index:6}#settings>div{width:min(720px,100%);max-width:720px}#rows{min-height:164px;margin:18px 0}#rows .group{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px}#rows .group[hidden]{display:none}.how{grid-column:1/-1;margin:2px 0 0!important;text-align:left;font-size:17px!important;line-height:1.75}body:not(.touch) .tonly{display:none}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;padding:5px;border-radius:16px;background:#ead3a3}#tabs button{padding:0 6px;min-height:44px;background:none;color:#6d4a2e;box-shadow:none}#tabs [aria-selected=true]{background:var(--wood);color:var(--cream)}
+.swap #zoneL{left:auto;right:0}.swap #zoneR{right:auto;left:0}.swap #stick{left:calc(100% - env(safe-area-inset-right,0px) - 88px)}.swap #pJ{right:auto;left:calc(env(safe-area-inset-left,0px) + 28px)}.swap.touch #act{right:auto;left:calc(env(safe-area-inset-left,0px) + 20px)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;text-align:left;font-weight:700;font-size:18px}.opt button{flex:none;background:#f0dcb4;color:var(--ink);box-shadow:0 3px 0 #cda86c;min-width:104px;padding:0 14px}.opt button.off{background:#e6d6b8;color:#7a6148}
+.vol{display:flex;align-items:center;gap:8px}.vol button{min-width:48px;padding:0;font-size:24px}.vol b{width:34px;text-align:center;font-size:20px;font-variant-numeric:lining-nums tabular-nums}
+#anew{width:100%}#anew:disabled{opacity:.5}#anew.sure{background:#a8432f;color:var(--cream);box-shadow:0 3px 0 #6f2a1c}#setB{min-width:180px}.again{margin-top:8px}.still input[switch]{display:none}
+@media(max-height:480px){#settings>div{padding:12px 24px 16px}#rows{min-height:153px;margin:10px 0 10px}#rows .group{gap:6px 28px}#tabs{margin-top:6px;padding:4px}#tabs button{min-height:44px}.how{font-size:16px!important}#settings h2{font-size:26px}.opt{min-height:47px}.opt button{min-height:44px}#setB{min-height:44px}}
+@media(max-width:620px){#rows .group{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <canvas id="gl" aria-label="Simon on the shore of the Sea of Galilee"></canvas>
-<ul id="gear" aria-label="Fishing gear"></ul>
-<div id="tally"><img alt="Net weights" src="art/s_weight.webp?v=2026-12-25c"><span id="cnt">0 / 41</span></div>
+<div id="pop" role="status"><img alt=""><span><b></b><i style="font-style:normal"></i></span></div>
+<div id="tally"><img alt="Net weights" src="art/s_weight.webp?v=2026-12-25d"><span id="cnt">0</span></div>
 <button id="menuB" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M14 10v20M26 10v20"/></svg></button>
 <div id="say" role="status"></div>
-<div id="verse" role="status"><b id="vref"></b><p id="vtext"></p></div>
+<div id="verse" role="status"><div id="vbox" role="button" aria-expanded="false" aria-label="Show the whole verse"><b id="vref"></b><p id="vtext"></p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg><input type="checkbox" switch tabindex="-1" aria-hidden="true"></div></div>
 <div id="night"><span id="watch">First watch</span><div><i id="moon"></i></div></div>
 <div id="catch"><span><b id="casts">0</b><span id="castl">casts</span></span><span><b id="away">0</b>got away</span><span><b id="kept">0</b>kept</span></div>
 <div id="talk" role="status"></div>
 <div id="pull" aria-hidden="true"><i></i></div>
+<div id="beat" aria-hidden="true"><h3>Pull together!</h3><div class="t"><i></i></div><div class="p"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
 <div id="fade"></div>
 <div id="pad" aria-label="Touch controls"><div id="zoneL"></div><div id="zoneR"></div><div id="stick"><i id="knob"></i></div><div id="pJ"><svg viewBox="0 0 40 40"><path d="M20 33V9M9 19 20 8l11 11"/></svg></div></div>
+<div id="act" role="button"><i id="beatR"></i><kbd class="e">E</kbd><kbd class="x">B</kbd><span id="actT">Push together</span><input type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
 <section id="intro" aria-label="A Fisher of Men"><button id="home" class="clay" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Chapters</button>
-<img id="logo" src="art/logo-fisher.webp?v=2026-12-25c" alt="A Fisher of Men" width="1000" height="1011">
+<img id="logo" src="art/logo-fisher.webp?v=2026-12-25d" alt="A Fisher of Men" width="1000" height="1005">
 <div id="menu">
 <p id="sub">A Simon and Andrew story</p>
 <div id="bar"><i></i></div>
 <button id="go" disabled>Loading</button>
-<div id="parts" role="group" aria-labelledby="ph"><b id="ph">Choose a part</b>
-<button id="p1" disabled>1. The gear run</button><button id="skip" disabled>2. The long night</button><button id="skip2" disabled>3. The morning</button></div>
+<button class="toset soft">Settings</button>
 </div></section>
 <section class="card" id="pause" hidden><div>
 <h2>Paused</h2>
-<div class="stack"><button id="on">Keep playing</button><button id="snd" aria-pressed="false">Sound is on</button><button id="ptitle">Title page</button><button id="phome" hidden>Chapters</button></div>
-<div class="keys kb"><span><kbd>←</kbd> <kbd>→</kbd> run or row</span><span><kbd>Space</kbd> jump or cast</span><span><kbd>Esc</kbd> pause</span></div>
-<p class="kb">Xbox controller: left stick to move, <kbd>A</kbd> to jump or cast, Menu to pause.</p>
-<p class="tp">Left thumb: put it down anywhere and push. Right side: tap to jump or cast, and hold for more.</p>
+<div class="cols"><div id="bag"><ul id="gear" aria-label="Fishing gear"></ul><div id="held"></div></div>
+<div class="stack"><button id="on">Keep playing</button><button class="toset soft">Settings</button><button class="totitle soft">Title screen</button><button id="phome" class="soft" hidden>Chapters</button></div></div>
+<div class="keys kb"><span><kbd>←</kbd> <kbd>→</kbd> run or row</span><span><kbd>Space</kbd> jump or cast</span><span><kbd>E</kbd> work with Andrew</span><span><kbd>V</kbd> open the verse</span><span><kbd>Esc</kbd> pause</span></div>
+<p class="tp">Left thumb: put it down anywhere and push. Right side: tap to jump or cast, and hold for more. Tap a verse to read it all.</p>
 </div></section>
 
+<section class="card" id="settings" hidden><div>
+<h2>Settings</h2>
+<div id="tabs" role="tablist" aria-label="Settings"></div>
+<div id="rows"><div class="group" data-tab="Gameplay"><div class="opt"><button id="anew">Start chapter over</button></div></div><div class="group" data-tab="Sound" hidden></div><div class="group" data-tab="Video" hidden></div>
+<div class="group" data-tab="Controls" hidden><p class="how kb"><kbd>←</kbd> <kbd>→</kbd> run or row, <kbd>Space</kbd> jump or cast, <kbd>E</kbd> work with Andrew, <kbd>V</kbd> open the verse, <kbd>M</kbd> sound, <kbd>Esc</kbd> pause</p><p class="how kb">Controller: left stick, <kbd>A</kbd> jump or cast, <kbd>B</kbd> work with Andrew, View opens the verse, Menu pauses</p><p class="how tp">Push with one thumb to run or row. Tap the other side to jump or cast, and hold for more. Tap a verse to read it all.</p></div></div>
+<button id="setB">Done</button>
+</div></section>
 <section class="card" id="done" hidden><div>
 <h2>Everything is aboard</h2>
 <div id="res"></div>
-<p>Andrew is waiting in the boat. The night is the time for nets.</p>
-<div class="row"><button id="sail" disabled>Getting the boat ready</button><button id="again" class="quiet">Run again</button></div>
-<small>From Scripture: Simon fished this lake with nets, from a boat (Mark 1:16, Luke 5:3 to 7). The verses are the King James Version, read by Hope as in the Nazareth levels. Imagined for the game: this errand, the gear he gathers, the lamps, and the rafts, swings, hoists and awnings.</small>
+<p>Both brothers are in the boat. The night is the time for nets.</p>
+<div class="row"><button id="sail" disabled>Getting the boat ready</button><button id="again" class="quiet">Run again</button><button class="totitle quiet">Title screen</button></div>
+<small>From Scripture: Simon fished this lake with nets, from a boat (Mark 1:16, Luke 5:3 to 7). The verses are the King James Version, read by Hope as in the Nazareth levels. Imagined for the game: this errand, the gear he gathers, the lamps, the villagers, what Andrew says and does, and the cart, gate, rafts, swings, hoists and awnings.</small>
 </div></section>
 <section class="card" id="dawn" hidden><div>
 <h2>They forsook all, and followed him</h2>
 <div id="dres"></div>
 <p id="dnight">All night long the nets were empty. At his word they were so full that they began to break.</p>
-<div class="row"><button id="dhome" hidden>Back to Chapters</button><button id="magain">See the morning again</button><button id="fagain" class="quiet">Fish the night again</button><button id="frun" class="quiet">Back to the gear run</button></div>
+<div class="row"><button class="totitle">Title screen</button><button id="dhome" class="soft" hidden>Chapters</button></div>
+<div class="row again"><b>Play again:</b><button id="frun" class="quiet">Gear run</button><button id="fagain" class="quiet">Night</button><button id="magain" class="quiet">Morning</button></div>
 <small>From Scripture: Luke 5:1 to 11, King James Version, read by Hope. Jesus speaks only his words from that passage, and so does Simon when he answers him. Imagined for the game: what the brothers say to each other in the night, how the people look, and Andrew being in the boat, since Luke does not name him here.</small>
 </div></section>
 <div id="turn" role="alert"><div class="ph"><i></i></div><b>Turn your phone sideways</b><span>A Fisher of Men plays in landscape.</span></div>
@@ -149,11 +204,14 @@ body:not(.on) #pad{display:none}.dawned #menuB{opacity:0;pointer-events:none}
 <script src="../js/report.js?v=2026-12-20m"></script>
 <script src="../js/vendor/three.min.js?v=2026-12-20m"></script>
 <script src="../js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
-<script src="level.js?v=2026-12-25c"></script>
-<script src="scripture.js?v=2026-12-25c"></script>
-<script src="scene.js?v=2026-12-25c"></script>
-<script src="simon.js?v=2026-12-25c"></script>
-<script src="fishing.js?v=2026-12-25c"></script>
-<script src="game.js?v=2026-12-25c"></script>
+<script src="level.js?v=2026-12-25d"></script>
+<script src="scripture.js?v=2026-12-25d"></script>
+<script src="scene.js?v=2026-12-25d"></script>
+<script src="simon.js?v=2026-12-25d"></script>
+<script src="fishing.js?v=2026-12-25d"></script>
+<script src="sound.js?v=2026-12-25d"></script>
+<script src="brothers.js?v=2026-12-25d"></script>
+<script src="life.js?v=2026-12-25d"></script>
+<script src="game.js?v=2026-12-25d"></script>
 </body>
 </html>

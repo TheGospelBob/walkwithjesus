@@ -13,7 +13,7 @@ body { margin: 0; overflow: hidden; background: #1b1c3a; color: var(--ink); font
 [hidden] { display: none !important; }
 #stage { position: fixed; inset: 0; overflow: hidden; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-button { font-family: inherit; border: 0; cursor: pointer; touch-action: manipulation; color: var(--cream); }
+button { font-family: inherit; border: 0; cursor: pointer; touch-action: none; color: var(--cream); }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 cite { font-style: normal; }
 

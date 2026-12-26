@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+  // Opened from the chapter select (js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
+  (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
+    if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("./"); })();
+  window.WWJ_BUILD = "2026-12-26p";
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#18222C">
+<link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon10-192.png">
+<title>The Flight to Egypt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="css/flight-to-egypt.css?v=2026-12-26p">
+</head>
+<body>
+<main id="stage" aria-label="The Flight to Egypt">
+  <canvas id="gl"></canvas>
+  <div id="dusk" aria-hidden="true"></div>
+  <div id="hud" hidden>
+    <div class="h-left"><div class="h-lamps"><img id="i-lamp" alt="Lamps"><b id="n-lamps">0</b></div>
+      <div id="power" hidden><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18.5"/><circle class="ring" id="ring" cx="22" cy="22" r="18.5" pathLength="100"/></svg><img id="i-power" alt=""></div></div>
+    <div class="h-mid"><div id="bar"><i id="fill"></i><img id="i-cart" alt=""></div><img id="i-arch" alt=""><span id="n-dist">0m</span></div>
+    <div class="h-right"><b id="n-score">00,000</b><div class="h-btns"><button id="b-mute" class="mini" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="b-pause" class="mini" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg></button></div></div>
+  </div>
+  <div id="hint" role="status"></div>
+  <section id="intro" class="screen" hidden>
+    <img class="logo" src="data/flight/logo.webp?v=1" alt="The Flight to Egypt">
+    <div class="foot"><p class="verse">“When he arose, he took the young child and his mother by night, and departed into Egypt.” <cite>Matthew 2:14</cite></p>
+      <button class="clay" data-go="story">Story Mode<small>Reach Egypt, 1,200m</small></button>
+      <button class="clay sand" data-go="endless">Endless Mode<small id="best">How far can you go?</small></button>
+      <button class="link" data-go="home">Chapters</button></div>
+  </section>
+  <section id="card" class="screen shade" hidden><div class="slab"><h2 id="c-title"></h2><div id="c-body"></div><div id="c-btns"></div></div></section>
+  <div id="loading"><img src="data/flight/logo.webp?v=1" alt="The Flight to Egypt"><div class="lbar"><i id="lfill"></i></div><p id="lmsg" hidden></p></div>
+  <div id="fade" aria-hidden="true"></div>
+</main>
+<div id="turn" hidden><div class="phone" aria-hidden="true"><i></i></div><p id="turn-t">Rotate your phone vertically to play</p></div>
+<script src="js/vendor/three.min.js?v=2026-12-20m"></script>
+<script src="js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
+<script src="js/settings.js?v=2026-12-20m"></script>
+<script src="js/vendor/sentry.min.js?v=11.26.0"></script>
+<script src="js/report.js?v=2026-12-20m"></script>
+<script src="js/flight-to-egypt/kit.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/world.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/rig.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/track.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/fx.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/sound.js?v=2026-12-26p"></script>
+<script src="js/flight-to-egypt/game.js?v=2026-12-26p"></script>
+</body>
+</html>

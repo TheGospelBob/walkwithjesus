@@ -736,6 +736,11 @@ body[data-dev="touch"] #wwj-chapters .ch-hint { visibility: hidden; }
 #wwj-chapters .ch-card { flex-direction: row; justify-content: center; gap: calc(var(--u) * 1.4); width: calc(var(--u) * 38); height: calc(var(--u) * 17.6); padding: calc(var(--u) * 1) calc(var(--u) * 1.6); box-sizing: border-box; }
 #wwj-chapters .ch-logo-wrap { flex: none; width: calc(var(--u) * 22.6); margin: 0; }
 #wwj-chapters .ch-card[data-ch="fisher"] .ch-logo-wrap { width: calc(var(--u) * 15.6); margin: 0 calc(var(--u) * 3.5); }
+/* three chapters or more: lower cards, so they all fit on one screen */
+#wwj-chapters .ch-list:has(> :nth-child(3)) { gap: calc(var(--u) * 1.4); }
+#wwj-chapters .ch-list:has(> :nth-child(3)) .ch-card { height: calc(var(--u) * 12.7); padding: calc(var(--u) * .7) calc(var(--u) * 1.6); }
+#wwj-chapters .ch-list:has(> :nth-child(3)) .ch-logo-wrap { width: calc(var(--u) * 17.4); }
+#wwj-chapters .ch-list:has(> :nth-child(3)) .ch-card:not([data-ch="nazareth"]) .ch-logo-wrap { width: calc(var(--u) * 11.6); margin: 0 calc(var(--u) * 2.9); }
 #wwj-chapters .ch-text { display: flex; flex-direction: column; gap: calc(var(--u) * .8); flex: 1; text-align: center; }
 #wwj-chapters .ch-sub { font-size: calc(var(--u) * 1.75); }
 #wwj-chapters .ch-ref { font: 800 calc(var(--u) * 1.4)/1.2 Nunito, sans-serif; color: #9a5a18; }

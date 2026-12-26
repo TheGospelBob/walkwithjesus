@@ -55,7 +55,7 @@
   const row = (on) => `<div class="stars">${[["work", "Steady hands"], ["night", "Flame kept"], ["dream", "Words remembered"]].map(([k, t]) => `<div class="${on(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div>`;
   function finish() {
     save.done = true; save.part = "work"; keep(); S.screen = "end"; $("#hud").hidden = true;
-    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the light, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
+    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the clouds, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
   }
   function leave(page, id) { try { sessionStorage.setItem("wwj.chapter", id || "joseph"); if (id) localStorage.setItem("wwj.lastChapter", id); } catch (_) { /* storage off */ } A.music(""); cover().then(() => { location.href = page ? HOME + page + "?v=" + (window.WWJ_BUILD || "") : HOME; }); }
 
@@ -93,14 +93,15 @@
   gl.addEventListener("pointerdown", (e) => {
     A.wake(); if (e.pointerType === "touch") using("touch"); else if (device === "touch") using("keys"); if (S.screen !== "play" || S.paused || S.talk) return; const p = { x: e.clientX, y: e.clientY };
     try { gl.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
-    if (S.part === "work") { if (G.hintKind === "act") hit = true; dragId = e.pointerId; point = p; down = true; }
+    if (S.part === "dream" && MOD.dream.playing) { hit = hold = true; stickId = e.pointerId; }
+    else if (S.part === "work") { if (G.hintKind === "act") hit = true; dragId = e.pointerId; point = p; down = true; }
     else if ((S.part === "night" || S.part === "home") && stickId === null) { if (S.part === "night" && p.x > W * .62) return; stickId = e.pointerId; G.stick = p; const s = $("#stick"); s.hidden = false; s.style.transform = `translate(${p.x}px,${p.y}px)`; s.firstElementChild.style.transform = ""; }
   });
   gl.addEventListener("pointermove", (e) => {
     if (e.pointerId === dragId) point = { x: e.clientX, y: e.clientY };
-    if (e.pointerId === stickId) { let x = e.clientX - G.stick.x, y = e.clientY - G.stick.y; const d = Math.hypot(x, y), R = 46; if (d > R) { x *= R / d; y *= R / d; } touch.x = Math.abs(x) < 7 ? 0 : x / R; touch.y = Math.abs(y) < 9 ? 0 : -y / R; $("#stick i").style.transform = `translate(${x}px,${y}px)`; }
+    if (e.pointerId === stickId && G.stick) { let x = e.clientX - G.stick.x, y = e.clientY - G.stick.y; const d = Math.hypot(x, y), R = 46; if (d > R) { x *= R / d; y *= R / d; } touch.x = Math.abs(x) < 7 ? 0 : x / R; touch.y = Math.abs(y) < 9 ? 0 : -y / R; $("#stick i").style.transform = `translate(${x}px,${y}px)`; }
   });
-  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) gl.addEventListener(n, (e) => { if (e.pointerId === dragId) { dragId = null; down = false; point = null; } if (e.pointerId === stickId) { stickId = null; G.stick = null; touch.x = touch.y = 0; $("#stick").hidden = true; } });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) gl.addEventListener(n, (e) => { if (e.pointerId === dragId) { dragId = null; down = false; point = null; } if (e.pointerId === stickId) { stickId = null; if (S.part === "dream") hold = false; G.stick = null; touch.x = touch.y = 0; $("#stick").hidden = true; } });
   gl.addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("touchmove", (e) => { if (!e.target.closest(".slab, button")) e.preventDefault(); }, { passive: false });
   // a button answers as soon as the finger lifts. A phone drops its own click when the finger slides a little, or while another finger rests on the glass
   const taps = new Map(); let tapped = -1e9; const stage = $("#stage");
@@ -110,8 +111,8 @@
   addEventListener("click", (e) => { if (e.isTrusted && performance.now() - tapped < 600) { A.wake(); e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   const WAY = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" }, D = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
   const front = () => S.paused || !$("#card").hidden ? $("#card") : !$("#say").hidden ? $("#say") : !$("#intro").hidden ? $("#intro") : null;
-  function steer(w) { const box = front(); if (box) { const list = [...box.querySelectorAll("button:not([hidden]):not(:disabled)")], a = document.activeElement; if (!list.length) return; if (!list.includes(a)) { list[0].focus(); return; } const r = a.getBoundingClientRect(), [dx, dy] = D[w]; let best = null, bd = 1e9; for (const o of list) { if (o === a) continue; const q = o.getBoundingClientRect(), x = q.x + q.width / 2 - r.x - r.width / 2, y = q.y + q.height / 2 - r.y - r.height / 2, al = x * dx + y * dy; if (al < 6) continue; const d = al + Math.abs(x * dy - y * dx) * 2; if (d < bd) { bd = d; best = o; } } if (best) best.focus(); return; } if (S.part === "dream" && MOD.dream.playing) MOD.dream.steer(...D[w]); }
-  function press() { const box = front(), a = document.activeElement; if (box) { if (a && a.tagName === "BUTTON" && box.contains(a)) a.click(); else { const b = box.querySelector("#s-go, #m-go, #c-btns button"); if (b) b.click(); } return; } if (S.part === "dream" && MOD.dream.playing) { if (a && a.closest("#words")) a.click(); return; } hit = true; }
+  function steer(w) { const box = front(); if (box) { const list = [...box.querySelectorAll("button:not([hidden]):not(:disabled)")], a = document.activeElement; if (!list.length) return; if (!list.includes(a)) { list[0].focus(); return; } const r = a.getBoundingClientRect(), [dx, dy] = D[w]; let best = null, bd = 1e9; for (const o of list) { if (o === a) continue; const q = o.getBoundingClientRect(), x = q.x + q.width / 2 - r.x - r.width / 2, y = q.y + q.height / 2 - r.y - r.height / 2, al = x * dx + y * dy; if (al < 6) continue; const d = al + Math.abs(x * dy - y * dx) * 2; if (d < bd) { bd = d; best = o; } } if (best) best.focus(); return; } if (w === "u" && S.part === "dream" && MOD.dream.playing) hit = true; }
+  function press() { const box = front(), a = document.activeElement; if (box) { if (a && a.tagName === "BUTTON" && box.contains(a)) a.click(); else { const b = box.querySelector("#s-go, #m-go, #c-btns button"); if (b) b.click(); } return; } hit = true; }
   const reporting = () => { const r = $("#wwj-report"); return r && !r.hidden; };
   addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || reporting()) return; A.wake(); const w = WAY[e.code], go2 = e.code === "Space" || e.code === "Enter" || e.code === "KeyE"; if (w || go2 || e.code === "Escape") { e.preventDefault(); using("keys"); } if (S.screen === "between" || S.screen === "load") return;

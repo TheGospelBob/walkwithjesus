@@ -3,15 +3,15 @@
 // and Jesus with His friends on the left, a soft haze on the right); the chapter cards sit in the haze under
 // "Chapters". Choosing A Day in Nazareth plays a short activation and opens Mary's title screen (New Game,
 // Continue, Load Game, Options), which is unchanged. Back (Escape / B) on that title returns here.
-// Chapter 2, A Fisher of Men (2026-12-25), is its own page in fisher/, so only one 3D world is ever loaded. Its card
-// opens that page; its "Chapters" button comes back here with its card lit. Chapter 3, The Flight to Egypt (2026-12-26),
-// works the same way from flight-to-egypt.html, an upright 9:16 page.
+// The chapters follow the order of the Gospels. Chapter 2, The Flight to Egypt (2026-12-26), is its own upright 9:16 page,
+// flight-to-egypt.html, and Chapter 3, A Fisher of Men (2026-12-25), its own page in fisher/, so only one 3D world is ever
+// loaded. A card opens its page; the "Chapters" button there comes back here with that card lit.
 // Everything animates with transform and opacity only, so the compositor keeps it at 60 fps.
 (() => {
   const CHAPTERS = [
     { id: "nazareth", n: 1, logo: "data/title/logo-nazareth-v3-norays.webp?v=1", rays: "data/title/nazareth-sun-ring.webp?v=1", name: "A Day in Nazareth", sub: "Mary's story", ref: "Luke 1:26" },
-    { id: "fisher", n: 2, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11" },
-    { id: "flight", n: 3, href: "flight-to-egypt.html", logo: "data/chapters/logo-flight.webp?v=1", name: "The Flight to Egypt", sub: "Joseph and Mary's journey", ref: "Matthew 2:13–15" },
+    { id: "flight", n: 2, href: "flight-to-egypt.html", logo: "data/chapters/logo-flight.webp?v=1", name: "The Flight to Egypt", sub: "Joseph and Mary's journey", ref: "Matthew 2:13–15" },
+    { id: "fisher", n: 3, href: "fisher/", logo: "data/chapters/logo-fisher.webp?v=2", name: "A Fisher of Men", sub: "A Simon and Andrew story", ref: "Luke 5:1–11" },
   ];
   const MENU_SONG = "data/audio/music/main-menu.mp3?v=1";
   const $ = (s) => document.querySelector(s);
@@ -35,7 +35,7 @@
   const cards = () => [...el.querySelectorAll(".ch-card")];
   // the living painting (js/chapters-fx.js): trees, clouds, light, figures, birds, the sign pressing in
   const fx = () => window.ChapterFX;
-  // Chapter 2 is not ready: its lock gives a small wiggle when it's picked or chosen (and "Coming soon" shimmers in CSS)
+  // A chapter that is not ready: its lock gives a small wiggle when it's picked or chosen (and "Coming soon" shimmers in CSS)
   function wiggle(card) {
     const lock = card && card.querySelector(".ch-lock"); if (!lock) return;
     lock.classList.remove("wiggle"); void lock.offsetWidth; lock.classList.add("wiggle");

@@ -1,7 +1,7 @@
 // The Flight to Egypt: every sound effect is made here with Web Audio; the one song, "Moonlit Caravan Dash", is loaded.
 // Effects are tuned to the song (D sharp, F sharp, G sharp, C sharp), so a lamp never clashes with it. Wakes on the first tap or key.
 const FlightSound = (() => {
-  let ac = null, out, noise, roll, rollG, muted = false, run = 0, lastLamp = -9, hoof = 0;
+  let windG, tale = null, taleG = null, tellAt = 0, ac = null, out, noise, roll, rollG, muted = false, run = 0, lastLamp = -9, hoof = 0;
   // The song at seven tempos, all at the same pitch, so it quickens with the cart and never turns squeaky. up: the cart
   // speed that calls for it. from, to: the loop, 33 bars in every version, so a change can land on the same bar.
   const PACES = [[0, .2, 61.102], [17.4, .1914, 58.4681], [19.8, .1835, 56.0593], [22.2, .1754, 53.5976], [24.4, .168, 51.3434], [26.2, .1613, 49.2809], [29.5, .1538, 47.0085]].map(([up, from, to], i) => ({ up, from, to, bar: (to - from) / 33, url: `data/audio/music/moonlit-caravan-${i}.mp3?v=1`, data: null, buf: null, busy: false })), LEVEL = .30;
@@ -13,7 +13,7 @@ const FlightSound = (() => {
   function wake() {
     if (ac) { if (ac.state === "suspended") ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = vol(); const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); songG = ac.createGain(); songG.gain.value = 0; songG.connect(ac.destination); songLP = ac.createBiquadFilter(); songLP.type = "lowpass"; songLP.frequency.value = 19000; songLP.Q.value = .4; songLP.connect(songG); ready(0);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = .97 * b + .03 * w; d[i] = w * .35 + b * 3; }
-    roll = ac.createBufferSource(); roll.buffer = noise; roll.loop = true; const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 210; rollG = ac.createGain(); rollG.gain.value = 0; roll.connect(f); f.connect(rollG); rollG.connect(out); roll.start();
+    roll = ac.createBufferSource(); roll.buffer = noise; roll.loop = true; const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 210; { const s = ac.createBufferSource(), wf = ac.createBiquadFilter(); s.buffer = noise; s.loop = true; wf.type = "bandpass"; wf.frequency.value = 340; wf.Q.value = .7; windG = ac.createGain(); windG.gain.value = 0; s.connect(wf); wf.connect(windG); windG.connect(out); s.start(); } rollG = ac.createGain(); rollG.gain.value = 0; roll.connect(f); f.connect(rollG); rollG.connect(out); roll.start();
   }
   // the song loops from bar to bar on a join blended into the file, so the beat never trips
   function fetchPace(p) { if (!p || p.data || typeof fetch === "undefined") return; p.data = fetch(p.url).then((r) => { if (!r.ok) throw new Error("song " + r.status); return r.arrayBuffer(); }).catch(() => { p.data = null; return null; }); }
@@ -36,8 +36,8 @@ const FlightSound = (() => {
   const NOTES = [311.13, 415.3, 369.99, 415.3, 554.37, 415.3];                       // the lamps rock gently between a few low notes and never climb
   return {
     wake, get muted() { return muted; },
-    mute(m) { muted = m; try { localStorage.setItem("wwj.flight.muted", m ? "1" : "0"); } catch (_) { /* */ } if (out) out.gain.setTargetAtTime(vol(), ac.currentTime, .03); songEase(.05); },
-    refresh() { if (out) out.gain.setTargetAtTime(vol(), ac.currentTime, .03); songEase(.05); },
+    mute(m) { muted = m; try { localStorage.setItem("wwj.flight.muted", m ? "1" : "0"); } catch (_) { /* */ } if (out) out.gain.setTargetAtTime(vol(), ac.currentTime, .03); if (taleG) taleG.gain.setTargetAtTime(muted ? 0 : .95, ac.currentTime, .03); songEase(.05); },
+    refresh() { if (out) out.gain.setTargetAtTime(vol(), ac.currentTime, .03); if (taleG) taleG.gain.setTargetAtTime(muted ? 0 : .95, ac.currentTime, .03); songEase(.05); },
     load() { fetchPace(PACES[0]); fetchPace(PACES[1]); }, get music() { return musicOn; }, setMusic(m) { musicOn = m; try { localStorage.setItem("wwj.flight.music", m ? "1" : "0"); } catch (_) { /* */ } songEase(.05); },
     song(on) { songWant = on; songAt = on ? 1 : 0; if (on) play(); else songEase(.35); },   // from the top at each start; fades away on the title
     songTo(k, s) { songAt = k; songEase(s); },
@@ -52,6 +52,12 @@ const FlightSound = (() => {
     jump() { hiss(320, 1500, .30, .30, 1.1); tone(210, .20, .07, "sine", 0, 420); }, duck() { hiss(1700, 600, .22, .22, .8); hiss(2600, 1400, .12, .10, 1.5, .05); }, move() { hiss(700, 1100, .12, .10, 1); }, slam() { hiss(1300, 260, .16, .24, 1); },
     land(hard) { tone(hard ? 92 : 108, .18, hard ? .42 : .26, "sine", 0, 46); hiss(420, 160, .16, hard ? .3 : .18, .8); },
     lamp() { if (!ac) return; const t = ac.currentTime; if (t - lastLamp < .07) return; run = t - lastLamp < .9 ? run + 1 : 0; lastLamp = t; key(NOTES[run % NOTES.length], .13 * Math.max(.6, 1 - run * .08)); },
+    // the lamplight grows: two soft low notes, no higher than the lamps themselves
+    glow() { key(207.65, .15, 0, .5); key(311.13, .10, .09, .6); }, near() { hiss(900, 420, .16, .16, 1.2); key(277.18, .10, .03, .22); }, star() { key(207.65, .13, 0, .6); key(311.13, .10, .11, .6); key(415.3, .08, .22, .8); },
+    wind(k) { if (windG) windG.gain.setTargetAtTime(k * .5, ac.currentTime, .3); },
+    // Hope reads the verse at a resting place (cut from her own reading of the chapter)
+    read(name) { if (!ac || muted || (typeof Settings !== "undefined" && Settings.get("voiceLines") === "off")) return; const id = ++tellAt; fetch(`data/flight/${name}.mp3?v=1`).then((r) => { if (!r.ok) throw new Error("verse " + r.status); return r.arrayBuffer(); }).then((d) => ac.decodeAudioData(d)).then((b) => { if (id !== tellAt) return; tale = ac.createBufferSource(); taleG = ac.createGain(); taleG.gain.value = muted ? 0 : .95; tale.buffer = b; tale.connect(taleG); taleG.connect(ac.destination); tale.start(ac.currentTime + .25); }).catch(() => { /* the verse is on the screen */ }); },
+    hushVerse() { tellAt++; if (tale) { taleG.gain.setTargetAtTime(0, ac.currentTime, .06); try { tale.stop(ac.currentTime + .4); } catch (_) { /* */ } tale = null; } },
     water() { [[622, 0], [831, .09], [740, .17], [932, .26]].forEach(([f, a]) => drop(f, .09, a)); hiss(700, 1500, .32, .05, 1.2); key(415.3, .08, .12, .5); key(622.25, .06, .24, .6); },
     power() { [0, 5, 7, 12].forEach((n, i) => key(311.13 * Math.pow(2, n / 12), .11, i * .08, .8)); hiss(500, 1600, .5, .05, 1); }, shatter() { [12, 7, 10, 5, 0].forEach((n, i) => key(415.3 * Math.pow(2, n / 12), .10, i * .045, .35)); hiss(3200, 900, .35, .14, 1); tone(120, .18, .22, "sine", 0, 60); },
     // what it was made of: splitting wood and cloth, breaking clay, knocking stone, scattered embers

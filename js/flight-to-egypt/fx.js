@@ -1,11 +1,12 @@
 // The Flight to Egypt: dust from the wheels, golden sparkles, and the patrol's torches. Fixed pools, nothing made while playing.
 const FlightFX = (() => {
-  const N = 84, K = 48; let dust, spark, torches = [], tg, di = 0, si = 0; const D = [], G = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3();
+  const GRAINS = 110; let sand, sandAt = []; const N = 84, K = 48; let dust, spark, torches = [], tg, di = 0, si = 0; const D = [], G = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3();
   const mk = () => ({ a: 9, l: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 1, r: 0 });
   function init(scene) {
     dust = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: "#d9b88e", emissive: "#4a3825", flatShading: true, transparent: true, opacity: .94 }), N); spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: "#ffd77a", fog: false }), K);
     for (const o of [dust, spark]) { o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); } for (let i = 0; i < N; i++) D.push(mk()); for (let i = 0; i < K; i++) G.push(mk());
     const A = FlightKit.part("patrol_torch", "patrol_torch"), F = FlightKit.part("patrol_torch", "flame"); tg = new THREE.Group(); for (const [x, z, s] of [[-1, 0, 1], [1, .1, 1.04], [-.70, .8, .9]]) { const g = new THREE.Group(), f = new THREE.Mesh(F.glow, FlightKit.mats.glow); g.add(new THREE.Mesh(A.clay, FlightKit.mats.clay), f); const s1 = FlightWorld.glowSprite("rgba(255,140,50,.85)", 2.2); s1.position.y = 1.9; g.add(s1); g.userData = { x, z, f, s1 }; g.scale.setScalar(s * .8); tg.add(g); torches.push(g); } tg.visible = false; scene.add(tg); initBreaks(scene);
+    sand = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .035, .035), new THREE.MeshBasicMaterial({ color: "#ecd2a4", transparent: true, opacity: 0, depthWrite: false, fog: false }), GRAINS); sand.frustumCulled = false; sand.visible = false; sand.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(sand); for (let i = 0; i < GRAINS; i++) sandAt.push({ x: Math.random() * 20 - 10, y: .1 + Math.pow(Math.random(), 1.6) * 6.5, z: 3 - Math.random() * 30, v: 9 + Math.random() * 8, l: .5 + Math.random() * 1.3 });
   }
   // ---- things that break: each model is cut once, at the start, into its own planks, shards and stones
   const SMASH = { campfire: ["obstacle_campfire", "campfire"], jars: ["obstacle_terracotta_jars", "jars"], boulder: ["obstacle_boulder", "boulder"], awning: ["obstacle_tent_awning", "awning"], crates: ["obstacle_crate_stack", "crates"] }, MOST = 16, SETS = 2, breaks = {}; let who = 0;
@@ -26,7 +27,7 @@ const FlightFX = (() => {
   function initBreaks(scene) { for (const k in SMASH) { const cut = pieces(FlightKit.part(...SMASH[k]).clay, k === "boulder"); breaks[k] = []; for (let i = 0; i < SETS; i++) { const set = { a: 9, m: cut.map(({ g, c }) => { const m = new THREE.Mesh(g, FlightKit.mats.clay); m.visible = false; scene.add(m); return { m, c, v: new THREE.Vector3(), w: new THREE.Vector3() }; }) }; breaks[k].push(set); } } }
   // the pieces fly ahead of the cart and out to its sides, never through the family
   function smash(kind, x, z, turn, cartX, speed) {
-    const set = breaks[kind][who++ % SETS], cs = Math.cos(turn), sn = Math.sin(turn); set.a = 0; const off = x - cartX;
+    if (!breaks[kind]) { puff(x - .5, .2, z, 6, 1.3, -2); puff(x + .5, .2, z, 6, 1.3, -2); return; } const set = breaks[kind][who++ % SETS], cs = Math.cos(turn), sn = Math.sin(turn); set.a = 0; const off = x - cartX;
     for (const q of set.m) { const px = q.c[0] * cs + q.c[2] * sn, pz = -q.c[0] * sn + q.c[2] * cs, r = Math.random, side = Math.sign(px + off + (r() - .5) * .3) || 1; q.m.position.set(x + px, q.c[1], z + pz); q.m.rotation.set(0, turn, 0); q.m.scale.setScalar(1); q.m.visible = true; q.v.set(side * (3.4 + r() * 4.2), 2.2 + r() * 3.6 + q.c[1] * .8, -(speed * (.55 + r() * .5) + 3)); q.w.set((r() - .5) * 14, (r() - .5) * 10, (r() - .5) * 14); }
     puff(x - .5, .3, z, 7, 1.5, -2); puff(x + .5, .3, z, 7, 1.5, -2); if (kind === "campfire") sparkle(x, .6, z, 22, 3.6);
   }
@@ -36,6 +37,11 @@ const FlightFX = (() => {
   // the shield breaking: golden clay chips thrown out from all over the sphere
   function shatter(x, y, z) { for (let i = 0; i < 40; i++) { const p = G[si = (si + 1) % K], b = 1 - 2 * (i + .5) / 40, a = i * 2.4, r = Math.sqrt(1 - b * b), v = 2.2 + Math.random() * 2; p.a = 0; p.l = .5 + Math.random() * .4; p.x = x + Math.cos(a) * r * 1.5; p.y = y + b * 1.5; p.z = z + Math.sin(a) * r * 1.5; p.vx = Math.cos(a) * r * v; p.vy = b * v + .8; p.vz = Math.sin(a) * r * v; p.s = .07 + Math.random() * .08; p.r = a; } }
   function run(o, L, dt, grow) { let n = 0; for (const p of L) { if (p.a >= p.l) continue; p.a += dt * (grow && p.z > 2.6 ? 3 : 1); const k = Math.min(1, p.a / p.l); p.x += p.vx * dt; p.y = Math.max(.03, p.y + p.vy * dt); p.z += p.vz * dt; p.vy -= (grow ? 1.6 : 4) * dt; const s = p.s * (grow ? (.6 + 1.5 * k) * (1 - k * k * k) : 1 - k); P.set(p.x, p.y, p.z); E.set(p.r + k * 2, p.r, 0); Q.setFromEuler(E); Z.set(s, s * (grow ? .8 : 1.5), s); M.compose(P, Q, Z); o.setMatrixAt(n++, M); } o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; }
+  // blowing sand: long grains carried across the road. Reduce motion shows a third as many, moving slowly
+  function blow(dt, k, speed, calm) {
+    sand.visible = k > .01; if (!sand.visible) return; sand.material.opacity = .5 * k; const n = Math.round(GRAINS * (calm ? .33 : 1)), m = calm ? .45 : 1; E.set(0, .5, -.06); Q.setFromEuler(E);
+    for (let i = 0; i < n; i++) { const p = sandAt[i]; p.x += p.v * m * dt; p.z += speed * .55 * m * dt; if (p.x > 10) p.x -= 20; if (p.z > 4) p.z -= 31; P.set(p.x, p.y, p.z); Z.set(p.l, 1, 1); M.compose(P, Q, Z); sand.setMatrixAt(i, M); } sand.count = n; sand.instanceMatrix.needsUpdate = true;
+  }
   // heat: 0 out of sight, 1 the scouts are close behind, 2 they have caught up
   function update(dt, t, heat, cam, speed) {
     runBreaks(dt, speed);
@@ -43,5 +49,5 @@ const FlightFX = (() => {
     const hw = Math.tan(cam.fov * Math.PI / 360) * cam.aspect; tg.position.copy(cam.position); tg.rotation.copy(cam.rotation); const d = 4.2;
     for (const g of torches) { const u = g.userData, e = Math.min(1, heat), more = Math.max(0, heat - 1), dd = d - u.z * .8; g.position.set(u.x * hw * dd * (.86 - .22 * more), -Math.tan(cam.fov * Math.PI / 360) * dd - 1.75 + e * (1.0 + .5 * more) + .05 * Math.sin(t * 7 + u.x * 3), -dd); g.rotation.z = -u.x * .14 + .03 * Math.sin(t * 5 + u.x); u.f.scale.set(1, 1 + .16 * Math.sin(t * 15 + u.x * 9), 1); u.s1.material.opacity = .75 + .25 * Math.sin(t * 17 + u.x * 5); }
   }
-  return { init, puff, sparkle, shatter, smash, update };
+  return { init, blow, puff, sparkle, shatter, smash, update };
 })();

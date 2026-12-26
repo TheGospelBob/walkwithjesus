@@ -63,7 +63,27 @@ const JosephKit = (() => {
   function flame(size) {   // a clay lamp's flame with its glow
     const g = new THREE.Group(), pts = [[0, -.07], [.035, -.03], [.028, .04], [.012, .10], [0, .14]].map((p) => new THREE.Vector2(p[0], p[1]));
     const f = new THREE.Mesh(new THREE.LatheGeometry(pts, 10), new THREE.MeshBasicMaterial({ color: 0xffd486 })), h = sprite("rgba(255,170,70,.75)", 1.5); g.add(f, h); g.scale.setScalar(size || 1); let t = Math.random() * 9;
-    return { root: g, set(dt, k) { t += dt; const w = 1 + .07 * Math.sin(t * 11) + .05 * Math.sin(t * 17.3); g.visible = k > .02; f.scale.set(.7 + .3 * k, k * w, .7 + .3 * k); h.material.opacity = Math.min(1, k) * (.8 + .06 * Math.sin(t * 7)); h.scale.setScalar(1.5 * (.6 + .4 * k)); } };
+    return { root: g, set(dt, k, lean) { t += dt; f.rotation.z = lean || 0; const w = 1 + .07 * Math.sin(t * 11) + .05 * Math.sin(t * 17.3); g.visible = k > .02; f.scale.set(.7 + .3 * k, k * w, .7 + .3 * k); h.material.opacity = Math.min(1, k) * (.8 + .06 * Math.sin(t * 7)); h.scale.setScalar(1.5 * (.6 + .4 * k)); } };
+  }
+
+  // ---- wind you can see: pale ribbons of air that sweep from right to left, some with a curl in them
+  function gusts(n) {
+    const N = 72, P = [], I = []; for (let i = 0; i <= N; i++) { P.push(i / N, -1, 0, i / N, 1, 0); if (i < N) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I);
+    const root = new THREE.Group(), list = Array.from({ length: n }, () => {
+      const u = { uHead: { value: 0 }, uTail: { value: .5 }, uLong: { value: 9 }, uCurl: { value: 0 }, uAt: { value: .5 }, uSway: { value: .2 }, uSeed: { value: 0 }, uWide: { value: .04 }, uA: { value: 0 } };
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: `uniform float uHead,uTail,uLong,uCurl,uAt,uSway,uSeed,uWide;varying float s,e;
+vec2 way(float u){float a=6.2832*smoothstep(uAt-.13,uAt+.13,u);return vec2(-uLong*u-uCurl*sin(a),uSway*sin(u*6.+uSeed)+uCurl*(1.-cos(a)));}
+void main(){s=position.x;e=position.y;float u=uHead-uTail*(1.-s);vec2 p=way(u),t=normalize(way(u+.004)-way(u-.004));p+=vec2(-t.y,t.x)*e*uWide*pow(sin(3.1416*min(1.,s*.94+.03)),.8);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.);}`,
+        fragmentShader: `uniform float uA;varying float s,e;void main(){float a=uA*smoothstep(0.,.55,s)*(1.-smoothstep(.93,1.,s))*(1.-e*e*.75);gl_FragColor=vec4(vec3(.88,.93,1.),a);}` }));
+      m.frustumCulled = false; m.visible = false; m.renderOrder = 4; root.add(m); return { m, u, t: 0, d: 0 };
+    });
+    // k: how hard it blows, x: the middle of the view, few: a calmer version
+    return { root, set(dt, k, x, few) { list.forEach((r, i) => { const { m, u } = r;
+      if (m.visible) { r.t += dt / r.d; if (r.t >= 1) m.visible = false; else { u.uHead.value = r.t * (1 + u.uTail.value); u.uA.value = r.a * Math.min(1, r.t * 5, (1 - r.t) * 4); } }
+      else if (k > .12 && !(few && i % 3) && Math.random() < dt * (1 + k * 4)) { const curl = i % 3 === 1; m.visible = true; r.t = 0; r.d = (1.15 + Math.random() * .6) * (few ? 1.7 : 1) / (.55 + k * .45); r.a = (.62 + Math.random() * .33) * Math.min(1, .4 + k); u.uLong.value = curl ? 7.5 + Math.random() * 1.5 : 8 + Math.random() * 4; u.uTail.value = .34 + Math.random() * .2; u.uCurl.value = curl ? .44 + Math.random() * .16 : 0; u.uAt.value = .4 + Math.random() * .25; u.uSway.value = .08 + Math.random() * .2; u.uSeed.value = Math.random() * 6; u.uWide.value = .034 + Math.random() * .034; u.uA.value = 0; m.position.set(x + 3.2 + Math.random() * 4.5, .5 + Math.random() * 2.3, -1.6 + Math.random() * 3.6); }
+    }); } };
   }
 
   // ---- clay figures: their own walk and idle, with arms that can be told where to go
@@ -73,14 +93,17 @@ const JosephKit = (() => {
     body.traverse((o) => { if (o.isBone) bones[o.name.replace(/[._]/g, "")] = o; if (o.isMesh || o.isSkinnedMesh) { if (/Icosphere/.test(o.name)) { o.visible = false; return; } const make = (m) => new THREE.MeshLambertMaterial({ map: m.map, color: /Halo/.test(m.name) ? 0x201400 : m.map ? 0xffffff : m.color, emissive: /Halo/.test(m.name) ? 0xffd27a : 0, side: m.side }); o.material = Array.isArray(o.material) ? o.material.map(make) : make(o.material); o.castShadow = true; o.frustumCulled = false; } });
     const mix = new THREE.AnimationMixer(body), clip = (n) => { const c = g.animations.find((k) => k.name === n); return c && mix.clipAction(c); }, idle = clip("Idle"), walk = clip("Walk");
     if (idle) idle.play(); if (walk) { walk.play(); walk.setEffectiveWeight(0); } if (idle) idle.time = Math.random();
+    // the clip only writes a bone when its pose changes, so a turn made here is taken back before the next frame;
+    // otherwise it adds up and a head slowly spins round
+    const posed = new Map(), keep = (b) => { let q = posed.get(b); if (!q) posed.set(b, q = { at: new THREE.Quaternion(), on: false }); if (!q.on) { q.at.copy(b.quaternion); q.on = true; } };
     let w = 0; const F = {
       root, bones, idle, walk, get gait() { return w; },
       // go: 0 stands, 1 walks; pace: how fast the feet go
-      move(dt, go, pace) { w += (go - w) * Math.min(1, dt * 9); if (walk) { walk.setEffectiveWeight(w); walk.timeScale = pace || 1; } if (idle) idle.setEffectiveWeight(1 - w); mix.update(dt); root.updateMatrixWorld(true); },
+      move(dt, go, pace) { posed.forEach((q, b) => { if (q.on) { b.quaternion.copy(q.at); q.on = false; } }); w += (go - w) * Math.min(1, dt * 9); if (walk) { walk.setEffectiveWeight(w); walk.timeScale = pace || 1; } if (idle) idle.setEffectiveWeight(1 - w); mix.update(dt); root.updateMatrixWorld(true); },
       face(to, dt, rate) { let d = (to - root.rotation.y) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; root.rotation.y += dt === undefined ? d : d * Math.min(1, dt * (rate || 9)); },
       // points a bone along a direction given in the room
-      aim(n, dir, k) { const b = bones[n]; if (!b) return; b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); a0.copy(Y).applyQuaternion(q0); a1.copy(dir).normalize(); q1.setFromUnitVectors(a0, a1); if (k !== undefined && k < 1) q1.slerp(q2.identity(), 1 - k); q1.multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
-      turn(n, axis, ang) { const b = bones[n]; if (!b) return; b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); q1.setFromAxisAngle(axis, ang).multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
+      aim(n, dir, k) { const b = bones[n]; if (!b) return; keep(b); b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); a0.copy(Y).applyQuaternion(q0); a1.copy(dir).normalize(); q1.setFromUnitVectors(a0, a1); if (k !== undefined && k < 1) q1.slerp(q2.identity(), 1 - k); q1.multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
+      turn(n, axis, ang) { const b = bones[n]; if (!b) return; keep(b); b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); q1.setFromAxisAngle(axis, ang).multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
       // hand to a place in the room, elbow bending towards `pole`
       reach(side, at, pole, k) {
         const U = bones["upperarm" + side], L = bones["forearm" + side], H = bones["hand" + side]; if (!U || !L || !H) return; U.updateWorldMatrix(true, true);
@@ -96,5 +119,5 @@ const JosephKit = (() => {
   // ---- little wooden things made here
   function wood(base, dark, w, h) { const c = document.createElement("canvas"); c.width = w || 256; c.height = h || 64; const x = c.getContext("2d"); x.fillStyle = base; x.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 46; i++) { x.strokeStyle = dark; x.globalAlpha = .05 + Math.random() * .13; x.lineWidth = .6 + Math.random() * 2; const y = Math.random() * c.height; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(c.width * .3, y + Math.random() * 6 - 3, c.width * .7, y + Math.random() * 6 - 3, c.width, y); x.stroke(); } x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   function box(w, h, d, m, r) { r = r || Math.min(w, h, d) * .16; const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -d / 2 + r); const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / w + .5, (p.getY(i) + p.getZ(i)) / (h + d) + .5); return new THREE.Mesh(g, m); }
-  return { still, night, frame, figure, model, texture, soft, sprite, blob, flame, wood, box, v3 };
+  return { still, night, frame, figure, model, texture, soft, sprite, blob, flame, gusts, wood, box, v3 };
 })();

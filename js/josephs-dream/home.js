@@ -22,7 +22,9 @@ const JosephHome = (() => {
     joe.root.position.x = g.x; joe.move(dt, g.met ? 0 : Math.min(1, Math.abs(g.v) / 1.1), .55 + Math.abs(g.v) * .33); mary.face(g.x < -3 ? -.55 : -.95, dt, 3); mary.move(dt, 0);
     g.hands += ((g.met ? 1 : 0) - g.hands) * Math.min(1, dt * 3.2); if (g.hands > .01) { const at = v3((g.x + .45) / 2, .98, .62); joe.reach("L", at.clone().add(v3(-.05, 0, 0)), pole, g.hands); mary.reach("R", at.clone().add(v3(.05, 0, .01)), pole, g.hands); }
     joe.turn("head", v3(0, 1, 0), .3 * g.hands); mary.turn("head", v3(0, 1, 0), -.25);
-    folk.forEach((f, i) => { const d = FOLK[i], k = g.cheer * Math.min(1, Math.max(0, (t - i * .2) * 2)); f.move(dt, 0); const r = f.root.rotation.y, fw = v3(Math.sin(r), 0, Math.cos(r)), rt = v3(-fw.z, 0, fw.x), a = Math.sin(t * 5 + i); f.turn("head", v3(0, 1, 0), Math.max(-.5, Math.min(.5, (g.x - d[1]) * .06)) * (d[1] < 0 ? -1 : 1) * .5);
+    folk.forEach((f, i) => { const d = FOLK[i], k = g.cheer * Math.min(1, Math.max(0, (t - i * .2) * 2)); f.move(dt, 0); const r = f.root.rotation.y, fw = v3(Math.sin(r), 0, Math.cos(r)), rt = v3(-fw.z, 0, fw.x), a = Math.sin(t * 5 + i); 
+      // everyone watches Joseph come, turning the head only as far as a neck goes
+      let to = Math.atan2(g.x - d[1], .45 - d[2]) - r; to = Math.max(-.6, Math.min(.6, Math.atan2(Math.sin(to), Math.cos(to)))); f.look = (f.look || 0) + (to - (f.look || 0)) * Math.min(1, dt * 3); f.turn("head", v3(0, 1, 0), f.look);
       if (d[5] === "wave") { f.aim("upperarmR", rt.clone().multiplyScalar(.75).add(v3(0, .25, 0)), k); f.aim("forearmR", rt.clone().multiplyScalar(.3 + .28 * a).add(v3(0, 1, 0)), k); f.aim("handR", rt.clone().multiplyScalar(.2 + .3 * a).add(v3(0, 1, 0)), k); }
       if (d[5] === "cheer") for (const [s, q] of [["R", 1], ["L", -1]]) { f.aim("upperarm" + s, rt.clone().multiplyScalar(.6 * q).add(v3(0, .55, 0)), k); f.aim("forearm" + s, rt.clone().multiplyScalar((.25 + .15 * a) * q).add(v3(0, 1, 0)), k); }
       if (d[5] === "toss") { f.aim("upperarmL", fw.clone().multiplyScalar(.7).add(v3(0, .2 + .35 * a, 0)), k); f.aim("forearmL", fw.clone().multiplyScalar(.5).add(v3(0, .7 + .5 * a, 0)), k); } });

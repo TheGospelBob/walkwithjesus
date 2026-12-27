@@ -1,8 +1,10 @@
-// Part 1, the workshop. Smooth a board with the grain (steady hands cut long curls, hurried ones skip), then drive four
-// pegs in time. Imagined for the game: Matthew 13:55 calls Jesus "the carpenter's son"; the table is ours.
+// Part 1, the workshop: five jobs in a row. A yoke is carved, then one table is made from the first cut to the last peg:
+// saw a board, smooth it, drill it, fit it together (carpentry.js has the other four). Imagined for the game: Matthew
+// 13:55 calls Jesus "the carpenter's son", and doesn't say what Joseph made.
 const JosephWork = (() => {
-  const K = JosephKit, v3 = K.v3, CX = -.35, TOP = .935, HALF = 1.2, N = 26, LAYERS = 3;
-  let set, J, joe, board, plane, mallet, pegs, tex, ctx, cells, knots, light, sun, lamp, curls, g, G;
+  const K = JosephKit, v3 = K.v3, CX = -.35, TOP = .935, HALF = 1.2, N = 26, LAYERS = 2, ORDER = ["yoke", "saw", "plane", "drill", "fit"];
+  let at = 0;   // the job in hand, kept while the page is open, so "Start this part over" starts this job over
+  let set, J, joe, board, plane, shadow, jobs, tex, ctx, cells, knots, light, sun, lamp, curls, g, G;
   async function load(game) {
     G = game; const [s, f] = await Promise.all([K.still("work"), K.figure("joseph")]); set = s; J = s.J; joe = f;
   }
@@ -11,13 +13,11 @@ const JosephWork = (() => {
     const c = document.createElement("canvas"); c.width = 1024; c.height = 128; ctx = c.getContext("2d"); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const side = new THREE.MeshLambertMaterial({ map: K.wood("#c4935a", "#6f4526") }), top = new THREE.MeshLambertMaterial({ map: tex });
     board = new THREE.Group(); const b = K.box(2.7, .09, .42, side, .018); board.add(b); const t = new THREE.Mesh(new THREE.PlaneGeometry(2.66, .385), top); t.rotation.x = -Math.PI / 2; t.position.y = .0465; board.add(t); board.position.set(CX, .89, -.12); S.add(board);
-    const sh = K.blob(1); sh.scale.set(1.5, .32, 1); sh.position.set(CX, .851, -.1); S.add(sh);
+    const sh = shadow = K.blob(1); sh.scale.set(1.5, .32, 1); sh.position.set(CX, .851, -.1); S.add(sh);
     const dark = new THREE.MeshLambertMaterial({ map: K.wood("#7a4a2a", "#3c2010", 128, 64) }), iron = new THREE.MeshLambertMaterial({ color: 0x9aa0a4 });
     plane = new THREE.Group(); const body = K.box(.52, .13, .17, dark, .025), h = K.box(.07, .16, .07, dark, .02), k = K.box(.06, .12, .06, dark, .02), ir = K.box(.03, .2, .11, iron, .006); body.position.y = .065; h.position.set(-.17, .18, 0); h.rotation.z = -.2; k.position.set(.18, .17, 0); ir.position.set(.03, .16, 0); ir.rotation.z = .5; plane.add(body, h, k, ir); S.add(plane);
-    mallet = new THREE.Group(); const st = K.box(.05, .5, .05, side, .012), hd = K.box(.17, .16, .3, dark, .03); st.position.y = .12; hd.position.y = .4; mallet.add(st, hd); mallet.visible = false; S.add(mallet);
-    pegs = [-.95, -.34, .34, .95].map((x) => { const p = K.box(.07, .3, .07, new THREE.MeshLambertMaterial({ color: 0xe6c391 }), .015); p.position.set(CX + x, TOP + .11, -.12); p.visible = false; S.add(p); return { m: p, x: CX + x, d: 0 }; });
     lamp = K.flame(1); lamp.root.position.copy(set.spot("lamp")); S.add(lamp.root);
-    curls = []; for (let i = 0; i < 14; i++) curls.push(newCurl(S)); return S;
+    curls = []; for (let i = 0; i < 14; i++) curls.push(newCurl(S)); jobs = JosephCarpentry.init(G, S, joe); return S;
   }
   // a shaving: a ribbon that rolls itself up; longer strokes make bigger rolls
   function newCurl(S) { const n = 40, P = new Float32Array(n * 6), I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(P, 3)); q.setIndex(I); const m = new THREE.Mesh(q, new THREE.MeshLambertMaterial({ color: 0xf0cf98, side: THREE.DoubleSide })); m.frustumCulled = false; m.visible = false; S.add(m); return { m, len: 0, t: 0, v: v3(), spin: 0, live: false }; }
@@ -30,11 +30,14 @@ const JosephWork = (() => {
   let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const near = (x) => knots.some((k) => Math.abs((k.i + .5) / N * 2.4 - 1.2 - x) < .17);
 
-  function start() {
-    g = { job: "plane", x: -HALF, v: 0, pace: 0, slips: 0, miss: 0, long: 0, stroke: 0, clean: true, bad: 0, hop: 0, t: 0, drag: null, jx: -HALF, peg: 0, ring: 0, swing: 0, wait: 0, done: false, lean: 0, right: false, told: false };
-    cells = new Array(N).fill(LAYERS); knots = [{ i: 8, o: 6 }, { i: 18, o: -8 }]; paint(); plane.visible = true; mallet.visible = false; pegs.forEach((p) => { p.m.visible = false; p.d = 0; }); curls.forEach((c) => { c.m.visible = false; c.live = false; });
-    joe.root.position.set(CX - 1, .12, -.98); joe.root.rotation.y = 0; G.task("Smooth the board", 0); G.hint(G.touch ? "Slide the plane to the right, slow and steady" : "Push right along the grain, slow and steady", "work");
+  function start() { g = { job: "", slips: 0, t: 0, over: false }; if (at === 0) tally = 0; begin(ORDER[at]); }
+  let tally = 0;   // slips in the jobs already finished
+  function begin(job) {
+    Object.assign(g, { job, x: -HALF, v: 0, pace: 0, slips: 0, long: 0, stroke: 0, clean: true, bad: 0, hop: 0, drag: null, jx: -HALF, done: false, right: false, told: false, cut: null, over: false });
+    const own = job === "plane"; board.visible = shadow.visible = plane.visible = own; curls.forEach((c) => { c.m.visible = false; c.live = false; }); for (const k in jobs) jobs[k].root.visible = k === job; JosephCarpentry.sweep(); joe.root.position.set(CX - 1, .12, -.98); joe.root.rotation.y = 0; JosephCarpentry.place(CX - 1); G.ring(null);
+    if (!own) return jobs[job].start(); cells = new Array(N).fill(LAYERS); knots = [{ i: 8, o: 6 }, { i: 18, o: -8 }]; paint(); G.task("Smooth the board", 0); G.hint(G.touch ? "Slide the plane to the right, slow and steady" : "Push right along the grain, slow and steady", "work");
   }
+  async function after(slips) { const me = g; g.over = true; tally += slips; at++; if (at === ORDER.length) return finish(); await G.blink(() => { if (me === g) begin(ORDER[at]); }); }
   function freeCurl(len, x) { const c = curls.find((k) => !k.live) || curls.reduce((a, b) => a.t > b.t ? a : b); c.len = len; shape(c); c.live = true; c.m.visible = true; c.t = 0; c.rest = false; c.m.position.set(x, TOP + .16, -.12); c.v.set(.5 + Math.random() * .5, 1.5 + Math.random() * .4, .75 + Math.random() * .7); c.spin = (Math.random() - .5) * 9; c.m.rotation.set(Math.random(), Math.random() * 3, 0); }
   function planing(dt, I) {
     // a finger moves the plane itself; keys and sticks build up speed while they are held
@@ -55,38 +58,19 @@ const JosephWork = (() => {
     }
     if (g.x >= HALF - .005 && g.right) end();
     if (!g.told && g.slips === 0 && cells.every((c) => c < LAYERS)) { g.told = true; G.hint(G.touch ? "Bring it back, then push again" : "Pull back left, then push again", "work"); }
-    if (cells.every((c) => c === 0) && !g.done) { g.done = true; end(); JosephSound.curl(); G.pop("Smooth as can be"); G.hint(""); setTimeout(() => { if (G.part === "work") toPegs(); }, 1300); }
+    if (cells.every((c) => c === 0) && !g.done) { g.done = true; end(); JosephSound.curl(); G.pop("Smooth as can be"); G.hint(""); const me = g; G.wait(1.3).then(() => { if (me === g) after(g.slips); }); }
   }
   function end() { if (g.stroke > .06) { freeCurl(g.stroke, g.x); if (g.stroke > .93 && g.clean) { g.long++; JosephSound.curl(); G.pop("One long curl!"); } } g.stroke = 0; g.clean = true; g.right = false; g.cut = null; }
-  function toPegs() { g.job = "pegs"; plane.visible = false; mallet.visible = true; pegs.forEach((p) => { p.m.visible = true; }); g.peg = 0; g.ring = -.5; G.task("Drive the pegs", 0); G.hint("Strike when the ring meets the peg", "act", "Strike"); }
-  const SPEED = 1.25;
-  function pegging(dt, I) {
-    const p = pegs[g.peg]; g.wait -= dt; g.swing = Math.max(0, g.swing - dt * 5.5);
-    if (!p) { G.ring(null); return; } if (g.wait <= 0) g.ring += dt / SPEED; if (g.ring > 1.22) { g.ring = 0; }
-    const s = G.toScreen(v3(p.x, TOP + .26 - p.d * .11, -.12)); G.ring(g.ring < 0 || g.wait > 0 ? { ...s, r: 0 } : { ...s, r: Math.max(0, 1 - g.ring) });
-    if (I.hit && g.wait <= 0 && g.ring > .1) {
-      const off = Math.abs(1 - g.ring); g.swing = 1; g.ring = 0; g.wait = .34;
-      if (off < .17) { p.d += off < .07 ? 1 : .5; p.d = Math.min(1, p.d); JosephSound.knock(off < .07 ? 2 : 1); G.buzz(25); if (off < .07) G.pop("Square on!"); } else { g.miss++; JosephSound.dull(); G.pop(g.ring < 1 ? "Wait for the ring" : ""); }
-      G.task("Drive the pegs", pegs.reduce((a, q) => a + q.d, 0) / 4);
-      if (p.d >= 1) { g.peg++; g.wait = .75; g.ring = 0; if (g.peg === 4) { G.ring(null); G.hint(""); JosephSound.curl(); setTimeout(() => { if (G.part === "work") finish(); }, 900); } }
-    }
-  }
-  async function finish() { const star = g.slips <= 3 && g.miss <= 3; G.star("work", star); await G.say({ text: "The board is smooth and the pegs are tight. Evening has come, and Joseph has more on his mind than wood.", note: star ? "Steady hands. You earned a star." : "Fewer slips and misses earn a star." }); G.next(); }
-  const up = v3(0, 1, 0), pole = v3(0, -1, -.35);
+  async function finish() { const star = tally <= 6; at = 0; G.star("work", star); await G.say({ text: "The yoke is smooth and the table stands firm. Evening has come, and Joseph has more on his mind than wood.", note: star ? "Steady hands. You earned a star." : "Fewer slips and misses earn a star." }); G.next(); }
+  const pole = v3(0, -1, -.35);
   function update(dt, I) {
-    g.t += dt; if (!G.busy) { if (g.job === "plane") { if (!g.done) planing(dt, I); } else pegging(dt, I); }
-    const tx = g.job === "plane" ? CX + g.x * .86 : pegs[Math.min(3, g.peg)].x - .12, k = Math.min(1, dt * 6); g.jx += (tx - CX - g.jx) * k; const sp = Math.abs(tx - CX - g.jx);
+    g.t += dt; const J2 = jobs[g.job]; lamp.set(dt, 1); JosephCarpentry.settle(dt);
+    if (J2) { if (!G.busy && !g.over) J2.update(dt, I); J2.pose(dt); if (J2.done && !g.over) after(J2.slips); return; }
+    if (!G.busy && !g.done) planing(dt, I); const tx = CX + g.x * .86, k = Math.min(1, dt * 6); g.jx += (tx - CX - g.jx) * k; const sp = Math.abs(tx - CX - g.jx);
     joe.root.position.x = CX + g.jx; joe.move(dt, Math.min(.6, sp * 1.5), 1.1); joe.turn("spine", v3(1, 0, 0), .16); joe.turn("head", v3(1, 0, 0), .12);
-    if (g.job === "plane") {
-      plane.position.set(CX + g.x, TOP + g.hop * .05 + (g.v < -.12 ? .03 : 0), -.14); plane.rotation.z = g.hop * .08; plane.updateMatrixWorld();
-      joe.reach("R", v3(-.17, .24, 0).applyMatrix4(plane.matrixWorld), pole); joe.reach("L", v3(.18, .22, 0).applyMatrix4(plane.matrixWorld), pole);
-    } else {
-      const p = pegs[Math.min(3, g.peg)], s = Math.sin(Math.min(1, g.swing) * Math.PI), h = TOP + .30 - p.d * .22, wind = g.peg < 4 ? Math.max(0, Math.min(1, g.ring)) * .25 : 0;
-      const at = v3(p.x - .30, h + .16 + wind * .7 - (g.swing > 0 ? s * .22 : 0), -.26); joe.reach("R", at, pole); joe.reach("L", v3(p.x + .16, TOP + .07, -.24), pole);
-      mallet.position.copy(at); mallet.rotation.set(0, .25, -1.25 + wind * 1.5 - (g.swing > 0 ? s * .3 : 0)); pegs.forEach((q) => { const y = TOP + .11 - q.d * .20; q.m.position.y += (y - q.m.position.y) * Math.min(1, dt * 22); });
-    }
+    plane.position.set(CX + g.x, TOP + g.hop * .05 + (g.v < -.12 ? .03 : 0), -.14); plane.rotation.z = g.hop * .08; plane.updateMatrixWorld();
+    joe.reach("R", v3(-.17, .24, 0).applyMatrix4(plane.matrixWorld), pole); joe.reach("L", v3(.18, .22, 0).applyMatrix4(plane.matrixWorld), pole);
     for (const c of curls) if (c.live) { c.t += dt; if (c.rest) continue; c.v.y -= 7.5 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.spin * dt; c.m.rotation.z += c.spin * .6 * dt; const y = c.m.position.z < .12 && c.m.position.z > -.62 && c.m.position.y > .7 ? .87 : .05; if (c.m.position.y < y + c.len * .03 + .02) { c.m.position.y = y + c.len * .03 + .02; if (c.v.y < -1) { c.v.y *= -.25; c.v.x *= .5; c.v.z *= .6; c.spin *= .3; } else { c.rest = true; } } }
-    lamp.set(dt, 1); void up;
   }
-  return { load, build, start, update, get cells() { return cells; }, still: () => J, song: "day", zoom: .8, lift: -.03, get state() { return g; } };
+  return { load, build, start, update, get cells() { return cells; }, still: () => J, song: "day", zoom: .72, lift: -.024, get state() { return g; }, get jobs() { return jobs; }, set at(i) { at = i; }, get at() { return at; }, get tally() { return tally; } };
 })();

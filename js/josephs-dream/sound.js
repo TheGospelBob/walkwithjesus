@@ -50,6 +50,8 @@ const JosephSound = (() => {
     lamp(i) { const f = [220, 261.6, 293.7, 349.2, 440][i % 5]; key(f, .16, 0, .7); key(f * 1.5, .09, .12, .9); hiss(600, 1500, .3, .06, 1); }, out() { hiss(1600, 300, .4, .2, 1); tone(196, .5, .12, { to: 110 }); }, cover() { hiss(500, 300, .12, .06, 1); },
     wind(k) { if (windG) { windG.gain.setTargetAtTime(k * .55, ac.currentTime, .25); windF.frequency.setTargetAtTime(300 + k * 420, ac.currentTime, .3); } },
     step() { hiss(700 + Math.random() * 300, 300, .06, .035, 1.2); }, crickets(dt) { if (!ac) return; crick -= dt; if (crick < 0) { crick = .9 + Math.random() * 2.2; const f = 3900 + Math.random() * 500; for (let i = 0; i < 4; i++) tone(f, .03, .010, { at: i * .055 }); } },
+    rasp(v) { hiss(1500, 900, .12, Math.min(.16, .05 + v * .03), 1.8); tone(150, .06, .05, { type: "triangle", to: 110 }); }, grate(v) { if (!ac || ac.currentTime - last < .07) return; last = ac.currentTime; hiss(1200 + v * 160, 850 + v * 120, .1, Math.min(.11, .03 + v * .025), 1.7); },
+    squeak(i) { tone(300 + i * 22, .09, .035, { type: "triangle", to: 350 + i * 22, a: .02 }); hiss(700, 480, .13, .08, 1.5); },
     hop() { tone(262, .13, .1, { to: 392 }); hiss(700, 1500, .16, .035, 1); }, land() { tone(120, .12, .16, { to: 78 }); hiss(620, 260, .16, .07, .8); }, soft() { hiss(520 + Math.random() * 160, 260, .07, .028, 1); }, lifted() { key(261.6, .09, 0, .5); key(329.6, .08, .16, .5); key(392, .08, .32, .7); },
     bead(i) { key([392, 440, 523.3, 587.3, 659.3, 784][Math.min(5, i)], .07, 0, .22); },
     stones() { for (let i = 0; i < 11; i++) { const at = i * .3 + Math.random() * .14; tone(66 + Math.random() * 34, .3, .13, { at, to: 46 }); hiss(420, 190, .3, .05, 1, at); } },

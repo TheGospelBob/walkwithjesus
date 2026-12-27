@@ -20,6 +20,8 @@
     ring(r) { const e = $("#ring"); e.hidden = !r; if (!r) return; e.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px)`; const b = e.lastElementChild; b.style.opacity = r.r > 0 ? 1 : 0; b.style.transform = `translate(-50%,-50%) scale(${(1 + r.r * 2.4).toFixed(3)})`; e.classList.toggle("near", r.r > 0 && r.r < .17); },
     toScreen(v) { const p = v.project(cam); return { x: (p.x * .5 + .5) * W, y: (.5 - p.y * .5) * H }; },
     onPlane(pt, y) { const o = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), d = new THREE.Vector3(pt.x / W * 2 - 1, 1 - pt.y / H * 2, .5).unproject(cam).sub(o); if (Math.abs(d.y) < 1e-4) return null; const t = (y - o.y) / d.y; return t > 0 ? o.addScaledVector(d, t) : null; },
+    // where a finger points on an upright sheet at depth z
+    onWall(pt, z) { const o = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), d = new THREE.Vector3(pt.x / W * 2 - 1, 1 - pt.y / H * 2, .5).unproject(cam).sub(o); return Math.abs(d.z) < 1e-4 ? null : o.addScaledVector(d, (z - o.z) / d.z); },
     // waits on the game's own clock, so a pause holds it too
     wait: (s) => new Promise((ok) => { timers.push({ at: clock + s, ok, run }); }),
     // a short dip to dark while something changes
@@ -48,14 +50,14 @@
     if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light)); } $("#loading").classList.add("gone"); } if (me !== run) return;
     S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
     const n = PARTS[PARTS.indexOf(p) + 1]; if (n) prepare(n).catch(() => {});
-    if (p === "work") { const hint = [$("#h-text").textContent, G.hintKind]; await say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (hint[0]) G.hint(hint[0], hint[1]); }
+    if (p === "work") { const hint = [$("#h-text").textContent, G.hintKind, G.label]; await say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (hint[0]) G.hint(hint[0], hint[1], hint[2]); }
   }
   const VOICES = { work: ["v18", "v19a"], night: ["v19a", "v19b", "v19c", "v19d", "v20a"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c", "v23b"], home: ["v24", "v25"] };
   function next(light) { const n = PARTS[PARTS.indexOf(S.part) + 1]; if (n) go(n, light); else finish(); }
   const row = (on) => `<div class="stars">${[["work", "Steady hands"], ["night", "Flame kept"], ["dream", "Words remembered"]].map(([k, t]) => `<div class="${on(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div>`;
   function finish() {
     save.done = true; save.part = "work"; keep(); S.screen = "end"; $("#hud").hidden = true;
-    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the clouds, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
+    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the yoke, the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the clouds, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
   }
   function leave(page, id) { try { sessionStorage.setItem("wwj.chapter", id || "joseph"); if (id) localStorage.setItem("wwj.lastChapter", id); } catch (_) { /* storage off */ } A.music(""); cover().then(() => { location.href = page ? HOME + page + "?v=" + (window.WWJ_BUILD || "") : HOME; }); }
 

@@ -1377,7 +1377,7 @@ body.vg-asking #tc .tc-right{display:none}
       el.querySelector(".n span").textContent = (q && q.who) || ""; el.querySelector(".q").textContent = (q && q.text) || "";
       if (!q || !q.text) el.querySelector(".q").remove();
       const last = opts.length - 1, dev = Input.device ? Input.device() : "kbd";
-      const chip = (i) => i === 0 ? Input.glyph("act") : i === last ? (dev === "pad" ? Input.glyph("back") : dev === "touch" ? "" : "Q") : "";
+      const chip = (i) => i === 0 ? Input.glyph("act") : i === last ? (dev === "pad" ? Input.glyph("back") : dev === "touch" ? "" : "Q") : i === 1 ? (dev === "pad" ? ({ ps: "△", switch: "X" }[Input.padType()] || "Y") : dev === "touch" ? "" : "G") : "";          // a middle answer has its own button
       opts.forEach((label, i) => {
         const b = document.createElement("button"); b.type = "button"; b.className = "op";
         const k = chip(i); b.innerHTML = (k ? "<b></b>" : "") + "<span></span>" + (i === last ? "<em>or walk away</em>" : "");
@@ -1401,8 +1401,8 @@ body.vg-asking #tc .tc-right{display:none}
     const a = askOpen; if (!a) return;
     if (!a.sp || a.sp.map !== player.map || Math.hypot(a.sp.x - player.x, a.sp.z - player.z) > 3.5) { a.finish(a.last); return; }
     bubbleAt(a.el, a.sp, 0.35);
-    if (performance.now() - a.at < 250) { Input.pressed("act"); Input.pressed("back"); return; }
-    if (Input.pressed("act")) a.finish(0); else if (Input.pressed("back")) a.finish(a.last);
+    if (performance.now() - a.at < 250) { Input.pressed("act"); Input.pressed("back"); Input.pressed("pady"); return; }
+    if (Input.pressed("act")) a.finish(0); else if (Input.pressed("pady") && a.last > 1) a.finish(1); else if (Input.pressed("back")) a.finish(a.last);
   }
   function closeFlash() {
     if (!flashOpen) return;
@@ -1586,7 +1586,7 @@ body.vg-asking #tc .tc-right{display:none}
   // ---------------------------------------------------------------- interaction: doors, spots, people
   let focus = null;              // what X would do right now
   function findFocus() {
-    if (!player || lock) return null;
+    if (!player || lock || api.noFocus) return null;          // noFocus: a village game is on (js/vg-games.js), no doors or talk
     const fx = Math.sin(player.face), fz = Math.cos(player.face);
     let best = null, bestD = 1e9;
     const consider = (o, x, z, r, label, fn, prio = 0) => {
@@ -2401,9 +2401,9 @@ body.vg-asking #tc .tc-right{display:none}
     if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map") || clickAct) closeNote(); }
     else if (talkQ) talkUpdate(dt);
     else if (!lock) {
-      if (Input.pressed("pause")) { openPause(); return; }
-      if (Input.pressed("map")) { mapFrom = null; openMap(); return; }
-    } else { Input.pressed("pause"); Input.pressed("map"); }
+      if (Input.pressed("pause")) { if (api.onPause) api.onPause(); else openPause(); return; }          // onPause: a village game shows its own pause card
+      if (Input.pressed("map") && !api.noFocus) { mapFrom = null; openMap(); return; }
+    } else { if (!api.mgInput) Input.pressed("pause"); Input.pressed("map"); }          // a mini game reads pause itself (its "stop" button)
     controlPlayer(dt);
     // people and animals
     for (const e of ents) {
@@ -3143,7 +3143,7 @@ body.vg-asking #tc .tc-right{display:none}
       return;
     }
     initGL();
-    chapter = ch; exitCb = cb;
+    chapter = ch; exitCb = cb; api.noFocus = false; api.onPause = null;
     applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 3000);   // shaders compile in the first seconds
     ui.screen.hidden = false;
     ui.end.hidden = ui.pause.hidden = ui.confirm.hidden = ui.map.hidden = ui.note.hidden = ui.narr.hidden = ui.bubble.hidden = ui.chooser.hidden = true;

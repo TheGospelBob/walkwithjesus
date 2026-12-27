@@ -841,13 +841,14 @@ const Nazareth = (() => {
       VGCheer.install(api, { loadV, saveV, houseLamps, glowSprite, potMesh, lightName: () => (api.state && api.state.light) || "morning", items: (a) => sharedHooks.items(a), after: () => checkGrandSoon(api) });
     } catch (e) { console.warn("cheer", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); if (typeof VGCheer !== "undefined") VGCheer.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); if (typeof VGCheer !== "undefined") VGCheer.teardown(api); if (typeof VGGames !== "undefined") VGGames.teardown(api); }
+  const gamesOn = () => typeof VGGames !== "undefined" && VGGames.active();          // a village game is up (js/vg-games.js): events wait
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
     updateLife(dt, api);
     if (typeof VGCave !== "undefined") VGCave.update(dt, api);
     if (typeof VGTower !== "undefined") VGTower.update(dt, api);
-    if (typeof VGCheer !== "undefined") VGCheer.update(dt, api);
+    if (typeof VGCheer !== "undefined" && (!gamesOn() || VGCheer.dancing())) VGCheer.update(dt, api);
     if (st.stage === "road" && !st.filmPre && typeof VGEnding !== "undefined" && VGEnding.prefetchFilm) { st.filmPre = true; VGEnding.prefetchFilm(); }          // the credits film starts loading
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
@@ -939,7 +940,7 @@ const Nazareth = (() => {
   }
   // grinding is VGBread's job 1 (js/vg-bread.js, Bobby's pick 2026-12-12); the old rotate-the-stick game is gone
   async function grind(api, done) {
-    const res = typeof VGBread !== "undefined" ? await VGBread.grind(api) : {};
+    const res = typeof VGBread !== "undefined" ? await VGBread.grind(api) : {}; if (res && res.stars) lastGrind = res;
     if (!res) return;
     api.flash("Fine barley flour, ready for the widow.", 3); done();
   }
@@ -1135,7 +1136,9 @@ const Nazareth = (() => {
     }
     if (msg) { g.font = "800 20px Nunito,sans-serif"; g.textAlign = "center"; const w = g.measureText(msg).width + 30; g.fillStyle = "rgba(20,12,8,.75)"; g.fillRect(cx - w / 2, 236, w, 32); g.fillStyle = "#fff3d6"; g.fillText(msg, cx, 259); }
   }
-  let lastStuck = 0;
+  let lastStuck = 0, lastGrind = null;
+  // a story playthrough also counts on the Nazareth Games board
+  function noteGame(id, r) { if (typeof VGGames !== "undefined" && r) VGGames.note(id, VGGames.fromSpin(r)); }
 
   // ---- spinning wool: the Fleece to Yarn mini game lives in js/vg-spin.js (Bobby's pick, 2026-12-12)
 
@@ -1148,7 +1151,7 @@ const Nazareth = (() => {
       if (inv("flour") <= 0) { api.flash(st.barley === "done" ? "A clay oven (tannur). You need barley flour to bake: grind some at the hand mill in your house." : "A clay oven (tannur). Flat loaves are pressed onto its hot inside wall to bake.", 4); return; }
       if (hooks.jarOn && hooks.jarOn()) { api.flash("Set your water jar down at home first. You can't bake with a jar on your head!"); return; }
       api.faceTo(api.player, x, z); api.player.face = api.player.turn;
-      const res = typeof VGBread !== "undefined" ? await VGBread.bake(api) : { loaves: await bake(api) }; if (!res) return; const loaves = res.loaves;
+      const res = typeof VGBread !== "undefined" ? await VGBread.bake(api) : { loaves: await bake(api) }; if (!res) return; const loaves = res.loaves; if (typeof VGGames !== "undefined" && lastGrind && res.stars) { VGGames.note("bread", VGGames.fromBread(lastGrind, res)); lastGrind = null; }
       addInv(api, "flour", -1, null);
       if (!owned("bread")) { saveV("o", (v) => { v.owned = [...new Set([...(v.owned || []), "bread"])]; }); placeKeepsakes(api); addInv(api, "bread", 1, "One loaf for the family table, one to share"); if (KEEPSAKES.every(owned)) api.badge("home"); }
       else addInv(api, "bread", 2, "Two warm loaves");
@@ -1183,9 +1186,9 @@ const Nazareth = (() => {
       const spunBefore = () => (loadV().badges || []).includes("spinner");
       wr.spots.push({ econ: true, x: 3.9, z: 1.7, y: 0.5, r: 1.5, prio: 0.4, label: () => (inv("wool") > 0 ? "Spin the wool" : spunBefore() ? "Practise spinning" : "Spindle and distaff"), act: async () => {
         // once Mary has spun, she can always practise on the weaver's own wool (no yarn for that; Bobby 2026-12-15)
-        if (inv("wool") <= 0 && spunBefore()) { const r = await VGSpin.play(api); if (r && r.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3); else if (r) api.flash("The weaver keeps the practice yarn. For your own, trade the shepherd boy a loaf for wool.", 4); return; }
+        if (inv("wool") <= 0 && spunBefore()) { const r = await VGSpin.play(api); noteGame("spin", r); if (r && r.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3); else if (r) api.flash("The weaver keeps the practice yarn. For your own, trade the shepherd boy a loaf for wool.", 4); return; }
         if (inv("wool") <= 0) { api.flash("A drop spindle and a distaff. “She layeth her hands to the spindle, and her hands hold the distaff” (Proverbs 31:19).", 5); return; }
-        const res = await VGSpin.play(api); if (!res) return;
+        const res = await VGSpin.play(api); if (!res) return; noteGame("spin", res);
         if (res.stars === 3) api.flash("Not a burr left, not a lump in it. Three stars!", 3);
         addInv(api, "wool", -1, null); addInv(api, "yarn", 1, "Spun on the weaver's spindle"); api.badge("spinner");
         if (!api.quests().some((q) => q.id === "wool" && q.done)) api.quest("wool", { title: "Wool for the weaver", step: "Give the yarn to the weaver.", at: { map: "weaver", x: 2.2, z: 4.55 } });
@@ -1287,6 +1290,8 @@ const Nazareth = (() => {
     api.setLook(p, { ...LOOK.mary, ...outfit }); if (wearJar) wearJar();
   }
   function wearId(api, id) { saveV("w", (v) => { v.outfit = id; }); wear(api, OUTFITS[id], api.state.wearJar); }
+  // where the board's four prizes stand in Mary's room: x, z, and a height for the one that hangs on the wall
+  const PRIZE_SPOTS = { lamb: [8.15, 0.65, 1.08], jar: [9.05, 0.9], hanging: [3.2, 0.62, 2.0], bowl: [5.0, 0.8] };
   function placeKeepsakes(api) {
     const room = api.maps.mary, st = api.state; if (!room) return;
     if (st.keep) for (const m of st.keep) m.parent && m.parent.remove(m);
@@ -1468,7 +1473,7 @@ const Nazareth = (() => {
     const MH = NazWorld.L.houses.find((h) => h.id === "mary"), HOME = { x: MH.door, z: MH.z1 + 0.7 }, slosh = makeSlosh();
     const JAR = { x: MH.door + 1.55, z: MH.z1 + 0.6 };          // the old jar by the door (cracked every morning)
     const extraOK = () => { const st = A && A.state; return !!(st && st.waterDone && ["home", "road"].includes(st.stage) && !st.extra && !(typeof VGLost !== "undefined" && VGLost.carrying && VGLost.carrying())); };
-    let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
+    let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, runOn = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
       id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
@@ -1481,7 +1486,7 @@ const Nazareth = (() => {
       ],
       world: (api) => { NazWorld.build(api); },
       setup(api) {
-        A = api; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh; st.light = "morning"; st.chores = 0;
+        A = api; runOn = false; const st = api.state; st.stage = "start"; st.night = false; st.slosh = slosh; st.light = "morning"; st.chores = 0;
         houseLamps(api);
         morningFolk(api);
         setupFinds(api, ch); setupProps(api); setupExtras(api); widowTask(api); kidTask(api); potterTask(api); marketSetup(api, () => api.player.c.rig.add(jar)); economySetup(api, { jarOn: () => jar && jar.visible });
@@ -1489,6 +1494,15 @@ const Nazareth = (() => {
           // Mary sweeps with the borrowed broom the way the sweeper does (Bobby, 2026-12-19): pose(t) each frame, off() puts it away
           broomFor: (e) => { if (!e.broom) broom(e); e.broom.visible = true; e.dust.visible = true; return { pose: (t) => broomPose(e, true, t), off: () => { e.broom.visible = false; e.dust.visible = false; e.dust.material.opacity = 0; } }; } }); } catch (e) { console.warn("lost", e); }
         if (typeof VGHide !== "undefined") try { VGHide.install(api, { loadV, saveV, jarOn: () => jar && jar.visible, busy: () => ["fetch", "carry", "angel", "leaving", "done"].includes(st.stage) || !!st.extra || !!st.empty || !!api.state.cine }); } catch (e) { console.warn("hide", e); }
+        // the Nazareth Games board by the well (js/vg-games.js): it never touches the day's own tasks
+        if (typeof VGGames !== "undefined") try { VGGames.install(api, { loadV, saveV, waterDone: () => !!st.waterDone || (loadV().badges || []).includes("steady"), handsFull: () => !!api.held || !!(jar && jar.visible) || !!(typeof VGLost !== "undefined" && VGLost.carrying && VGLost.carrying()),
+          busy: () => ["fetch", "carry", "dusk", "angel", "leaving", "done"].includes(st.stage) || !!st.extra || !!st.empty || !!api.state.cine,
+          goat: (x, z) => beast("goat", x, z, null, { name: "Goat" }), prizeSpots: PRIZE_SPOTS,
+          // the Full Jar Run borrows Mary's jar and its water, then puts everything back
+          jarRun: { begin() { runOn = true; if (jar.userData.kind === "pot_cracked") newJar(jar); jar.visible = true; jar.userData.water.visible = true; slosh.reset(); refilling = true; carrying = true; api.ui.jar.hidden = false; jv.x = jv.z = lastV.x = lastV.z = 0; },
+            settle() { slosh.reset(); refilling = false; jv.x = jv.z = lastV.x = lastV.z = 0; }, pct: () => slosh.pct(),
+            bump() { const s = rnd() < 0.5 ? -1 : 1; slosh.kick((x) => s * 5.2 * Math.sin((x - 0.5) * Math.PI)); slosh.level = Math.max(0, slosh.level - slosh.FULL * 0.05); slosh.onSpill(0.02, 0.5, 1); },
+            end() { if (!runOn) return; runOn = false; carrying = false; refilling = false; slosh.reset(0); jar.visible = false; jar.userData.water.visible = false; api.ui.jar.hidden = true; } } }); } catch (e) { console.warn("games", e); }
         st.onJarBought = () => {
           newJar(jar); newJar(doorJar);
           if (st.stage === "buy") { doorJar.visible = true; jar.visible = true; st.stage = "fetch"; Sound.sfx("chime"); api.quest("main", { step: "Fetch water at the village well", at: null }); api.goal("Fetch water at the village well"); api.flash("Your new jar! The well is just west of the market.", 3.5); }
@@ -1633,10 +1647,11 @@ const Nazareth = (() => {
       const ax = (jv.x - lastV.x) / Math.max(dt, 1e-3), az = (jv.z - lastV.z) / Math.max(dt, 1e-3); lastV.x = jv.x; lastV.z = jv.z;
       // sideways motion slops left/right in the cut-away; forward/back motion shows too, a little less
       // gentle walking is fine; sharp starts, stops and turns slosh hard
-      const raw = (ax + az * 0.7) * 22, a = Math.sign(raw) * Math.max(0, Math.abs(raw) - 120);
+      const raw = (ax + az * 0.7) * (runOn ? 13 : 22),          // the race forgives a runner a little more
+         a = Math.sign(raw) * Math.max(0, Math.abs(raw) - 120);
       if (p.ground && p.speed > 1) { stepT += dt * p.speed * 0.6; if (stepT > 1) { stepT = 0; slosh.kick((x) => (rnd() - 0.5) * 0.06 * Math.sin((x - 0.5) * Math.PI)); } }
       if (!refilling && slosh.level > 0) slosh.step(Math.min(dt, 1 / 20), a, 0);
-      if (!refilling && (api.state.stage === "carry" || api.state.extra) && slosh.pct() < 6 && !api.state.empty) {
+      if (!refilling && !runOn && (api.state.stage === "carry" || api.state.extra) && slosh.pct() < 6 && !api.state.empty) {
         slosh.level = 0; api.state.empty = true; Sound.sfx("denied");
         api.flash("The jar is empty! Go back to the well and fill it again."); api.goal("The jar is empty: refill it at the well");
       }
@@ -1844,7 +1859,7 @@ const Nazareth = (() => {
       if (st.stage === "road") {
         const on = api.cur.id === "out" && !st.left; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
-        const p = api.player; if (p.map === "out" && p.z > 64.2 && Math.abs(p.x - 48) < 4.5 && !api.locked()) askLeave(api);
+        const p = api.player; if (p.map === "out" && p.z > 64.2 && Math.abs(p.x - 48) < 4.5 && !api.locked() && !gamesOn()) askLeave(api);
       }
     }
     function dayCheck(api, force) {

@@ -81,12 +81,13 @@ const jarPts = (h, r) => { const a = []; for (let i = 0; i <= 12; i++) { const k
 
 // ------------------------------------------------------------------ the courtyard: three stations along a back wall
 const ST = { grind: -4, mix: 0, fire: 4, bake: 4 };
+let yardWall = null;
 (function yard() {
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), M.earth); fl.rotation.x = -Math.PI / 2; fl.position.z = 1; fl.receiveShadow = true; scene.add(fl);
   // back: house wall (plaster over fieldstone) with a doorway, then a low yard wall
   box(5.6, 2.6, 0.35, M.plaster, -4.4, 1.3, -1.6); box(1.0, 0.5, 0.35, M.plaster, -1.1, 2.35, -1.6); box(0.9, 2.6, 0.35, M.plaster, -0.15, 1.3, -1.6);
   const door = box(1.0, 2.1, 0.1, std({ color: "#3a2a20" }), -1.1, 1.05, -1.7); door.castShadow = false;
-  box(5.4, 1.15, 0.4, M.stone, 2.95, 0.575, -1.6); box(0.4, 1.15, 3.2, M.stone, 5.9, 0.575, -0.2);
+  yardWall = box(5.4, 1.15, 0.4, M.stone, 2.95, 0.575, -1.6); box(0.4, 1.15, 3.2, M.stone, 5.9, 0.575, -0.2);
   box(7.4, 0.16, 0.5, M.wood, -4.0, 2.65, -1.45);       // roof beam ends
   for (let i = 0; i < 9; i++) box(0.12, 0.12, 0.5, M.wood, -6.6 + i * 0.68, 2.55, -1.2);
   // over the low wall: a hillside with olive trees, far off
@@ -531,8 +532,9 @@ const J_BAKE = {
 };
 
 
+  const kit = { yardWall, M, OV, BACK, oven, onWall, wallPt, scr, at, pop, pulse, titleH, helpH, maryAtOven, handOf, lathe, box, cyl, ball, jarPts, std };          // the oven courtyard, for js/vg-rush.js
   const JOBS = { grind: J_GRIND, mix: J_MIX, fire: J_FIRE, bake: J_BAKE };
-  return { JOBS, scene, camera, setCam, IN, PREV, PRESS, touchHeld, tPress, pops, drawPops, fireScene, setMary: (m) => { mary = m; }, setHud: (h) => { hud = h; }, setJob: (j, last) => { job = j; jobDone = false; isLast = last; }, done: () => jobDone, cards: { J_GRIND, J_MIX, J_FIRE, J_BAKE } };
+  return { kit, JOBS, scene, camera, setCam, IN, PREV, PRESS, touchHeld, tPress, pops, drawPops, fireScene, setMary: (m) => { mary = m; }, setHud: (h) => { hud = h; }, setJob: (j, last) => { job = j; jobDone = false; isLast = last; }, done: () => jobDone, cards: { J_GRIND, J_MIX, J_FIRE, J_BAKE } };
   }
 
   // ---------------------------------------------------------------- the stage HUD's look (scoped to .vb-root)
@@ -678,6 +680,8 @@ body.vg-baking #village-screen canvas.vg-gl.painted{filter:none}
     }
     return quit ? null : out;
   }
-  return { grind: (api) => play(api, ["grind"]), bake: (api) => play(api, ["mix", "fire", "bake"]), debug: () => dbg };
+  // the same courtyard for the Baker's Rush (js/vg-rush.js)
+  function courtyard() { addCss(); if (!inst) inst = create(); for (const k in inst.JOBS) inst.JOBS[k].reset(); return inst; }
+  return { courtyard, figureFor, gl, dev, grind: (api) => play(api, ["grind"]), bake: (api) => play(api, ["mix", "fire", "bake"]), debug: () => dbg };
 
 })();

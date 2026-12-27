@@ -24,6 +24,7 @@ const VGHide = (() => {
   const ASK_AGAIN = ["Mary, play again? Please? We've thought of even better places!"];
   const YES = { label: "Gladly! I'll count. Go and hide!", say: "Gladly! Go on, hide. I'll count to ten." };
   const NO = { label: "Not just now. Another time.", say: "Not just now, little ones. Another time, I promise." };
+  const TAG = { label: "Let's play tag! I'm it!" };
   const AWW = ["Aww. Later then, Mary!", "Promise? We'll be right here!"];
   const FOUND = ["Aww! You found me!", "How did you see me?", "No fair, I sneezed!", "Ha! You got me!"];
   const CALL = ["You'll never find me!", "Mary! Over here! …no, wait!", "Hee hee hee!", "I'm SO hidden!"];
@@ -143,6 +144,8 @@ const VGHide = (() => {
     finish(api);
   }
   function finish(api) {
+    const forBoard = typeof VGGames !== "undefined" && VGGames.hideDone(G.t);          // played from the games board: the result card says it all
+    if (typeof VGGames !== "undefined" && !forBoard) VGGames.note("hide", { score: Math.round(G.t) });
     const secs = G.t, v = V(), best = v.best && v.best < secs ? v.best : secs, first = !v.plays;
     H.saveV("hide", (s) => { s.hide = { plays: (v.plays || 0) + 1, best: Math.round(best) }; });
     G.phase = "done";
@@ -152,10 +155,10 @@ const VGHide = (() => {
       G = null;
     }, 3500);
     const newBest = !first && secs < (v.best || 1e9);
-    api.toast("🙈", first ? "Found them all!" : newBest ? "New best time!" : "Found them all!", `Hide and seek in ${fmt(secs)}${first ? "" : ` · best ${fmt(best)}`}`);
+    if (!forBoard) api.toast("🙈", first ? "Found them all!" : newBest ? "New best time!" : "Found them all!", `Hide and seek in ${fmt(secs)}${first ? "" : ` · best ${fmt(best)}`}`);
     if (first) { api.questDone("hide"); setTimeout(() => api.badge("seek"), 900); }
     const last = G.kids[G.kids.length - 1].e;
-    setTimeout(() => api.say([{ who: "Child", text: "Again! Again!" }], null, { speakers: { Child: last } }), 2600);
+    if (!forBoard) setTimeout(() => api.say([{ who: "Child", text: "Again! Again!" }], null, { speakers: { Child: last } }), 2600);
   }
   // put a child back to playing chase round the well
   function restore(e) {
@@ -224,10 +227,12 @@ const VGHide = (() => {
     if (G || S.busy) return;
     // the same brown and gold card over the child's head as every talk; Mary can keep moving (Bobby, 2026-12-19)
     const q = V().plays ? ASK_AGAIN[0] : ASK[0];
-    const i = api.askTalk ? await api.askTalk(kid, { who: "Child", text: q }, [YES.label, NO.label]) : await choose(api, [YES, NO], { who: "Child:", text: q });
+    const tag = typeof VGGames !== "undefined" && typeof VGTag !== "undefined" && !!api.askTalk;
+    const i = api.askTalk ? await api.askTalk(kid, { who: "Child", text: q }, tag ? [YES.label, TAG.label, NO.label] : [YES.label, NO.label]) : await choose(api, [YES, NO], { who: "Child:", text: q });
     // Mary's answer (and the child's reply) stay up until the player moves them on (Bobby, 2026-12-19)
     const sp = { Mary: api.player, Child: kid };
     if (i === 0) api.say([{ who: "Mary", text: YES.say }], () => { if (!G && !H.busy()) start(api); }, { speakers: sp });
+    else if (tag && i === 1) VGGames.launch(api, "tag");
     else api.say([{ who: "Mary", text: NO.say }, { who: "Child", text: AWW[(rnd() * AWW.length) | 0] }], null, { speakers: sp });
   }
 
@@ -279,5 +284,5 @@ const VGHide = (() => {
     const out = api && api.maps.out; if (out) out.spots = out.spots.filter((s) => !s.hs);
     S = null;
   }
-  return { install, update, teardown, SPOTS, get game() { return G; }, start: () => S && start(S.api) };
+  return { install, update, teardown, SPOTS, quit: (api) => { stop(api, null); if (S) S.busy = false; }, get game() { return G; }, start: () => S && start(S.api) };
 })();

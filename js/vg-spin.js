@@ -9,6 +9,8 @@
 //          The tune itself is new (no melodies of the time survive).
 // It draws its own small 3D room (the weaver's house) with the main renderer: vg-core renders api.stageScene
 // instead of the village while it is set. Static cameras, cut between parts (Bobby gets motion sick from camera moves).
+// Master level (2026-12-27, play(api, {master: true}), from the Nazareth Games board only): the full chart, a tighter beat, no second
+// tries, a score, and a combo that dyes the yarn: each color is a band on the spindle. Mary's story keeps the gentle song.
 // Historical: drop spindles with clay whorls, distaffs and warp-weighted looms with clay weights are known from
 // Roman-era Galilee; Proverbs 31:13, 19. Picking burrs, the song and the scoring are game inventions.
 const VGSpin = (() => {
@@ -182,6 +184,9 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
 .vs-tb b{display:block;font-size:40px;line-height:1.05}
 .vs-tuft{width:26px;height:20px;border-radius:12px 12px 10px 10px;background:radial-gradient(circle at 35% 35%,#fff,#e6dccb 70%);box-shadow:inset 0 -2px 0 rgba(120,90,60,.3)}.vs-tuft.off{opacity:.22}
 .vs-combo{right:22px;top:74px;padding:4px 14px;border-radius:999px;font:400 22px 'Lilita One',Nunito,sans-serif;color:#5a3418}
+.vs-score{right:22px;top:118px;padding:4px 8px 4px 18px;border-radius:999px;display:flex;gap:10px;align-items:center;font:400 30px 'Lilita One',Nunito,sans-serif;color:#5a3418}.vs-score b{font-weight:400}
+.vs-score .mul{font-size:22px;color:#fff;background:#b9a27c;border-radius:999px;padding:3px 13px}.vs-score .mul.on{background:var(--d)}
+.vs-dyes{left:22px;top:136px;padding:6px 16px 6px 10px;border-radius:999px;display:flex;gap:6px;align-items:center;font:800 14px Nunito,sans-serif}.vs-dyes i{width:20px;height:20px;border-radius:50%;background:var(--d);opacity:.25;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}.vs-dyes i.got{opacity:1;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 0 0 2px #fff4d0}.vs-dyes span{margin-left:6px}
 .vs-x{right:22px;bottom:18px;padding:6px 14px 6px 6px;border-radius:999px;display:flex;gap:8px;align-items:center;font:800 14px Nunito,sans-serif;opacity:.85}
 .vs-x.tap{pointer-events:auto;cursor:pointer}
 `;
@@ -207,6 +212,11 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
   // EASIER (Bobby 2026-12-12 "a little too hard"): play a thinned chart: drum (RT), wind-on (X) and long holds stay; the A taps keep only
   // whole beats, at least ~1 beat apart. The full chart stays in SONG for a later "hard" option.
   const HANDS = 7, WIN = 0.3, PERFECT = 0.09;
+  // Master: every note, judged closer, and an early press counts as a miss (so drumming on the button doesn't work)
+  const MASTER = { hands: 6, win: 0.135, perfect: 0.055, early: 0.2, back: 10, hold: 0.75 };
+  // the dyes: madder, weld, woad, weld over woad, and purple (the costliest of all)
+  const DYES = [{ at: 10, name: "Madder red", c: "#b8402c" }, { at: 25, name: "Weld gold", c: "#dca42c" }, { at: 45, name: "Woad blue", c: "#3f6aa8" }, { at: 70, name: "Olive green", c: "#6f8f3a" }, { at: 100, name: "Purple", c: "#7a3a86" }];
+  const tierOf = (combo) => DYES.filter((d) => combo >= d.at).length;
   const thinNotes = (all) => { const out = []; let last = -9; for (const n of all) { const onBeat = Math.abs(((n.t - SONG.first) / SONG.beat) - Math.round((n.t - SONG.first) / SONG.beat)) < 0.1; if (n.b === "hop" && !n.hold && (!onBeat || n.t - last < 0.55)) continue; if (n.t - last < 0.5) continue; out.push(n); last = n.t + (n.hold || 0); } return out; };
   const SONG = {"bpm":105,"beat":0.5714,"first":0.385,"verses":[[4.9562,23.241],[23.241,41.5258],[41.5258,59.8106]],"end":59.8106,"notes":[{"t":4.9562,"b":"run"},{"t":5.5276,"b":"hop"},{"t":6.099,"b":"hop"},{"t":6.6704,"b":"hop"},{"t":7.2418,"b":"hop"},{"t":8.3846,"b":"hop"},{"t":8.956,"b":"hop"},{"t":9.5274,"b":"run"},{"t":10.6702,"b":"hop"},{"t":11.2416,"b":"hop"},{"t":11.813,"b":"hop"},{"t":12.9558,"b":"hop"},{"t":13.5272,"b":"hop"},{"t":14.0986,"b":"run"},{"t":15.2414,"b":"hop"},{"t":15.8128,"b":"hop"},{"t":16.3842,"b":"hop"},{"t":18.0984,"b":"hop"},{"t":18.6698,"b":"run"},{"t":19.8126,"b":"hop"},{"t":20.384,"b":"hop"},{"t":20.9554,"b":"hop"},{"t":22.0982,"b":"hop"},{"t":22.6696,"b":"act"},{"t":23.241,"b":"run"},{"t":23.5267,"b":"hop"},{"t":23.8124,"b":"hop"},{"t":24.0981,"b":"hop"},{"t":24.3838,"b":"hop"},{"t":24.9552,"b":"hop"},{"t":25.5266,"b":"hop"},{"t":25.8123,"b":"hop"},{"t":26.098,"b":"hop"},{"t":26.3837,"b":"hop"},{"t":26.6694,"b":"hop"},{"t":27.2408,"b":"hop"},{"t":27.8122,"b":"run"},{"t":28.0979,"b":"hop"},{"t":28.3836,"b":"hop"},{"t":28.6693,"b":"hop"},{"t":28.955,"b":"hop"},{"t":29.5264,"b":"hop"},{"t":30.0978,"b":"hop"},{"t":30.3835,"b":"hop"},{"t":30.6692,"b":"hop"},{"t":30.9549,"b":"hop"},{"t":31.2406,"b":"hop","hold":0.8571},{"t":32.3834,"b":"run"},{"t":32.6691,"b":"hop"},{"t":32.9548,"b":"hop"},{"t":33.2405,"b":"hop"},{"t":33.5262,"b":"hop"},{"t":33.8119,"b":"hop"},{"t":34.0976,"b":"hop"},{"t":34.669,"b":"hop"},{"t":34.9547,"b":"hop"},{"t":35.2404,"b":"hop"},{"t":35.5261,"b":"hop"},{"t":35.8118,"b":"hop"},{"t":36.3832,"b":"hop"},{"t":36.9546,"b":"run"},{"t":37.2403,"b":"hop"},{"t":37.526,"b":"hop"},{"t":37.8117,"b":"hop"},{"t":38.0974,"b":"hop","hold":0.8571},{"t":39.2402,"b":"hop"},{"t":39.5259,"b":"hop"},{"t":39.8116,"b":"hop"},{"t":40.383,"b":"hop"},{"t":40.9544,"b":"act"},{"t":41.5258,"b":"run"},{"t":41.8115,"b":"hop"},{"t":42.0972,"b":"hop"},{"t":42.3829,"b":"hop"},{"t":42.6686,"b":"hop"},{"t":42.9543,"b":"hop"},{"t":43.24,"b":"hop"},{"t":43.8114,"b":"hop"},{"t":44.0971,"b":"hop"},{"t":44.3828,"b":"hop"},{"t":44.6685,"b":"hop"},{"t":44.9542,"b":"hop"},{"t":45.2399,"b":"hop"},{"t":45.5256,"b":"hop"},{"t":46.097,"b":"run"},{"t":46.3827,"b":"hop"},{"t":46.6684,"b":"hop"},{"t":46.9541,"b":"hop"},{"t":47.2398,"b":"hop"},{"t":47.5255,"b":"hop"},{"t":47.8112,"b":"hop"},{"t":48.3826,"b":"hop"},{"t":48.6683,"b":"hop"},{"t":48.954,"b":"hop"},{"t":49.2397,"b":"hop"},{"t":49.5254,"b":"hop","hold":0.8571},{"t":50.6682,"b":"run"},{"t":50.9539,"b":"hop"},{"t":51.2396,"b":"hop"},{"t":51.5253,"b":"hop"},{"t":51.811,"b":"hop"},{"t":52.0967,"b":"hop"},{"t":52.3824,"b":"hop"},{"t":52.9538,"b":"hop"},{"t":53.2395,"b":"hop"},{"t":53.5252,"b":"hop"},{"t":53.8109,"b":"hop"},{"t":54.0966,"b":"hop"},{"t":54.668,"b":"hop"},{"t":54.9537,"b":"hop"},{"t":55.2394,"b":"run"},{"t":55.5251,"b":"hop"},{"t":55.8108,"b":"hop"},{"t":56.0965,"b":"hop"},{"t":56.3822,"b":"hop","hold":0.8571},{"t":57.525,"b":"hop"},{"t":57.8107,"b":"hop"},{"t":58.0964,"b":"hop"},{"t":58.3821,"b":"hop"},{"t":58.6678,"b":"hop"},{"t":59.2392,"b":"act"}]};
   const SONG_URL = "data/audio/music/spinning-song.mp3";
@@ -263,8 +273,8 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
   }
 
   // ---------------------------------------------------------------- the mini game
-  async function play(api) {
-    const B = build(); addCss();
+  async function play(api, o = {}) {
+    const B = build(), master = !!o.master, hands0 = master ? MASTER.hands : HANDS, win = master ? MASTER.win : WIN, perfect = master ? MASTER.perfect : PERFECT; addCss();
     const T = B.T, p = api.player;
     const mary = figureFor(p, 1.6) || (Figures.ready("mary") ? Figures.character("mary", { height: 1.6, hero: true }) : null);
     if (!mary) return null;
@@ -272,19 +282,19 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     const we = api.ents.find((e) => e.name === "Weaver"), weaver = figureFor(we, 1.52);
     if (weaver) { weaver.group.position.set(1.85, 0, -0.75); weaver.group.rotation.y = weaver.turn = Math.PI - 0.5; B.scene.add(weaver.group); }
     T.burrs.forEach((b) => { b.got = false; b.fly = 0; b.m.visible = true; b.m.position.set(b.x, b.hidden ? 0.5 : 0.565, b.z); });
-    B.S.cop.scale.set(0.6, 2.6, 0.6);
+    B.S.cop.scale.set(0.6, 2.6, 0.6); dyeBands(B, 0, 0.6); B.M.thread.color.set("#f6ecd8");
     // HUD layer over the stage; touch buttons and a tap layer on a phone
     const root = document.createElement("div"); root.className = "vs-root"; api.ui.screen.appendChild(root);
     const hud = document.createElement("div"); root.appendChild(hud);
     const tb = document.createElement("div"); root.appendChild(tb);
     const touch = { hop: 0, quit: 0 }, tPress = { pinch: 0, run: 0, hop: 0, act: 0, quit: 0 }; let tap = null;
-    const s = { part: 1, t: 0, hx: -0.3, hz: 0.2, got: 0, time: 35, doneT: 0, rot: 0, endT: 0, vi: 0, notes: [], song: null, pt0: 0, wait: 0, hands: HANDS, combo: 0, best: 0, hits: 0, total: 0, spinV: 0.2, cop: 0, copV: 0 };
+    const s = { part: 1, t: 0, hx: -0.3, hz: 0.2, got: 0, time: 35, doneT: 0, rot: 0, endT: 0, vi: 0, notes: [], song: null, pt0: 0, wait: 0, hands: hands0, handsMax: hands0, master, score: 0, colors: 0, broke: false, off: false, combo: 0, best: 0, hits: 0, total: 0, spinV: 0.2, cop: 0, copV: 0 };
     const clock = () => s.song ? s.song.ac.currentTime - s.song.t0 - s.song.lat : performance.now() / 1000 - s.pt0;
     loadSong();
     // start (or restart) the song at a verse: one bar early, so its own music counts you in
     function startVerse() {
       const v0 = s.vi ? SONG.verses[s.vi][0] - 4 * SONG.beat : 0;
-      s.notes = thinNotes(SONG.notes).map((n) => ({ btn: n.b, t: n.t, holdT: n.hold || 0, hold: !!n.hold, judged: n.t < SONG.verses[s.vi][0] - 0.05 ? 1 : 0, hit: 0 }));
+      s.notes = (master ? SONG.notes : thinNotes(SONG.notes)).map((n) => ({ btn: n.b, t: n.t, holdT: n.hold || 0, hold: !!n.hold, judged: n.t < SONG.verses[s.vi][0] - 0.05 ? 1 : 0, hit: 0 }));
       songStop(s.song, true); s.song = songStart(v0); s.pt0 = performance.now() / 1000 + 0.12 - v0;
     }
     let tbKey = null; dbg = { s, T, clock: () => clock() };
@@ -313,13 +323,15 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     document.addEventListener("keydown", onKey, true);
     document.body.classList.add("vg-spinning");
     api.lock(true); api.mgInput = true; Input.clear();
-    api.stageScene = { scene: B.scene, camera: B.camT };
+    api.stageScene = { scene: B.scene, camera: master ? B.camera : B.camT };
+    if (master) { s.part = 2; s.got = 8; Sound.holdMusic && Sound.holdMusic(true); }          // the wool is already clean: straight to the song
     const pops = [];
     const scr = (v, cam) => { _v.copy(v).project(cam); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; };
     const pop = (text, xy, dx, dy, bad) => { pops.push({ text, x: xy[0] + dx, y: xy[1] + dy, t: 0, bad }); };
     const near = () => { let best = null, bd = 0.05; for (const b of T.burrs) { if (b.got || (b.hidden && b.m.position.y < 0.54)) continue; const d = Math.hypot(b.x - s.hx, b.z - s.hz); if (d < bd) { bd = d; best = b; } } return best; };
     const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.565), hit = new THREE.Vector3();
     let quit = false;
+    const slip = (text) => { s.combo = 0; s.hands--; pop(text, scr(handPos, B.camera), -40, -80, true); hitSound("", false); if (master) B.M.thread.color.set("#f6ecd8"); Input.rumble && Input.rumble("deny"); };
     try {
       for (;;) {
         const dt = (await api.frame()) || 1 / 30;
@@ -363,27 +375,40 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
             for (const k in press) {
               if (!press[k]) continue;
               const lag = pressAt[k] && performance.now() - pressAt[k] < 300 ? (performance.now() - pressAt[k]) / 1000 : 0, tp = ct - lag; pressAt[k] = 0;
-              let best = null, bd = WIN;
+              let best = null, bd = win;
               for (const n of s.notes) if (!n.judged && n.btn === k && Math.abs(tp - n.t) < bd) { bd = Math.abs(tp - n.t); best = n; }
-              if (!best) continue;
+              if (!best) {
+                // Master: too early on the next stroke is a slip
+                const e = master && s.notes.find((n) => !n.judged && n.t > tp && n.t - tp <= MASTER.early);
+                if (e) { e.judged = 1; s.total++; slip("Too early"); }
+                continue;
+              }
               best.judged = 1; s.total++;
-              const q = bd < PERFECT ? 2 : 1, at2 = scr(handPos, B.camera);
-              if (q) { best.hit = 1; s.hits++; s.combo++; if (s.combo % 6 === 0 && s.hands < HANDS) s.hands++; s.best = Math.max(s.best, s.combo); s.spinV = Math.min(1, s.spinV + (k === "run" ? 0.8 : 0.25)); s.cop += k === "act" ? 0.05 : 0.012; pop(q === 2 ? "Even!" : "Good", at2, -40, -80); hitSound(k, true); if (k === "run" && Input.rumble) Input.rumble("tap"); }
-              else { s.combo = 0; s.hands--; pop("Lumpy", at2, -40, -80, true); hitSound(k, false); }
+              const q = bd < perfect ? 2 : 1, at2 = scr(handPos, B.camera);
+              best.hit = 1; s.hits++; s.combo++; s.best = Math.max(s.best, s.combo);
+              if (s.combo % (master ? MASTER.back : 6) === 0 && s.hands < hands0) s.hands++;
+              s.spinV = Math.min(1, s.spinV + (k === "run" ? 0.8 : 0.25)); s.cop += k === "act" ? 0.05 : 0.012;
+              if (master) {
+                const tr = tierOf(s.combo), d = DYES[tr - 1]; s.score += (q === 2 ? 100 : 60) * (1 + tr);
+                if (d && s.combo === d.at) { if (tr > s.colors) s.colors = tr; pop(`${d.name}! ×${1 + tr}`, [W / 2 + 60, 200], 0, 0); Sound.sfx("chime"); Input.rumble && Input.rumble("pickup"); }
+                B.M.thread.color.set(d ? d.c : "#f6ecd8");
+              }
+              pop(q === 2 ? "Even!" : "Good", at2, -40, -80); hitSound(k, true); if (k === "run" && Input.rumble) Input.rumble("tap");
             }
             for (const n of s.notes) {
-              if (!n.judged && ct - n.t > WIN) { n.judged = 1; s.total++; s.combo = 0; s.hands--; pop("Missed", scr(handPos, B.camera), -40, -80, true); }
-              if (n.hold && n.hit && !n.let && ct < n.t + n.holdT) { if (draftHeld || dbg.auto) s.cop += dt * 0.012; else if (ct > n.t + 0.12 && ct < n.t + n.holdT * 0.6) { n.let = true; pop("Hold it longer", scr(handPos, B.camera), -40, -80, true); } }
+              if (!n.judged && ct - n.t > win) { n.judged = 1; s.total++; slip("Missed"); }
+              if (n.hold && n.hit && !n.let && ct < n.t + n.holdT) { if (draftHeld || dbg.auto) s.cop += dt * 0.012; else if (ct > n.t + 0.12 && ct < n.t + n.holdT * (master ? MASTER.hold : 0.6)) { n.let = true; if (master) slip("Hold it longer"); else pop("Hold it longer", scr(handPos, B.camera), -40, -80, true); } }
             }
-            if (s.hands <= 0) { songStop(s.song, true); s.song = null; s.wait = 1.8; s.hands = HANDS; s.combo = 0; s.cop = s.copV; pop("The thread broke! Sing that verse again", [W / 2, 260], 0, 0, true); Sound.sfx("denied"); }
+            if (s.hands <= 0 && master) { songStop(s.song, true); s.broke = true; s.endT = 0.001; pop("The thread broke!", [W / 2, 260], 0, 0, true); Sound.sfx("denied"); }
+            else if (s.hands <= 0) { songStop(s.song, true); s.song = null; s.wait = 1.8; s.hands = hands0; s.combo = 0; s.cop = s.copV; pop("The thread broke! Sing that verse again", [W / 2, 260], 0, 0, true); Sound.sfx("denied"); }
             else if (s.vi < 2 && ct > SONG.verses[s.vi][1] - 0.05) { s.vi++; s.copV = s.cop; pop(`Verse ${s.vi + 1}`, [W / 2, 250], 0, 0); }
             else if (ct > SONG.end + 0.3) { s.endT = 0.001; Sound.sfx("chime"); s.vi = 3; }
-          } else if (s.endT) { s.endT += dt; if (s.endT > 3.4 || (s.endT > 1.2 && (draftP || windP || flickP))) break; }
+          } else if (s.endT) { s.endT += dt; if (s.endT > (master ? 1.9 : 3.4) || (s.endT > 1.2 && (draftP || windP || flickP))) break; }
           s.spinV = Math.max(0.15, s.spinV - dt * 0.25);
           poseMary(B, mary, dt, { pinch: draftHeld ? 1 : 0, draw: draftHeld ? 0.5 : 0 });
           const top = handPos.clone(); top.y -= 0.22 + Math.min(0.26, s.cop * 0.18);
           B.S.group.position.copy(top); s.rot += s.spinV * dt * 32; B.S.group.rotation.set(0.02, s.rot, 0.01);
-          const cop = Math.min(1.9, 0.6 + s.cop * 1.1); B.S.cop.scale.set(cop, 2.6 + Math.min(1, cop) * 0.4, cop);
+          const cop = Math.min(1.9, 0.6 + s.cop * 1.1); B.S.cop.scale.set(cop, 2.6 + Math.min(1, cop) * 0.4, cop); if (master) dyeBands(B, s.colors, cop);
           const src = new THREE.Vector3(0.035, 1.02, 0.07).applyMatrix4(B.distaff.matrixWorld), f = handPos.clone().add(new THREE.Vector3(-0.07, 0.03, 0.02));
           B.fiber = cone(B, B.fiber, src, f, 0.024, draftHeld ? 0.006 : 0.01);
           B.yarn = tube(B, B.yarn, [handPos.clone(), handPos.clone().lerp(top, 0.5), top.clone()], 0.0035);
@@ -401,9 +426,15 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
       api.mgInput = false; Input.clear(); api.lock(false);
     }
     if (quit) return null;
-    return { stars: songStars(s), hits: s.hits, total: s.total, picked: s.got };
+    return { stars: songStars(s), hits: s.hits, total: s.total, picked: s.got, master, score: s.score, best: s.best, colors: s.colors, broke: s.broke };
   }
 
+  // the dyed yarn wound on so far: one band of color for each combo reached
+  function dyeBands(B, n, cop) {
+    if (!B.bands) B.bands = DYES.map((d, i) => { const m = B.cyl(1, 1, 0.021, new THREE.MeshStandardMaterial({ map: B.M.yarn.map || null, color: d.c, roughness: 1 }), 0, -0.216 + i * 0.023, 0, 18, B.S.inner); return m; });
+    const hh = 0.03 * (2.6 + Math.min(1, cop) * 0.4);
+    B.bands.forEach((m, i) => { m.visible = i < n; const dy = (m.position.y + 0.17) / hh, r = 0.03 * cop * Math.sqrt(Math.max(0.05, 1 - dy * dy)) + 0.003; m.scale.set(r, 1, r); });
+  }
   function drawPops(pops, dt) {
     let h = "";
     for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.t += dt; if (q.t > 1.1) { pops.splice(i, 1); continue; } const k = q.t / 1.1; h += `<div class="abs vs-pop${q.bad ? " bad" : ""}" style="left:${q.x}px;top:${q.y - k * 40}px;opacity:${1 - k * k};transform:translate(-50%,-50%) scale(${1 + (1 - Math.min(1, q.t * 6)) * 0.4})">${q.text}</div>`; }
@@ -431,10 +462,16 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
   const LEAD = 2.2;
   function hudSong(s, ct, b) {
     const touch = dev() === "touch";
-    let h = `<div class="abs clay vs-title"><span class="ic">🎶</span><div><h1>The spinning song</h1><small>Spin to the beat · Proverbs 31:19</small></div></div>`
-      + `<div class="abs vs-steps"><div class="vs-step clay done"><i>✓</i>Pick it clean</div>${[0, 1, 2].map((i) => `<div class="vs-step clay ${i === s.vi && !s.endT ? "on" : i < s.vi ? "done" : ""}"><i>${i < s.vi ? "✓" : i + 1}</i>Verse ${i + 1}</div>`).join("")}</div>`;
-    h += `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${Array.from({ length: HANDS }, (_, i) => i).map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
+    let h = `<div class="abs clay vs-title"><span class="ic">🎶</span><div><h1>The spinning song${s.master ? ": Master" : ""}</h1><small>Spin to the beat · Proverbs 31:19</small></div></div>`
+      + `<div class="abs vs-steps">${s.master ? "" : `<div class="vs-step clay done"><i>✓</i>Pick it clean</div>`}${[0, 1, 2].map((i) => `<div class="vs-step clay ${i === s.vi && !s.endT ? "on" : i < s.vi ? "done" : ""}"><i>${i < s.vi ? "✓" : i + 1}</i>Verse ${i + 1}</div>`).join("")}</div>`;
+    h += `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${Array.from({ length: s.handsMax }, (_, i) => i).map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
     if (s.combo > 2 && !s.endT) h += `<div class="abs clay vs-combo">${s.combo} in a row</div>`;
+    if (s.master) {
+      const tr = tierOf(s.combo), nx = DYES[tr];
+      h += `<div class="abs clay vs-score"><b>${s.score.toLocaleString()}</b><span class="mul${tr ? " on" : ""}" style="${tr ? `--d:${DYES[tr - 1].c}` : ""}">×${1 + tr}</span></div>`;
+      h += `<div class="abs clay vs-dyes">${DYES.map((d, i) => `<i class="${i < s.colors ? "got" : ""}" style="--d:${d.c}"></i>`).join("")}<span>${s.endT ? "" : nx ? `${nx.name} at ${nx.at} in a row` : "Every color! Keep it going"}</span></div>`;
+      if (s.endT) return h;
+    }
     if (s.endT) {
       const st = songStars(s);
       return h + at(W / 2, H / 2 - 40, "clay vs-say", `<b style="font:400 30px 'Lilita One',Nunito">A skein of even yarn!</b><br><span style="font-size:30px;color:#c8901e">${"★".repeat(st)}${"☆".repeat(3 - st)}</span><br><small>${s.hits} of ${s.total} in time · best run ${s.best}</small>`);

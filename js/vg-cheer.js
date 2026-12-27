@@ -421,8 +421,10 @@ const VGCheer = (() => {
 
   // ---------------------------------------------------------------- the circle dance at the well (press on the beat)
   const DANCE = { x: 48, z: 43.4, r: 2.7 }, BEATS = 24, BPM = 112;
-  async function startDance(api) {
+  let lastDance = null;          // the last finished dance: { hits, beats } (js/vg-games.js reads it)
+  async function startDance(api, o = {}) {
     if (dance || busy) return;
+    lastDance = null;
     css();
     const p = api.player;
     api.lock(true);
@@ -433,7 +435,7 @@ const VGCheer = (() => {
     const ring = [p, ...crowd.map((c) => c.e)], n = ring.length;
     const base = api.maps.out.grid.at(DANCE.x, DANCE.z);
     if (!ring.every((e, i) => standable(api, DANCE.x + Math.sin(i / n * 6.283) * DANCE.r, DANCE.z + Math.cos(i / n * 6.283) * DANCE.r * 0.85, base))) { /* the plaza is open: this is only a guard */ }
-    const d = { crowd, ring, n, a: 0, hits: 0, combo: 0, best: 0, beat0: null, p0: Infinity, spb: 60 / BPM, i: 0, judged: -1 };
+    const d = { crowd, ring, n, a: 0, hits: 0, combo: 0, best: 0, beat0: null, p0: Infinity, spb: 60 / BPM, i: 0, judged: -1, quiet: !!o.quiet };
     p.vx = p.vz = 0;
     const ui = onScreen(api, el("vc-beat", `<div class="ring"><i></i><b>${esc((Input.glyph && Input.glyph("act")) || "A")}</b></div><div><div>Clap on the beat!</div><div class="bar"><em></em></div></div><div class="fb"></div>`));
     d.ui = ui; d.ringEl = ui.querySelector(".ring i"); d.fb = ui.querySelector(".fb"); d.bar = ui.querySelector(".bar em");
@@ -481,7 +483,7 @@ const VGCheer = (() => {
   }
   async function endDance(api) {
     const d = dance; if (!d || d.ending) return;
-    d.ending = true;
+    d.ending = true; lastDance = { hits: d.hits, beats: BEATS };
     musicStop(1.0);
     d.ui.removeEventListener("pointerdown", d.tap); api.ui.screen.removeEventListener("pointerdown", d.tap);
     api.mgInput = false;
@@ -497,7 +499,7 @@ const VGCheer = (() => {
     await api.wait(150);
     await api.fade(false, 700);
     api.lock(false);
-    api.result(stars === 3 ? "What a dance!" : stars === 2 ? "Lovely dancing!" : "Round and round!", `${d.hits} of ${BEATS} claps on the beat · best ${best}`, stars);
+    if (!d.quiet) api.result(stars === 3 ? "What a dance!" : stars === 2 ? "Lovely dancing!" : "Round and round!", `${d.hits} of ${BEATS} claps on the beat · best ${best}`, stars);
   }
 
   // ---------------------------------------------------------------- hooks
@@ -523,5 +525,5 @@ const VGCheer = (() => {
     if (c && c.pct >= 100) celebrate(api).then(() => addDanceSpot(api));
   }
   function teardown() { if (dance) { try { musicStop(0.2); dance.ui.remove(); } catch (e) { /* */ } dance = null; } musicStop(0.2); busy = false; jar = null; }
-  return { install, update, teardown, busy: () => busy, celebrate, trophy, shelf, startDance };
+  return { install, update, teardown, dancing: () => !!dance, lastDance: () => lastDance, busy: () => busy, celebrate, trophy, shelf, startDance };
 })();

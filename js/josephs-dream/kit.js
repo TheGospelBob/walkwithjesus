@@ -51,26 +51,26 @@ const JosephKit = (() => {
   }
 
   // ---- the night street
-  async function night() {
+  async function night(dawn) {   // the street home; `dawn` is the same street at sunrise
     const [J, buf] = await Promise.all([once("night.json", () => get(DIR + "night.json", "json")), once("night.bin", () => get(DIR + "night.bin", "arrayBuffer"))]);
     const n = J.verts, A = (T, at) => new THREE.BufferAttribute(new T(buf, at, n * 4), 4, T !== Int16Array);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", A(Int16Array, 0)); g.setAttribute("normal", A(Int8Array, n * 8)); g.setAttribute("alb", A(Uint8Array, n * 12)); g.setAttribute("moon", A(Uint8Array, n * 16));
-    const N = J.lamps.length + 1, uni = { uL: { value: Array.from({ length: N }, () => v3(0, -99, 0)) }, uE: { value: new Array(N).fill(0) }, uMoon: { value: 2.0 } };
+    const N = J.lamps.length + 1, uni = { uL: { value: Array.from({ length: N }, () => v3(0, -99, 0)) }, uE: { value: new Array(N).fill(0) }, uMoon: { value: dawn ? 5.2 : 2.0 }, uTone: { value: dawn ? v3(1.22, .93, .66) : v3(.74, .9, 1.32) }, uAir: { value: dawn ? v3(.50, .40, .40) : v3(0, 0, 0) } };
     const mat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, defines: { N },
       vertexShader: "attribute vec3 alb;attribute vec3 moon;varying vec3 a,m,p,n;void main(){vec3 q=position*.001;p=q;n=normal;a=alb*alb*(alb*.3+.7);m=moon*moon*(moon*.3+.7);gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}",
-      fragmentShader: "uniform vec3 uL[N];uniform float uE[N];uniform float uMoon;varying vec3 a,m,p,n;void main(){vec3 e=m*uMoon*vec3(.74,.9,1.32);vec3 k=normalize(n);for(int i=0;i<N;i++){vec3 d=uL[i]-p;float r=dot(d,d);float w=max(0.,dot(k,d)/sqrt(r)*.72+.28);e+=vec3(1.,.52,.17)*uE[i]*w/(r+.35)*smoothstep(64.,6.,r);}vec3 c=a*e;c=c/(1.+max(c.r,max(c.g,c.b))*.42);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" });
+      fragmentShader: "uniform vec3 uL[N];uniform float uE[N];uniform float uMoon;uniform vec3 uTone,uAir;varying vec3 a,m,p,n;void main(){vec3 k=normalize(n);vec3 e=m*uMoon*uTone+uAir*(.7+.3*k.y);for(int i=0;i<N;i++){vec3 d=uL[i]-p;float r=dot(d,d);float w=max(0.,dot(k,d)/sqrt(r)*.72+.28);e+=vec3(1.,.52,.17)*uE[i]*w/(r+.35)*smoothstep(64.,6.,r);}vec3 c=a*e;c=c/(1.+max(c.r,max(c.g,c.b))*.42);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" });
     const root = new THREE.Group(), street = new THREE.Mesh(g, mat); street.frustumCulled = false; root.add(street);
-    const w = new THREE.BufferGeometry(); w.setAttribute("position", new THREE.Float32BufferAttribute(J.glow, 3)); root.add(new THREE.Mesh(w, new THREE.MeshBasicMaterial({ color: 0xffb45a, side: THREE.DoubleSide })));
+    const w = new THREE.BufferGeometry(); w.setAttribute("position", new THREE.Float32BufferAttribute(J.glow, 3)); const glow = new THREE.MeshBasicMaterial({ color: dawn ? 0x8a5a34 : 0xffb45a, side: THREE.DoubleSide }); root.add(new THREE.Mesh(w, glow));
     // sky, stars, moon, far hills
     const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: "varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: "varying vec3 p;void main(){float h=p.y;vec3 c=mix(vec3(.085,.115,.26),vec3(.028,.05,.155),smoothstep(-.02,.22,h));c=mix(c,vec3(.010,.018,.075),smoothstep(.2,.75,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" })); sky.renderOrder = -3; root.add(sky);
+      fragmentShader: dawn ? "varying vec3 p;void main(){float h=p.y;vec3 c=mix(vec3(1.,.70,.42),vec3(.98,.60,.42),smoothstep(-.02,.10,h));c=mix(c,vec3(.62,.56,.66),smoothstep(.08,.34,h));c=mix(c,vec3(.36,.46,.68),smoothstep(.3,.8,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" : "varying vec3 p;void main(){float h=p.y;vec3 c=mix(vec3(.085,.115,.26),vec3(.028,.05,.155),smoothstep(-.02,.22,h));c=mix(c,vec3(.010,.018,.075),smoothstep(.2,.75,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" })); sky.renderOrder = -3; root.add(sky);
     const P = []; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 420; i++) { const z = rnd() * 2.4 - 1.2, e = .06 + rnd() * .8; P.push(260 * Math.sin(z) * Math.cos(e), 260 * Math.sin(e), -260 * Math.cos(z) * Math.cos(e)); }
-    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xfff2d2, size: 2.6, sizeAttenuation: false, map: soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false })); root.add(stars);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xfff2d2, size: 2.6, sizeAttenuation: false, map: soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false })); stars.visible = !dawn; root.add(stars);
     const hill = []; for (let i = 0; i < 60; i++) { const x = -150 + i * 5, y = (q) => 6 + 4 * Math.sin(q * .031) + 2.6 * Math.sin(q * .083 + 1), a = [x, -60, -70], b = [x + 5, -60, -70], c = [x + 5, y(x + 5), -70], d = [x, y(x), -70]; hill.push(...a, ...b, ...c, ...a, ...c, ...d); }
-    const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.Float32BufferAttribute(hill, 3)); root.add(new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ color: 0x121c3c, side: THREE.DoubleSide })));
+    const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.Float32BufferAttribute(hill, 3)); root.add(new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ color: dawn ? 0x8d7f86 : 0x121c3c, side: THREE.DoubleSide })));
     const back = new THREE.Group(); back.add(sky, stars);
-    const moon = sprite("rgba(255,250,228,1)", 17, "rgba(255,250,228,1)", .93); moon.position.set(-70, 74, -230); const halo = sprite("rgba(176,200,255,.55)", 90); halo.position.copy(moon.position); back.add(halo, moon); root.add(back);
-    return { root, back, lamps: J.lamps.map((l) => v3(...l)), light: uni.uL.value, power: uni.uE.value, uni };
+    const moon = sprite("rgba(255,250,228,1)", 17, "rgba(255,250,228,1)", .93); moon.position.set(-70, 74, -230); const halo = sprite("rgba(176,200,255,.55)", 90); halo.position.copy(moon.position); if (dawn) { const sun = sprite("rgba(255,226,160,.9)", 150); sun.position.set(-90, 26, -230); back.add(sun); } else back.add(halo, moon); root.add(back);
+    return { root, back, glow, lamps: J.lamps.map((l) => v3(...l)), light: uni.uL.value, power: uni.uE.value, uni };
   }
 
   // ---- soft round pictures

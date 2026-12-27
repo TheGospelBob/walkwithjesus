@@ -57,6 +57,13 @@ const JosephSound = (() => {
     stones() { for (let i = 0; i < 11; i++) { const at = i * .3 + Math.random() * .14; tone(66 + Math.random() * 34, .3, .13, { at, to: 46 }); hiss(420, 190, .3, .05, 1, at); } },
     glory() { [174.6, 261.6, 349.2, 440, 523.3, 698.5].forEach((f, i) => tone(f, 4, .05, { at: i * .12, a: .7, type: "triangle" })); hiss(500, 2600, 2, .05, .8); },
     star(i) { const f = [261.6, 293.7, 329.6, 392, 440, 523.3][i % 6]; key(f, .16, 0, .7); key(f * 2, .05, .04, .9); }, no() { key(196, .12, 0, .25); key(174.6, .1, .1, .3); },
+    // a run of good moves climbs a low wooden scale and starts again, soft enough to hear all day
+    climb(n) { const k = n % 10; key(174.6 * Math.pow(2, ([0, 2, 4, 7, 9][k % 5] + (k > 4 ? 12 : 0)) / 12), .07, 0, .2); },
+    lost() { key(261.6, .07, 0, .2); key(220, .07, .1, .3); }, gold() { [[0, 0], [.09, 4], [.18, 7], [.3, 12]].forEach(([t, n]) => key(329.6 * Math.pow(2, n / 12), .13, t, .7)); },
+    found() { [[0, 0], [.1, 7], [.2, 12], [.34, 16], [.46, 19]].forEach(([t, n]) => key(293.7 * Math.pow(2, n / 12), .11, t, .6)); }, breath(k) { hiss(700, 1300 + k * 200, .3, .1, .9); key([220, 261.6, 293.7, 349.2, 392][k % 5], .1, 0, .4); },
+    baa() { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), d = ac.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(270, t + .5); l.frequency.value = 9; d.gain.value = 26; l.connect(d); d.connect(o.frequency); f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 1.4; env(g, t, .05, .5, .16); o.connect(f); f.connect(g); g.connect(sfx); o.start(t); l.start(t); o.stop(t + .65); l.stop(t + .65); },
+    // the name: a wide warm chord that opens slowly, with a low bell under it
+    name() { [87.3, 130.8, 174.6, 261.6, 349.2, 440, 523.3, 698.5, 880].forEach((f, i) => { tone(f, 6, .06 / (1 + i * .08), { at: i * .07, a: .5, type: "triangle" }); tone(f * 1.003, 6, .02, { at: i * .07, a: .9 }); }); [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => key(f, .1, .5 + i * .13, 1.4)); hiss(400, 3200, 2.4, .07, .7); },
     joy() { [[0, 0], [.16, 4], [.32, 7], [.48, 12], [.8, 7], [.96, 12], [1.12, 16]].forEach(([t, n]) => key(261.6 * Math.pow(2, n / 12), .15, t, .9)); }, cheer() { for (let i = 0; i < 16; i++) hiss(1200 + Math.random() * 1400, 1000, .03, .10, 2.5, i * .11 + Math.random() * .06); },
   };
 })();

@@ -27,8 +27,8 @@ const JosephDream = (() => {
     await G.blink(() => { room.visible = false; Q.start(done); });
   }
   async function done(falls) {
-    const star = falls <= 1, me = g; G.star("dream", star); JosephSound.joy(); await G.wait(1.4); if (me !== g || G.part !== "dream") return; G.pieces([]); G.task(null);
-    await G.say({ text: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.", ref: "Matthew 1:23", voice: ["v23b"], note: star ? "You followed his words. You earned a star." : "Fall once or not at all to earn a star." }); G.next("light");
+    const star = falls === 0, me = g; G.pieces([]); G.task(null); if (star) G.gold("dream", true, "Not one fall!", "The clouds: gold star"); else JosephSound.joy(); await G.wait(1.8); if (me !== g || G.part !== "dream") return; G.pieces([]); G.task(null);
+    await G.say({ text: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.", ref: "Matthew 1:23", voice: ["v23b"], note: star ? "" : "Cross the clouds without a fall to earn a gold star." }); G.next("light");
   }
   function update(dt, I) {
     if (Q.on) return Q.update(dt, I);

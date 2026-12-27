@@ -2,18 +2,21 @@
 // the Lord in a dream, and takes Mary home. This file holds the screens, the controls, the saves and the clock; each part
 // has its own file. Verses are the King James Version, word for word, and wait for a button.
 (() => {
-  const $ = (s) => document.querySelector(s), K = JosephKit, A = JosephSound, HOME = window.WWJ_HOME || "./", PARTS = ["work", "night", "dream", "home"], MOD = { work: JosephWork, night: JosephNight, dream: JosephDream, home: JosephHome };
-  const NAMES = { work: "The workshop", night: "The walk home", dream: "The dream", home: "The morning" }, STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5.600 13.200L44 18.500 33 28l3.400 14L24 34.500 11.600 42 15 28 4 18.500l14.400-1.300z"/></svg>';
-  const save = Object.assign({ part: "work", best: [], seen: ["work"], done: false, calm: null }, (() => { try { return JSON.parse(localStorage.getItem("wwj.joseph")) || {}; } catch (_) { return {}; } })()), keep = () => { try { localStorage.setItem("wwj.joseph", JSON.stringify(save)); } catch (_) { /* storage off */ } };
-  const media = (q) => window.matchMedia ? matchMedia(q).matches : false; if (save.calm === null) save.calm = media("(prefers-reduced-motion: reduce)");
-  let renderer, cam, scene, last = 0, W = 0, H = 0, ratio = 0, slow = 0, frames = 0, clock = 0, run = 0, device = media("(pointer: coarse)") ? "touch" : "keys", waiting = null, popT = 0;
-  const S = { screen: "load", part: "dream", paused: false, talk: false, stars: {} }, built = {}, ready = {};
+  const $ = (s) => document.querySelector(s), K = JosephKit, A = JosephSound, HOME = window.WWJ_HOME || "./", PARTS = ["work", "night", "dream", "last", "home"], MOD = { work: JosephWork, night: JosephNight, dream: JosephDream, last: JosephLast, home: JosephHome }, F = JosephFinds;
+  const NAMES = { work: "The workshop", night: "The walk home", dream: "The dream", last: "The last leg", home: "The morning" }, STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5.600 13.200L44 18.500 33 28l3.400 14L24 34.500 11.600 42 15 28 4 18.500l14.400-1.300z"/></svg>';
+  // gold: clean runs, finds: carvings, streak: the longest run of good moves
+  const GOLD = [["yoke", "Yoke"], ["saw", "Saw"], ["plane", "Plane"], ["drill", "Drill"], ["fit", "Table"], ["night", "Lamps"], ["dream", "Clouds"], ["home", "Morning"]];
+  const save = Object.assign({ part: "work", best: [], gold: null, finds: [], streak: 0, seen: ["work"], done: false, calm: null }, (() => { try { return JSON.parse(localStorage.getItem("wwj.joseph")) || {}; } catch (_) { return {}; } })()), keep = () => { try { localStorage.setItem("wwj.joseph", JSON.stringify(save)); } catch (_) { /* storage off */ } };
+  const media = (q) => window.matchMedia ? matchMedia(q).matches : false; if (!save.gold) save.gold = save.best.filter((k) => k === "night" || k === "dream");   // stars from before the gold ones
+  if (save.calm === null) save.calm = media("(prefers-reduced-motion: reduce)");
+  let renderer, cam, scene, last = 0, W = 0, H = 0, ratio = 0, slow = 0, frames = 0, clock = 0, run = 0, device = media("(pointer: coarse)") ? "touch" : "keys", waiting = null, popT = 0, awT = 0, streak = 0, fresh = false;
+  const S = { screen: "load", part: "dream", paused: false, talk: false }, built = {}, ready = {};
 
   // ---- what each part may use
   const G = {
     get touch() { return device === "touch"; }, get calm() { return save.calm; }, get part() { return S.screen === "play" ? S.part : null; }, get busy() { return S.talk || S.screen !== "play"; }, hintKind: "", stick: null,
-    hint(text, kind, label) { kind = text ? kind || "" : ""; const key = text + kind + device; if (key === G.hinted) return; G.hinted = key; G.hintKind = kind; G.label = label; if (text) $("#h-text").textContent = text; const k = device === "touch" ? "" : kind === "act" ? (device === "pad" ? "A" : "Space") : kind === "work" || (kind === "walk" && S.part !== "dream") ? (device === "pad" ? "Stick" : "← →") : ""; $("#h-key").hidden = !k; $("#h-key").textContent = k; $("#hint").classList.toggle("on", !!text); button(); },
-    task(name, n, of) { $("#task").hidden = !name; if (!name) return; $("#t-name").textContent = name; $("#t-num").textContent = of ? n + " of " + of : ""; $("#t-bar").hidden = !!of; if (!of) $("#t-fill").style.transform = `scaleX(${Math.max(0, Math.min(1, n)).toFixed(3)})`; },
+    hint(text, kind, label) { kind = text ? kind || "" : ""; const key = text + kind + device; if (key === G.hinted) return; G.hinted = key; G.hintKind = kind; G.label = label; if (text) $("#h-text").textContent = text; const k = device === "touch" ? "" : kind === "act" ? (device === "pad" ? "A" : "Space") : kind === "work" || (kind === "walk" && S.part !== "dream") ? (device === "pad" ? "Stick" : "← →") : kind === "steer" ? (device === "pad" ? "Stick" : "↑ ↓") : ""; $("#h-key").hidden = !k; $("#h-key").textContent = k; $("#hint").classList.toggle("on", !!text); button(); },
+    prog: 0, save, keep, task(name, n, of) { $("#task").hidden = !name; if (!name) return; G.prog = of ? n / of : n; $("#t-name").textContent = name; $("#t-num").textContent = of ? n + " of " + of : ""; $("#t-bar").hidden = !!of; if (!of) $("#t-fill").style.transform = `scaleX(${Math.max(0, Math.min(1, n)).toFixed(3)})`; },
     pop(text) { if (!text) return; $("#pop").textContent = text; $("#pop").classList.add("on"); popT = 1.1; },
     pieces(list, ref, low) { const b = $("#pieces"); b.classList.toggle("on", list.length > 0); if (!list.length) return; b.classList.toggle("low", !!low); const p = $("#p-text"); p.textContent = ""; list.forEach((s, i) => { const e = document.createElement("span"); e.textContent = (i ? " " : "") + s; if (i === list.length - 1 && !low) e.className = "new"; p.appendChild(e); }); $("#p-ref").textContent = ref || ""; },
     buzz(ms) { try { if (Settings.get("rumble") === "off") return; if (device === "pad") { const g = pads(); if (g && g.vibrationActuator) { const q = g.vibrationActuator.playEffect("dual-rumble", { duration: ms * 3, strongMagnitude: .35, weakMagnitude: .5 }); if (q && q.catch) q.catch(() => {}); } } else if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* no buzz here */ } },
@@ -26,10 +29,18 @@
     wait: (s) => new Promise((ok) => { timers.push({ at: clock + s, ok, run }); }),
     // a short dip to dark while something changes
     async blink(f) { const me = run; await cover(); if (me === run) { f(); uncover(); } },
-    star(id, on) { S.stars[id] = on; if (on && !save.best.includes(id)) { save.best.push(id); keep(); } },
+    // a clean run, stamped in gold
+    gold(id, on, title, note) { if (on && !save.gold.includes(id)) { save.gold.push(id); keep(); } G.award(on ? "gold" : "plain", title, note); if (on) A.gold(); },
+    golds: (list) => list.filter((k) => save.gold.includes(k)).length,
+    award(kind, title, note) { const e = $("#award"); e.className = kind; $("#a-title").textContent = title; $("#a-note").textContent = note || ""; void e.offsetWidth; e.classList.add("on"); awT = kind === "find" ? 2.2 : 1.7; },
+    // one run of good moves goes on through the whole chapter, and a slip ends it
+    good(quiet) { streak++; if (streak > save.streak) { if (save.streak >= 10 && !fresh) { fresh = true; G.pop("Your longest streak yet!"); } save.streak = streak; } if (!quiet) A.climb(streak); if (streak % 25 === 0 || streak === 10) { G.pop(streak + " in a row!"); A.curl(); } chip(true); },
+    miss() { if (streak > 4) A.lost(); if (streak) keep(); streak = 0; fresh = false; chip(); },
+    get streak() { return streak; },
     say, next,
   };
   let timers = [];
+  function chip(bump) { const e = $("#streak"); e.classList.toggle("on", streak > 2); if (streak > 2) $("#k-num").textContent = streak; if (bump) { e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); } }
 
   // ---- a verse or a line, held until the button is pressed. A part that was left never hears back.
   function say(o) {
@@ -41,8 +52,8 @@
   const focus = (b) => { if (b && device !== "touch") b.focus({ preventScroll: true }); };
 
   // ---- parts, one after another
-  const quiet = () => { run++; timers = []; waiting = null; S.talk = false; A.hush(); A.wind(0); $("#say").hidden = true; G.hint(""); G.pieces([]); G.ring(null); G.task(null); MOD.dream.stop(); release(); };
-  function prepare(p) { return ready[p] || (ready[p] = MOD[p].load(G).then(() => { built[p] = MOD[p].build(); }).catch((e) => { delete ready[p]; throw e; })); }
+  const quiet = () => { run++; timers = []; waiting = null; S.talk = false; A.hush(); A.wind(0); $("#say").hidden = true; G.hint(""); G.pieces([]); G.ring(null); G.task(null); F.clear(); awT = 0; $("#award").className = ""; $("#name").classList.remove("on"); MOD.dream.stop(); release(); };
+  function prepare(p) { if (p === "last") return prepare("work").then(() => { built.last = built.work; }); return ready[p] || (ready[p] = MOD[p].load(G).then(() => { built[p] = MOD[p].build(); }).catch((e) => { delete ready[p]; throw e; })); }
   async function cover(light) { const f = $("#fade"); f.classList.toggle("light", !!light); f.classList.add("on"); await new Promise((ok) => setTimeout(ok, 600)); }
   const uncover = () => $("#fade").classList.remove("on");
   async function go(p, light) {
@@ -50,14 +61,16 @@
     if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light)); } $("#loading").classList.add("gone"); } if (me !== run) return;
     S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
     const n = PARTS[PARTS.indexOf(p) + 1]; if (n) prepare(n).catch(() => {});
-    if (p === "work") { const hint = [$("#h-text").textContent, G.hintKind, G.label]; await say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (hint[0]) G.hint(hint[0], hint[1], hint[2]); }
+    const open = p === "work" && MOD.work.at === 0 ? "Joseph is making a table for the home he hopes to share with Mary. But first, a yoke to finish." : p === "last" ? "Morning has come, and Joseph is not afraid. The table still needs its last leg." : "";
+    if (open) { const hint = [$("#h-text").textContent, G.hintKind, G.label]; await say({ text: open }); if (hint[0]) G.hint(hint[0], hint[1], hint[2]); }
   }
-  const VOICES = { work: ["v18", "v19a"], night: ["v19a", "v19b", "v19c", "v19d", "v20a"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c", "v23b"], home: ["v24", "v25"] };
+  const VOICES = { work: ["v18", "v19a"], night: ["v19a", "v19b", "v19c", "v19d", "v20a"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c", "v23b"], last: [], home: ["v24", "v25"] };
   function next(light) { const n = PARTS[PARTS.indexOf(S.part) + 1]; if (n) go(n, light); else finish(); }
-  const row = (on) => `<div class="stars">${[["work", "Steady hands"], ["night", "Flame kept"], ["dream", "Words remembered"]].map(([k, t]) => `<div class="${on(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div>`;
+  // what has been earned: gold stars, carvings and the longest streak
+  const shelf = () => `<div class="shelf"><div class="golds">${GOLD.map(([k, t]) => `<div class="${save.gold.includes(k) ? "on" : ""}">${STAR}${t}</div>`).join("")}</div><div class="finds">${F.LIST.map(([k, t], i) => `<i class="${save.finds.includes(k) ? "on" : ""}" style="--i:${i}" role="img" aria-label="${save.finds.includes(k) ? "Found: wooden " + t : "A carving still to find"}"></i>`).join("")}</div><p>${G.golds(GOLD.map((k) => k[0]))} of 8 gold stars, ${save.finds.length} of 8 hidden carvings. Longest streak: ${save.streak}</p></div>`;
   function finish() {
     save.done = true; save.part = "work"; keep(); S.screen = "end"; $("#hud").hidden = true;
-    card("Joseph's Dream", row((k) => S.stars[k] || save.best.includes(k)) + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the yoke, the table, the lamps on the way home, the neighbors, the flowers, and how the dream looks (the opening wall, the clouds, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { S.stars = {}; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
+    card("Joseph's Dream", shelf() + "<p><b>From Scripture (Matthew 1:18-25):</b> the just man, the angel's words in the dream, and Joseph taking Mary as his wife.</p><p><b>Imagined for the game:</b> the yoke and the table with its story, the lamps, the neighbors and their walk, the flowers, the carvings, and how the dream looks (the opening wall, the clouds, the wings). Matthew does not name this angel.</p>", [["Next: The Flight to Egypt", "clay gold", () => leave("flight-to-egypt.html", "flight")], ["Play again", "clay sand", () => { MOD.work.at = 0; go("work"); }], ["Chapters", "clay sand", () => leave()]]);
   }
   function leave(page, id) { try { sessionStorage.setItem("wwj.chapter", id || "joseph"); if (id) localStorage.setItem("wwj.lastChapter", id); } catch (_) { /* storage off */ } A.music(""); cover().then(() => { location.href = page ? HOME + page + "?v=" + (window.WWJ_BUILD || "") : HOME; }); }
 
@@ -65,8 +78,10 @@
   function show(id) { for (const s of ["intro", "card"]) $("#" + s).hidden = s !== id; }
   function card(title, body, btns) { $("#c-title").textContent = title; $("#c-body").innerHTML = body; const b = $("#c-btns"); b.textContent = ""; for (const [t, c, f] of btns) { const e = document.createElement("button"); e.className = c; e.textContent = t; e.onclick = () => { A.wake(); A.tap(); f(e); }; b.appendChild(e); } $("#card").hidden = false; $("#card .slab").scrollTop = 0; focus(b.firstElementChild); }
   function menu() { quiet(); S.screen = "menu"; S.paused = false; $("#hud").hidden = true; S.part = "dream"; scene = built.dream; renderer.shadowMap.enabled = false; MOD.dream.start(); quiet(); A.music("dream"); show("intro"); const mid = save.part !== "work"; $("#m-go").textContent = mid ? "Continue" : "Play"; $("#m-parts").hidden = save.seen.length < 2; focus($("#m-go")); }
-  $("#m-go").onclick = () => { A.wake(); A.tap(); full(); if (save.part === "work") S.stars = {}; go(save.part); };
-  $("#m-parts").onclick = () => { A.wake(); A.tap(); show(null); card("Choose a part", `<div class="parts">${PARTS.map((p, i) => `<button data-p="${p}" ${save.seen.includes(p) ? "" : "disabled"}><span>${i + 1}. ${NAMES[p]}</span><small>${save.seen.includes(p) ? (save.best.includes(p) ? "Star earned" : p === "home" ? "Matthew 1:24" : "Star to earn") : "Not reached yet"}</small></button>`).join("")}</div>`, [["Back", "clay sand", () => { $("#card").hidden = true; show("intro"); focus($("#m-go")); }]]); $("#c-body").querySelectorAll("[data-p]").forEach((b) => { b.onclick = () => { A.tap(); full(); go(b.dataset.p); }; }); };
+  $("#m-go").onclick = () => { A.wake(); A.tap(); full(); go(save.part); };
+  $("#m-parts").onclick = () => { A.wake(); A.tap(); show(null); const SHOW = ["work", "night", "dream", "home"], note = (p) => p === "work" ? `${G.golds(MOD.work.ORDER)} of 5 gold stars` : save.gold.includes(p) ? "Gold star" : "Star to earn", open = (p) => save.seen.includes(p) || (p === "home" && save.seen.includes("last"));
+    card("Choose a part", `<div class="parts">${SHOW.map((p, i) => `<button data-p="${p}" ${open(p) ? "" : "disabled"}><span>${i + 1}. ${NAMES[p]}</span><small class="${p === "work" ? G.golds(MOD.work.ORDER) === 5 ? "got" : "" : save.gold.includes(p) ? "got" : ""}">${open(p) ? STAR + note(p) : "Not reached yet"}</small></button>`).join("")}</div>` + shelf(), [["Back", "clay sand", () => { $("#card").hidden = true; show("intro"); focus($("#m-go")); }]]); $("#c-body").querySelectorAll("[data-p]").forEach((b) => { b.onclick = () => { const p = b.dataset.p; if (p === "work") { A.tap(); return pick(); } A.tap(); full(); go(p === "home" ? "last" : p); }; }); };
+  const pick = () => { card("Choose a job", `<div class="parts five">${MOD.work.ORDER.map((j, i) => `<button data-j="${i}"><span>${MOD.work.JOB[j]}</span><small class="${save.gold.includes(j) ? "got" : ""}">${STAR}${save.gold.includes(j) ? "Gold star" : "Star to earn"}</small></button>`).join("")}</div>`, [["Back", "clay sand", () => $("#m-parts").onclick()]]); $("#c-body").querySelectorAll("[data-j]").forEach((b) => { b.onclick = () => { A.tap(); full(); MOD.work.at = +b.dataset.j; go("work"); }; }); };
   $("#m-set").onclick = () => { A.wake(); A.tap(); show(null); settings(() => { $("#card").hidden = true; show("intro"); focus($("#m-go")); }); };
   $("#m-home").onclick = $("#turn-home").onclick = () => leave();
   const get = (k) => { try { return Settings.get(k); } catch (_) { return "on"; } }, set = (k, v) => { try { Settings.set(k, v); } catch (_) { /* storage off */ } A.refresh(); };
@@ -89,14 +104,14 @@
   const keys = {}, touch = { x: 0, y: 0 }, pad = { x: 0, y: 0 }; let hit = false, hold = false, point = null, down = false, stickId = null, dragId = null, padWas = {}, holdKey = false, holdPad = false;
   function release() { for (const k in keys) keys[k] = false; touch.x = touch.y = 0; down = hold = holdKey = holdPad = false; hit = false; stickId = dragId = null; point = null; G.stick = null; $("#stick").hidden = true; $("#act").classList.remove("down"); }
   function using(d) { if (device === d) return; device = d; const t = $("#h-text").textContent; if (G.hintKind) { const k = G.hintKind; G.hinted = ""; G.hint(t.replace(/^Slide your left thumb to walk$/, "Walk right, and light the lamps"), k, G.label); } button(); }
-  function button() { const b = $("#act"), on = device === "touch" && S.screen === "play" && !S.talk && (S.part === "night" || (S.part === "work" && G.hintKind === "act")); b.hidden = !on; const l = G.hintKind === "act" ? G.label : S.part === "night" ? "Shield" : G.label || ""; if (b.textContent !== l) b.textContent = l; b.classList.toggle("dim", G.hintKind !== "act"); }
+  function button() { const b = $("#act"), on = device === "touch" && S.screen === "play" && !S.talk && (S.part === "night" || ((S.part === "work" || S.part === "last") && G.hintKind === "act")); b.hidden = !on; const l = G.hintKind === "act" ? G.label : S.part === "night" ? "Shield" : G.label || ""; if (b.textContent !== l) b.textContent = l; b.classList.toggle("dim", G.hintKind !== "act"); }
   const act = $("#act"); act.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); A.wake(); hit = hold = true; act.classList.add("down"); try { act.setPointerCapture(e.pointerId); } catch (_) { /* gone */ } }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) act.addEventListener(n, () => { hold = false; act.classList.remove("down"); });
   const gl = $("#gl");
   gl.addEventListener("pointerdown", (e) => {
-    A.wake(); if (e.pointerType === "touch") using("touch"); else if (device === "touch") using("keys"); if (S.screen !== "play" || S.paused || S.talk) return; const p = { x: e.clientX, y: e.clientY };
+    A.wake(); if (e.pointerType === "touch") using("touch"); else if (device === "touch") using("keys"); if (S.screen !== "play" || S.paused || S.talk) return; const p = { x: e.clientX, y: e.clientY }; if (F.tap(p)) return;
     try { gl.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
     if (S.part === "dream" && MOD.dream.playing) { hit = hold = true; stickId = e.pointerId; }
-    else if (S.part === "work") { if (G.hintKind === "act") hit = true; dragId = e.pointerId; point = p; down = true; }
+    else if (S.part === "work" || S.part === "last") { if (G.hintKind === "act") hit = true; dragId = e.pointerId; point = p; down = true; }
     else if ((S.part === "night" || S.part === "home") && stickId === null) { if (S.part === "night" && p.x > W * .62) return; stickId = e.pointerId; G.stick = p; const s = $("#stick"); s.hidden = false; s.style.transform = `translate(${p.x}px,${p.y}px)`; s.firstElementChild.style.transform = ""; }
   });
   gl.addEventListener("pointermove", (e) => {
@@ -119,23 +134,24 @@
   addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || reporting()) return; A.wake(); const w = WAY[e.code], go2 = e.code === "Space" || e.code === "Enter" || e.code === "KeyE"; if (w || go2 || e.code === "Escape") { e.preventDefault(); using("keys"); } if (S.screen === "between" || S.screen === "load") return;
     if (e.code === "Escape" || e.code === "KeyP") { if (S.paused) resume(); else if (S.screen === "play") pause(); else if (S.screen === "menu" && !$("#card").hidden) $("#c-btns").lastElementChild.click(); return; }
+    if (e.code === "KeyF" && !e.repeat && S.screen === "play" && !S.paused && !S.talk) F.tap();
     if (w) { if (!e.repeat || front()) steer(w); keys[w] = true; } if (go2 && !e.repeat) { press(); holdKey = true; }
   });
   addEventListener("keyup", (e) => { const w = WAY[e.code]; if (w) keys[w] = false; if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") holdKey = false; }); addEventListener("blur", release);
   function pads() { try { return [...navigator.getGamepads()].filter((g) => g && g.connected).sort((a, b) => (b.mapping === "standard") - (a.mapping === "standard"))[0]; } catch (_) { return null; } }
   function readPad() {
     const g = pads(); if (!g) { pad.x = pad.y = 0; holdPad = false; return; } const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0, ay = g.axes[1] || 0, m = Math.hypot(ax, ay), k = m < .24 ? 0 : (m - .24) / .76 / m;
-    pad.x = b(15) ? 1 : b(14) ? -1 : Math.max(-1, Math.min(1, ax * k * 1.08)); pad.y = b(12) ? 1 : b(13) ? -1 : Math.max(-1, Math.min(1, -ay * k * 1.08)); const n = { l: b(14) || ax < -.55, r: b(15) || ax > .55, u: b(12) || ay < -.55, d: b(13) || ay > .55, a: b(0) || b(2), start: b(9), b: b(1) }; if (Object.values(n).some(Boolean) || k) { using("pad"); }
-    if (S.screen !== "between" && S.screen !== "load" && !reporting()) for (const q in n) if (n[q] && !padWas[q]) { A.wake(); if (q === "start") { if (S.paused) resume(); else pause(); } else if (q === "a") press(); else if (q === "b") { if (S.paused) resume(); } else steer(q); } holdPad = n.a; padWas = n;
+    pad.x = b(15) ? 1 : b(14) ? -1 : Math.max(-1, Math.min(1, ax * k * 1.08)); pad.y = b(12) ? 1 : b(13) ? -1 : Math.max(-1, Math.min(1, -ay * k * 1.08)); const n = { l: b(14) || ax < -.55, r: b(15) || ax > .55, u: b(12) || ay < -.55, d: b(13) || ay > .55, a: b(0), f: b(2), start: b(9), b: b(1) }; if (Object.values(n).some(Boolean) || k) { using("pad"); }
+    if (S.screen !== "between" && S.screen !== "load" && !reporting()) for (const q in n) if (n[q] && !padWas[q]) { A.wake(); if (q === "start") { if (S.paused) resume(); else pause(); } else if (q === "a") press(); else if (q === "f") { if (!(S.screen === "play" && !S.paused && !S.talk && F.tap())) press(); } else if (q === "b") { if (S.paused) resume(); } else steer(q); } holdPad = n.a; padWas = n;
   }
 
   // ---- the picture
   function size() { const w = gl.clientWidth, h = gl.clientHeight, r = Math.min(window.devicePixelRatio || 1, 2) * [1, .8, .62][slow]; if (w === W && h === H && r === ratio) return; W = w; H = h; ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
   function step(dt) {
-    if (W && H > W) return; readPad(); if (popT > 0 && (popT -= dt) <= 0) $("#pop").classList.remove("on");
+    if (W && H > W) return; readPad(); if (popT > 0 && (popT -= dt) <= 0) $("#pop").classList.remove("on"); if (awT > 0 && !S.paused && (awT -= dt) <= 0) $("#award").classList.remove("on");
     if (!S.paused && (S.screen === "play" || S.screen === "menu" || S.screen === "end" || S.screen === "between")) {
       clock += dt; for (const t of timers.filter((q) => q.at <= clock)) { timers.splice(timers.indexOf(t), 1); if (t.run === run) t.ok(); }
-      const x = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) || pad.x || touch.x, y = (keys.u ? 1 : 0) - (keys.d ? 1 : 0) || pad.y || touch.y; if (scene) MOD[S.part].update(dt, { x, y, hit, hold: hold || holdKey || holdPad, point, down }); hit = false; if (S.screen === "play") button();
+      const x = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) || pad.x || touch.x, y = (keys.u ? 1 : 0) - (keys.d ? 1 : 0) || pad.y || touch.y; if (scene) MOD[S.part].update(dt, { x, y, hit, hold: hold || holdKey || holdPad, point, down }); if (S.screen === "play") F.update(dt); hit = false; if (S.screen === "play") button();
     }
   }
   function draw() { if (!scene) return; size(); if (!W || !H) return; const M = MOD[S.part]; if (M.camera) M.camera(cam, W, H); else { const k = M.drift && !save.calm ? .035 : 0, t = clock * .11; K.frame(cam, M.still(), W, H, [Math.sin(t) * k, Math.sin(t * .7) * k * .4, 0], M.zoom, M.lift); } renderer.render(scene, cam); }
@@ -149,7 +165,7 @@
   async function boot() {
     try { renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: "high-performance" }); } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "This device could not start the 3D view."; return; }
     renderer.shadowMap.type = THREE.PCFSoftShadowMap; cam = new THREE.PerspectiveCamera(40, 2, .3, 600); let n = .1; const f = $("#lfill"), bar = setInterval(() => { n += (.9 - n) * .06; f.style.transform = `scaleX(${n})`; }, 120);
-    try { await prepare("dream"); if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('20px "Lilita One"'), document.fonts.load("800 20px Nunito")]), new Promise((ok) => setTimeout(ok, 1500))]); } catch (e) { clearInterval(bar); return trouble(e, () => location.reload()); }
+    F.init(G); $("#award .st").innerHTML = STAR; $("#award .fd").textContent = ""; try { await prepare("dream"); if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('20px "Lilita One"'), document.fonts.load("800 20px Nunito")]), new Promise((ok) => setTimeout(ok, 1500))]); } catch (e) { clearInterval(bar); return trouble(e, () => location.reload()); }
     clearInterval(bar); f.style.transform = "scaleX(1)"; menu(); requestAnimationFrame(tick); setTimeout(() => $("#loading").classList.add("gone"), 250); prepare(save.part).then(() => prepare("work")).catch(() => {});
   }
   window.JosephGame = { G, S, MOD, go, step, draw, menu, finish, save, get cam() { return cam; }, renderer: () => renderer }; boot();

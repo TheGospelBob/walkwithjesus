@@ -782,10 +782,16 @@ const NazWorld = (() => {
     for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8);
     g.rect(52.8, 57.8, 55.8, 59.6, VG.SOLID);
     b.build(out.group);
-    // grass tufts and flowers as one instanced cloud
+    // grass tufts as one instanced cloud: only where the ground is painted green, never on the paving or bare earth
+    // (Bobby's screenshot, 2026-12-27: they stood on the cobbles by the well like little green posts)
+    const gc = document.createElement("canvas"); gc.width = W * 2; gc.height = D * 2; const gq = gc.getContext("2d", { willReadFrequently: true }); gq.drawImage(gtex.image, 0, 0, gc.width, gc.height);
+    const gpx = gq.getImageData(0, 0, gc.width, gc.height).data, green = (x, z) => { const i = (Math.min(gc.height - 1, z * 2 | 0) * gc.width + Math.min(gc.width - 1, x * 2 | 0)) * 4; return gpx[i + 1] > gpx[i] * 1.02; };
+    const paved = (x, z) => Math.hypot(x - L.plaza.x, z - L.plaza.z) < L.plaza.r + 0.3 || L.paths.some((p) => p.some(([bx, bz], i) => {
+      if (!i) return false; const [ax, az] = p[i - 1], dx = bx - ax, dz = bz - az, u = VG.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      return Math.hypot(x - ax - dx * u, z - az - dz * u) < 1.5; }));
     const tuft = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), VG.mat("grassTuft"), 1400); let n = 0; const M = new THREE.Matrix4();
-    for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
-    tuft.count = n; tuft.receiveShadow = true; out.group.add(tuft);
+    for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); if (!green(x, z) || paved(x, z)) continue; M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
+    tuft.count = n; tuft.receiveShadow = true; tuft.name = "tufts"; out.group.add(tuft);
     return out;
   }
 

@@ -8,7 +8,7 @@ const VGRush = (() => {
   const W = 1280, H = 720;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, u) => a + (b - a) * u;
   const CAM = [[4.5, 2.1, 4.1], [4.42, 1.13, 0.2]];
-  const BIG = 1.75, MARY = 2.92;                                      // the shared village oven is a large one (ten women could bake at one oven, Leviticus 26:26)
+  const BIG = 1.75, MARY = 2.92;                                      // the shared village oven is a large one
   const QX = [3.55, 4.62, 5.68], QZ = -2.2, BACKZ = -2.95;          // where neighbors stand, behind the low yard wall
   const SOFT = 0.46, CRISP = 0.7, BURN = 1;                          // the bake, as a part of the time to burning
   const SHELF = 4;
@@ -184,7 +184,7 @@ const VGRush = (() => {
     return `<svg width="116" height="116" style="display:block">${arc(0, 1, "rgba(60,34,16,.8)", 13)}${arc(0, SOFT, "#efe3c8", 8)}${arc(SOFT, CRISP, "#ffc83a", 10)}${arc(CRISP, BURN, "#a85a20", 10)}<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#3a2010" stroke-width="3"/></svg>`;
   }
   function draw(s, SP, K, r, mult) {
-    const touch = Input.device() === "touch", A = (big) => VGBread.gl("A", "👆", big); let h = K.titleH("🫓", "The Baker's Rush", "“ten women shall bake your bread in one oven” · Leviticus 26:26");
+    const touch = Input.device() === "touch", A = (big) => VGBread.gl("A", "👆", big); let h = K.titleH("🫓", "The Baker's Rush", "“Give us this day our daily bread.” · Matthew 6:11");
     h += `<div class="clay br-top">${Math.round(s.score).toLocaleString("en-US")}<span class="m${mult > 1 ? " on" : ""}">×${mult}</span></div>`;
     h += `<div class="clay br-slips">Slips ${[0, 1, 2].map((i) => `<i class="${i < s.slips ? "x" : ""}">${i < s.slips ? "✕" : ""}</i>`).join("")}</div>`;
     h += `<div class="clay br-rd">Round ${s.r}${s.streak > 1 ? ` · ${s.streak} in a row` : ""}</div>`;

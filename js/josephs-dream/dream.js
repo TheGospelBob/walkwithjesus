@@ -1,6 +1,6 @@
 // Part 3, the dream. A short scene: Joseph sleeps, the wall drifts apart on the night sky, and the angel of the Lord comes
-// from far off to speak Matthew 1:20-21 over his bed. Nothing to win while he speaks. How the dream looks is
-// imagined. Then Cloud Steps (steps.js) follows. Matthew doesn't name this angel; the wings and halo are tradition.
+// from far off to speak Matthew 1:20 over his bed. Nothing to win while he speaks. How the dream looks is
+// imagined. Then Cloud Steps (steps.js) follows with Matthew 1:21. Matthew doesn't name this angel; the wings and halo are tradition.
 const JosephDream = (() => {
   const K = JosephKit, v3 = K.v3, Q = JosephSteps;
   const OVER = v3(-1, 1.32, -.15), YAW = -.72, UP = v3(0, 1, 0), SIDE = v3(Math.cos(YAW), 0, -Math.sin(YAW));   // he stays in the air over the bed, turned to Joseph
@@ -19,16 +19,16 @@ const JosephDream = (() => {
     const me = g; if (g.cut < 0) { await G.wait(1.6); if (me !== g || G.part !== "dream") return; g.want = 1; JosephSound.glory(); await G.wait(3.4); } else { await new Promise((ok) => { g.there = ok; }); } if (me !== g || G.part !== "dream") return;
     await G.say({ text: "Behold, the angel of the Lord appeared unto him in a dream, saying,", ref: "Matthew 1:20", voice: ["v20b"] });
     await G.say({ who: "The angel of the Lord", text: "Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.", ref: "Matthew 1:20", voice: ["v20c", "v20d", "v20e"] });
-    await G.say({ who: "The angel of the Lord", text: "And she shall bring forth a son, and thou shalt call his name Jesus: for he shall save his people from their sins.", ref: "Matthew 1:21", voice: ["v21a", "v21b", "v21c"] });
     if (me === g && G.part === "dream") hop();
   }
-  // then he follows the angel over the clouds, and the words come back one by one
+  // then he follows the angel over the clouds, and the angel's words go on
   async function hop() {
     await G.blink(() => { room.visible = false; Q.start(done); });
   }
+  // the rest of the verse, under the open sky
   async function done(falls) {
-    const star = falls === 0, me = g; G.pieces([]); G.task(null); if (star) G.gold("dream", true, "Not one fall!", "The clouds: gold star"); else JosephSound.joy(); await G.wait(1.8); if (me !== g || G.part !== "dream") return; G.pieces([]); G.task(null);
-    await G.say({ text: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.", ref: "Matthew 1:23", voice: ["v23b"], note: star ? "" : "Cross the clouds without a fall to earn a gold star." }); G.next("light");
+    const me = g; G.pieces([]); G.task(null); G.slips(null); await G.say({ who: "The angel of the Lord", text: "for he shall save his people from their sins.", ref: "Matthew 1:21", voice: ["v21c"] }); if (me !== g || G.part !== "dream") return;
+    G.gold("dream", falls, falls > G.ALLOW ? "Across the clouds" : "Well hopped!", falls > G.ALLOW ? `${falls} falls. Gold allows ${G.ALLOW}` : "The clouds"); await G.wait(2); if (me === g && G.part === "dream") G.next("light");
   }
   function update(dt, I) {
     if (Q.on) return Q.update(dt, I);

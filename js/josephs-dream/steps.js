@@ -1,9 +1,9 @@
 // The end of the dream: Cloud Steps. Joseph walks on by himself, and a tap hops him from cloud to cloud after the angel.
-// Each star he catches adds a part of the angel's words (Matthew 1:21). Clouds give under his feet and sink behind him.
+// The angel has begun Matthew 1:21 over the bed; here the hops carry the rest of it, each part once. Clouds give under his feet and sink behind him.
 // A missed hop is not the end: a little cloud lifts him back up. The last clouds climb towards the angel, and with the last
 // star the whole sky lights up at the name JESUS. The hopping and the light are imagined; the words are Matthew's.
 const JosephSteps = (() => {
-  const K = JosephKit, v3 = K.v3, WORDS = ["And she shall bring forth a son,", "and thou shalt call", "his name Jesus:", "for he shall save", "his people", "from their sins."];
+  const K = JosephKit, v3 = K.v3, STARS = 5;
   const GRAV = 15, JUMP = 6.5, LEDGE = .24, ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
   let root, joe, angel, halo, shade, lift, sky, G, g = null, on = false, pool, far, bricks, stars, sparks, puffs, shapes, soft, uni, white, tone, burst; const TONE = [0x5f78c4, 0x4a62b2, 0x3e55a0], ROSE = new THREE.Color(0xf0b08c), CREAM = new THREE.Color(0xfff1d2), PALE = new THREE.Color(0xf3f1f5), C0 = new THREE.Color();
   let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -53,27 +53,27 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` })));
   const top = (c) => c.y, left = (c) => c.x - c.w / 2, right = (c) => c.x + c.w / 2;
   function need(j) { while (g.way.length <= j) { const c = cloud(g.way.length), n = g.way.length; if (g.goal === n) { c.w = 15; c.x = right(g.way[n - 1]) + 1.15 + 7.5; c.base = c.y = g.way[n - 1].base + .5; c.sway = 0; } g.way.push(c); } return g.way[j]; }
   // the next star waits over a gap that is still ahead; the last one waits just before the wide cloud
-  function hang(from) { let j = Math.max(from, 1); if (g.n === 5) { g.way.length = Math.min(g.way.length, j + 1); g.climb = j; g.goal = j + 6; j += 5; } const a = need(j), b = need(j + 1); g.star = { j, x: (right(a) + left(b)) / 2, y: Math.max(a.base, b.base) + 2.2 }; }
+  function hang(from) { let j = Math.max(from, 1); if (g.n === STARS - 1) { g.way.length = Math.min(g.way.length, j + 1); g.climb = j; g.goal = j + 6; j += 5; } const a = need(j), b = need(j + 1); g.star = { j, x: (right(a) + left(b)) / 2, y: Math.max(a.base, b.base) + 2.2 }; }
   function beads(j) { const a = need(j), b = need(j + 1), x0 = right(a) - .35, x1 = left(b) + .45; for (let i = 0; i < 4; i++) { const m = sparks[g.bead++ % sparks.length], k = (i + .5) / 4; m.data = { on: true, x: mix(x0, x1, k), y: mix(a.base, b.base, k) + 1.0 + 3.6 * k * (1 - k), got: 0 }; } }
 
   function start(done) {
     sd = 7 + Math.floor(Math.random() * 9999); g = { t: 0, x: -.3, y: 0, vx: 0, vy: 0, at: 0, air: false, state: "wait", n: 0, falls: 0, way: [], bead: 0, buf: 9, coy: 0, got: 9, step: 0, cy: 0, cx: 0, sp: 0, pitch: 0, end: 0, done, glow: 0, peak: -1 }; white.color.copy(PALE); white.emissive.setHex(0); tone.forEach((m, i) => m.color.setHex(TONE[i])); burst.visible = false; uni.uG.value = 0;
-    need(11); [["star", 4], ["dove", 9]].forEach(([id, j]) => { const c = need(j); JosephFinds.hide(root, id, c.x + .1, c.base + 2.25, 0, { near: .85, size: 1.5, spin: true }); }); hang(1); sparks.forEach((s) => { s.data = {}; s.visible = false; }); g.beaded = 2; on = true; root.visible = true; g.cx = g.x + 2.3; joe.root.rotation.y = Math.PI / 2 - .35; G.pieces([]); G.task("Follow his words", 0, 6); G.hint(G.touch ? "Tap to jump from cloud to cloud" : "Jump from cloud to cloud", "act"); update(1e-3, { x: 0, y: 0 });
+    need(11); [["star", 4], ["dove", 9]].forEach(([id, j]) => { const c = need(j); JosephFinds.hide(root, id, c.x + .1, c.base + 2.25, 0, { near: .85, size: 1.5, spin: true }); }); hang(1); sparks.forEach((s) => { s.data = {}; s.visible = false; }); g.beaded = 2; on = true; root.visible = true; g.cx = g.x + 2.3; joe.root.rotation.y = Math.PI / 2 - .35; G.pieces([]); G.task("Follow the angel", 0, STARS); G.slips(0); G.hint(G.touch ? "Tap to jump from cloud to cloud" : "Jump from cloud to cloud", "act"); update(1e-3, { x: 0, y: 0 });
   }
   function puff(x, y) { for (let i = 0; i < 4; i++) { const s = soft[(g.sp++) % soft.length]; s.data = { t: 0, x: x + (i - 1.5) * .16, y: y + .08, vx: (i - 1.5) * .7 }; } }
   function caught() {
-    g.last = g.star; g.got = 0; JosephSound.star(g.n); G.good(true); G.buzz(15); g.n++; G.task("Follow his words", g.n, 6); G.hint(""); G.pieces([WORDS.slice(0, g.n).join(" ")], "Matthew 1:21", true);
-    if (g.n < 6) hang(g.star.j + (g.n > 2 ? 3 : 2)); else { g.star = null; peak(); }
+    g.last = g.star; g.got = 0; JosephSound.star(g.n); G.good(true); G.buzz(15); g.n++; G.task("Follow the angel", g.n, STARS); G.hint(""); if (g.n === 2) { G.caption("And she shall bring forth a son,", "Matthew 1:21", ["v21a"], true); G.uncaption(4.5); }
+    if (g.n < STARS) hang(g.star.j + (g.n > 2 ? 3 : 2)); else { g.star = null; peak(); }
   }
   // the whole sky opens at the name
-  function peak() { g.peak = 0; G.pop(""); G.buzz(80); JosephSound.name(); JosephSound.read("v21b", "v21c"); document.getElementById("name").classList.add("on"); burst.position.copy(angel.root.position).add(v3(0, 1, -.4)); }
+  function peak() { g.peak = 0; G.pop(""); G.buzz(80); JosephSound.name(); G.caption("and thou shalt call his name Jesus:", "Matthew 1:21", ["v21b"], true); document.getElementById("name").classList.add("on"); burst.position.copy(angel.root.position).add(v3(0, 1, -.4)); }
 
   function update(dt, I) {
     if (!on || !g) return; g.t += dt; const t = g.t, calm = G.calm; g.buf += dt; g.got += dt; if (I.hit) g.buf = 0;
     if (g.state === "wait") { if (g.buf < .1 || I.x > .3) { g.state = "run"; if (I.x > .3) g.buf = 9; } }
     // clouds: they give when he lands, then sink slowly once he has moved on
     for (const c of g.way) { const under = !g.air && g.state !== "lift" && g.at === c.j; c.vd += (-60 * c.dip - 9 * c.vd) * dt; c.dip += c.vd * dt; if (c.j < g.at && c.j !== g.goal) c.sink += Math.min(1.6, .5 + c.sink) * dt; c.y = c.base - Math.min(.3, c.dip) - c.sink + (c.sway ? c.sway * Math.sin(t * 1.25 + c.j) : 0); c.under = under; }
-    const speed = Math.min(3.05, 2.45 + g.at * .05), stop = g.goal && g.n === 6 && g.at === g.goal && !g.air;
+    const speed = Math.min(3.05, 2.45 + g.at * .05), stop = g.goal && g.n === STARS && g.at === g.goal && !g.air;
     if (g.state === "run") {
       const want = stop ? (g.halt === undefined ? (g.halt = g.x + 1.5, speed) : Math.max(0, Math.min(speed, (g.halt - g.x) * 2.2))) : speed; g.vx += (want - g.vx) * Math.min(1, dt * 7);
       if (!g.air) { const c = need(g.at); g.y = top(c); g.coy = 0; if (g.x > right(c) + LEDGE) { g.air = true; g.vy = 0; g.hop = false; } } else g.coy += dt;
@@ -83,7 +83,7 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` })));
         const py = g.y; g.vy -= GRAV * dt; g.y += g.vy * dt; const nx = g.x + g.vx * dt;
         for (const c of [need(g.at), need(g.at + 1)]) { const h = top(c); if (g.vy <= 0 && nx > left(c) - LEDGE && nx < right(c) + LEDGE && py >= h - .2 && g.y <= h) { g.at = c.j; g.air = false; g.y = h; c.vd += Math.min(2.6, -g.vy * .4); g.vy = 0; JosephSound.land(); puff(nx, h); break; } }
         const c = need(g.at + 1); if (g.air && g.y < top(c) - .2 && nx > left(c) - .5) { g.vx = 0; g.x = Math.min(g.x, left(c) - .5); }   // he never goes through a cloud
-        if (g.air && g.y < Math.min(top(need(g.at + 1)), need(g.at).base) - 2.3) { g.state = "lift"; g.falls++; G.miss(); g.up = { t: 0, x: g.x, y: g.y }; JosephSound.lifted(); }
+        if (g.air && g.y < Math.min(top(need(g.at + 1)), need(g.at).base) - 2.3) { g.state = "lift"; g.falls++; G.miss(); G.slips(g.falls); g.up = { t: 0, x: g.x, y: g.y }; JosephSound.lifted(); }
       }
       g.x += g.vx * dt;
     } else if (g.state === "lift") {
@@ -91,7 +91,7 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` })));
     }
     need(g.at + 5);
     // stars and beads
-    if (g.star) { const s = g.star, dx = g.x - s.x, dy = g.y + 1 - s.y; if ((Math.abs(dx) < .55 && Math.abs(dy) < 1.15) || (g.n === 5 && dx > 0 && g.state === "run" && dy > -1.6)) caught(); else if (dx > 1) { if (g.n === 5) { g.star = { j: s.j, x: Math.max(s.x, g.x) + 3, y: need(g.goal).base + 1.7 }; } else hang(Math.max(g.at, s.j) + 1); } }
+    if (g.star) { const s = g.star, dx = g.x - s.x, dy = g.y + 1 - s.y; if ((Math.abs(dx) < .55 && Math.abs(dy) < 1.15) || (g.n === STARS - 1 && dx > 0 && g.state === "run" && dy > -1.6)) caught(); else if (dx > 1) { if (g.n === STARS - 1) { g.star = { j: s.j, x: Math.max(s.x, g.x) + 3, y: need(g.goal).base + 1.7 }; } else hang(Math.max(g.at, s.j) + 1); } }
     while (g.beaded <= g.at + 2) { const j = g.beaded++; if (!(g.star && g.star.j === j) && !(g.goal && j >= g.goal)) beads(j); }
     sparks.forEach((m, i) => { const d = m.data; if (!d.on) { m.visible = false; return; } if (!d.got && Math.hypot(g.x - d.x, g.y + .85 - d.y) < .72) { d.got = 1e-4; g.pitch = t - (g.pt || -9) < 1 ? g.pitch + 1 : 0; g.pt = t; JosephSound.bead(g.pitch); G.good(true); } if (d.got) d.got += dt; m.visible = d.got < .22 && !(g.star && Math.abs(d.x - g.star.x) < 1); m.scale.setScalar(d.got ? 1 + d.got * 5 : 1); m.position.set(d.x, d.y + (d.got ? d.got * 1.5 : calm ? 0 : .04 * Math.sin(t * 2 + i)), 0); });
     const A = stars[0], B = stars[1]; A.visible = !!g.star; if (g.star) { A.position.set(g.star.x, g.star.y + (calm ? 0 : .06 * Math.sin(t * 2)), 0); A.rotation.y = calm ? 0 : .5 * Math.sin(t * 1.6); A.scale.setScalar(1.25); } B.visible = g.got < .4; if (B.visible) { B.position.set(g.last.x + g.got * 2, g.last.y + g.got * 1.6, 0); B.rotation.y = g.got * 13; B.scale.setScalar((1.25 + g.got * 1.6) * (1 - ease(.22, .4, g.got))); }
@@ -114,7 +114,7 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` })));
     if (g.state === "run") JosephFinds.touch(g.x, g.y + 1, 0);
     sky.position.set(g.cx, g.cy, 0); pool.forEach((m) => { m.visible = false; }); let k = 0; const show = (x, y, w, i) => { if (k >= pool.length) return; const m = pool[k++]; m.visible = true; m.geometry = shapes[i % 3]; m.position.set(x, y, 0); m.scale.set(w / 2, 1, 1); };
     for (let j = Math.max(0, g.at - 2); j < g.way.length && j < g.at + 6; j++) { const c = g.way[j]; if (left(c) > g.cx + 9 || right(c) < g.cx - 9) continue; if (c.w > 8) for (let i = 0; i < 5; i++) show(left(c) + 1.6 + i * 2.95, c.y, 3.4, i); else if (c.w > 5) { show(c.x - c.w / 4, c.y, c.w / 2 + .4, 0); show(c.x + c.w / 4, c.y, c.w / 2 + .4, 1); } else show(c.x, c.y, c.w, c.j); }
-    if (stop && g.vx < .25) { g.end += dt; if (g.end > 1 && g.peak > 5.2 && g.done) { const f = g.done; g.done = null; f(g.falls); } }
+    if (stop && g.vx < .25) { g.end += dt; if (g.end > 1 && g.peak > 4.4 && g.done) { const f = g.done; g.done = null; f(g.falls); } }
   }
   function camera(c, W, H) { const a = W / H, y = g.cy + .84; g.half = Math.tan(c.fov * Math.PI / 360) * 12.2 * a; c.matrixAutoUpdate = true; c.fov = Math.min(38, 27 * Math.max(1, 1.62 / a)); c.aspect = a; c.near = .3; c.far = 600; c.position.set(g.cx, y + .75, 12.2); c.lookAt(g.cx, y, 0); c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
   return { load, build, start, update, camera, get on() { return on; }, get playing() { return on && !!g && !!g.done; }, stop() { on = false; const n = document.getElementById("name"); if (n) n.classList.remove("on"); if (root) root.visible = false; }, get state() { return g; }, right: (j) => right(need(j)) };

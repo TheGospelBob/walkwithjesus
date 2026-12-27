@@ -31,35 +31,40 @@ const JosephWork = (() => {
   let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const near = (x) => knots.some((k) => Math.abs((k.i + .5) / N * 2.4 - 1.2 - x) < .17);
 
-  function start() { last = G.part === "last"; dusk = 0; g = { job: "", slips: 0, t: 0, over: false }; if (at === 0) tally = 0; begin(last ? "fit" : ORDER[at]);
+  function start() { last = G.part === "last"; dusk = 0; g = { job: "", slips: 0, t: 0, over: false }; begin(last ? "fit" : ORDER[at]);
     if (last) JosephFinds.hide(S, "boat", 1.12, 1.385, -2.62, { turn: -.35 }); else { JosephFinds.hide(S, "lamb", .3, 1.385, -2.62); JosephFinds.hide(S, "lamp", -2.35, .02, -.25, { turn: .3 }); } }
-  let tally = 0;   // slips in the jobs already finished
   function begin(job) {
     Object.assign(g, { job, x: -HALF, v: 0, pace: 0, slips: 0, long: 0, stroke: 0, clean: true, bad: 0, hop: 0, drag: null, jx: -HALF, done: false, right: false, told: false, cut: null, over: false, beat: 0, seen: 0, news: false, dark: false });
-    const own = job === "plane"; board.visible = shadow.visible = plane.visible = own; curls.forEach((c) => { c.m.visible = false; c.live = false; }); for (const k in jobs) jobs[k].root.visible = k === job; JosephCarpentry.sweep(); joe.root.position.set(CX - 1, .12, -.98); joe.root.rotation.y = 0; JosephCarpentry.place(CX - 1); G.ring(null);
+    const own = job === "plane"; board.visible = shadow.visible = plane.visible = own; curls.forEach((c) => { c.m.visible = false; c.live = false; }); for (const k in jobs) jobs[k].root.visible = k === job; JosephCarpentry.sweep(); joe.root.position.set(CX - 1, .12, -.98); joe.root.rotation.y = 0; JosephCarpentry.place(CX - 1); G.ring(null); G.slips(last ? null : 0);
     if (!own) return jobs[job].start(last); cells = new Array(N).fill(LAYERS); knots = [{ i: 8, o: 6 }, { i: 18, o: -8 }]; paint(); G.task("Smooth the table top", 0); G.hint(G.touch ? "Slide the plane to the right, slow and steady" : "Push right along the grain, slow and steady", "work");
   }
   const JOB = { yoke: "The yoke", saw: "The saw", plane: "The plane", drill: "The drill", fit: "The table" };
-  // a clean job, with no slip at all, earns a gold star
+  // two slips or fewer earn a gold star, and none at all earns the sparkle too. Without gold, one button plays the job again
+  async function rate(slips) {
+    const me = g, job = g.job, had = G.golds([job]); G.slips(null); if (G.gold(job, slips, "Well made!", JOB[job]) || had) { await G.wait(1.7); return me === g; }
+    G.award("plain", JOB[job] + " is done", `${slips} slips. Gold allows ${G.ALLOW}`); await G.wait(1.5); if (me !== g) return false;
+    if (await G.say({ text: `${JOB[job]} is done, with ${slips} slips. Gold allows ${G.ALLOW}.`, go: job === "fit" ? "Continue" : "Next job", alt: "Try for gold" }) === "alt") { await G.blink(() => { if (me === g) begin(job); }); return false; }
+    return me === g;
+  }
   async function after(slips) {
-    const me = g; g.over = true; if (last) return home(); tally += slips; G.gold(g.job, slips === 0, slips ? JOB[g.job] + " is done" : "Clean run!", slips ? "No slips earns a gold star" : JOB[g.job] + ": gold star"); at++;
-    await G.wait(1.5); if (me === g) await G.blink(() => { if (me === g) begin(ORDER[at]); });
+    const me = g; g.over = true; if (last) { await G.wait(.4); if (me === g) G.next("light"); return; }
+    if (await rate(slips)) { at++; await G.blink(() => { if (me === g) begin(ORDER[at]); }); }
   }
   // every eighth of a job is one good move; a slip ends the run
-  function count(slips) { if (slips > g.seen) { g.seen = slips; g.beat = Math.floor(G.prog * 8 + .01); return G.miss(); } const b = Math.floor(G.prog * 8 + .01); if (b > g.beat) { g.beat = b; G.good(); } }
+  function count(slips) { if (slips > g.seen) { g.seen = slips; g.beat = Math.floor(G.prog * 8 + .01); return G.miss(); const t = G.left(slips); G.slips(slips); return t && G.wait(.9).then(() => G.pop(t)); } const b = Math.floor(G.prog * 8 + .01); if (b > g.beat) { g.beat = b; G.good(); } }
   // one leg is left when the news comes, and the light goes out of the day
   async function news() {
-    const me = g; g.news = true; const s = jobs.fit.slips; tally += s; await G.wait(.5); if (me !== g) return; G.gold("fit", s === 0, s ? "The table is taking shape" : "Clean run!", s ? "No slips earns a gold star" : "The table: gold star"); await G.wait(1.9); if (me !== g) return; g.dark = true; JosephSound.music(""); await G.wait(1.9); if (me !== g) return;
-    await G.say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (me !== g) return; g.over = true; await G.wait(1.1); if (me === g) finish();
+    const me = g; g.news = true; await G.wait(.5); if (me !== g || !await rate(jobs.fit.slips)) return; g.dark = true; JosephSound.music(""); await G.wait(1.9); if (me !== g) return;
+    await G.say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (me !== g) return; at = 0; g.over = true; G.next();
   }
   function freeCurl(len, x) { const c = curls.find((k) => !k.live) || curls.reduce((a, b) => a.t > b.t ? a : b); c.len = len; shape(c); c.live = true; c.m.visible = true; c.t = 0; c.rest = false; c.m.position.set(x, TOP + .16, -.12); c.v.set(.5 + Math.random() * .5, 1.5 + Math.random() * .4, .75 + Math.random() * .7); c.spin = (Math.random() - .5) * 9; c.m.rotation.set(Math.random(), Math.random() * 3, 0); }
   function planing(dt, I) {
     // a finger moves the plane itself; keys and sticks build up speed while they are held
     let want; const old = g.x;
-    if (I.point && I.down) { const at = G.onPlane(I.point, TOP + .05); if (at) { if (g.drag === null) g.drag = at.x - g.x; want = Math.max(-HALF, Math.min(HALF, at.x - g.drag)); const v = Math.max(-3.2, Math.min(3.2, (want - g.x) * 11)); g.v += (v - g.v) * Math.min(1, dt * 18); } }
+    if (I.point && I.down) { const at = G.onPlane(I.point, TOP + .05); if (at) { if (g.drag === null) g.drag = at.x - g.x; want = Math.max(-HALF, Math.min(HALF, at.x - g.drag)); const v = Math.max(-3.4, Math.min(3.4, (want - g.x) * 11)); g.v += (v - g.v) * Math.min(1, dt * 18); } }
     else { g.drag = null; const to = I.x * (I.x > 0 ? 1.1 : 2.3); g.v += Math.max(-dt * 6, Math.min(dt * (I.x > 0 ? 1.0 : 6), to - g.v)); if (!I.x) g.v *= Math.exp(-dt * 9); }
     g.x = Math.max(-HALF, Math.min(HALF, g.x + g.v * dt)); if (g.x === -HALF || g.x === HALF) g.v *= .5; const v = (g.x - old) / Math.max(dt, .001);
-    const knot = near(g.x), lim = g.drag === null ? (knot ? .85 : 1.22) : (knot ? 1.55 : 2); g.pace += (v - g.pace) * Math.min(1, dt * 9); g.bad = Math.max(0, g.bad - dt); g.hop = Math.max(0, g.hop - dt * 5);
+    const knot = near(g.x), lim = g.drag === null ? (knot ? 1.02 : 1.4) : (knot ? 2.1 : 2.7); g.pace += (v - g.pace) * Math.min(1, dt * 9); g.bad = Math.max(0, g.bad - dt); g.hop = Math.max(0, g.hop - dt * 5);
     if (v > .05) {
       if (g.pace > lim && !g.bad) { g.bad = .55; g.pace = 0; g.slips++; g.clean = false; g.hop = 1; JosephSound.skip(); G.buzz(40); G.pop(knot ? "Easy at the knot" : "Too fast, it skipped"); if (g.stroke > .25) freeCurl(g.stroke * .5, g.x); g.stroke = 0; }
       if (!g.bad) {
@@ -75,8 +80,6 @@ const JosephWork = (() => {
     if (cells.every((c) => c === 0) && !g.done) { g.done = true; end(); JosephSound.curl(); G.pop("Smooth as can be"); G.hint(""); const me = g; G.wait(1.3).then(() => { if (me === g) after(g.slips); }); }
   }
   function end() { if (g.stroke > .06) { freeCurl(g.stroke, g.x); if (g.stroke > .93 && g.clean) { g.long++; JosephSound.curl(); G.pop("One long curl!"); } } g.stroke = 0; g.clean = true; g.right = false; g.cut = null; }
-  async function finish() { at = 0; const n = G.golds(ORDER); await G.say({ text: "One leg is left, and Joseph lays it down. The table for their home stands unfinished, and evening has come.", note: n === 5 ? "All five gold stars in the workshop!" : `Gold stars in the workshop: ${n} of 5` }); G.next(); }
-  async function home() { const me = g; await G.wait(.3); if (me !== g) return; await G.say({ text: "The table is finished. Now Joseph can bring Mary home to it." }); G.next(); }
   const pole = v3(0, -1, -.35);
   function update(dt, I) {
     g.t += dt; const J2 = jobs[g.job]; dusk += ((g.dark ? 1 : 0) - dusk) * Math.min(1, dt * .8); const T = 1 - dusk; if (last) set.tint.set(1.12, 1.06, .98); else set.tint.set(.5 + .5 * T, .44 + .56 * T, .58 + .42 * T); light.intensity = 1.75 - .8 * dusk + (last ? .2 : 0); sun.intensity = 1.9 - 1.3 * dusk; lamp.set(dt, 1); JosephCarpentry.settle(dt);
@@ -87,7 +90,7 @@ const JosephWork = (() => {
     joe.reach("R", v3(-.17, .24, 0).applyMatrix4(plane.matrixWorld), pole); joe.reach("L", v3(.18, .22, 0).applyMatrix4(plane.matrixWorld), pole);
     for (const c of curls) if (c.live) { c.t += dt; if (c.rest) continue; c.v.y -= 7.5 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.spin * dt; c.m.rotation.z += c.spin * .6 * dt; const y = c.m.position.z < .12 && c.m.position.z > -.62 && c.m.position.y > .7 ? .87 : .05; if (c.m.position.y < y + c.len * .03 + .02) { c.m.position.y = y + c.len * .03 + .02; if (c.v.y < -1) { c.v.y *= -.25; c.v.x *= .5; c.v.z *= .6; c.spin *= .3; } else { c.rest = true; } } }
   }
-  return { load, build, start, update, get cells() { return cells; }, still: () => J, song: "day", zoom: .72, lift: -.024, get state() { return g; }, get jobs() { return jobs; }, set at(i) { at = i; }, get at() { return at; }, get tally() { return tally; }, ORDER, JOB };
+  return { load, build, start, update, get cells() { return cells; }, still: () => J, song: "day", zoom: .72, lift: -.024, get state() { return g; }, get jobs() { return jobs; }, set at(i) { at = i; }, get at() { return at; }, ORDER, JOB };
 })();
 
 // The morning after the dream: the last leg. The same bench, in new light.

@@ -6,7 +6,7 @@ const JosephNight = (() => {
   const K = JosephKit, v3 = K.v3, VERSE = [[0, "Then Joseph her husband, being a just man, and not willing to make her a public example, was minded to put her away privily.", "Matthew 1:19"], [8.3, "But while he thought on these things…", "Matthew 1:20"]];
   const FROM = -18.6, TO = 16.4, road = (x) => -.5 * Math.sin(x * .22), DARK = [-11, -4.7, 1.7, 8.3], BREATHS = [1, 2, 3, 5, 3], CLOSE = [1, 1.15, 1.05, .82, 1.05];
   let set, joe, S, flames, lan, lanFire, warm, warm2, shade, dust, leaves, air, puff, g, G, cam, arrow;
-  async function load(game) { G = game; [set, joe] = await Promise.all([K.night(), K.figure("joseph")]); }
+  async function load(game) { G = game; [set, joe] = await Promise.all([K.night(), K.figure("joseph_awake")]); }
   function lantern() {
     const m = new THREE.MeshLambertMaterial({ color: 0x6b4a2c }), q = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(.05, .011, 6, 12), m), cap = new THREE.Mesh(new THREE.ConeGeometry(.12, .09, 8), m), base = new THREE.Mesh(new THREE.CylinderGeometry(.11, .12, .045, 8), m); ring.position.y = -.04; cap.position.y = -.12; base.position.y = -.4; q.add(ring, cap, base); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .25, 5), m), a = i * Math.PI / 2 + .78; b.position.set(Math.cos(a) * .09, -.27, Math.sin(a) * .09); q.add(b); } return q;
   }

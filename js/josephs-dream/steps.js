@@ -8,7 +8,7 @@ const JosephSteps = (() => {
   let root, joe, angel, halo, shade, lift, sky, G, g = null, on = false, pool, far, bricks, stars, sparks, puffs, shapes, soft, uni, white, tone, burst; const TONE = [0x5f78c4, 0x4a62b2, 0x3e55a0], ROSE = new THREE.Color(0xf0b08c), CREAM = new THREE.Color(0xfff1d2), PALE = new THREE.Color(0xf3f1f5), C0 = new THREE.Color();
   let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 
-  async function load(game) { G = game; [joe, angel] = await Promise.all([K.figure("joseph"), K.figure("angel")]); }
+  async function load(game) { G = game; [joe, angel] = await Promise.all([K.figure("joseph_sleep"), K.figure("angel")]); }
 
   // ---- clay clouds: a level row of puffs to walk on, a round belly below, higher puffs behind his feet
   function join(list) {

@@ -6,7 +6,7 @@ const JosephHome = (() => {
   const K = JosephKit, v3 = K.v3, R = JosephStreet, Y = .045, JAR = v3(1.735, 1.2, -1.9), UPP = v3(0, 1, 0), pole = v3(0, -1, .1), ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
   const FROM = -5.7, STOP = .2; let set, joe, mary, folk, S, yard, petals, g, G, blobs, glow;
   const FOLK = [["village_woman", -3.75, -1.5, .75, "wave"], ["villager_elder", 3.7, -.75, -.85, "nod"], ["village_girl", 2.75, .5, -1.0, "toss"], ["village_boy", -2.55, -1.0, .6, "cheer"]];
-  async function load(game) { G = game; const r = await Promise.all([K.still("home"), K.figure("joseph"), K.figure("mary"), ...FOLK.map((f) => K.figure(f[0]))]); [set, joe, mary] = r; folk = r.slice(3); await R.load(game, { joe, mary, folk }); }
+  async function load(game) { G = game; const r = await Promise.all([K.still("home"), K.figure("joseph_awake"), K.figure("mary"), ...FOLK.map((f) => K.figure(f[0]))]); [set, joe, mary] = r; folk = r.slice(3); await R.load(game, { joe, mary, folk }); }
   function flakes() {
     const n = 150, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075, .05), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n), col = new THREE.Color(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E3 = new THREE.Euler(), P3 = v3(), S3 = v3(); m.frustumCulled = false;
     const D = Array.from({ length: n }, (_, i) => { m.setColorAt(i, col.set(["#d8452f", "#f7ead2", "#eeb042", "#e88a7a"][i % 4])); return { x: Math.random() * 9 - 4.5, y: 0, z: Math.random() * 4 - 1.2, s: .6 + Math.random() * .6, p: Math.random() * 6 }; });

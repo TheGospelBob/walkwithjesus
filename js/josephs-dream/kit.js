@@ -121,12 +121,12 @@ void main(){s=position.x;e=position.y;float u=uHead-uTail*(1.-s);vec2 p=way(u),t
       // points a bone along a direction given in the room
       aim(n, dir, k) { const b = bones[n]; if (!b) return; keep(b); b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); a0.copy(Y).applyQuaternion(q0); a1.copy(dir).normalize(); q1.setFromUnitVectors(a0, a1); if (k !== undefined && k < 1) q1.slerp(q2.identity(), 1 - k); q1.multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
       turn(n, axis, ang) { const b = bones[n]; if (!b) return; keep(b); b.updateWorldMatrix(true, false); b.getWorldQuaternion(q0); q1.setFromAxisAngle(axis, ang).multiply(q0); b.parent.getWorldQuaternion(q2).invert(); b.quaternion.copy(q2.multiply(q1)); b.updateWorldMatrix(false, true); },
-      // hand to a place in the room, elbow bending towards `pole`
+      // hand to a place in the room, elbow bending towards `pole`; says how far short the arm falls
       reach(side, at, pole, k) {
         const U = bones["upperarm" + side], L = bones["forearm" + side], H = bones["hand" + side]; if (!U || !L || !H) return; U.updateWorldMatrix(true, true);
         const s = U.getWorldPosition(v3()), e = L.getWorldPosition(v3()), h = H.getWorldPosition(v3()), l1 = s.distanceTo(e), l2 = e.distanceTo(h) * 1.25, d = a2.copy(at).sub(s), len = Math.min(d.length(), (l1 + l2) * .995); d.normalize();
         const c = Math.max(-1, Math.min(1, (l1 * l1 + len * len - l2 * l2) / (2 * l1 * len))), side2 = a3.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), elbow = s.clone().addScaledVector(d, l1 * c).addScaledVector(side2, l1 * Math.sqrt(1 - c * c));
-        F.aim("upperarm" + side, elbow.clone().sub(s), k); L.getWorldPosition(e); const t = s.clone().addScaledVector(d, len).sub(e); F.aim("forearm" + side, t, k); F.aim("hand" + side, t, k);
+        F.aim("upperarm" + side, elbow.clone().sub(s), k); L.getWorldPosition(e); const t = s.clone().addScaledVector(d, len).sub(e); F.aim("forearm" + side, t, k); F.aim("hand" + side, t, k); return a2.copy(at).sub(s).length() - (l1 + l2) * .97;   // how far out of reach it was
       },
       hand(side) { const H = bones["hand" + side]; H.updateWorldMatrix(true, false); return v3(0, .07, 0).applyMatrix4(H.matrixWorld); },
       tint(c) { body.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.color.set(c); }); },

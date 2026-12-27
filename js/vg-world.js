@@ -856,7 +856,7 @@ const NazWorld = (() => {
     },
     grind(m, x, z, y = 0) { m.b.cbox("stone", x, y, z, 0.9, 0.22, 0.9); m.b.cbox("rock", x, y + 0.22, z, 0.65, 0.16, 0.65); m.b.box("woodD", x + 0.12, y + 0.38, z - 0.04, x + 0.2, y + 0.6, z + 0.04); m.grid.rect(x - 0.45, z - 0.45, x + 0.45, z + 0.45, VG.SOLID); },
     manger(m, x, z) { const b = m.b; b.box("stone", x - 0.8, 0, z - 0.35, x + 0.8, 0.7, z + 0.35); b.box("straw", x - 0.65, 0.5, z - 0.22, x + 0.65, 0.72, z + 0.22); m.grid.rect(x - 0.85, z - 0.4, x + 0.85, z + 0.4, VG.SOLID); },
-    straw(m, x, z, w = 1.4, d = 1.0) { m.b.box("straw", x - w / 2, 0, z - d / 2, x + w / 2, 0.25, z + d / 2); },
+    straw(m, x, z, w = 1.4, d = 1.0) { m.b.box("straw", x - w / 2, 0, z - d / 2, x + w / 2, 0.08, z + d / 2); },
     basket(m, x, z, y = 0, goods) { basket(m.b, x, y, z, goods); m.grid.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); },
     bench(m, x, z) { const b = m.b; b.box("wood", x - 1.2, 0.6, z - 0.4, x + 1.2, 0.75, z + 0.4); b.box("woodD", x - 1.1, 0, z - 0.3, x - 0.95, 0.6, z + 0.3); b.box("woodD", x + 0.95, 0, z - 0.3, x + 1.1, 0.6, z + 0.3); b.box("wood", x - 0.4, 0.75, z - 0.15, x + 0.5, 0.82, z + 0.15); m.grid.rect(x - 1.25, z - 0.45, x + 1.25, z + 0.45, VG.SOLID); },
     tools(m, x, y) { for (let i = 0; i < 5; i++) { m.b.box("woodD", x - 0.8 + i * 0.4, y, 0.02, x - 0.72 + i * 0.4, y + 0.6, 0.08); m.b.box("iron", x - 0.86 + i * 0.4, y + 0.5, 0.02, x - 0.66 + i * 0.4, y + 0.62, 0.1); } },

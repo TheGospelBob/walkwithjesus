@@ -252,7 +252,8 @@ const Nazareth = (() => {
       return { fig: "mary", tint: { blue: L.robe || (boy ? "#b08050" : "#c87a5a"), white: boy ? "#d6c4a0" : "#efe4cc" } };
     }
     if (o.name === "Mary") return { fig: "mary" };
-    if (o.name === "Joseph") return { fig: "joseph" };
+    if (o.name === "Joseph") return { fig: "joseph_village" };          // in his carpenter's work clothes (Bobby 2026-12-27), the same Joseph as in Joseph's Dream
+    if (o.name === "Widow" || o.name === "Grandmother") return { fig: "elder_woman" };          // Bobby's clay elder woman (2026-12-27)
     const elder = L.hair && new THREE.Color(L.hair).getHSL({}).l > 0.6;
     if (L.beard) return elder ? { fig: "elder" } : { fig: "joseph", tint: { blue: L.robe, hair: L.hair && new THREE.Color(L.hair).getHSL({}).l < 0.15 ? "dark" : null } };
     // grown women (shawl, no belt): Bobby's clay village woman (2026-12-18), dyed to each villager's robe and headcloth
@@ -469,9 +470,10 @@ const Nazareth = (() => {
     }
   }
   function beast(kind, x, z, region, o = {}) {
-    // Bobby's clay sheep (0.95 tall beside the 1.95 adults; lambs smaller) when it's loaded, else the blocky one
-    const clay = (kind === "sheep" || kind === "lamb") && typeof Figures !== "undefined" && Figures.ready("sheep");
-    const fc = clay ? Figures.creature("sheep", { height: Blocky.HEAD_TOP * 0.8 * (0.95 / 1.95) * (kind === "lamb" ? 0.66 : 0.92 + rnd() * 0.16) }) : null;
+    // Bobby's clay animals (sheep 0.95 tall beside the 1.95 adults; lambs smaller) when they're loaded, else the blocky ones
+    const model = kind === "lamb" ? "sheep" : kind, tall = { sheep: 0.95, goat: 1.04, donkey: 1.6, chicken: 0.45 }[model];
+    const clay = typeof Figures !== "undefined" && Figures.ready(model);
+    const fc = clay ? Figures.creature(model, { height: Blocky.HEAD_TOP * 0.8 * (tall / 1.95) * (kind === "lamb" ? 0.66 : 0.92 + rnd() * 0.16) }) : null;
     const mesh = fc ? fc.group : animal(kind), e = A.makeEnt({ kind: "animal", mesh, map: o.map || "out", x, z, face: rnd() * 6, r: kind === "chicken" ? 0.16 : kind === "donkey" ? 0.5 : 0.36, name: o.name });
     e.region = region; e.walk = kind === "chicken" ? 1.3 : 0.8; e.wait = rnd() * 3; e.akind = kind; e.noTag = o.noTag; e.seed = rnd() * 10; e.talk = o.talk; e.talkLabel = o.talkLabel;
     e.update = beastUpdate; e.anim = beastAnim; e.baa = 6 + rnd() * 12; e.fc = fc;
@@ -782,11 +784,13 @@ const Nazareth = (() => {
     const brown = new THREE.MeshStandardMaterial({ color: "#8a6440", roughness: 1 }), cream = new THREE.MeshStandardMaterial({ color: "#e8d8b8", roughness: 1 }), beak = new THREE.MeshStandardMaterial({ color: "#3a2a1a" });
     st.birds = [];
     for (const [fx, fz] of FLOCKS) for (let i = 0; i < 4 + ((fx | 0) % 2); i++) {
+      const hx = fx + (rnd() - 0.5) * 2.2, hz = fz + (rnd() - 0.5) * 1.6;
+      const clay = typeof Figures !== "undefined" ? Figures.bird() : null;          // Bobby's clay sparrow (2026-12-27)
+      if (clay) { clay.group.scale.setScalar(1.1 + rnd() * 0.15); lifeGroup.add(clay.group); st.birds.push({ g: clay.group, clay, hx, hz, x: hx, z: hz, y: 0, vy: 0, state: "ground", t: rnd() * 3, face: rnd() * 6, fx: 0, fz: 0, away: 0 }); continue; }
       const b = new THREE.Group(); const body = bx(b, 0.12, 0.1, 0.18, 0, 0.07, 0, brown); bx(b, 0.1, 0.05, 0.14, 0, 0.03, 0.01, cream, false);
       bx(b, 0.09, 0.09, 0.09, 0, 0.14, 0.1, brown, false); bx(b, 0.03, 0.03, 0.05, 0, 0.13, 0.17, beak, false); bx(b, 0.06, 0.03, 0.1, 0, 0.1, -0.13, brown, false);
       const wl = bx(b, 0.02, 0.04, 0.13, -0.07, 0.09, 0, brown, false), wr = bx(b, 0.02, 0.04, 0.13, 0.07, 0.09, 0, brown, false);
       lifeGroup.add(b); void body;
-      const hx = fx + (rnd() - 0.5) * 2.2, hz = fz + (rnd() - 0.5) * 1.6;
       st.birds.push({ g: b, wl, wr, hx, hz, x: hx, z: hz, y: 0, vy: 0, state: "ground", t: rnd() * 3, face: rnd() * 6, fx: 0, fz: 0, away: 0 });
     }
   }
@@ -811,11 +815,11 @@ const Nazareth = (() => {
         if (b.t <= 0) { b.t = 0.4 + rnd() * 1.4; if (rnd() < 0.55) { const a = rnd() * 6.283; const nx = b.x + Math.cos(a) * 0.35, nz = b.z + Math.sin(a) * 0.35; if (Math.hypot(nx - b.hx, nz - b.hz) < 1.6) { b.face = Math.atan2(nx - b.x, nz - b.z); b.x = nx; b.z = nz; b.hop = 0.18; } } else b.peck = 0.3; }
         b.hop = Math.max(0, (b.hop || 0) - dt); b.peck = Math.max(0, (b.peck || 0) - dt);
         b.g.position.set(b.x, b.y + Math.sin((b.hop / 0.18) * Math.PI) * 0.1, b.z); b.g.rotation.set(b.peck > 0 ? 0.5 : 0, b.face, 0);
-        b.wl.rotation.z = b.wr.rotation.z = 0;
+        if (b.clay) b.clay.setFlying(false); else b.wl.rotation.z = b.wr.rotation.z = 0;
         if (near(b)) { b.state = "fly"; const a = Math.atan2(b.x - p.x, b.z - p.z) + (rnd() - 0.5) * 1.2; b.fx = Math.sin(a); b.fz = Math.cos(a); b.face = a; b.vy = 2.6 + rnd(); b.t = 0; if (!st.birdSfx || t - st.birdSfx > 1) { st.birdSfx = t; VGSound.play("chirp", b.x, b.z, 10, 1.3); VGSound.play("rustle", b.x, b.z, 8, 0.6); } }
       } else if (b.state === "fly") {
         b.t += dt; b.x += b.fx * dt * 4.5; b.z += b.fz * dt * 4.5; b.y += b.vy * dt; b.vy = Math.max(0.6, b.vy - dt * 1.2);
-        const fl = Math.sin(t * 40 + b.hx) * 0.9; b.wl.rotation.z = fl; b.wr.rotation.z = -fl;
+        const fl = Math.sin(t * 40 + b.hx); if (b.clay) { b.clay.setFlying(true); b.clay.flap(fl); } else { b.wl.rotation.z = fl * 0.9; b.wr.rotation.z = -fl * 0.9; }
         b.g.position.set(b.x, b.y, b.z); b.g.rotation.set(-0.2, b.face, 0);
         if (b.t > 3) { b.state = "away"; b.g.visible = false; b.t = 8 + rnd() * 8; }
       } else if (b.state === "away") {
@@ -1388,8 +1392,9 @@ const Nazareth = (() => {
       talk: () => (api.state.stage === "fetch" ? ["Good morning, Mary! The water is cool today.", "Draw it up with the rope, then walk gently. A full jar is heavy, and every hop throws some out."] : ["If your jar runs low, come back. The well won't mind."]) });
     person({ name: "Water carrier", look: vlook("villager2", 3), x: 49.5, z: 36.0, carry: "jar", walk: 1.3, greet: GREET, route: [[50.4, 36.2, 3, "draw", -0.6], [41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 4], [33, 38.3, 0], [41, 38, 0]],
       talk: ["Three trips before the sun is high. My arms will be strong as a farmer's!"] });
+    // the workshop's floor is 0.25 up; the bench beside him hid that from place(), so his feet sank into the paving
     if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
-      talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
+      talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] }).y = 0.25;
     // the market
     // market stalls (live 2026-12-12ze; wwj.stalls = "old" for the old ones): sellers stand in the booth right behind the counter and can be talked to across it
     const STALL2 = (() => { try { return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } })();
@@ -1475,7 +1480,7 @@ const Nazareth = (() => {
     const extraOK = () => { const st = A && A.state; return !!(st && st.waterDone && ["home", "road"].includes(st.stage) && !st.extra && !(typeof VGLost !== "undefined" && VGLost.carrying && VGLost.carrying())); };
     let jar = null, hudCv = null, hudDrops = [], drops = null, dropData = [], carrying = false, pouring = 0, refilling = false, runOn = false, lastV = { x: 0, z: 0 }, jv = { x: 0, z: 0 }, stepT = 0, gab = null;
     const ch = {
-      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
+      id: "mary", title: "Highly Favoured", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "gabriel", "boy", "girl", "shepherd", "staff", "sheep", "goat", "donkey", "chicken", "sparrow", "elder_woman", "joseph_village", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"],
       hero: { name: "Mary", look: { ...LOOK.mary }, fig: "mary" },          // Bobby: Mary keeps her model's own colours (outfits don't recolour her)
       start: { map: "out", x: HOME.x, z: HOME.z + 1.0, face: 0 },
       light: () => (A && A.state && A.state.light) || "morning",
@@ -2019,7 +2024,7 @@ const Nazareth = (() => {
   function josephChapter() {
     let angel = null, mary = null, light = "dusk", dusk = [];
     const ch = {
-      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
+      id: "joseph", title: "Fear Not, Joseph", music: MORNING, figures: ["mary", "woman", "joseph", "elder", "boy", "girl", "shepherd", "staff", "sheep", "goat", "donkey", "chicken", "sparrow", "elder_woman", "joseph_village", "tree", "tree_lo", "backdrop", "pot", "pot_cracked", "kiln_jar", "signpost"], hero: { name: "Joseph", look: { ...LOOK.joseph }, fig: "joseph" },
       start: { map: "out", x: 19.5, z: 50.2, face: -Math.PI / 2 },
       light: () => light,
       pages: [

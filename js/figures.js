@@ -6,7 +6,7 @@
 //   Figures.character("mary", { height, tint: { blue: "#a8323a", white: "#e8d0b0", hair: "grey" } })
 //   Figures.animate(c, { speed: 0..1, air, dt })
 const Figures = (() => {
-  const FILES = { mary: "data/models/mary.glb", mary_golden: "data/models/mary_golden.glb", woman: "data/models/village_woman.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb", desert_house: "data/models/desert_house.glb", gospelbob: "data/models/gospelbob.glb", bramble: "data/models/bramble.glb" };
+  const FILES = { mary: "data/models/mary.glb", mary_golden: "data/models/mary_golden.glb", woman: "data/models/village_woman.glb", joseph: "data/models/joseph.glb", jesus: "data/models/jesus.glb", elder: "data/models/villager_elder.glb", gabriel: "data/models/gabriel.glb", boy: "data/models/village_boy.glb", girl: "data/models/village_girl.glb", shepherd: "data/models/shepherd_boy.glb", staff: "data/models/shepherd_staff.glb", sheep: "data/models/sheep.glb", marys_house: "data/models/marys_house.glb", tree: "data/models/tree.glb", tree_lo: "data/models/tree_lo.glb", backdrop: "data/models/nazareth_backdrop.glb", pot: "data/models/clay_pot.glb", pot_cracked: "data/models/clay_pot_cracked.glb", kiln_jar: "data/models/cracked_kiln_jar.glb", signpost: "data/models/wooden_signpost.glb", desert_house: "data/models/desert_house.glb", gospelbob: "data/models/gospelbob.glb", bramble: "data/models/bramble.glb", joseph_village: "data/models/joseph_village.glb", elder_woman: "data/models/elder_woman.glb", goat: "data/models/goat.glb", donkey: "data/models/donkey.glb", chicken: "data/models/chicken.glb", sparrow: "data/models/sparrow.glb" };
   // buildings bring a walkable height grid (from Blender) along with the model
   const HEIGHTS = { marys_house: "data/models/marys_house_height.json", desert_house: "data/models/desert_house_heights.json" };
   const cache = {}, pending = {};
@@ -94,6 +94,19 @@ const Figures = (() => {
     }
     g.scale.setScalar(height); return g;
   }
+  // a small bird (Bobby's clay sparrow): one model standing with folded wings, one in flight whose wings turn at
+  // the shoulder. flap(k): 1 = wings up, -1 = down. white = plain pale clay instead of its colours (the doves).
+  let paleClay = null;
+  function bird(white) {
+    const g = cache.sparrow; if (!g) return null;
+    if (white && !paleClay) paleClay = clayLook(new THREE.MeshStandardMaterial({ color: "#f8f3ea", roughness: 0.72, metalness: 0 }), false);
+    const group = new THREE.Group(), fly = new THREE.Group(), part = (n, to) => {
+      const src = g.scene.getObjectByName(n), k = new THREE.Mesh(src.geometry, white ? paleClay : src.material);
+      k.position.copy(src.position); k.castShadow = true; k.receiveShadow = true; to.add(k); return k;
+    };
+    const stand = part("stand", group); part("fly_body", fly); const l = part("fly_wingL", fly), r = part("fly_wingR", fly); group.add(fly); fly.visible = false;
+    return { group, setFlying(on) { fly.visible = on; stand.visible = !on; }, flap(k) { const a = 0.72 - k * 0.72; l.rotation.z = -a; r.rotation.z = a; } };
+  }
   const ready = (name) => !!cache[name];
   const get = (name) => cache[name] || null;
 
@@ -167,7 +180,7 @@ const Figures = (() => {
     m.traverse((n) => { if (n.isMesh) { n.castShadow = c.shadow; c.meshes.push(n); } });
     bone.add(m); return m;
   }
-  // ---- animals (Bobby's Tripo sheep): Walk, Idle and an optional Graze clip that comes and goes on its own
+  // ---- animals (Bobby's Tripo sheep, goat, donkey and chicken): Walk, Idle and an optional Graze clip that comes and goes on its own
   function creature(name, o = {}) {
     const g = cache[name], model = SkeletonUtils.clone(g.scene), meshes = [];
     model.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = true; if (n.geometry.userData.cull) n.boundingSphere = n.geometry.userData.cull.clone(); meshes.push(n); } });
@@ -287,5 +300,5 @@ const Figures = (() => {
     const a = c.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveWeight(0); a.play();
     return new Promise((res) => { c.shot = { action: a, t: 0, fade, done: () => res(true) }; });
   }
-  return { load, ready, get, prop, propMesh, character, animate, play, setShadow, hold, creature, animateCreature, setEnv, setAo, FILES };
+  return { load, ready, get, prop, propMesh, bird, character, animate, play, setShadow, hold, creature, animateCreature, setEnv, setAo, FILES };
 })();

@@ -215,20 +215,21 @@ const VGCheer = (() => {
   function doves(api, cx, cz) {
     const g = new THREE.Group(), list = [], white = new THREE.MeshStandardMaterial({ color: "#fbf6ec", roughness: 0.8 }), grey = new THREE.MeshStandardMaterial({ color: "#d8d4cc", roughness: 0.8 });
     for (let i = 0; i < 6; i++) {
-      const b = new THREE.Group();
+      const b = new THREE.Group(), clay = typeof Figures !== "undefined" ? Figures.bird(true) : null, wl = new THREE.Group(), wr = new THREE.Group();
+      if (clay) { clay.setFlying(true); clay.group.scale.setScalar(1.7); b.add(clay.group); } else {          // Bobby's clay bird in flight, in white
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.36), white); b.add(body);
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.12), white); head.position.set(0, 0.06, 0.22); b.add(head);
-      const wl = new THREE.Group(), wr = new THREE.Group();
       const wm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.2), grey); wm.position.x = -0.17; wl.add(wm);
       const wm2 = wm.clone(); wm2.position.x = 0.17; wr.add(wm2);
       wl.position.set(-0.07, 0.04, 0); wr.position.set(0.07, 0.04, 0); b.add(wl, wr);
+      }
       b.traverse((n) => { if (n.isMesh) n.castShadow = true; });
-      const o = { b, wl, wr, x: cx - 16 - i * 1.4 - rnd() * 1.5, z: cz - 3 + (i % 3) * 1.3 + rnd(), y: 6.5 + (i % 2) * 0.8, ph: rnd() * 6 };
+      const o = { b, wl, wr, clay, x: cx - 16 - i * 1.4 - rnd() * 1.5, z: cz - 3 + (i % 3) * 1.3 + rnd(), y: 6.5 + (i % 2) * 0.8, ph: rnd() * 6 };
       b.rotation.y = Math.PI / 2 - 0.15; g.add(b); list.push(o);
     }
     api.maps.out.group.add(g);
     return {
-      update(dt, t) { for (const o of list) { o.x += dt * 3.1; o.z -= dt * 0.5; const f = Math.sin(t * 13 + o.ph); o.wl.rotation.z = f * 0.9; o.wr.rotation.z = -f * 0.9; o.b.position.set(o.x, o.y + Math.sin(t * 2 + o.ph) * 0.08, o.z); } },
+      update(dt, t) { for (const o of list) { o.x += dt * 3.1; o.z -= dt * 0.5; const f = Math.sin(t * 13 + o.ph); if (o.clay) o.clay.flap(f); o.wl.rotation.z = f * 0.9; o.wr.rotation.z = -f * 0.9; o.b.position.set(o.x, o.y + Math.sin(t * 2 + o.ph) * 0.08, o.z); } },
       remove() { g.parent && g.parent.remove(g); },
     };
   }

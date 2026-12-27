@@ -318,6 +318,25 @@ const VG = (() => {
     }
     return { box, cbox, prop, build };
   }
+  // many small still pieces of one group and one material become one mesh (a heap of shards was 26 draws, twice over with
+  // its shadow). Only for pieces nothing moves or hides on its own.
+  function fuse(group, cast = true) {
+    const by = new Map(), out = [];
+    for (const k of [...group.children]) { if (!k.isMesh || k.isInstancedMesh || k.isSkinnedMesh || k.children.length || !k.geometry.index || Array.isArray(k.material)) continue; if (!by.has(k.material)) by.set(k.material, []); by.get(k.material).push(k); }
+    for (const [m, list] of by) {
+      if (list.length < 2) continue;
+      const pos = [], nrm = [], uv = [], idx = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
+      for (const k of list) {
+        k.updateMatrix(); N.getNormalMatrix(k.matrix); const a = k.geometry.attributes, b = pos.length / 3;
+        for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(k.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(N).normalize(); nrm.push(v.x, v.y, v.z); uv.push(a.uv.getX(i), a.uv.getY(i)); }
+        for (const i of k.geometry.index.array) idx.push(b + i);
+        group.remove(k); k.geometry.dispose();
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const k = new THREE.Mesh(g, m); k.castShadow = cast; k.receiveShadow = list[0].receiveShadow; group.add(k); out.push(k);
+    }
+    return out;
+  }
 
   // ---------------------------------------------------------------- height grid (shared by everyone who walks)
   // top[i] is the standing height of the cell. SOLID marks trunks, posts and walls nobody can stand on.
@@ -333,10 +352,11 @@ const VG = (() => {
   const gridFor = (e) => { const g = maps[e.map].grid; return e.kind === "player" ? g.fine : g; };
   function GridLayer(x0, z0, w, d, cell) {
     const W = Math.ceil(w / cell), D = Math.ceil(d / cell);
-    const top = new Float32Array(W * D);
+    const top = new Float32Array(W * D), nav = { ver: 0, open: new Map() };          // nav: what the path planner has worked out about this grid (navOpenH), dropped when a cell changes
     const tag = new Uint8Array(W * D);          // 1 water, 2 indoor floor ...
     const idx = (x, z) => { const i = Math.floor((x - x0) / cell), j = Math.floor((z - z0) / cell); return i < 0 || j < 0 || i >= W || j >= D ? -1 : j * W + i; };
     function rect(ax, az, bx, bz, h, t) {
+      nav.ver++;
       const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - x0) / cell + 1e-6)), i1 = Math.min(W - 1, Math.ceil((Math.max(ax, bx) - x0) / cell - 1e-6) - 1);
       const j0 = Math.max(0, Math.floor((Math.min(az, bz) - z0) / cell + 1e-6)), j1 = Math.min(D - 1, Math.ceil((Math.max(az, bz) - z0) / cell - 1e-6) - 1);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -363,7 +383,7 @@ const VG = (() => {
     const tagAt = (x, z) => { const k = idx(x, z); return k < 0 ? 0 : tag[k]; };
     const OFF = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
     function maxAt(x, z, r) { let m = -1e9; for (const [a, b] of OFF) m = Math.max(m, at(x + a * r, z + b * r)); return m; }
-    return { rect, solid, ramp, circle, at, tagAt, maxAt, x0, z0, w, d, cell, W, D, top };
+    return { rect, solid, ramp, circle, at, tagAt, maxAt, x0, z0, w, d, cell, W, D, top, nav };
   }
 
   // ---------------------------------------------------------------- UI (built once)
@@ -773,6 +793,9 @@ body.vg-asking #tc .tc-right{display:none}
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
     scene.add(sun); scene.add(sun.target);
     pmrem = new THREE.PMREMGenerator(renderer);
+    // three r160 picks what casts by the viewing camera's layers, so layer 3 (the houses' shadow copies) is switched on for the shadow pass only
+    const sm = renderer.shadowMap, draw = sm.render;
+    sm.render = function (lights, sc, cam) { const k = cam.layers.mask; cam.layers.enable(SHADOW_LAYER); try { draw.call(this, lights, sc, cam); } finally { cam.layers.mask = k; } };
   }
 
   // ---------------------------------------------------------------- studio light for the clay figures
@@ -892,6 +915,7 @@ body.vg-asking #tc .tc-right{display:none}
   // A map: { id, group, grid, bounds, interior, cam, doors, spots, areas, light }
   function addMap(m) {
     m.group = m.group || new THREE.Group(); m.group.visible = false; scene.add(m.group);
+    m.group.matrixWorldAutoUpdate = false;          // gotoMap switches it on: rooms she isn't in don't have their parts re-placed every frame
     m.doors = m.doors || []; m.spots = m.spots || []; m.areas = m.areas || []; m.fades = m.fades || [];
     maps[m.id] = m; return m;
   }
@@ -907,7 +931,7 @@ body.vg-asking #tc .tc-right{display:none}
     const cam = new THREE.OrthographicCamera(-o.w / 2, o.w / 2, o.d * ct / 2, -o.d * ct / 2, 1, 400);
     cam.position.set(cx, dist * ct, cz + dist * Math.sin(tilt)); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld();
     // hide every other map and whatever the caller asks (people), push the fog away, light the whole village for shadows
-    const vis = Object.values(maps).map((m) => [m.group, m.group.visible]); for (const m of Object.values(maps)) m.group.visible = m.group === o.show;
+    const vis = Object.values(maps).map((m) => [m.group, m.group.visible]); for (const m of Object.values(maps)) m.group.visible = m.group === o.show; const auto = o.show.matrixWorldAutoUpdate; o.show.matrixWorldAutoUpdate = true;
     const hid = (o.hide || []).filter((n) => n && n.visible); for (const n of hid) n.visible = false;
     const f = scene.fog, fog = f && { near: f.near, far: f.far, density: f.density }; if (f) { if (f.isFogExp2) f.density = 0; else { f.near = 1e4; f.far = 2e4; } }
     const sc = sun.shadow.camera, box = [sc.left, sc.right, sc.top, sc.bottom, sc.far], sp = sun.position.clone(), st = sun.target.position.clone();
@@ -923,7 +947,7 @@ body.vg-asking #tc .tc-right{display:none}
     renderer.setSize(old.x, old.y, false); renderer.shadowMap.autoUpdate = sm; renderer.shadowMap.needsUpdate = true;
     [sc.left, sc.right, sc.top, sc.bottom, sc.far] = box; sc.updateProjectionMatrix(); sun.position.copy(sp); sun.target.position.copy(st);
     if (f) { if (f.isFogExp2) f.density = fog.density; else { f.near = fog.near; f.far = fog.far; } }
-    for (const n of hid) n.visible = true; for (const [g, v] of vis) g.visible = v;
+    for (const n of hid) n.visible = true; for (const [g, v] of vis) g.visible = v; o.show.matrixWorldAutoUpdate = auto;
     return cv;
   }
 
@@ -1013,13 +1037,26 @@ body.vg-asking #tc .tc-right{display:none}
   // A cell is open if a person of radius r fits there (nothing within r rises more than a step above its floor).
   // Moving between cells must stay within a step up AND down (people don't jump off ledges). Paths are smoothed by line of sight.
   const NAV = { budget: 1, used: 0 };
-  function navOpen(g, e, i, j) {
-    const cx = g.x0 + (i + 0.5) * g.cell, cz = g.z0 + (j + 0.5) * g.cell, h = g.at(cx, cz);
-    if (h > 50) return null;
-    if (e.noTag && g.tagAt(cx, cz) === e.noTag) return null;
-    if (g.maxAt(cx, cz, e.r + 0.04) > h + STEP) return null;
-    if (solidNear(e, cx, cz, 0.04)) return null;
-    return h;
+  // The standing height of a cell for someone of e's size, or 1e9 where they can't stand. This part never changes while
+  // the village stands still, so each cell is worked out once and kept: planning one path used to work out thousands of
+  // cells from scratch, a pause of up to 50 ms each time a goat or a villager set off (Bobby's stutter, 2026-12-27).
+  function navHeights(g, e) {
+    const c = g.nav, key = e.r + "|" + (e.noTag || 0); if (c.done !== c.ver) { c.open.clear(); c.done = c.ver; }
+    let a = c.open.get(key); if (!a) c.open.set(key, (a = new Float32Array(g.W * g.D).fill(NaN)));
+    return a;
+  }
+  function navHeight(g, e, hs, i, j) {
+    const k = j * g.W + i; let h = hs[k]; if (h === h) return h;
+    const cx = g.x0 + (i + 0.5) * g.cell, cz = g.z0 + (j + 0.5) * g.cell; h = g.at(cx, cz);
+    if (h > 50 || (e.noTag && g.tagAt(cx, cz) === e.noTag) || g.maxAt(cx, cz, e.r + 0.04) > h + STEP) h = 1e9;
+    return (hs[k] = h);
+  }
+  // the round blockers standing in the way right now (signs, jars, things set down), once per plan instead of once per cell
+  function navBlockers(e) {
+    const l = [];
+    for (const o of solids) if (o.map === e.map && o.nav !== false && (!o.on || o.on())) l.push(o);
+    for (const o of props) if (o.map === e.map && o.state === "rest") l.push(o);
+    return l;
   }
   // round blockers (signs, the cistern, a jar by a door) aren't on the height grid, so paths check them too:
   // a villager heading for the well used to plan straight through the well sign and stand stuck against it
@@ -1030,14 +1067,16 @@ body.vg-asking #tc .tc-right{display:none}
     return false;
   }
   // can e walk in a straight line from (ax,az) to (bx,bz)? samples every 0.2
-  function navClear(e, ax, az, bx, bz) {
+  function navClear(e, ax, az, bx, bz, list) {
     const g = maps[e.map].grid, d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.2));
     let y = g.maxAt(ax, az, e.r * 0.55); if (y > 50) return false;
+    // only blockers that the line passes close to matter
+    const dd = d * d || 1, near = (list || navBlockers(e)).filter((o) => { const u = clamp(((o.x - ax) * (bx - ax) + (o.z - az) * (bz - az)) / dd, 0, 1); return Math.hypot(ax + (bx - ax) * u - o.x, az + (bz - az) * u - o.z) < o.r + e.r; });
     for (let k = 1; k <= n; k++) {
       const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, top = g.maxAt(x, z, e.r);
       if (top > y + STEP || top < y - STEP) return false;
       if (e.noTag && g.tagAt(x, z) === e.noTag) return false;
-      if (solidNear(e, x, z, 0)) return false;
+      for (const o of near) if (Math.hypot(o.x - x, o.z - z) < o.r + e.r) return false;
       y = g.maxAt(x, z, e.r * 0.55);
     }
     return true;
@@ -1047,46 +1086,54 @@ body.vg-asking #tc .tc-right{display:none}
     const ci = (x) => Math.floor((x - g.x0) / cs), cj = (z) => Math.floor((z - g.z0) / cs);
     let si = ci(e.x), sj = cj(e.z), gi = ci(tx), gj = cj(tz);
     if (si < 0 || sj < 0 || si >= W || sj >= D || gi < 0 || gj < 0 || gi >= W || gj >= D) return null;
+    const N = W * D, hs = navHeights(g, e), list = navBlockers(e);
+    // working arrays are kept and reused; a cell belongs to this plan only when its stamp matches
+    const w = g.nav.work || (g.nav.work = { n: 0, gs: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), closed: new Uint32Array(N), block: new Uint32Array(N) });
+    const run = ++w.n, gs = w.gs, from = w.from, seen = w.seen, closed = w.closed, block = w.block;
+    for (const o of list) {
+      const R = o.r + e.r + 0.04, i0 = Math.max(0, ci(o.x - R)), i1 = Math.min(W - 1, ci(o.x + R)), j0 = Math.max(0, cj(o.z - R)), j1 = Math.min(D - 1, cj(o.z + R));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(o.x - (g.x0 + (i + 0.5) * cs), o.z - (g.z0 + (j + 0.5) * cs)) < R) block[j * W + i] = run;
+    }
+    const s = sj * W + si; let sh = null;
+    const hAt = (i, j) => { const k = j * W + i; return k === s && sh != null ? sh : block[k] === run ? 1e9 : navHeight(g, e, hs, i, j); };
     // goal blocked (a target inside a wall): use the nearest open cell within 1.5 m
-    if (navOpen(g, e, gi, gj) == null) {
+    if (hAt(gi, gj) > 1e8) {
       let best = null, bd = 1e9;
-      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = gi + di, j = gj + dj; if (i < 0 || j < 0 || i >= W || j >= D) continue; if (navOpen(g, e, i, j) != null && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [i, j]; } }
+      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = gi + di, j = gj + dj; if (i < 0 || j < 0 || i >= W || j >= D) continue; if (hAt(i, j) < 1e8 && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = [i, j]; } }
       if (!best) return null; [gi, gj] = best;
     }
-    const N = W * D, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hs = new Float32Array(N), closed = new Uint8Array(N), hcache = new Float32Array(N).fill(NaN);
-    const hAt = (i, j) => { const k = j * W + i; if (Number.isNaN(hcache[k])) { const v = navOpen(g, e, i, j); hcache[k] = v == null ? 1e9 : v; } return hcache[k]; };
     const heap = [], push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
     const hEst = (i, j) => { const dx = Math.abs(i - gi), dz = Math.abs(j - gj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-    const s = sj * W + si, goal = gj * W + gi;
+    const goal = gj * W + gi;
     // start may sit in a tight spot (leaning on a wall): treat it as open at the current height
-    hcache[s] = Math.min(hAt(si, sj), e.y);
-    gs[s] = 0; push(s, hEst(si, sj));
+    sh = Math.min(hAt(si, sj), e.y);
+    gs[s] = 0; from[s] = -1; seen[s] = run; push(s, hEst(si, sj));
     const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     let n = 0, found = false;
     while (heap.length && n < 9000) {
-      const [, k] = pop(); if (closed[k]) continue; closed[k] = 1; n++;
+      const [, k] = pop(); if (closed[k] === run) continue; closed[k] = run; n++;
       if (k === goal) { found = true; break; }
-      const i = k % W, j = (k / W) | 0, h0 = hcache[k];
+      const i = k % W, j = (k / W) | 0, h0 = hAt(i, j);
       for (const [di, dj, c] of DIRS) {
         const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= W || b >= D) continue;
-        const kk = b * W + a; if (closed[kk]) continue;
+        const kk = b * W + a; if (closed[kk] === run) continue;
         const h1 = hAt(a, b); if (h1 > 1e8 || Math.abs(h1 - h0) > STEP) continue;
         if (di && dj && (hAt(i + di, j) > 1e8 || hAt(i, j + dj) > 1e8)) continue;     // no cutting corners
         const ng = gs[k] + c + Math.abs(h1 - h0) * 2;
-        if (ng < gs[kk]) { gs[kk] = ng; from[kk] = k; push(kk, ng + hEst(a, b)); }
+        if (seen[kk] !== run || ng < gs[kk]) { seen[kk] = run; gs[kk] = ng; from[kk] = k; push(kk, ng + hEst(a, b)); }
       }
     }
     if (!found) return null;
     let pts = [], k = goal;
     while (k !== -1 && k !== s) { pts.push([g.x0 + (k % W + 0.5) * cs, g.z0 + (((k / W) | 0) + 0.5) * cs]); k = from[k]; }
     pts.reverse();
-    if (pts.length) pts[pts.length - 1] = navClear(e, pts[pts.length - 1][0], pts[pts.length - 1][1], tx, tz) ? [tx, tz] : pts[pts.length - 1];
+    if (pts.length) pts[pts.length - 1] = navClear(e, pts[pts.length - 1][0], pts[pts.length - 1][1], tx, tz, list) ? [tx, tz] : pts[pts.length - 1];
     // string-pull: skip waypoints we can see past
     const out = []; let ax = e.x, az = e.z, idx = 0;
     while (idx < pts.length) {
       let far = idx;
-      for (let q = Math.min(pts.length - 1, idx + 24); q > idx; q--) if (navClear(e, ax, az, pts[q][0], pts[q][1])) { far = q; break; }
+      for (let q = Math.min(pts.length - 1, idx + 24); q > idx; q--) if (navClear(e, ax, az, pts[q][0], pts[q][1], list)) { far = q; break; }
       out.push(pts[far]); ax = pts[far][0]; az = pts[far][1]; idx = far + 1;
     }
     return out.length ? out : [[tx, tz]];          // start and goal in the same cell: just head for the target
@@ -1231,16 +1278,25 @@ body.vg-asking #tc .tc-right{display:none}
   }
   function findByName(n) { return n === "player" || (player && n === player.name) ? player : ents.find((e) => e.name === n && e.map === (player && player.map)); }
   const v3 = new THREE.Vector3();
+  // the stage's size, kept up to date by an observer: asking the page for it every frame, just after moving a label,
+  // made the browser lay the page out again in the middle of the frame
+  const stage = { W: 0, H: 0, ro: null };
+  function stageSize() {
+    if (!ui) return { W: 960, H: 540 };
+    if (!stage.ro && window.ResizeObserver) { stage.ro = new ResizeObserver(() => { stage.W = ui.screen.offsetWidth; stage.H = ui.screen.offsetHeight; }); stage.ro.observe(ui.screen); }
+    if (!stage.W || !stage.H || !stage.ro) { stage.W = ui.screen.offsetWidth || 960; stage.H = ui.screen.offsetHeight || 540; }
+    return stage;
+  }
   function toScreen(x, y, z) {
     v3.set(x, y, z).project(camera);
-    const W = (ui && ui.screen.offsetWidth) || 960, H = (ui && ui.screen.offsetHeight) || 540;
+    const { W, H } = stageSize();
     return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
   function bubbleAt(el, e, extra = 0.25) {
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
     const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
-    const SW = ui.screen.offsetWidth || 960, SH = ui.screen.offsetHeight || 540;
+    const { W: SW, H: SH } = stageSize();
     const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
@@ -1708,9 +1764,9 @@ body.vg-asking #tc .tc-right{display:none}
 
   function gotoMap(id, x, z, face) {
     if (mapOpen) closeMap();                          // the village map puts its own view back first
-    for (const m of Object.values(maps)) m.group.visible = false;
+    for (const m of Object.values(maps)) m.group.visible = m.group.matrixWorldAutoUpdate = false;
     for (const p of pops) p.t = 0;
-    cur = maps[id]; cur.group.visible = true;
+    cur = maps[id]; cur.group.visible = cur.group.matrixWorldAutoUpdate = true;
     place(player, id, x, z, face);
     for (const e of ents) if (e.mesh && e.map !== id && e.mesh.parent === cur.group) e.mesh.parent.remove(e.mesh);
     ui.vig.classList.toggle("in", !!cur.interior);
@@ -1718,6 +1774,7 @@ body.vg-asking #tc .tc-right{display:none}
     snapCam();
     if (cur.title) areaBanner(cur.title, cur.sub);
     if (chapter.onMap) chapter.onMap(cur);
+    if (running && !cur.warm) warmUp();          // a room's first visit: its shaders are built while the screen is still black
   }
   function isNight() { const l = chapter && chapter.light ? chapter.light() : "morning"; return l === "night" || l === "dusk"; }
 
@@ -1776,23 +1833,93 @@ body.vg-asking #tc .tc-right{display:none}
     for (const f of cur.fades) {
       const hide = player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
       f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
-      if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) {
-        f.shown = f.k;
-        // A see-through house draws a depth-only copy first, so only its front surface shows. Without it a big model
-        // like Mary's house turned into a jumble of unsorted see-through triangles (Bobby's report, 2026-12-11).
-        const fading = f.k < 0.99;
-        for (const m of f.meshes) {
-          const mt = m.material;
-          if (fading && !m.userData.prepass) {
-            const pm = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true }));
-            pm.renderOrder = 1; pm.castShadow = false; pm.receiveShadow = false; pm.matrixAutoUpdate = false; m.add(pm); m.userData.prepass = pm;
-          }
-          if (m.userData.prepass) m.userData.prepass.visible = fading;
-          m.renderOrder = fading ? 2 : 0;
-          if (mt.transparent !== fading) { mt.transparent = fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
-          mt.opacity = f.k; mt.depthWrite = !fading; mt.depthFunc = THREE.LessEqualDepth; m.castShadow = true;
-        }
+      if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) showFade(f);
+    }
+  }
+  // A see-through house draws a depth-only copy first, so only its front surface shows. Without it a big model
+  // like Mary's house turned into a jumble of unsorted see-through triangles (Bobby's report, 2026-12-11).
+  function showFade(f) {
+    f.shown = f.k;
+    const fading = f.k < 0.99;
+    for (const m of f.meshes) {
+      const mt = m.material;
+      if (fading && !m.userData.prepass) {
+        const pm = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true }));
+        pm.renderOrder = 1; pm.castShadow = false; pm.receiveShadow = false; pm.matrixAutoUpdate = false; m.add(pm); m.userData.prepass = pm;
       }
+      if (m.userData.prepass) m.userData.prepass.visible = fading;
+      m.renderOrder = fading ? 2 : 0;
+      if (mt.transparent !== fading) { mt.transparent = fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
+      mt.opacity = f.k; mt.depthWrite = !fading; mt.depthFunc = THREE.LessEqualDepth;
+    }
+  }
+  // ---- fewer shadow draws: a house is 7 to 9 meshes (one per material), and the shadow pass drew each of them every
+  // frame. Shadows don't need the materials, so each house gets one plain copy of its shape that only the shadow pass
+  // sees (layer 3), and its own meshes stop casting. The shadow is the same shape.
+  const SHADOW_LAYER = 3;
+  function shadowCopies(map) {
+    for (const f of map.fades) {
+      if (f.shadowCopy !== undefined) continue; f.shadowCopy = null;
+      const list = f.meshes.filter((m) => m.isMesh && !m.isInstancedMesh && m.castShadow && m.parent === f.meshes[0].parent && m.geometry.index && m.material.side === THREE.FrontSide && !m.material.alphaTest);
+      if (list.length < 2) continue;
+      const pos = [], idx = [], v = new THREE.Vector3();
+      for (const m of list) {
+        m.updateMatrix(); const p = m.geometry.attributes.position, b = pos.length / 3;
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix); pos.push(v.x, v.y, v.z); }
+        for (const i of m.geometry.index.array) idx.push(b + i);
+        m.castShadow = false;
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
+      const c = f.shadowCopy = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); c.name = "shadowCopy"; c.castShadow = true; c.layers.set(SHADOW_LAYER); list[0].parent.add(c);
+    }
+  }
+  // ---- everything ready before the loading screen lifts
+  // A shader is built and a texture sent to the graphics chip the first time something is drawn. In the village that was
+  // the moment a villager, a stall or a see-through house first came into view, and each was a stall of the picture
+  // (Bobby's stutter, 2026-12-27). So the whole village is drawn once, people and far corners included, into a small
+  // corner of the picture under the loading screen. (renderer.compile alone didn't help: it counted every room's lamps
+  // and built for a different output than the game draws to, so its shaders were never the ones used.)
+  function warmUp() {
+    if (!renderer || !cur || !player) return;
+    const t0 = performance.now(), shown = [], cull = [], fades = cur.fades.filter((f) => !(f.k < 0.99));
+    const lit = (o) => { let l = false; o.traverse((n) => { if (n.isLight) l = true; }); return l; };
+    try {
+      snapCam();
+      cur.group.traverse((o) => {
+        if (!o.visible && !lit(o)) { shown.push(o); o.visible = true; }          // a hidden lamp stays hidden: the number of lights is part of every shader
+        if (!o.matrixWorldAutoUpdate) { cull.push([o, "matrixWorldAutoUpdate", false]); o.matrixWorldAutoUpdate = true; }
+        if ((o.isMesh || o.isSprite) && o.frustumCulled) { cull.push([o, "frustumCulled", true]); o.frustumCulled = false; }
+      });
+      const target = postOn() ? (postSize(), POST.rt) : null, w = target ? POST.w : ui.gl.width, h = target ? POST.h : ui.gl.height;
+      const small = (on) => { if (target) { target.scissorTest = on; target.scissor.set(0, 0, on ? 64 : w, on ? 36 : h); } else { renderer.setScissorTest(on); renderer.setScissor(0, 0, on ? 64 : w, on ? 36 : h); } };
+      const draw = () => { renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(target); renderer.render(scene, camera); };
+      small(true);
+      try {
+        for (const f of fades) { f.k = 0.5; showFade(f); }
+        draw();
+        for (const f of fades) { f.k = 1; showFade(f); }
+        draw();
+      } finally { small(false); renderer.setRenderTarget(null); }
+    } catch (e) { console.warn("warm-up", e); }
+    finally { for (const o of shown) o.visible = false; for (const [o, k, v] of cull) o[k] = v; for (const f of fades) if (f.k !== 1) { f.k = 1; showFade(f); } }
+    // the planner's map of where each size of walker can stand, worked out now instead of on someone's first trip
+    try { const g = cur.grid, done = new Set(); for (const e of ents) { const k = e.r + "|" + (e.noTag || 0); if (e === player || e.map !== cur.id || done.has(k)) continue; done.add(k); const hs = navHeights(g, e); for (let j = 0; j < g.D; j++) for (let i = 0; i < g.W; i++) navHeight(g, e, hs, i, j); } } catch (e) { /* worked out on the way instead */ }
+    cur.warm = true; lateTextures(); perf.warm = Math.round(performance.now() - t0);
+  }
+  // Pictures that arrive after that, and the ones only rooms use, are sent one a frame instead of in a bunch
+  const late = { list: [], t: 0 };
+  function lateTextures() {
+    const set = new Set();
+    scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) for (const k of ["map", "normalMap", "metalnessMap", "roughnessMap", "emissiveMap"]) if (m[k] && m[k].isTexture) set.add(m[k]); });
+    late.list = [...set]; late.t = 0;
+  }
+  function lateUpdate(dt) {
+    if (!late.list.length || (late.t += dt) > 60) { late.list.length = 0; return; }
+    for (let n = late.list.length; n > 0; n--) {
+      const x = late.list.shift(), img = x.image, has = renderer.properties.get(x);
+      if (has.__webglInit && has.__version === x.version) continue;                            // already there
+      if (!img || img.complete === false || !(img.width > 0) || !x.version) { late.list.push(x); continue; }   // still loading
+      renderer.initTexture(x); return;
     }
   }
 
@@ -2232,7 +2359,7 @@ body.vg-asking #tc .tc-right{display:none}
     } else {
       perf.low = 0;
       if (perf.fps > 57 && perf.level > AUTO_TOP && !perf.banned[perf.level - 1]) {
-        if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); perf.tried = perf.level; }
+        if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); }
       } else perf.high = 0;
     }
   }
@@ -2247,8 +2374,31 @@ body.vg-asking #tc .tc-right{display:none}
     applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1500);
   });
   window.addEventListener("resize", () => { if (gset("resolution") === "screen") applyQuality(); });
+  // Some steps change how every surface is drawn (the glow pass at the top levels, no sun shadows at the bottom one), so
+  // every shader has to be built again, which froze the picture just when the game was trying to run smoother. Auto now
+  // has them built in the background first and switches when they're ready.
   function setQuality(lv) {
-    perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = 0;
+    if (perf.switching) return;
+    const from = perf.level, A = QUALITY[from], B = QUALITY[lv], post = postOn();
+    perf.level = lv; const post2 = postOn(); perf.level = from;
+    if ((post === post2 && !A.noShadow === !B.noShadow) || !cur || perf.software) { stepQuality(lv); return; }
+    perf.switching = true; perf.low = perf.high = 0; let fresh = [];
+    try {
+      const had = new Set(renderer.info.programs); let lamps = false; cur.group.traverse((o) => { if (o.isLight) lamps = true; });
+      const cast = sun.castShadow, rt = renderer.getRenderTarget();
+      sun.castShadow = !B.noShadow; renderer.setRenderTarget(post2 ? POST.rt || (perf.level = lv, postSize(), perf.level = from, POST.rt) : null);
+      try { if (lamps) renderer.compile(scene, camera); else renderer.compile(cur.group, camera, scene); } finally { sun.castShadow = cast; renderer.setRenderTarget(rt); }
+      fresh = renderer.info.programs.filter((p) => !had.has(p));
+    } catch (e) { /* the step itself still works, it only stalls once */ }
+    const t0 = performance.now(), go = () => {
+      if (performance.now() - t0 < 4000 && !fresh.every((p) => p.isReady())) { setTimeout(go, 50); return; }
+      perf.switching = false; if (running && perf.level === from && gset("graphics") === "auto") stepQuality(lv);
+    };
+    setTimeout(go, 50);
+  }
+  function stepQuality(lv) {
+    const up = lv < perf.level;
+    perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = up ? lv : 0;          // a step up is on trial (perfUpdate)
     try { localStorage.setItem("wwj.quality2", String(lv)); } catch (_) {}
     applyQuality();
     perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
@@ -2388,12 +2538,24 @@ body.vg-asking #tc .tc-right{display:none}
     const els = [...ui.screen.querySelectorAll(".vg-pause *, .vg-qlog *, #vg-pause *, #vg-close [data-scroll]")].filter((el) => el.offsetParent !== null && el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
     for (const el of els) el.scrollTop += a.y * 700 * dt;
   }
+  // How far to move the world this frame. The screen shows frames at a steady beat, but the browser's timer wobbles
+  // around it (14 ms, then 19 ms), and moving by the timer made walking judder even at a full 60 fps. So the time is
+  // rounded to whole beats of the screen, measured from the last frames, and what the rounding leaves over is paid back
+  // a little at a time, so nothing runs fast or slow.
+  const PACE = { last: [], beat: 1 / 60, n: 0, owed: 0 };
+  function pace(raw) {
+    const P = PACE;
+    if (raw > 0.002 && raw < 0.1) { P.last[P.n++ % 40] = raw; if (P.n % 20 === 0) { const m = [...P.last].sort((a, b) => a - b)[P.last.length >> 1], l = P.last.filter((v) => Math.abs(v - m) < 0.45 * m); P.beat = l.reduce((a, v) => a + v, 0) / l.length; for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(P.beat - 1 / hz) < 0.06 / hz) P.beat = 1 / hz; } }
+    const k = Math.round(raw / P.beat); let dt = raw;
+    if (raw > 0.05) P.owed = 0;          // a real pause: start again from here
+    else if (k >= 1 && Math.abs(raw - k * P.beat) < 0.35 * P.beat) { dt = k * P.beat; P.owed += raw - dt; const most = (Math.abs(P.owed) > P.beat ? 0.1 : 0.02) * dt, pay = clamp(P.owed * 0.1, -most, most); P.owed -= pay; dt += pay; }
+    return Math.min(1 / 20, dt);
+  }
   function loopBody(now) {
     const raw = (now - (last || now)) / 1000; last = now; perf.rawDt = raw;
     // frame times snap to the screen's refresh when they're close, so timer noise doesn't become a speed wobble.
     // Camera and walk are unchanged (Bobby, 2026-12-12: no camera bounce, no faster steps)
-    let dt = Math.min(1 / 20, raw);
-    for (const hz of [120, 90, 60, 40, 30]) if (Math.abs(raw - 1 / hz) < 0.12 / hz) { dt = 1 / hz; break; }
+    const dt = pace(raw);
     const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
     if (paused) { clickAct = false; padScroll(dt); renderer.render(scene, camera); return; }
     t += dt;
@@ -2417,8 +2579,8 @@ body.vg-asking #tc .tc-right{display:none}
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
       const ref = cine || player;          // under a scripted camera, people near the shot are drawn
       const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
-      if (far && e.mesh.visible) { e.mesh.visible = false; e._culled = true; if (e.blob) e.blob.visible = false; }
-      else if (!far && e._culled) { e.mesh.visible = true; e._culled = false; }
+      if (far && e.mesh.visible) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = false; e._culled = true; if (e.blob) e.blob.visible = false; }
+      else if (!far && e._culled) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = true; e._culled = false; }
     }
     for (const e of ents) if (e.map === cur.id && !e._culled) animateEnt(e, dt);
     perfUpdate(dt);
@@ -2426,7 +2588,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (cur.update) cur.update(dt, api);
     propsUpdate(dt);
     toastUpdate(dt);
-    lightUpdate(dt); hourUpdate();
+    lightUpdate(dt); hourUpdate(); lateUpdate(dt);
     keysUpdate(dt);
     drawMiniMap(dt);
     // exits from rooms
@@ -2482,7 +2644,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
   const doneShow = {};          // finished tasks stay ticked on the tracker for a few seconds
   function renderTrack() {
-    if (!ui || !ui.track) return;
+    if (!ui || !ui.track || hudOn()) return;          // hidden under the village HUD
     const now = performance.now(), list = quests.filter((q) => (!q.done && !q.hideTrack) || (q.done && doneShow[q.id] && now - doneShow[q.id] < 5000));
     list.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
     ui.track.innerHTML = "";
@@ -2522,7 +2684,13 @@ body.vg-asking #tc .tc-right{display:none}
     if (label == null) { ui.meterEl.hidden = true; return; }
     ui.meterEl.hidden = false; ui.meterEl.querySelector(".l").textContent = label; ui.meterEl.querySelector("i").style.width = Math.round(clamp(v, 0, 1) * 100) + "%";
   }
-  function vload() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || {}; } catch (e) { return {}; } }
+  // The save is read many times a frame (the map pins, the guide, Lost & Found), and unpacking it each time took a slice
+  // of every frame that grew with the save. It is unpacked again only when it has changed. Read only: change it with vsave.
+  let saveRaw = null, saveObj = {};
+  function vload() {
+    try { const raw = localStorage.getItem("wwj.save") || "{}"; if (raw !== saveRaw) { saveObj = JSON.parse(raw).village || {}; saveRaw = raw; } return saveObj; }
+    catch (e) { return {}; }
+  }
   function vsave(fn) { try { const s = JSON.parse(localStorage.getItem("wwj.save") || "{}"); const v = s.village || (s.village = { pages: {}, notes: [] }); fn(v); localStorage.setItem("wwj.save", JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
   function hasBadge(id) { return (vload().badges || []).includes(id); }
   function badge(id) {
@@ -2920,12 +3088,12 @@ body.vg-asking #tc .tc-right{display:none}
     const out = maps.out || cur, sc = sun.shadow.camera;
     dio = { out, inside: cur !== out ? cur : null, box: [sc.left, sc.right, sc.top, sc.bottom, sc.far] };
     if (dio.inside) {         // looking at the village from indoors: show it in the day's own light
-      dio.inside.group.visible = false; out.group.visible = true;
+      dio.inside.group.visible = false; out.group.visible = out.group.matrixWorldAutoUpdate = true;
       applyLight(chapter.light ? chapter.light() : "morning");
     }
     const f = scene.fog; dio.fog = f && { near: f.near, far: f.far, density: f.density };
     if (out.allTrees) out.allTrees();          // every tree, not just the ones near her
-    for (const e of ents) if (e.map === out.id && e._culled && e.mesh) { e.mesh.visible = true; e._culled = false; if (e.blob) e.blob.visible = true; }
+    for (const e of ents) if (e.map === out.id && e._culled && e.mesh) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = true; e._culled = false; if (e.blob) e.blob.visible = true; }
     // the overlay canvas takes the screen's own shape, so labels sit where they belong on any screen
     const cv = ui.map.querySelector("canvas"), asp = dioAspect(); cv.width = Math.round(1080 * asp); cv.height = 1080;
     ui.map.classList.add("dio");
@@ -2935,7 +3103,7 @@ body.vg-asking #tc .tc-right{display:none}
     const f = scene.fog, sc = sun.shadow.camera;
     if (f && dio.fog) { if (f.isFogExp2) f.density = dio.fog.density; else { f.near = dio.fog.near; f.far = dio.fog.far; } }
     [sc.left, sc.right, sc.top, sc.bottom, sc.far] = dio.box; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
-    if (dio.inside && cur === dio.inside) { dio.out.group.visible = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
+    if (dio.inside && cur === dio.inside) { dio.out.group.visible = dio.out.group.matrixWorldAutoUpdate = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
     const cv = ui.map.querySelector("canvas"); cv.width = 1920; cv.height = 1080;
     ui.map.classList.remove("dio"); dio = null;
   }
@@ -3038,8 +3206,10 @@ body.vg-asking #tc .tc-right{display:none}
   }
   let mapT = 0, miniT = 0;
   // the corner minimap, redrawn ~12 times a second (cheap 2D canvas)
+  const hudOn = () => document.body.classList.contains("vh-on");
   function drawMiniMap(dt) {
     if (!chapter.drawMini) { ui.mini.hidden = true; return; }
+    if (hudOn()) return;          // the village HUD (js/vg-hud.js) hides the minimap, so it isn't drawn
     ui.mini.hidden = false;
     const at = cur.interior && cur.outside ? cur.outside : { x: player.x, z: player.z, face: player.face };
     chapter.drawMini(ui.mini.getContext("2d"), ui.mini.width, ui.mini.height, { x: at.x, z: at.z, face: at.face, t, inside: cur.interior ? cur.title : null });
@@ -3129,6 +3299,14 @@ body.vg-asking #tc .tc-right{display:none}
     ui.end.hidden = false; setTimeout(() => ui.endBtns.firstChild && ui.endBtns.firstChild.focus(), 40);
   }
 
+  // the village's own pictures, asked for while the figures load; resolves when they're in (or after 5 s on a slow line)
+  function villagePics() {
+    return new Promise((res) => {
+      const list = [...Object.values(phTex()), ...["shawl_ochresand", "shawl_terracottastripes", "shawl_slatestriped", "textile_unbleachedlinen", "textile_coarsewool"].map((n) => clayTex(n, 1.6)), ...["shawl_terracottastripes", "shawl_slatestriped", "textile_stripedmantle", "shawl_plumdiamond", "bronze", "iron"].map((n) => clayTex(n)), clayTex("rope", 2), clayTex("rope", 1, 14)];
+      const t0 = performance.now(), look = () => { if (performance.now() - t0 > 5000 || list.every((x) => x.image && x.image.complete !== false)) res(); else setTimeout(look, 40); };
+      look();
+    });
+  }
   function run(ch, cb) {
     // clay figures load first (a second or two); if they can't, everyone stays blocky
     if (ch.figures && !ch._figs && typeof Figures !== "undefined") {
@@ -3137,7 +3315,8 @@ body.vg-asking #tc .tc-right{display:none}
       const ld = window.LogoLoader ? LogoLoader.open({ text: "Loading the village", label: "Loading the village" }) : null;
       let got = 0; const total = ch.figures.length;
       const tick = () => { got++; if (ld) ld.progress(got / total); };
-      Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); });
+      const pics = villagePics();          // the ground, wall and cloth pictures load alongside
+      Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); return pics; }).then(() => {
         // the game starts under the white screen, which then fades away
         run(ch, cb); if (ld) ld.close(); });
       return;
@@ -3161,9 +3340,8 @@ body.vg-asking #tc .tc-right{display:none}
     player.onLand = (v) => { if (ch.onLand) ch.onLand(v, api); };
     gotoMap(ch.start.map, ch.start.x, ch.start.z, ch.start.face || 0);
     ch.setup(api);
-    // build every shader up front, so walking somewhere new (the edges, a house) doesn't stall a frame,
-    // which made auto quality drop for no lasting reason
-    try { const vis = Object.values(maps).map((m) => [m, m.group.visible]); for (const [m] of vis) m.group.visible = true; snapCam(); renderer.compile(scene, camera); for (const [m, v] of vis) m.group.visible = v; } catch (e) { /* */ }
+    if (cur.fades.length) shadowCopies(cur); if (maps.out && maps.out !== cur) shadowCopies(maps.out);
+    warmUp();
     $("#vg-p-resume").onclick = closePause;
     ui.pause.querySelectorAll(".vp-tab").forEach((t) => (t.onclick = () => { if (t.dataset.tab !== pauseTabId) Sound.sfx("move"); pauseTab(t.dataset.tab); }));
     if (!ui.pause.dataset.tabpage) { ui.pause.dataset.tabpage = "1"; ui.pause.addEventListener("tabpage", (e) => { const ids = (SETS.includes(pauseTabId) ? SETS : DRAWERS).filter((id) => ui.pause.querySelector(`.vp-tile[data-go="${id}"]`)); if (!ids.length) return; const i = ids.indexOf(pauseTabId); Sound.sfx("move"); const nx = i < 0 ? ids[e.detail > 0 ? 0 : ids.length - 1] : ids[(i + e.detail + ids.length) % ids.length]; pauseTab(nx, "first"); }); }
@@ -3279,9 +3457,9 @@ body.vg-asking #tc .tc-right{display:none}
 
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
-    Builder, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    Builder, fuse, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     get scene() { initGL(); return scene; },
-    get renderer() { return renderer; }, perf, get chapter() { return chapter; }, reachCount,
+    get renderer() { return renderer; }, perf, vload, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it
     mapTouch: {
       open: () => mapOpen,

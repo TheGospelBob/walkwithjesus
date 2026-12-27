@@ -543,7 +543,8 @@ const Nazareth = (() => {
   // the player's own map pins (points of interest), kept with the village save: [{ x, z, c: colour index, n: number }]
   function pinsGet() { const p = loadV().pins; return Array.isArray(p) ? p : []; }
   function pinsSet(list) { saveV("pins", (v) => { v.pins = list; }); }
-  function loadV() { try { return JSON.parse(localStorage.getItem("wwj.save") || "{}").village || { pages: {}, notes: [] }; } catch (e) { return { pages: {}, notes: [] }; } }
+  const NOSAVE = { pages: {}, notes: [] };
+  function loadV() { const v = VG.vload(); for (const k in v) return v; return NOSAVE; }          // read only; unpacked once per change (js/vg-core.js)
   let findMeshes = [];
   // ------------------------------------------------------------ things to pick up, throw and break (invented fun, not from Scripture)
   const POT_C = ["#b8704a", "#c88a5a", "#a8603a"];
@@ -806,6 +807,7 @@ const Nazareth = (() => {
     const near = (b) => p.map === "out" && Math.hypot(p.x - b.x, p.z - b.z) < (p.speed > 3 ? 3.2 : 2.0);
     for (const b of st.birds) {
       b.t -= dt;
+      if (b.state !== "away") b.g.visible = Math.abs(b.x - p.x) < 24 && Math.abs(b.z - p.z) < 24;          // sparrows too far off to see aren't drawn
       if (b.state === "ground") {
         const gy = out.grid.at(b.x, b.z); b.y = gy > 50 ? 0 : gy;
         if (b.t <= 0) { b.t = 0.4 + rnd() * 1.4; if (rnd() < 0.55) { const a = rnd() * 6.283; const nx = b.x + Math.cos(a) * 0.35, nz = b.z + Math.sin(a) * 0.35; if (Math.hypot(nx - b.hx, nz - b.hz) < 1.6) { b.face = Math.atan2(nx - b.x, nz - b.z); b.x = nx; b.z = nz; b.hop = 0.18; } } else b.peck = 0.3; }
@@ -1027,6 +1029,7 @@ const Nazareth = (() => {
     // a heap of old shards, and the rejects themselves
     const heap = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ color: "#8a7a68", roughness: 1 });
     for (let i = 0; i < 26; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.14 + rnd() * 0.16, 0.05, 0.12 + rnd() * 0.14), hm); k.position.set(24.6 + rnd() * 1.1, 0.03 + rnd() * 0.12, 42.1 + rnd() * 0.9); k.rotation.set(rnd(), rnd() * 3, rnd()); k.castShadow = true; heap.add(k); }
+    VG.fuse(heap);
     api.maps.out.group.add(heap); st.heap = heap;
     for (const [x, z] of REJECTS) api.addProp({ map: "out", x, z, r: 0.27, mesh: crackedPotMesh(), color: "#9a8a78", name: "cracked jar", kind: "reject", respawn: 25 });
   }

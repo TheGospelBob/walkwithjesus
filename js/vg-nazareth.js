@@ -264,7 +264,7 @@ const Nazareth = (() => {
     const e = A.makeEnt({ kind: "npc", map: o.map || "out", look: o.look, name: o.name, x: o.x, z: o.z, face: o.face || 0, scale: o.scale || 0.8, seed: rnd() * 10, r: o.r || 0.3, fig: f && f.fig, tint: f && f.tint });
     e.talk = o.talk; e.talkR = o.talkR; e.cycle = o.cycle; e.route = o.route; e.ri = 0; e.wait = o.wait0 != null ? o.wait0 : rnd() * 2; e.act = o.act; e.curAct = o.route ? null : o.act;
     e.walk = o.walk || 1.5; e.greet = o.greet; e.greetCd = 2 + rnd() * 4; e.home = o.face || 0; e.onTalked = o.onTalked; e.talkLabel = o.talkLabel;
-    e.update = npcUpdate; e.carryPose = pose;
+    e.update = npcUpdate; e.carryPose = pose; e.role = o.role || 0;
     if (o.carry) carry(e, o.carry);
     if (o.broom) broom(e);
     e.job = o.job || WORK_BY_NAME[o.name] || "hammer";
@@ -395,38 +395,51 @@ const Nazareth = (() => {
     g.scale.setScalar(gs.x / bs.x); g.position.set(0, 0.04 / (bs.x / gs.x) * H, 0);
     g.traverse((n) => { if (n.isMesh) c.meshes.push(n); });
   }
-  function pose(e) {
+  // Every joint glides to its next position instead of jumping there, so changes of task never snap. Quick, exact
+  // work (a hammer blow) keeps its edge with a faster rate. e.ps holds the eased angles: 6 joints x 3.
+  const beatOf = (n, k) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };          // 0..1, the same every time for one person and beat
+  const JOINTS = (c) => c.joints || (c.joints = [c.arms[0], c.arms[1], c.head, c.body, (c.fore || c.arms)[0], (c.fore || c.arms)[1]].map((o) => o.rotation));
+  function settle(e, rate) {
+    const J = JOINTS(e.c), q = e.ps || (e.ps = new Float32Array(18)), dt = Math.min(0.1, Math.max(0, A.t - (e.pt || 0))), k = 1 - Math.exp(-dt * rate); e.pt = A.t;
+    const ease = (j, to) => { const v = q[j] + (to - q[j]) * k; return (q[j] = !to && v < 0.004 && v > -0.004 ? 0 : v); };
+    for (let i = 0; i < 6; i++) { const r = J[i], j = i * 3; r.set(ease(j, r.x), ease(j + 1, r.y), ease(j + 2, r.z)); }
+  }
+  function pose(e) { const rate = poseTo(e); if (rate) settle(e, rate); else if (e.ps) { e.ps.fill(0); e.pt = A.t; } }
+  // sets the joints this moment's task calls for; returns how fast they get there (0: already exact, leave them alone)
+  function poseTo(e) {
     const c = e.c, t = A.t + e.seed, act = e.speed < 0.2 ? e.curAct : null;
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
-    if (e.broom) { if (broomPose(e, act === "sweep", t) && act === "sweep") return; if (!act) { c.arms[1].rotation.x = -0.35; c.arms[1].rotation.z = -0.12; return; } }
+    if (e.broom) { const sweeping = act === "sweep" && !e.talking; if (broomPose(e, sweeping, t) && sweeping) return 0; if (!act || e.talking) { c.arms[1].rotation.x = -0.35; c.arms[1].rotation.z = -0.12; return 10; } }
     if (e.tool) e.tool.visible = act === "work" || !e.route;
-    if (!act) return;
+    if (!act) return 10;
     const L = c.arms[0].rotation, R = c.arms[1].rotation, F = c.fore || [c.arms[0], c.arms[1]], fL = F[0].rotation, fR = F[1].rotation, Bd = c.body.rotation, Hd = c.head.rotation;
+    // talking with Mary: the work stops, and they talk with their hands
+    if (e.talking && !kneelNow) { if (act === "well") wellStep(e, t, L, R, fL, fR, Bd, Hd); chatBeat(e, t, true, L, R, fL, fR, Bd, Hd); if (e.carried) steadyLoad(c); return 9; }
     if (act === "chat") {
-      // three beats: talking with one hand, both hands open, then listening with hands folded and a nod
-      const k = Math.floor(t / 2.6) % 3, w = Math.sin(t * 3);
-      if (k === 0) { R.x = -0.85 + w * 0.22; R.z = 0.1; fR.x = -0.9 + Math.sin(t * 5) * 0.2; L.x = -0.2; }
-      else if (k === 1) { L.x = R.x = -0.65 + w * 0.1; L.z = 0.35; R.z = -0.35; fL.x = fR.x = -0.55; Hd.x = Math.sin(t * 2.4) * 0.06; }
-      else { L.x = R.x = -0.4; L.z = -0.3; R.z = 0.3; fL.x = fR.x = -1.1; Hd.x = 0.05 + Math.max(0, Math.sin(t * 2.2)) * 0.12; }
-      Bd.y = Math.sin(t * 0.6) * 0.08;
+      // friends take turns: one talks while the other listens (o.role), five seconds or so each
+      chatBeat(e, t, (Math.floor(A.t / 5.4) + (e.role || 0)) % 2 === 0, L, R, fL, fR, Bd, Hd);
+      if (e.carried) steadyLoad(c);
+      return 7;
     } else if (act === "sell") {
-      // calls out and waves people over, then holds the goods out
-      const ph = (t % 5) / 5;
-      if (ph < 0.45) { R.x = -1.35; R.z = -0.45; fR.x = -0.5 - (Math.sin(t * 7) + 1) * 0.5; L.x = -0.6; fL.x = -1.0; Hd.y = Math.sin(t * 0.9) * 0.25; }
-      else { const o = sm(Math.min(1, (ph - 0.45) * 6)); L.x = R.x = -0.4 - o * 0.5; L.z = 0.12; R.z = -0.12; fL.x = fR.x = -0.4 - o * 0.3; Bd.x = o * 0.12; Hd.x = o * 0.1; }
-    } else if (act === "draw") {
-      // hand over hand on the well rope, leaning over the mouth of the well
-      const ph = t * 2.2, sL = Math.sin(ph);
-      L.x = -1.55 - sL * 0.65; R.x = -1.55 + sL * 0.65; L.z = -0.12; R.z = 0.12;
-      fL.x = -0.25 - Math.max(0, sL) * 0.6; fR.x = -0.25 - Math.max(0, -sL) * 0.6;
-      Bd.x = 0.22 + Math.sin(ph * 2) * 0.05; Hd.x = 0.35;
+      // a seller's round: calling out with a wave, holding the goods out, setting them straight, a rest with a look down the lane
+      const n = Math.floor(t / 3.4), k = Math.floor(beatOf(n, e.seed) * 4), w = Math.sin(t * 7);
+      if (k === 0) { R.x = -1.35; R.z = -0.45; fR.x = -1.0 - w * 0.45; L.x = -0.6; fL.x = -1.0; Hd.y = Math.sin(t * 0.9) * 0.25; }
+      else if (k === 1) { L.x = R.x = -0.9 + Math.sin(t * 1.6) * 0.06; L.z = 0.12; R.z = -0.12; fL.x = fR.x = -0.7; Bd.x = 0.12; Hd.x = 0.1; Hd.y = Math.sin(t * 1.1) * 0.15; }
+      else if (k === 2) { const s1 = Math.sin(t * 2.6); L.x = -0.75 - s1 * 0.22; R.x = -0.75 + s1 * 0.22; L.z = -0.12 + s1 * 0.12; R.z = 0.12 + s1 * 0.12; fL.x = fR.x = -0.4; Bd.x = 0.2; Bd.y = s1 * 0.1; Hd.x = 0.32; Hd.y = s1 * 0.2; }
+      else { L.x = R.x = -0.5; L.z = -0.25; R.z = 0.25; fL.x = fR.x = -0.95; fL.y = -0.7; fR.y = 0.7; Hd.y = Math.sin(t * 0.8) * 0.4; Bd.y = Math.sin(t * 0.5) * 0.08; }
+      return 8;
+    } else if (act === "well") {
+      wellStep(e, t, L, R, fL, fR, Bd, Hd); return 13;
     } else if (act === "grind") {
       // kneeling at the hand mill: the whole body rocks the upper stone forward and back
       const sg = Math.sin(t * 3);
       L.x = R.x = -0.95 + sg * 0.28; L.z = -0.15; R.z = 0.15; fL.x = fR.x = -0.2 - (1 - sg) * 0.3;
       Bd.x = 0.32 + sg * 0.15; Hd.x = 0.2;
+      // every so often a handful of grain goes into the mill, and she straightens her back
+      const rest = t % 13;
+      if (rest > 10) { const q = Math.sin((rest - 10) / 3 * Math.PI); L.x = -0.7; fL.x = -0.4; R.x = -0.95 - q * 0.35; R.z = 0.15 - Math.sin(t * 2.4) * 0.15; fR.x = -0.6; Bd.x = 0.3 - q * 0.22; Hd.y = -q * 0.25; }
     } else if (act === "weave") {
       // passing the shuttle from hand to hand, then beating the weft down
       const sw = Math.sin(t * 1.5), beat = Math.max(0, Math.sin(t * 0.75 * Math.PI)) ** 8;
@@ -466,6 +479,98 @@ const Nazareth = (() => {
         // bending down over the shards, picking up and setting aside
         const ph = Math.sin(t * 1.6); Bd.x = 0.55 + ph * 0.1; L.x = -0.9 + ph * 0.3; R.x = -0.9 - ph * 0.3; fL.x = fR.x = -0.3; Hd.x = 0.4;
       }
+      return 28;
+    }
+    return 12;
+  }
+  function steadyLoad(c) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; if (c.fore) c.fore[0].rotation.x = 0; c.body.rotation.x = 0; c.head.rotation.x *= 0.3; c.head.rotation.z = 0; }
+  // One beat of a conversation, about two seconds; each person runs through their own mix, so nobody loops in step.
+  function chatBeat(e, t, speaking, L, R, fL, fR, Bd, Hd) {
+    const n = Math.floor(t / 2.1), k = Math.floor(beatOf(n, e.seed) * 4), w = Math.sin(t * 3.1), q = Math.sin(t * 5.2);
+    L.x = R.x = -0.12; Bd.y = Math.sin(t * 0.6) * 0.07;
+    if (speaking) {
+      if (k === 0) { R.x = -0.55 + w * 0.12; fR.x = -1.05 + q * 0.2; Hd.x = 0.04 + q * 0.03; }                                  // one hand marks the words
+      else if (k === 1) { L.x = R.x = -0.5 + w * 0.08; L.z = 0.22; R.z = -0.22; fL.x = fR.x = -0.8 + q * 0.08; Hd.z = 0.06; }       // both hands open
+      else if (k === 2) { L.x = -0.55 - w * 0.12; fL.x = -1.0 - q * 0.18; Hd.y = -0.18; }                                          // the other hand
+      else { L.x = R.x = -0.35; L.z = -0.22; R.z = 0.22; fL.x = fR.x = -1.0 + q * 0.06; fL.y = -0.6; fR.y = 0.6; Hd.x = -0.04 + w * 0.05; Bd.x = 0.05; }     // hands together, leaning in
+    } else if (k === 0) { L.x = R.x = -0.32; L.z = -0.25; R.z = 0.25; fL.x = fR.x = -0.95; fL.y = -0.7; fR.y = 0.7; Hd.x = 0.05 + Math.max(0, Math.sin(t * 2.6)) * 0.13; }   // hands folded, nodding
+    else if (k === 1) { Hd.z = 0.1; Hd.x = 0.03; R.x = -0.2; }                                                                      // head on one side
+    else if (k === 2) { Hd.y = Math.sin(t * 0.9) * 0.3; L.x = -0.2; fL.x = -0.25; }                                               // a look around
+    else { L.x = R.x = -0.3; L.z = -0.2; R.z = 0.2; fL.x = fR.x = -0.85; fL.y = -0.7; fR.y = 0.7; Bd.x = -0.04 + Math.abs(Math.sin(t * 6)) * 0.035; Hd.x = -0.08 + Math.abs(Math.sin(t * 6)) * 0.05; }   // a quiet laugh
+  }
+  // ---- the neighbour at the well (Bobby, 2026-12-27: she stood out on the paving and only moved her hands up and
+  // down). Now she stands at the rim and works through a half-minute round with the real rope and bucket: lowers it,
+  // hauls it up hand over hand, tips it into her own jar, wipes her brow, then rests and looks about. When Mary draws
+  // water, or stops to talk, she lets the bucket settle and rests until the well is free.
+  const WELL_AT = [49.62, 38.78, Math.atan2(-1.62, -0.78)], ROUND = 30, HAUL0 = 3, HAUL1 = 9.6, REST0 = 14.2;
+  let wellMary = false;                 // Mary has the bucket (drawWater)
+  const _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _wC = new THREE.Vector3(), _wD = new THREE.Vector3(), _wq = new THREE.Quaternion();
+  function wellKit(e) {
+    const out = A.maps.out, W = out.wellParts; if (W.kit) return W.kit;
+    const x = NazWorld.L.well.x, z = NazWorld.L.well.z, a = Math.atan2(WELL_AT[1] - z, WELL_AT[0] - x) + 0.66, ux = Math.cos(a), uz = Math.sin(a);
+    const k = W.kit = { x, z, ux, uz, own: false, y: 1, seg: [], tilt: new THREE.Vector3(uz, 0, -ux) };
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1, 0.045), VG.solidMat("ropeV")); m.visible = false; out.group.add(m); k.seg.push(m); }          // axle to hand, hand to hand, the loose end
+    k.jar = headJar(); k.jar.scale.setScalar(0.8); k.jar.position.set(x + ux * 1.02, 0.86, z + uz * 1.02); k.jar.userData.water.visible = false; out.group.add(k.jar);
+    k.mouth = 0.86 + 4.3 * Blocky.V * 0.8;
+    k.water = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 1, 8, 1, true), waterMat()); k.water.visible = false; out.group.add(k.water);
+    return k;
+  }
+  const span = (m, a, b) => { _wD.subVectors(a, b); const l = _wD.length() || 0.001; m.position.copy(b).addScaledVector(_wD, 0.5); m.scale.y = l; m.quaternion.setFromUnitVectors(_up, _wD.divideScalar(l)); m.visible = true; };
+  // put the bucket (and the rope down to it) somewhere: height y, swung out toward the jar by s (0..1), tipped by tip
+  function wellBucket(k, y, s = 0, tip = 0) {
+    const W = A.maps.out.wellParts, over = k.mouth + 0.32;
+    W.bucket.position.set(k.x + k.ux * 0.84 * s, y + (over - y) * s, k.z + k.uz * 0.84 * s); W.bucket.quaternion.setFromAxisAngle(k.tilt, tip);
+    _wA.set(k.x, 1.9, k.z); _wB.copy(W.bucket.position); _wB.y += s ? 0.15 * s - 0.1 * (1 - s) : -0.1; span(W.rope, _wA, _wB);
+  }
+  function wellStep(e, t, L, R, fL, fR, Bd, Hd) {
+    const k = wellKit(e), dt = Math.min(0.1, Math.max(0, A.t - (e.pt || 0))), W = A.maps.out.wellParts;
+    const here = e.map === "out" && Math.hypot(e.x - k.x, e.z - k.z) < 2.2;
+    if (e.wt == null) e.wt = REST0 + 4;
+    const working = e.wt < REST0;
+    if (working && (wellMary || e.talking || !here)) { e.wt = REST0 + 2.2; }
+    else if (!(e.wt >= ROUND - 0.1 && (wellMary || e.talking || !here))) e.wt = (e.wt + dt) % ROUND;          // a new round waits until the well is free
+    const w = e.wt; e.busy = w < REST0;
+    for (const m of k.seg) m.visible = false;
+    k.water.visible = false;
+    if (w >= REST0) {
+      // hand back the bucket: it settles to its usual place
+      if (k.own && !wellMary) { k.y += (1 - k.y) * Math.min(1, dt * 5); if (Math.abs(1 - k.y) < 0.01) { k.y = 1; k.own = false; } wellBucket(k, k.y); }
+      if (e.talking) return;
+      if (w < REST0 + 3) { const q = Math.sin(t * 4.5) * 0.12; R.x = -1.55; R.z = 0.1; fR.x = -1.0; fR.y = 0.95 + q; L.x = -0.25; fL.x = -0.3; Bd.x = -0.1; Hd.x = -0.12; Hd.z = 0.06; }          // the back of a hand across her brow
+      else if (w < REST0 + 8) { L.x = R.x = -0.5; L.z = 0.1; R.z = -0.1; fL.x = fR.x = -0.35; Bd.x = 0.14 + Math.sin(t * 1.3) * 0.02; Hd.x = 0.26; Hd.y = Math.sin(t * 0.7) * 0.12; }     // leaning on the rim, looking down into the water
+      else chatBeat(e, t, false, L, R, fL, fR, Bd, Hd);
+      return;
+    }
+    k.own = true;
+    const near = Math.hypot(A.player.x - e.x, A.player.z - e.z) < 18;
+    if (w < HAUL1) {
+      // hand over hand: a hand reaches up the rope, closes, and pulls down while the other goes up for the next hold
+      const down = w < HAUL0, per = down ? 1.5 : 2.2, u = (down ? w / per : (w - HAUL0) / per);
+      const lift = (p) => { p -= Math.floor(p); return p < 0.55 ? 1 - sm(p / 0.55) : sm((p - 0.55) / 0.45); };          // 1 high, 0 low
+      const hl = down ? 1 - lift(u) : lift(u), hr = down ? 1 - lift(u + 0.5) : lift(u + 0.5);
+      L.x = -1.0 - hl * 0.95; R.x = -1.0 - hr * 0.95; L.z = -0.3; R.z = 0.3; fL.x = -0.75 + hl * 0.45; fR.x = -0.75 + hr * 0.45; fL.y = -0.65; fR.y = 0.65;
+      Bd.x = down ? 0.16 : 0.1 - Math.cos(u * Math.PI * 4) * 0.07; Bd.y = (hl - hr) * 0.1; Hd.x = down ? 0.3 : 0.12;
+      const g = down ? w / HAUL0 : (w - HAUL0) / (HAUL1 - HAUL0);
+      k.y = down ? 1 - sm(g) : g + Math.sin(g * Math.PI * 12) * 0.012; if (!down && k.jar.userData.water.visible && g < 0.1) k.jar.userData.water.visible = false;
+      wellBucket(k, k.y);
+      if (near && e.c.bones) {
+        const B = e.c.bones, l = B["hand.L"] || B.handL, r = B["hand.R"] || B.handR;
+        if (l && r) {
+          l.getWorldPosition(_wB); r.getWorldPosition(_wC); const hi = _wB.y > _wC.y ? _wB : _wC, lo = hi === _wB ? _wC : _wB;
+          _wA.set(k.x, 1.95, k.z); span(k.seg[0], _wA, hi); span(k.seg[1], hi, lo); _wA.copy(lo); _wA.y = Math.max(0.3, lo.y - 0.45); span(k.seg[2], lo, _wA);
+        }
+      }
+    } else {
+      // swing it over the jar, tip, pour, and let it swing back
+      const v = w - HAUL1, s = v < 1 ? sm(v) : v < 3.6 ? 1 : 1 - sm(Math.min(1, v - 3.6)), tip = v < 1 ? 0 : v < 1.5 ? sm((v - 1) / 0.5) : v < 3.1 ? 1 : v < 3.6 ? 1 - sm((v - 3.1) / 0.5) : 0;
+      k.y = 1; wellBucket(k, 1, s, tip * 1.15);
+      if (v > 1.4 && v < 3.2) {
+        _wB.copy(W.bucket.position); _wB.x += k.ux * 0.16; _wB.z += k.uz * 0.16; _wA.set(k.x + k.ux * 1.02, k.mouth - 0.05, k.z + k.uz * 1.02); span(k.water, _wB, _wA);
+        const thin = Math.min(1, (v - 1.4) * 5, (3.2 - v) * 4); k.water.scale.x = k.water.scale.z = Math.max(0.2, thin);
+        if (v > 2) k.jar.userData.water.visible = true;
+      }
+      // both hands on the bucket's side, turned toward the jar
+      L.x = R.x = -1.15 - tip * 0.15; L.z = -0.2; R.z = 0.2; fL.x = fR.x = -0.45 + tip * 0.15; Bd.x = 0.16 + s * 0.06; Bd.y = 0.45 * s; Hd.x = 0.2; Hd.y = 0.2 * s;
     }
   }
   function beast(kind, x, z, region, o = {}) {
@@ -1382,11 +1487,12 @@ const Nazareth = (() => {
   // ------------------------------------------------------------ the people of Nazareth
   const GREET = ["Shalom!", "Good morning!", "Peace be with you.", "Shalom, Mary!"];
   function morningFolk(api, o = {}) {
+    wellMary = false;
     const hero = o.hero || "Mary";
     // at the well
-    person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: 51.3, z: 39.4, face: -1.2, act: "draw", greet: ["Good morning!"],
+    person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: WELL_AT[0], z: WELL_AT[1], face: WELL_AT[2], act: "well", greet: ["Good morning!"],
       talk: () => (api.state.stage === "fetch" ? ["Good morning, Mary! The water is cool today.", "Draw it up with the rope, then walk gently. A full jar is heavy, and every hop throws some out."] : ["If your jar runs low, come back. The well won't mind."]) });
-    person({ name: "Water carrier", look: vlook("villager2", 3), x: 49.5, z: 36.0, carry: "jar", walk: 1.3, greet: GREET, route: [[50.4, 36.2, 3, "draw", -0.6], [41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 4], [33, 38.3, 0], [41, 38, 0]],
+    person({ name: "Water carrier", look: vlook("villager2", 3), x: 47.5, z: 34.6, carry: "jar", role: 1, walk: 1.3, greet: GREET, route: [[46.4, 34.4, 0], [50.0, 35.5, 9, "chat", -0.1], [46.4, 34.4, 0], [41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 4], [33, 38.3, 0], [41, 38, 0]],
       talk: ["Three trips before the sun is high. My arms will be strong as a farmer's!"] });
     if (!o.noJoseph) person({ name: "Joseph", look: { ...LOOK.joseph }, x: 42.6, z: 18.85, face: 0, act: "work", greet: ["Shalom, Mary."],
       talk: ["Shalom, Mary.", "A new yoke for the farmer's ox. It has to fit well, or it will rub the poor beast raw.", "Mind the shavings, they get everywhere."] });
@@ -1413,11 +1519,11 @@ const Nazareth = (() => {
     // two more children by the well, waiting their turn at chase (hide and seek needs four; Bobby, 2026-12-13)
     if (!o.noJoseph) {
       person({ name: "Child", look: { ...C.villager4, ...KID, robe: "#7a9a5a" }, boy: { tint: { white: "#a4b47a" } }, x: 44.6, z: 42.6, face: 0.9, scale: 0.55, act: "chat", greet: ["My turn next!", "Hi, Mary!"], talk: ["They never let me be the fastest."] });
-      person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#c88a9a" }, girl: { tint: { white: "#e2bcc4" } }, x: 45.6, z: 43.4, face: -2.3, scale: 0.5, act: "chat", greet: ["Hello, Mary!"], talk: ["I'm the best hider in all Nazareth. Everybody says so."] });
+      person({ name: "Child", look: { ...C.villager2, ...KID, robe: "#c88a9a" }, girl: { tint: { white: "#e2bcc4" } }, x: 45.6, z: 43.4, face: -2.3, scale: 0.5, act: "chat", role: 1, greet: ["Hello, Mary!"], talk: ["I'm the best hider in all Nazareth. Everybody says so."] });
     }
     person({ name: "Sweeper", look: vlook("villager2", 2), x: 55.6, z: 34.6, face: 0.3, act: "sweep", broom: true, greet: GREET, talk: ["Dust, dust, always dust. Then it rains and it's mud!"] });
     person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["My grandfather planted those olive trees. Olive trees outlive us all."] });
-    person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", talk: ["He says that about every tree in Nazareth."] });
+    person({ name: "Old man", look: { ...C.villager3, robe: "#7a8a5a", beard: "#e8e0d0" }, x: 40.5, z: 35.3, face: -1.9, act: "chat", role: 1, talk: ["He says that about every tree in Nazareth."] });
     person({ name: "Basket carrier", look: vlook("villager2", 9), x: 52, z: 40.5, carry: "figs", walk: 1.3, greet: GREET, route: [[60, 45.6, 3], [52.5, 40.5, 0], [41, 38.4, 0], [27.5, 38.4, 0], [17.5, 40.6, 0], [17.4, 49.2, 4], [17.5, 40.6, 0], [27.5, 38.4, 0], [41, 38.4, 0], [52.5, 40.5, 0]], talk: ["Figs for the farmer's family. They traded me a sack of barley."] });
     person({ name: "Neighbour", look: vlook("villager2", 1), x: 21.5, z: 21.4, face: 0.4, act: "sweep", broom: true, walk: 0.8,
       route: [[21.5, 21.4, 7, "sweep", 0.4], [22.4, 21.9, 6, "sweep", 1.4], [21.0, 22.3, 6, "sweep", -0.8]], greet: ["Good morning, Mary!"], talk: ["Morning, Mary! This dust gets everywhere.", "Your mother asked me to remind you: the big jar is nearly empty."] });
@@ -1668,6 +1774,10 @@ const Nazareth = (() => {
       if (carrying && slosh.pct() >= 97) { api.flash("Deep and cool. Your jar is already full."); return; }
       api.lock(true); refilling = true;
       api.faceTo(p, 48, 38); p.face = p.turn;
+      // the neighbour may have the bucket partway: she lets go, and it comes back to its place first
+      wellMary = true;
+      const by = parts.bucket.position.y, off = parts.bucket.position.clone().setY(0).sub(new THREE.Vector3(48, 0, 38));
+      if (parts.kit && parts.kit.own) { const q0 = parts.bucket.quaternion.clone(); await api.tween(260, (u) => { parts.bucket.position.set(48 + off.x * (1 - u), by + (1 - by) * u, 38 + off.z * (1 - u)); parts.bucket.quaternion.copy(q0).slerp(_wq.identity(), u); parts.rope.scale.y = 1.9 - parts.bucket.position.y + 0.1; parts.rope.position.set(48 + off.x * (1 - u) / 2, 1.9 - parts.rope.scale.y / 2, 38 + off.z * (1 - u) / 2); parts.rope.quaternion.identity(); }); parts.kit.own = false; parts.kit.y = 1; }
       // lower the bucket, haul it up, pour
       Sound.sfx("haul");
       await api.tween(700, (u) => { parts.bucket.position.y = 1.0 - u * 1.0; parts.rope.scale.y = 1 + u * 1.0; parts.rope.position.y = 1.4 - u * 0.5; });
@@ -1678,6 +1788,7 @@ const Nazareth = (() => {
       if (!carrying) { carrying = true; api.ui.jar.hidden = false; slosh.reset(0); }
       const from = slosh.level; slosh.h.fill(0); slosh.v.fill(0); pouring = 1.2;
       await pourFromBucket(api, parts, from);
+      wellMary = false;
       slosh.reset(); refilling = false; st.empty = false; jv.x = jv.z = lastV.x = lastV.z = 0;
       api.lock(false);
       if (st.stage === "fetch") {
@@ -2070,11 +2181,11 @@ const Nazareth = (() => {
       dusk = [];
       const add = (e) => (dusk.push(e), e);
       add(person({ name: "Farmer", look: vlook("villager1", 6), x: 16.2, z: 49.6, face: Math.PI / 2, act: "chat", talk: ["Go on home, Joseph. My wife says you work too hard.", "Thank you again for the door!"] }));
-      add(person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: 51.3, z: 39.4, face: -1.2, act: "draw", greet: ["Good evening, Joseph."], talk: ["Water for the evening meal. Last trip of the day, thank goodness."] }));
+      add(person({ name: "Neighbour", look: { ...LOOK.neighbour }, x: WELL_AT[0], z: WELL_AT[1], face: WELL_AT[2], act: "well", greet: ["Good evening, Joseph."], talk: ["Water for the evening meal. Last trip of the day, thank goodness."] }));
       add(person({ name: "Shepherd boy", look: { ...C.villager4, ...KID, robe: "#c89a5a" }, shep: true, x: 80.6, z: 36.8, face: -Math.PI / 2, scale: 0.66, act: "chat", greet: ["Good night!"], talk: ["All here! I counted twice. Good night, Joseph!"] }));
       add(person({ name: "Elder", look: { ...C.villager3, robe: "#6a5a7e" }, x: 62, z: 25.5, face: 0, act: "sit", greet: ["Peace be with you, Joseph."], talk: ["You look troubled, son. Sleep on it. Things look different in the morning."] }));
       add(person({ name: "Villager", look: vlook("villager1", 2), x: 48, z: 30, walk: 1.4, greet: ["Good night, Joseph.", "Shalom."], route: [[48, 30, 0], [48, 46, 0], [48, 55, 0], [44, 62, 3], [48, 55, 0], [48, 46, 0]] }));
-      add(person({ name: "Villager", look: vlook("villager2", 6), x: 41, z: 38, walk: 1.3, carry: "jar", greet: ["Shalom, Joseph."], route: [[41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 6], [33, 38.3, 0], [41, 38, 0], [49.9, 36.4, 3, "draw"]] }));
+      add(person({ name: "Villager", look: vlook("villager2", 6), x: 41, z: 38, walk: 1.3, carry: "jar", greet: ["Shalom, Joseph."], route: [[41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 6], [33, 38.3, 0], [41, 38, 0], [46.4, 34.4, 0], [50.0, 35.5, 9, "chat", -0.1], [46.4, 34.4, 0]] }));
       add(person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["The days grow long and the evenings short, eh, Joseph?"] }));
       add(person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Still at the wheel. One more jar, then supper."] }));
       add(person({ map: "family", name: "Grandmother", look: { ...C.villager2, robe: "#5a4a6a", hair: "#d8d0c4" }, x: 2.0, z: 2.25, face: Math.PI, act: "grind", talk: ["Joseph! Have you eaten? You're thin as a fence post."] }));

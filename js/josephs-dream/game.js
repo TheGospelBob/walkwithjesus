@@ -23,7 +23,7 @@
     // a short piece of a verse at a quiet moment. It steps aside when the next thing starts; the whole passage is on the end card
     caption(text, ref, voice, low) { G.pieces([text], ref, low); capT = 1e9; if (voice) A.read(...voice); }, uncaption(after) { capT = Math.min(capT, after || 0); if (!after) G.pieces([]); },
     pop(text) { if (!text) return; $("#pop").textContent = text; $("#pop").classList.add("on"); popT = 1.1; },
-    pieces(list, ref, low) { const b = $("#pieces"); b.classList.toggle("on", list.length > 0); if (!list.length) return; b.classList.toggle("low", !!low); const p = $("#p-text"); p.textContent = ""; list.forEach((s, i) => { const e = document.createElement("span"); e.textContent = (i ? " " : "") + s; if (i === list.length - 1 && !low) e.className = "new"; p.appendChild(e); }); $("#p-ref").textContent = ref || ""; },
+    pieces(list, ref, low) { const b = $("#pieces"); b.classList.toggle("on", list.length > 0); if (!list.length) return; b.classList.toggle("low", !!low); b.classList.toggle("long", list.join(" ").length > 70); const p = $("#p-text"); p.textContent = ""; list.forEach((s, i) => { const e = document.createElement("span"); e.textContent = (i ? " " : "") + s; if (i === list.length - 1 && !low) e.className = "new"; p.appendChild(e); }); $("#p-ref").textContent = ref || ""; },
     buzz(ms) { try { if (Settings.get("rumble") === "off") return; if (device === "pad") { const g = pads(); if (g && g.vibrationActuator) { const q = g.vibrationActuator.playEffect("dual-rumble", { duration: ms * 3, strongMagnitude: .35, weakMagnitude: .5 }); if (q && q.catch) q.catch(() => {}); } } else if (navigator.vibrate) navigator.vibrate(ms); } catch (_) { /* no buzz here */ } },
     ring(r) { const e = $("#ring"); e.hidden = !r; if (!r) return; e.style.transform = `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px)`; const b = e.lastElementChild; b.style.opacity = r.r > 0 ? 1 : 0; b.style.transform = `translate(-50%,-50%) scale(${(1 + r.r * 2.4).toFixed(3)})`; e.classList.toggle("near", r.r > 0 && r.r < (r.near || .17)); },
     toScreen(v) { const p = v.project(cam); return { x: (p.x * .5 + .5) * W, y: (.5 - p.y * .5) * H }; },
@@ -45,7 +45,7 @@
     good(quiet) { streak++; if (streak > save.streak) { if (save.streak >= 10 && !fresh) { fresh = true; G.pop("Your longest streak yet!"); } save.streak = streak; } if (!quiet) A.climb(streak); if (streak % 25 === 0 || streak === 10) { G.pop(streak + " in a row!"); A.curl(); } chip(true); },
     miss() { if (streak > 4) A.lost(); if (streak) keep(); streak = 0; fresh = false; chip(); },
     get streak() { return streak; },
-    say, next,
+    say, next, how,
   };
   let timers = [];
   function chip(bump) { const e = $("#streak"); e.classList.toggle("on", streak > 2); if (streak > 2) $("#k-num").textContent = streak; if (bump) { e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); } }
@@ -53,10 +53,13 @@
   // ---- a verse or a line, held until the button is pressed. A part that was left never hears back.
   function say(o) {
     S.talk = true; G.hint(""); const me = run; $("#s-who").textContent = o.who || ""; $("#s-who").hidden = !o.who; $("#s-text").textContent = o.text; $("#s-ref").textContent = o.ref || ""; $("#s-ref").hidden = !o.ref; $("#s-note").textContent = o.note || ""; $("#s-note").hidden = !o.note; $("#s-go").textContent = o.go || "Continue"; $("#s-alt").hidden = !o.alt; $("#s-alt").textContent = o.alt || "";
+    $("#say").classList.toggle("how", !!o.how); $("#s-how").innerHTML = o.how || ""; $("#s-how").hidden = !o.how;
     $("#say").hidden = true; void $("#say").offsetWidth; $("#say").hidden = false; focus($(o.alt ? "#s-alt" : "#s-go")); if (o.voice) A.read(...o.voice); else A.page(); const born = performance.now();
     return new Promise((ok) => { waiting = (alt) => { if (performance.now() - born < 350) return; waiting = null; $("#say").hidden = true; S.talk = false; A.hush(); A.tap(); if (me === run) ok(alt ? "alt" : "go"); }; });
   }
   $("#s-go").onclick = () => { if (waiting && !S.paused) waiting(); }; $("#s-alt").onclick = () => { if (waiting && !S.paused) waiting(true); };
+  // the card before a game. The hint underneath comes back when it closes
+  async function how(id) { const c = JosephHow.CARDS[id], h = [$("#h-text").textContent, G.hintKind, G.label]; await say({ who: c.title, text: c.text, how: JosephHow.html(id, G.touch), go: "Start" }); if (h[1]) G.hint(...h); }
   const focus = (b) => { if (b && device !== "touch") b.focus({ preventScroll: true }); };
 
   // ---- parts, one after another
@@ -64,15 +67,14 @@
   function prepare(p) { if (p === "last") return prepare("work").then(() => { built.last = built.work; }); return ready[p] || (ready[p] = MOD[p].load(G).then(() => { built[p] = MOD[p].build(); }).catch((e) => { delete ready[p]; throw e; })); }
   async function cover(light) { const f = $("#fade"); f.classList.toggle("light", !!light); f.classList.add("on"); await new Promise((ok) => setTimeout(ok, 600)); }
   const uncover = () => $("#fade").classList.remove("on");
-  async function go(p, light) {
+  async function go(p, light, again) {
     S.screen = "between"; await cover(light); quiet(); show(null); const me = run;
-    if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light)); } $("#loading").classList.add("gone"); } if (me !== run) return;
+    if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light, again)); } $("#loading").classList.add("gone"); } if (me !== run) return;
     S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
     const n = PARTS[PARTS.indexOf(p) + 1]; if (n) prepare(n).catch(() => {});
-    const open = p === "work" && MOD.work.at === 0 ? "Joseph is making a table for the home he hopes to share with Mary. But first, a yoke to finish." : p === "last" ? "Morning has come, and Joseph is not afraid. The table still needs its last leg." : "";
-    if (open) { const hint = [$("#h-text").textContent, G.hintKind, G.label]; await say({ text: open }); if (hint[0]) G.hint(hint[0], hint[1], hint[2]); }
+    if (!again && p !== "dream") await how(p === "work" ? MOD.work.ORDER[MOD.work.at] : p);   // the clouds have theirs after the angel has spoken
   }
-  const VOICES = { work: ["v18"], night: ["v19a", "v19b", "v19c", "v19d", "v20a"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c"], last: [], home: ["v24", "v25"] };
+  const VOICES = { work: ["v18"], night: ["v19"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c"], last: [], home: ["v24", "v25"] };
   function next(light) { const n = PARTS[PARTS.indexOf(S.part) + 1]; if (n) go(n, light); else finish(); }
   // what has been earned: gold stars, carvings and the longest streak
   const shelf = () => `<div class="shelf"><div class="golds">${GOLD.map(([k, t]) => `<div class="${save.gold.includes(k) ? "on" : ""}${save.perfect.includes(k) ? " perfect" : ""}">${STAR}${t}</div>`).join("")}</div><div class="finds">${F.LIST.map(([k, t], i) => `<i class="${save.finds.includes(k) ? "on" : ""}" style="--i:${i}" role="img" aria-label="${save.finds.includes(k) ? "Found: wooden " + t : "A carving still to find"}"></i>`).join("")}</div><p>${G.golds(GOLD.map((k) => k[0]))} of 8 gold, ${save.finds.length} of 8 carvings, best streak ${save.streak}</p></div>`;
@@ -104,7 +106,7 @@
   }
   function pause() {
     if (S.screen !== "play" || S.paused) return; S.paused = true; release(); A.sleep(true); $("#c-body").onclick = null;
-    card("Paused", `<p>${NAMES[S.part]}</p>`, [["Resume", "clay big", resume], ["Start this part over", "clay sand", () => { A.sleep(false); $("#card").hidden = true; go(S.part); }], ["Settings", "clay sand", () => { A.sleep(false); settings(() => { S.paused = false; pause(); }); }], ["Report a problem", "clay sand", () => { try { Report.open({ onClose: () => {} }); } catch (_) { /* not here */ } }], ["Title", "clay sand", async () => { A.sleep(false); S.screen = "between"; await cover(); $("#card").hidden = true; menu(); uncover(); }]]);
+    card("Paused", `<p>${NAMES[S.part]}</p>`, [["Resume", "clay big", resume], ["Start this part over", "clay sand", () => { A.sleep(false); $("#card").hidden = true; go(S.part, false, true); }], ["Settings", "clay sand", () => { A.sleep(false); settings(() => { S.paused = false; pause(); }); }], ["Report a problem", "clay sand", () => { try { Report.open({ onClose: () => {} }); } catch (_) { /* not here */ } }], ["Title", "clay sand", async () => { A.sleep(false); S.screen = "between"; await cover(); $("#card").hidden = true; menu(); uncover(); }]]);
   }
   function resume() { if (!S.paused) return; S.paused = false; $("#card").hidden = true; A.sleep(false); last = 0; if (!$("#say").hidden) focus($("#s-go")); }
   $("#b-pause").onclick = () => { A.wake(); pause(); };

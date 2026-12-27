@@ -6,7 +6,7 @@
   // Opened from the chapter select (js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("./"); })();
-  window.WWJ_BUILD = "2026-12-27b";
+  window.WWJ_BUILD = "2026-12-27c";
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#1b1c3a">
 <link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon10-192.png">
 <title>Joseph's Dream</title>
-<link rel="stylesheet" href="css/josephs-dream.css?v=2026-12-27b">
+<link rel="stylesheet" href="css/josephs-dream.css?v=2026-12-27c">
 </head>
 <body>
 <main id="stage" aria-label="Joseph's Dream">
@@ -34,7 +34,7 @@
   <div id="hint" role="status"><kbd id="h-key" hidden></kbd><span id="h-text"></span></div>
   <div id="stick" aria-hidden="true" hidden><i></i></div>
   <button id="act" hidden></button>
-  <section id="say" hidden aria-live="polite"><div class="slab"><h3 id="s-who"></h3><p id="s-text"></p><cite id="s-ref"></cite><p id="s-note"></p><div id="s-btns"><button id="s-alt" class="clay gold" hidden></button><button id="s-go" class="clay">Continue</button></div></div></section>
+  <section id="say" hidden aria-live="polite"><div class="slab"><h3 id="s-who"></h3><p id="s-text"></p><cite id="s-ref"></cite><p id="s-note"></p><div id="s-how" hidden></div><div id="s-btns"><button id="s-alt" class="clay gold" hidden></button><button id="s-go" class="clay">Continue</button></div></div></section>
   <section id="intro" class="screen" hidden>
     <img class="sign" src="data/joseph/logo.webp?v=1" alt="Joseph's Dream">
     <div class="foot">
@@ -55,16 +55,17 @@
 <script src="js/settings.js?v=2026-12-20m"></script>
 <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
 <script src="js/report.js?v=2026-12-20m"></script>
-<script src="js/josephs-dream/kit.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/sound.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/finds.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/carpentry.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/work.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/night.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/steps.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/dream.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/street.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/home.js?v=2026-12-27b"></script>
-<script src="js/josephs-dream/game.js?v=2026-12-27b"></script>
+<script src="js/josephs-dream/kit.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/sound.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/finds.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/carpentry.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/work.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/night.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/steps.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/dream.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/street.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/home.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/how.js?v=2026-12-27c"></script>
+<script src="js/josephs-dream/game.js?v=2026-12-27c"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ const JosephDream = (() => {
   }
   // then he follows the angel over the clouds, and the angel's words go on
   async function hop() {
-    await G.blink(() => { room.visible = false; Q.start(done); });
+    const me = g; await G.blink(() => { room.visible = false; Q.start(done); }); if (me === g && G.part === "dream") G.how("dream");
   }
   // the rest of the verse, under the open sky
   async function done(falls) {

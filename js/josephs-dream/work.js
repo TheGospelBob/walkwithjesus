@@ -1,6 +1,6 @@
 // Part 1, the workshop: five jobs in a row. A yoke is carved, then Joseph makes a table for the home he hopes to share with
-// Mary: saw it, smooth it, drill it, fit it (carpentry.js has the other four). With one leg to go he hears the news, and
-// the table waits. After the dream he finishes it (JosephLast, below). Imagined for the game: Matthew 13:55 calls Jesus
+// Mary: saw it, smooth it, drill it, fit it (carpentry.js has the other four). Three legs go in and the fourth lies
+// on the bench. Then he hears the news, and the table waits. After the dream he finishes it (JosephLast, below). Imagined for the game: Matthew 13:55 calls Jesus
 // "the carpenter's son", and doesn't say what Joseph made.
 const JosephWork = (() => {
   const K = JosephKit, v3 = K.v3, CX = -.35, TOP = .935, HALF = 1.2, N = 26, LAYERS = 2, ORDER = ["yoke", "saw", "plane", "drill", "fit"];
@@ -42,19 +42,20 @@ const JosephWork = (() => {
   // two slips or fewer earn a gold star, and none at all earns the sparkle too. Without gold, one button plays the job again
   async function rate(slips) {
     const me = g, job = g.job, had = G.golds([job]); G.slips(null); if (G.gold(job, slips, "Well made!", JOB[job]) || had) { await G.wait(1.7); return me === g; }
-    G.award("plain", JOB[job] + " is done", `${slips} slips. Gold allows ${G.ALLOW}`); await G.wait(1.5); if (me !== g) return false;
-    if (await G.say({ text: `${JOB[job]} is done, with ${slips} slips. Gold allows ${G.ALLOW}.`, go: job === "fit" ? "Continue" : "Next job", alt: "Try for gold" }) === "alt") { await G.blink(() => { if (me === g) begin(job); }); return false; }
+    const it = job === "fit" ? "Three legs are in" : JOB[job] + " is done"; G.award("plain", it, `${slips} slips. Gold allows ${G.ALLOW}`); await G.wait(1.5); if (me !== g) return false;
+    if (await G.say({ text: `${it}, with ${slips} slips. Gold allows ${G.ALLOW}.`, go: job === "fit" ? "Continue" : "Next job", alt: "Try for gold" }) === "alt") { await G.blink(() => { if (me === g) begin(job); }); return false; }
     return me === g;
   }
   async function after(slips) {
     const me = g; g.over = true; if (last) { await G.wait(.4); if (me === g) G.next("light"); return; }
-    if (await rate(slips)) { at++; await G.blink(() => { if (me === g) begin(ORDER[at]); }); }
+    if (await rate(slips)) { at++; await G.blink(() => { if (me === g) begin(ORDER[at]); }); if (me === g) G.how(ORDER[at]); }
   }
   // every eighth of a job is one good move; a slip ends the run
   function count(slips) { if (slips > g.seen) { g.seen = slips; g.beat = Math.floor(G.prog * 8 + .01); return G.miss(); const t = G.left(slips); G.slips(slips); return t && G.wait(.9).then(() => G.pop(t)); } const b = Math.floor(G.prog * 8 + .01); if (b > g.beat) { g.beat = b; G.good(); } }
   // one leg is left when the news comes, and the light goes out of the day
   async function news() {
-    const me = g; g.news = true; await G.wait(.5); if (me !== g || !await rate(jobs.fit.slips)) return; g.dark = true; JosephSound.music(""); await G.wait(1.9); if (me !== g) return;
+    const me = g; g.news = true; await G.wait(.5); if (me !== g || !await rate(jobs.fit.slips)) return;
+    await G.say({ text: "Three legs are in. The table is nearly done, but news has come to Joseph about Mary, and he puts down his tools." }); if (me !== g) return; g.dark = true; JosephSound.music(""); await G.wait(1.9); if (me !== g) return;
     await G.say({ text: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.", ref: "Matthew 1:18", voice: ["v18"] }); if (me !== g) return; at = 0; g.over = true; G.next();
   }
   function freeCurl(len, x) { const c = curls.find((k) => !k.live) || curls.reduce((a, b) => a.t > b.t ? a : b); c.len = len; shape(c); c.live = true; c.m.visible = true; c.t = 0; c.rest = false; c.m.position.set(x, TOP + .16, -.12); c.v.set(.5 + Math.random() * .5, 1.5 + Math.random() * .4, .75 + Math.random() * .7); c.spin = (Math.random() - .5) * 9; c.m.rotation.set(Math.random(), Math.random() * 3, 0); }

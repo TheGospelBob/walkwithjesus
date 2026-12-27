@@ -43,6 +43,7 @@ kbd { font: inherit; padding: calc(var(--u) * .5) calc(var(--u) * 1.9); border-r
 #pieces p { margin: 0; font-weight: 800; font-size: max(18px, calc(var(--u) * 5)); line-height: 1.3; text-wrap: balance; }
 #pieces p span.new { animation: glowin 1.6s ease-out both; }
 #pieces cite { display: block; margin-top: calc(var(--u) * .6); color: #ffd67c; font-weight: 900; font-size: max(14px, calc(var(--u) * 3.2)); }
+#pieces.long { max-width: min(80vw, calc(var(--u) * 158)); } #pieces.long p { font-size: max(16px, calc(var(--u) * 4.1)); }
 #pieces.low { top: auto; bottom: var(--sb); }
 @keyframes glowin { 0% { opacity: 0; color: #ffcf6a; } 40% { opacity: 1; color: #ffcf6a; } 100% { color: inherit; } }
 
@@ -100,6 +101,17 @@ kbd { font: inherit; padding: calc(var(--u) * .5) calc(var(--u) * 1.9); border-r
 #s-btns { grid-column: 2; grid-row: 1 / span 4; align-self: end; display: flex; flex-direction: column; gap: calc(var(--u) * 1.8); }
 @keyframes rise { from { opacity: 0; } to { opacity: 1; } }
 
+/* the card before a game: what to do, in pictures and a few words */
+#s-how { grid-column: 1 / -1; }
+#say.how { top: 0; bottom: 0; align-items: center; padding-top: var(--st); padding-bottom: var(--sb); background: rgba(22, 14, 36, .5); }
+#say.how .slab { display: block; width: min(100%, calc(var(--u) * 150)); max-height: 100%; overflow: auto; padding: calc(var(--u) * 3.6) calc(var(--u) * 5) calc(var(--u) * 4); text-align: center; }
+#say.how #s-who { font-size: max(24px, calc(var(--u) * 7)); line-height: 1.1; color: var(--wood); } #say.how #s-text { margin-top: calc(var(--u) * .8); font-size: max(15px, calc(var(--u) * 3.6)); text-wrap: balance; }
+#say.how ol { display: flex; justify-content: center; gap: calc(var(--u) * 2.6); margin: calc(var(--u) * 2.6) 0; padding: 0; list-style: none; }
+#say.how li { flex: 1 1 0; max-width: calc(var(--u) * 58); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 2.2) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 3.4); background: #f1dcb4; font-weight: 900; font-size: max(15px, calc(var(--u) * 3.6)); line-height: 1.22; text-wrap: balance; }
+#say.how li svg { width: calc(var(--u) * 13); height: calc(var(--u) * 13); flex: none; fill: none; stroke: var(--wood); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; } #say.how svg .f { fill: var(--wood); stroke: none; } #say.how svg .g { fill: var(--gold); stroke: #a9701a; stroke-width: 2.4; }
+#say.how p.g { display: flex; align-items: center; justify-content: center; gap: .4em; margin: 0; color: #7c5130; font-weight: 900; font-size: max(14px, calc(var(--u) * 3.3)); } #say.how p.g svg { width: 1.6em; height: 1.6em; }
+#say.how #s-btns { align-items: center; margin-top: calc(var(--u) * 2.4); } #say.how #s-go { min-width: calc(var(--u) * 46); background: var(--gold); color: #43210f; box-shadow: inset 0 calc(var(--u) * .5) calc(var(--u) * .5) rgba(255, 255, 255, .6), 0 calc(var(--u) * .9) 0 #a9701a, 0 calc(var(--u) * 1.8) calc(var(--u) * 2.6) rgba(20, 8, 4, .38); }
+
 .screen { position: absolute; inset: 0; }
 .shade { display: grid; place-items: center; padding: var(--st) var(--sr) var(--sb) var(--sl); background: rgba(22, 14, 36, .6); }
 #intro { background: linear-gradient(90deg, rgba(20, 18, 58, .0) 50%, rgba(20, 18, 58, .0)); }
@@ -146,7 +158,7 @@ kbd { font: inherit; padding: calc(var(--u) * .5) calc(var(--u) * 1.9); border-r
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(90deg); } }
 
 /* the shortest phones: smaller print, and the buttons stay in reach while the rest scrolls */
-@media (max-height: 365px) { #c-body p { font-size: 13px; line-height: 1.3; } #card h2 { font-size: calc(var(--u) * 6); } #card .shelf p { font-size: 13px; } #card .slab { padding-top: calc(var(--u) * 2.4); padding-bottom: calc(var(--u) * 2.4); } #c-btns { position: sticky; bottom: 0; margin-top: calc(var(--u) * 1.6); } .golds svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); } }
+@media (max-height: 365px) { #say.how .slab { padding-top: calc(var(--u) * 2.4); padding-bottom: calc(var(--u) * 2.8); } #say.how li svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); } #c-body p { font-size: 13px; line-height: 1.3; } #card h2 { font-size: calc(var(--u) * 6); } #card .shelf p { font-size: 13px; } #card .slab { padding-top: calc(var(--u) * 2.4); padding-bottom: calc(var(--u) * 2.4); } #c-btns { position: sticky; bottom: 0; margin-top: calc(var(--u) * 1.6); } .golds svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); } }
 
 /* no slip at all: the gold star with a sparkle */
 .golds .perfect, #award.perfect .st { position: relative; } .golds .on.perfect::after, #award.perfect .st::after { content: "\2726"; position: absolute; color: #fff; text-shadow: 0 0 6px #ffcf4a, 0 0 2px #b26a00, 0 0 2px #b26a00; line-height: 1; font-style: normal; } .golds .on.perfect::after { left: 58%; top: -.35em; font-size: 1.6em; } #award.perfect .st::after { right: -6%; top: -8%; font-size: calc(var(--u) * 7); }

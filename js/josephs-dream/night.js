@@ -1,9 +1,9 @@
-// Part 2, the walk home. Joseph lights five lamps; after each one a piece of Matthew 1:19-20 is heard while the street is calm. When the wind comes he
-// covers his flame. If it goes out he lights it again at the last lamp. The nearer he comes to "put her away privily" the
+// Part 2, the walk home. Joseph lights five lamps while Hope reads Matthew 1:19-20 straight through; the game never
+// stops for it. When the wind comes he covers his flame. If it goes out he lights it again at the last lamp. The nearer he comes to "put her away privily" the
 // heavier it gets: his step slows, his head bows, the night darkens, the wind lasts longer, and a lamp needs more breaths
 // before it catches. The walk itself is imagined.
 const JosephNight = (() => {
-  const K = JosephKit, v3 = K.v3, PIECES = [["Then Joseph her husband,", "v19a"], ["being a just man,", "v19b"], ["and not willing to make her a public example,", "v19c"], ["was minded to put her away privily.", "v19d"], ["But while he thought on these things…", "v20a"]];
+  const K = JosephKit, v3 = K.v3, VERSE = [[0, "Then Joseph her husband, being a just man, and not willing to make her a public example, was minded to put her away privily.", "Matthew 1:19"], [8.3, "But while he thought on these things…", "Matthew 1:20"]];
   const FROM = -18.6, TO = 16.4, road = (x) => -.5 * Math.sin(x * .22), DARK = [-11, -4.7, 1.7, 8.3], BREATHS = [1, 2, 3, 5, 3], CLOSE = [1, 1.15, 1.05, .82, 1.05];
   let set, joe, S, flames, lan, lanFire, warm, warm2, shade, dust, leaves, air, puff, g, G, cam, arrow;
   async function load(game) { G = game; [set, joe] = await Promise.all([K.night(), K.figure("joseph")]); }
@@ -22,12 +22,15 @@ const JosephNight = (() => {
     arrow = K.sprite("rgba(255,214,120,.9)", .9); S.add(arrow); return S;
   }
   function start() {
-    g = { x: FROM, z: road(FROM) + .1, vx: 0, vz: 0, flame: 1, lit: [], outs: 0, gust: 0, wind: 0, dark: DARK.slice(), t: 0, step: 0, cover: 0, camx: FROM + 1.6, face: Math.PI / 2, warned: false, end: false, back: 0, kin: null, still: 0, glowed: 0, low: 0, blew: 0 };
+    g = { x: FROM, z: road(FROM) + .1, vx: 0, vz: 0, flame: 1, lit: [], outs: 0, gust: 0, wind: 0, dark: DARK.slice(), t: 0, step: 0, cover: 0, camx: FROM + 1.6, face: Math.PI / 2, warned: false, end: false, back: 0, kin: null, heard: -1, glowed: 0, low: 0, blew: 0 };
     JosephFinds.hide(S, "donkey", -10.6, .05, -1.95, { near: 1.25, flat: true, size: 1.35 }); JosephFinds.hide(S, "tree", 8.6, .05, -2.5, { near: 1.25, flat: true, size: 1.35 }); set.power.fill(0); joe.root.rotation.y = g.face; G.task("Light the way home", 0, 5); G.slips(0); G.pieces([]); G.hint(G.touch ? "Slide your left thumb to walk" : "Walk right, and light the lamps", "walk");
   }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E3 = new THREE.Euler(), P3 = v3(), S3 = v3();
   const nearest = () => { let b = -1, d = 1.75; set.lamps.forEach((l, i) => { const q = Math.hypot(l.x - g.x, (l.z - g.z) * .8); if (q < d) { d = q; b = i; } }); return b; };
   function update(dt, I) {
+    if (!G.busy && G.part === "night" && !g.end) {   // the reading starts with his first step and goes on by itself; the words on screen keep up with it
+      if (g.heard < 0) { g.heard = g.line = 0; JosephSound.read("v19"); } g.heard += dt; const q = VERSE[g.line]; if (q && g.heard >= q[0]) { g.line++; G.caption(q[1], q[2]); if (g.line === VERSE.length) G.uncaption(3.6); }
+    }
     g.t += dt; const n = g.lit.length, busy = G.busy || g.end, near = nearest(), dead = g.flame <= 0, hard = 3.9 + g.blew * .3, blow = g.gust > 0 && g.gust < hard, can = near >= 0 && (!g.lit.includes(near) ? !dead && !blow : dead), kin = g.kin; g.low += (Math.min(4, n) / 4 - g.low) * Math.min(1, dt * .6);
     // walking, with a little weight to starting and stopping
     const cover = !busy && I.hold && !dead && (!can || g.gust > 0); g.cover += ((cover ? 1 : 0) - g.cover) * Math.min(1, dt * 12); if (cover && !g.was) JosephSound.cover(); g.was = cover;
@@ -35,15 +38,15 @@ const JosephNight = (() => {
     for (const l of set.lamps) { const dx = g.x - l.x, dz = g.z - (l.z - .1), d = Math.hypot(dx, dz); if (d < .62 && d > .001) { g.x = l.x + dx / d * .62; g.z = l.z - .1 + dz / d * .62; } }
     const sp = Math.hypot(g.vx, g.vz); if (sp > .25) joe.face(Math.atan2(g.vx, g.vz), dt, 9); joe.root.position.set(g.x, .055, g.z); joe.move(dt, Math.min(1, sp / 1.1), .55 + sp * .33); g.step += sp * dt; if (g.step > .72) { g.step = 0; JosephSound.step(); } shade.position.set(g.x, .1, g.z);
     // wind
-    g.still = Math.max(0, g.still - dt); if (!busy && g.dark.length && g.x > g.dark[0] && !g.gust && !g.still && !kin) { g.dark.shift(); G.uncaption(); g.gust = .001; g.blew++; g.held = true; } if (g.gust) { if (!busy) g.gust += dt; const u = g.gust; g.wind = u < 1.5 ? u / 1.5 * .45 : u < hard ? 1 : Math.max(0, 1 - (u - hard)); if (u < hard && !dead && !busy) G.hint(G.touch ? "Wind! Hold to shield the flame" : "Wind! Hold to shield the flame", "act", "Shield"); else if (G.hintKind === "act" && !can) G.hint(""); if (u >= hard && g.held) { g.held = false; if (!dead) { G.good(); G.pop("The flame held"); } } if (u > 1.5 && u < hard && !dead && !busy) g.flame = Math.max(0, g.flame - dt * (g.cover > .5 ? -.25 : .85)); if (u > hard + 1) { g.gust = 0; g.wind = 0; } } else g.wind *= Math.exp(-dt * 2);
+    if (!busy && g.dark.length && g.x > g.dark[0] && !g.gust && !kin) { g.dark.shift(); g.gust = .001; g.blew++; g.held = true; } if (g.gust) { if (!busy) g.gust += dt; const u = g.gust; g.wind = u < 1.5 ? u / 1.5 * .45 : u < hard ? 1 : Math.max(0, 1 - (u - hard)); if (u < hard && !dead && !busy) G.hint(G.touch ? "Wind! Hold to shield the flame" : "Wind! Hold to shield the flame", "act", "Shield"); else if (G.hintKind === "act" && !can) G.hint(""); if (u >= hard && g.held) { g.held = false; if (!dead) { G.good(); G.pop("The flame held"); } } if (u > 1.5 && u < hard && !dead && !busy) g.flame = Math.max(0, g.flame - dt * (g.cover > .5 ? -.25 : .85)); if (u > hard + 1) { g.gust = 0; g.wind = 0; } } else g.wind *= Math.exp(-dt * 2);
     if (!dead && g.wind < .5) g.flame = Math.min(1, g.flame + dt * .5); JosephSound.wind(g.wind); JosephSound.crickets(dt);
     if (!dead && g.flame <= 0) { g.outs++; g.held = false; G.miss(); G.slips(g.outs); g.puff = 1; puff.position.copy(lan.position).y -= .25; JosephSound.out(); G.buzz(60); G.pop("The flame went out"); }
     if (g.flame <= 0 && !g.lit.length) { g.back += dt; if (g.back > 2) { g.back = 0; g.flame = 1; G.pop("Joseph lights it again"); } }
     // lamps
     if (g.flame <= 0 && g.lit.length) { const i = g.lit.reduce((a, b) => Math.abs(set.lamps[b].x - g.x) < Math.abs(set.lamps[a].x - g.x) ? b : a); arrow.visible = true; arrow.position.copy(set.lamps[i]).y += .75; arrow.material.opacity = .6; if (!can && !busy) G.hint("Light it again at the last lamp", "walk"); } else arrow.visible = false;
-    if (kin) kindle(dt, I); else if (can && !busy) { G.hint(dead ? "Light your lantern again" : "Light the lamp", "act", "Light"); if (I.hit) { if (dead) { g.flame = 1; JosephSound.lamp(0); G.hint(""); } else if (BREATHS[n] < 2) light(near); else { G.uncaption(); g.kin = { i: near, n: 0, r: 1.15, go: 0, ember: 0, wait: .15 }; JosephSound.breath(0); if (n === 3) G.pop("This one is hard to light"); } } } else if (!can && !busy && G.hintKind === "act" && !g.gust) G.hint("");
+    if (kin) kindle(dt, I); else if (can && !busy) { G.hint(dead ? "Light your lantern again" : "Light the lamp", "act", "Light"); if (I.hit) { if (dead) { g.flame = 1; JosephSound.lamp(0); G.hint(""); } else if (BREATHS[n] < 2) light(near); else { g.kin = { i: near, n: 0, r: 1.15, go: 0, ember: 0, wait: .15 }; JosephSound.breath(0); if (n === 3) G.pop("This one is hard to light"); } } } else if (!can && !busy && G.hintKind === "act" && !g.gust) G.hint("");
     if (g.t > 5 && G.hintKind === "walk" && g.flame > 0 && sp > 1) G.hint("");
-    if (!g.end && g.x > TO - .2) { if (g.lit.length < 5) { if (!busy && !G.hintKind) G.hint("A lamp behind you is still dark", "walk"); } else if (!g.still) { g.end = true; finish(); } }
+    if (!g.end && g.x > TO - .2) { if (g.lit.length < 5) { if (!busy && !G.hintKind) G.hint("A lamp behind you is still dark", "walk"); } else { g.end = true; finish(); } }
     // light on everything; he leans into the wind, the lantern swings and every flame bends with it
     const W = g.wind * g.wind, calm = G.calm; { const f = joe.root.rotation.y, fwd = v3(Math.cos(f), 0, -Math.sin(f)), k = kin ? 1 : 0; g.lean = (g.lean || 0) + (k - (g.lean || 0)) * Math.min(1, dt * 6); joe.turn("spine", fwd, .13 * g.low + .1 * g.lean); joe.turn("head", fwd, .3 * g.low); } joe.turn("spine", v3(0, 0, 1), -.15 * W); joe.turn("head", v3(0, 0, 1), -.08 * W);
     const h = (() => { const f = joe.root.rotation.y, fw = v3(Math.sin(f), 0, Math.cos(f)), rt = v3(-fw.z, 0, fw.x), p = joe.root.position, a = p.clone().addScaledVector(rt, .36).addScaledVector(fw, .34).setY(p.y + 1.02 + .02 * g.cover); joe.reach("R", a.addScaledVector(rt, -.14 * g.cover), v3(0, -1, 0).addScaledVector(fw, -.4)); if (g.cover > .02) joe.reach("L", p.clone().addScaledVector(rt, .02).addScaledVector(fw, .46).setY(p.y + .92), v3(0, -1, 0).addScaledVector(fw, -.4), g.cover); return joe.hand("R"); })();
@@ -67,7 +70,7 @@ const JosephNight = (() => {
     const miss = () => { k.n = Math.max(0, k.n - 1); k.r = 1.1; k.wait = .3; G.miss(); JosephSound.no(); G.buzz(30); };
     if (I.hit) { if (k.r < .27) { k.n++; k.r = 1.05; k.wait = .22; G.good(true); G.buzz(15); JosephSound.breath(k.n); if (k.n >= need) { g.kin = null; G.ring(null); light(k.i); } } else { miss(); G.pop("Wait for the gold"); } } else if (k.r < -.18) { miss(); G.pop("The spark is fading"); }
   }
-  function light(i) { G.good(); g.lit.push(i); JosephSound.lamp(g.lit.length - 1); G.buzz(20); const n = g.lit.length; G.task("Light the way home", n, 5); G.caption(PIECES[n - 1][0], n > 4 ? "Matthew 1:20" : "Matthew 1:19", [PIECES[n - 1][1]]); g.still = 2.7; G.hint(""); }
+  function light(i) { G.good(); g.lit.push(i); JosephSound.lamp(g.lit.length - 1); G.buzz(20); const n = g.lit.length; G.task("Light the way home", n, 5); G.hint(""); }
   async function finish() { const me = g; G.ring(null); G.slips(null); joe.move(0, 0); G.uncaption(); G.gold("night", g.outs, "Joseph is home", g.outs > G.ALLOW ? `The flame went out ${g.outs} times. Gold allows ${G.ALLOW}` : "The lamps"); await G.wait(2.1); if (me === g && G.part === "night") G.next(); }
   // the camera glides beside him: no bob, no sway
   function camera(c, W, H) { const a = W / H, f = Math.max(27, Math.min(34, 34 * 1.778 / a)); c.fov = f; c.aspect = a; c.near = .3; c.far = 600; c.position.set(g.camx, 3.15, 9.6); c.rotation.set(-.135, 0, 0); c.updateProjectionMatrix(); c.updateMatrixWorld(true); }

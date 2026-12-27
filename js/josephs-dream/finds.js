@@ -24,12 +24,14 @@ const JosephFinds = (() => {
     if (has(id)) return null; o = o || {}; const m = mesh(id), f = { id, m, near: o.near || 0, flat: !!o.flat, on: true, t: -1, at: v3(x, y, z), size: o.size || 1, spin: !!o.spin, light: K.sprite("rgba(255,226,150,.95)", .5) };
     m.scale.setScalar(f.size); m.rotation.y = o.turn === undefined ? -.5 : o.turn; m.position.copy(f.at); f.light.position.set(x + .1 * f.size, y + .24 * f.size, z + .14); f.light.material.opacity = 0; root.add(m, f.light); f.root = root; live.push(f); return f;
   }
+  // one he went past waits for him again farther on
+  function move(id, x, y, z) { const f = live.find((q) => q.id === id); if (!f || f.t >= 0) return; f.at.set(x, y, z); f.m.position.copy(f.at); f.light.position.set(x + .1 * f.size, y + .24 * f.size, z + .14); }
   function clear() { live.forEach((f) => { f.root.remove(f.m, f.light); f.light.material.dispose(); }); live = []; }
   const seen = (f) => { if (f.t >= 0 || !f.on) return null; const p = G.toScreen(f.at.clone().setY(f.at.y + .15 * f.size)); return p.x > 10 && p.x < innerWidth - 10 && p.y > 10 && p.y < innerHeight - 6 ? p : null; };
-  function take(f) { if (f.t >= 0) return; f.t = 0; f.light.material.opacity = 0; if (!has(f.id)) G.save.finds.push(f.id); G.keep(); JosephSound.found(); G.buzz(40); const n = G.save.finds.length; G.award("find", n === LIST.length ? "All 8 carvings found!" : `You found the wooden ${LIST.find((q) => q[0] === f.id)[1]}!`, `${n} of ${LIST.length} carvings`); G.good(true); }
+  function take(f) { if (f.t >= 0) return; f.t = 0; f.light.material.opacity = 0; if (!has(f.id)) G.save.finds.push(f.id); G.keep(); JosephSound.found(); G.buzz(40); const n = G.save.finds.length; G.award("find", n === LIST.length ? "All 8 carvings found!" : `You found the wooden ${LIST.find((q) => q[0] === f.id)[1]}!`, `${n} of ${LIST.length} carvings`); document.querySelector("#award .fd").style.setProperty("--i", LIST.findIndex((q) => q[0] === f.id)); G.good(true); }
   // a finger on it, or the F key and the X button for one in view
   function tap(pt) { let b = null, d = 46; for (const f of live) { const p = seen(f); if (!p) continue; const q = pt ? Math.hypot(p.x - pt.x, p.y - pt.y) : 0; if (q < d) { d = q; b = f; } } if (b) take(b); return !!b; }
   function touch(x, y, z) { for (const f of live) if (f.near && f.t < 0 && f.on && Math.hypot(x - f.at.x, f.flat ? 0 : y - f.at.y, z - f.at.z) < f.near) take(f); }
   function update(dt) { t += dt; for (const f of live) { if (f.t < 0) { f.m.visible = f.on; const k = (t + f.at.x) % 2.6; f.light.visible = f.on && k < .7; f.light.material.opacity = f.light.visible ? Math.sin(k / .7 * Math.PI) * .9 : 0; if (f.light.visible) f.light.scale.setScalar((.2 + .34 * Math.sin(k / .7 * Math.PI)) * Math.max(1, f.size)); if (f.spin && !G.calm) f.m.rotation.y += dt * .8; continue; } if (f.t > 1.2) { f.m.visible = false; continue; } f.t += dt; const u = Math.min(1, f.t / 1.2), e = 1 - Math.pow(1 - u, 3); f.m.position.set(f.at.x, f.at.y + e * .55, f.at.z + e * .25); f.m.rotation.y += dt * (G.calm ? 1 : 5); f.m.scale.setScalar(f.size * (1 + .7 * e) * (u > .8 ? Math.max(.01, (1 - u) / .2) : 1)); } }
-  return { LIST, init, mesh, hide, clear, tap, touch, update, get live() { return live; } };
+  return { LIST, init, mesh, hide, move, clear, tap, touch, update, get live() { return live; } };
 })();

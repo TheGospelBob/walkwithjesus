@@ -1,6 +1,7 @@
 // Part 4, the morning. "Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto
 // him his wife." Joseph has finished the table (JosephLast in work.js). He fetches Mary through the street at sunrise
-// (street.js), where 1:24 is read at her door, and here he brings her to the house, where the table stands ready and her flowers go in the jar. The
+// (street.js), where 1:24 is read at her door. From there it is a scene to watch, with a Skip button: he brings her to the
+// house, where the table stands ready and her flowers go in the jar. The
 // garland, the neighbors, the flowers and the table are imagined.
 const JosephHome = (() => {
   const K = JosephKit, v3 = K.v3, R = JosephStreet, Y = .045, JAR = v3(1.735, 1.2, -1.9), UPP = v3(0, 1, 0), pole = v3(0, -1, .1), ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -18,20 +19,26 @@ const JosephHome = (() => {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.ShadowMaterial({ color: 0x3a1c10, opacity: .42 })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, .05, .5); fl.receiveShadow = true; yard.add(fl);
     blobs = [joe, mary, ...folk].map((f) => { const b = K.blob(.55); b.material.opacity = .7; yard.add(b); return [b, f]; }); glow = K.sprite("rgba(255,214,130,.8)", 2.6); glow.position.copy(JAR).add(v3(.35, 0, .3)); glow.visible = false; yard.add(glow); return S;
   }
-  function start() { g = { t: 0, x: FROM, v: 0, met: false, cheer: .5, step: 0, put: 0, done: 0, near: 0 }; yard.visible = false; petals.visible = false; R.start(arrive); }
+  function start() { g = { t: 0, x: FROM, v: 0, met: false, cheer: .5, step: 0, put: 0, done: 0, near: 0 }; yard.visible = false; petals.visible = false; R.start(arrive, () => G.skip(leap)); }
+  // straight to the table, with her flowers already in the jar
+  function leap() { const me = g; if (!g || g.met) return; g.met = true; G.skip(null); JosephSound.hush(); G.blink(() => { if (me !== g) return; if (!g.yard) enter(); g.x = STOP; g.v = 0; g.put = 1; g.done = 1; g.cheer = 1; place(); joe.face(.95); mary.face(.1); tell(); }); }
   async function arrive() {   // the end of the street, then the last few steps to the house
-    const me = g; G.hint(""); await G.wait(.5); if (me !== g) return;
-    await G.blink(() => { if (me !== g) return; R.stop(); yard.visible = true; yard.add(joe.root, mary.root, R.held, ...folk.map((f) => f.root)); folk.forEach((f, i) => { const d = FOLK[i]; f.root.visible = true; f.root.position.set(d[1], Y, d[2]); f.root.rotation.y = d[3]; }); petals.root.position.x = 0; petals.visible = false; petals.visible = true; joe.root.rotation.y = mary.root.rotation.y = Math.PI / 2; g.yard = true; g.t = 0; place(); G.hint(G.touch ? "Slide right to bring Mary to the table" : "Walk right, to the table", "walk"); JosephSound.cheer(); });
+    const me = g; await G.wait(.3); if (me !== g || g.met) return; await G.blink(() => { if (me === g && !g.met) enter(); });
+  }
+  function enter() {
+    R.stop(); yard.visible = true; yard.add(joe.root, mary.root, R.held, ...folk.map((f) => f.root)); folk.forEach((f, i) => { const d = FOLK[i]; f.root.visible = true; f.root.position.set(d[1], Y, d[2]); f.root.rotation.y = d[3]; }); petals.root.position.x = 0; petals.visible = false; petals.visible = true; joe.root.rotation.y = mary.root.rotation.y = Math.PI / 2; g.yard = true; g.t = 0; place(); JosephSound.cheer();
   }
   const way = (x) => ease(-2.4, STOP, x);   // from the open yard in to the table
   function place() { const k = way(g.x); joe.root.position.set(g.x, Y, mix(.45, -.72, k)); mary.root.position.set(g.x + mix(-.4, .74, k), Y, mix(1.0, -1.02, k)); }
   async function meet() {
-    g.met = true; G.hint(""); const me = g; await G.wait(.7); if (me !== g) return; g.put = .001; await G.wait(1.5); if (me !== g || G.part !== "home") return; g.cheer = 1; JosephSound.joy(); JosephSound.cheer(); G.pop("Welcome home"); await G.wait(1.9); if (me !== g || G.part !== "home") return;
+    g.met = true; G.skip(null); const me = g; await G.wait(.7); if (me !== g) return; g.put = .001; await G.wait(1.5); if (me !== g || G.part !== "home") return; g.cheer = 1; JosephSound.joy(); JosephSound.cheer(); await G.wait(1.9); if (me === g && G.part === "home") tell();
+  }
+  async function tell() {
     await G.say({ text: "And knew her not till she had brought forth her firstborn son: and he called his name Jesus.", ref: "Matthew 1:25", voice: ["v25"] }); if (G.part === "home") G.next();
   }
   function update(dt, I) {
     if (R.on) return R.update(dt, I); if (!g.yard) return;
-    g.t += dt; const t = g.t; if (!g.met) { const go = G.busy ? 0 : Math.max(-.5, Math.min(1, I.x)); g.v += (go * 1.75 - g.v) * Math.min(1, dt * 6); g.x = Math.max(FROM, Math.min(STOP, g.x + g.v * dt)); if (g.x >= STOP - .01) { g.v = 0; meet(); } g.step += Math.abs(g.v) * dt; if (g.step > .7) { g.step = 0; JosephSound.step(); } }
+    g.t += dt; const t = g.t; if (!g.met) { const go = 1; g.v += (go * 1.75 - g.v) * Math.min(1, dt * 6); g.x = Math.max(FROM, Math.min(STOP, g.x + g.v * dt)); if (g.x >= STOP - .01) { g.v = 0; meet(); } g.step += Math.abs(g.v) * dt; if (g.step > .7) { g.step = 0; JosephSound.step(); } }
     const ox = mary.root.position.x, oz = mary.root.position.z, jz = joe.root.position.z; place(); const go = g.met ? 0 : Math.min(1, Math.abs(g.v) / 1.1), back = g.v < -.1, dir = (dx, dz) => Math.atan2(back ? -1 : 1, (back ? -1 : 1) * dz / Math.max(.002, Math.abs(dx)) * .8);
     joe.face(g.met ? .95 : go > .1 ? dir(g.v * dt, joe.root.position.z - jz) : joe.root.rotation.y, dt, 6); mary.face(g.met ? mix(1.75, .1, ease(.9, 1, g.put)) : go > .1 ? dir(mary.root.position.x - ox, mary.root.position.z - oz) : mary.root.rotation.y, dt, 5); joe.move(dt, go, .55 + Math.abs(g.v) * .33); mary.move(dt, go, .55 + Math.abs(g.v) * .36);
     // her flowers go in the jar on the finished table

@@ -79,3 +79,5 @@ was made on (paid plans grant ownership of the output; free-plan songs are non-c
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - `../flight/verse-13.mp3`, `verse-14.mp3`: Hope reading parts of Matthew 2:13 and 2:14 (KJV), cut from `kjv/heart/matthew-2.mp3` for the resting places in The Flight to Egypt.
+- `../joseph/n19.mp3`, `n20.mp3`: Hope reading Matthew 1:19 and the start of 1:20 (KJV), cut from `kjv/heart/matthew-1.mp3`; `../joseph/n30.mp3` to `n35.mp3`: Luke 1:30-35, cut from `kjv/heart/luke-1.mp3`; for the walk home in Joseph's Dream.
+- `../joseph/i2.mp3`, `i6.mp3`: Isaiah 9:2 and 9:6 (KJV) in the same voice, made with Kokoro (af_heart, speed 0.9).

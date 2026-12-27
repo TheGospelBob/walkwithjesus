@@ -5,16 +5,16 @@ const JosephDream = (() => {
   const K = JosephKit, v3 = K.v3, Q = JosephSteps;
   const OVER = v3(-1, 1.32, -.15), YAW = -.72, UP = v3(0, 1, 0), SIDE = v3(Math.cos(YAW), 0, -Math.sin(YAW));   // he stays in the air over the bed, turned to Joseph
   const ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, END = 9.6;
-  let set, wall, angel, far, skip, S, room, halo, glow, motes, lamp, g, G;
+  let set, wall, angel, far, S, room, halo, glow, motes, lamp, g, G;
   async function load(game) { G = game; [set, angel] = await Promise.all([K.still("dream"), K.figure("angel"), Q.load(game)]); wall = await K.bricks("dream-wall", set.proj); }
   function build() {
-    S = new THREE.Scene(); room = new THREE.Group(); S.add(room, Q.build(wall)); room.add(set.root, wall.root, angel.root); far = K.sprite("rgba(255,244,214,1)", 1); room.add(far); skip = document.getElementById("skip"); skip.onclick = leap; room.add(new THREE.HemisphereLight(0xfff2da, 0xd2bcc0, 2.5)); const d = new THREE.DirectionalLight(0xffe6b8, 1.8); d.position.set(-3, 3, 6); room.add(d);
+    S = new THREE.Scene(); room = new THREE.Group(); S.add(room, Q.build(wall)); room.add(set.root, wall.root, angel.root); far = K.sprite("rgba(255,244,214,1)", 1); room.add(far); room.add(new THREE.HemisphereLight(0xfff2da, 0xd2bcc0, 2.5)); const d = new THREE.DirectionalLight(0xffe6b8, 1.8); d.position.set(-3, 3, 6); room.add(d);
     angel.root.scale.setScalar(.86); angel.root.rotation.y = YAW; halo = K.sprite("rgba(255,214,130,.75)", 6); glow = K.sprite("rgba(255,244,210,.7)", 3.2); room.add(halo, glow); halo.material.depthTest = glow.material.depthTest = true;
     lamp = K.flame(1); lamp.root.position.copy(set.spot("lamp")); room.add(lamp.root);
     const n = 90, P = new Float32Array(n * 3), q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(P, 3)); motes = new THREE.Points(q, new THREE.PointsMaterial({ color: 0xffdf9a, size: .075, map: K.soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; motes.data = Array.from({ length: n }, () => ({ a: Math.random() * 6.28, r: .7 + Math.random() * 2.6, y: Math.random() * 3.4, s: .1 + Math.random() * .22, z: Math.random() * 2 - 1 })); room.add(motes); set.parts.forEach((p, i) => { p.seed = i * 1.7; }); return S;
   }
-  function start() { g = { t: 0, come: 0, want: 0, cut: G.part && !G.calm ? 0 : -1 }; skip.hidden = true; set.tint.set(.55, .6, .85); Q.stop(); room.visible = true; G.task(null); G.hint(""); if (G.part) story(); }
-  function leap() { if (!g || g.cut < 0 || g.cut >= END || g.leap) return; g.leap = true; skip.hidden = true; JosephSound.tap(); G.blink(() => { g.cut = END; }); }
+  function start() { g = { t: 0, come: 0, want: 0, cut: G.part && !G.calm ? 0 : -1 }; G.skip(null); set.tint.set(.55, .6, .85); Q.stop(); room.visible = true; G.task(null); G.hint(""); if (G.part) story(); }
+  function leap() { if (!g || g.cut < 0 || g.cut >= END || g.leap) return; g.leap = true; G.skip(null); G.blink(() => { g.cut = END; }); }
   async function story() {
     const me = g; if (g.cut < 0) { await G.wait(1.6); if (me !== g || G.part !== "dream") return; g.want = 1; JosephSound.glory(); await G.wait(3.4); } else { await new Promise((ok) => { g.there = ok; }); } if (me !== g || G.part !== "dream") return;
     await G.say({ text: "Behold, the angel of the Lord appeared unto him in a dream, saying,", ref: "Matthew 1:20", voice: ["v20b"] });
@@ -33,7 +33,7 @@ const JosephDream = (() => {
   function update(dt, I) {
     if (Q.on) return Q.update(dt, I);
     g.t += dt; const film = g.cut >= 0, c = film ? (g.cut += dt) : 99;
-    if (film) { if (I && I.hit) leap(); skip.hidden = c < 1.2 || c >= END - .4 || !!g.leap || !G.part; if (c >= 1.4 && !g.s1) { g.s1 = true; if (!g.leap) JosephSound.stones(); } if (c >= 4.1 && !g.s2) { g.s2 = true; if (!g.leap) JosephSound.glory(); } if (c >= END && g.there) { const ok = g.there; g.there = null; ok(); } }
+    if (film) { if (c >= 1.2 && !g.offer && G.part) { g.offer = true; G.skip(leap); } if (c >= END - .4 && g.offer && !g.over) { g.over = true; G.skip(null); } if (c >= 1.4 && !g.s1) { g.s1 = true; if (!g.leap) JosephSound.stones(); } if (c >= 4.1 && !g.s2) { g.s2 = true; if (!g.leap) JosephSound.glory(); } if (c >= END && g.there) { const ok = g.there; g.there = null; ok(); } }
     g.come += (g.want - g.come) * Math.min(1, dt * .9); const e = g.come * g.come * (3 - 2 * g.come), t = g.t, calm = G.calm;
     const T = film ? mix(.62, 1, ease(1.8, 7.6, c)) : .82 + .18 * Math.min(1, t / 3); set.tint.set(T + .02, T + .02, Math.min(1.02, T + .12));
     const d = ease(3.8, 9.4, c), k = d * d * (3 - 2 * d), on = film ? ease(4.2, 6.4, c) : e, lit = film ? ease(3, 8.8, c) : e, p = angel.root.position.copy(OVER);
@@ -44,5 +44,5 @@ const JosephDream = (() => {
     for (const p of set.parts) { const k = calm ? .25 : 1; p.position.set(.07 * Math.sin(t * .33 + p.seed) * k, .13 * Math.sin(t * .5 + p.seed * 2) * k, 0); }
     const A = motes.geometry.attributes.position; motes.data.forEach((q, i) => { q.y += q.s * dt; if (q.y > 3.6) q.y = 0; A.setXYZ(i, OVER.x + Math.cos(q.a + t * .08) * q.r, q.y + .6, OVER.z + q.z * .8); }); A.needsUpdate = true; motes.material.opacity = (film ? ease(5.6, 8.6, c) : e) * .9; lamp.set(dt, 1);
   }
-  return { load, build, start, update, get camera() { return Q.on ? Q.camera : null; }, still: () => set.J, song: "dream", drift: true, get zoom() { return g && g.cut >= 0 ? mix(1, .93, ease(.8, 10.5, g.cut)) : 1; }, get lift() { return g && g.cut >= 0 ? mix(-.06, -.045, ease(.8, 10.5, g.cut)) : -.06; }, get playing() { return Q.playing; }, stop() { Q.stop(); if (skip) skip.hidden = true; }, get state() { return g; } };
+  return { load, build, start, update, get camera() { return Q.on ? Q.camera : null; }, still: () => set.J, song: "dream", drift: true, get zoom() { return g && g.cut >= 0 ? mix(1, .93, ease(.8, 10.5, g.cut)) : 1; }, get lift() { return g && g.cut >= 0 ? mix(-.06, -.045, ease(.8, 10.5, g.cut)) : -.06; }, get playing() { return Q.playing; }, stop() { Q.stop(); }, get state() { return g; } };
 })();

@@ -51,6 +51,7 @@ const JosephKit = (() => {
   }
 
   // ---- the night street
+  const DOOR = [13.17, 14.22, .14, 1.98];   // Joseph's door: left, right, bottom, top
   async function night(dawn) {   // the street home; `dawn` is the same street at sunrise
     const [J, buf] = await Promise.all([once("night.json", () => get(DIR + "night.json", "json")), once("night.bin", () => get(DIR + "night.bin", "arrayBuffer"))]);
     const n = J.verts, A = (T, at) => new THREE.BufferAttribute(new T(buf, at, n * 4), 4, T !== Int16Array);
@@ -59,6 +60,7 @@ const JosephKit = (() => {
     const mat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, defines: { N },
       vertexShader: "attribute vec3 alb;attribute vec3 moon;varying vec3 a,m,p,n;void main(){vec3 q=position*.001;p=q;n=normal;a=alb*alb*(alb*.3+.7);m=moon*moon*(moon*.3+.7);gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}",
       fragmentShader: "uniform vec3 uL[N];uniform float uE[N];uniform float uMoon;uniform vec3 uTone,uAir;varying vec3 a,m,p,n;void main(){vec3 k=normalize(n);vec3 e=m*uMoon*uTone+uAir*(.7+.3*k.y);for(int i=0;i<N;i++){vec3 d=uL[i]-p;float r=dot(d,d);float w=max(0.,dot(k,d)/sqrt(r)*.72+.28);e+=vec3(1.,.52,.17)*uE[i]*w/(r+.35)*smoothstep(64.,6.,r);}vec3 c=a*e;c=c/(1.+max(c.r,max(c.g,c.b))*.42);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" });
+    if (!dawn) { const P = new Int16Array(buf.slice(0, n * 8)), D = DOOR; for (let i = 0; i < n; i += 3) { let inside = true; for (let k = 0; k < 3; k++) { const o = (i + k) * 4, x = P[o] / 1000, y = P[o + 1] / 1000, z = P[o + 2] / 1000; if (x < D[0] - .1 || x > D[1] + .1 || y < D[2] - .12 || y > D[3] + .08 || z < -3.75 || z > -3.05) inside = false; } if (inside) for (let k = 1; k < 3; k++) for (let q = 0; q < 3; q++) P[(i + k) * 4 + q] = P[i * 4 + q]; } g.setAttribute("position", new THREE.BufferAttribute(P, 4, false)); }   // at night Joseph's own door can open (night.js), so the one in the baked street comes out
     const root = new THREE.Group(), street = new THREE.Mesh(g, mat); street.frustumCulled = false; root.add(street);
     const w = new THREE.BufferGeometry(); w.setAttribute("position", new THREE.Float32BufferAttribute(J.glow, 3)); const glow = new THREE.MeshBasicMaterial({ color: dawn ? 0x8a5a34 : 0xffb45a, side: THREE.DoubleSide }); root.add(new THREE.Mesh(w, glow));
     // sky, stars, moon, far hills
@@ -136,5 +138,5 @@ void main(){s=position.x;e=position.y;float u=uHead-uTail*(1.-s);vec2 p=way(u),t
   // ---- little wooden things made here
   function wood(base, dark, w, h) { const c = document.createElement("canvas"); c.width = w || 256; c.height = h || 64; const x = c.getContext("2d"); x.fillStyle = base; x.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 46; i++) { x.strokeStyle = dark; x.globalAlpha = .05 + Math.random() * .13; x.lineWidth = .6 + Math.random() * 2; const y = Math.random() * c.height; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(c.width * .3, y + Math.random() * 6 - 3, c.width * .7, y + Math.random() * 6 - 3, c.width, y); x.stroke(); } x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   function box(w, h, d, m, r) { r = r || Math.min(w, h, d) * .16; const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -d / 2 + r); const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / w + .5, (p.getY(i) + p.getZ(i)) / (h + d) + .5); return new THREE.Mesh(g, m); }
-  return { still, bricks, night, frame, figure, model, texture, soft, sprite, blob, flame, gusts, wood, box, v3 };
+  return { DOOR, still, bricks, night, frame, figure, model, texture, soft, sprite, blob, flame, gusts, wood, box, v3 };
 })();

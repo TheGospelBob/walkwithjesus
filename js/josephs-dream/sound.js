@@ -1,16 +1,23 @@
 // Joseph's Dream: effects and the night and dream music are made here with Web Audio. The workshop and the morning use
 // Bobby's "Morning in Nazareth", and Hope reads every verse (cut from her own reading of Matthew 1).
 const JosephSound = (() => {
-  let ac = null, sfx, song, talk, noise, cur = null, el = null, elG = null, padG = null, padOn = null, crick = 0, tale = null, tid = 0, mood = "", windG, windF, last = 0;
+  let ac = null, sfx, song, talk, noise, cur = null, el = null, elG = null, padG = null, padOn = null, crick = 0, tale = null, book = null, held = false, nudge = 0, mood = "", windG, windF, last = 0;
   const S = (k) => { try { return Settings.get(k); } catch (_) { return k === "voiceLines" ? "on" : 5; } }, off = () => S("muted") === "on";
   const vS = () => off() ? 0 : S("sfx") / 5 * .6, vM = () => off() ? 0 : S("music") / 5;
+  // "playback" lets an iPhone play this with its silent switch on (Safari 17 and later)
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) { /* not on this phone */ }
   function wake() {
-    if (ac) { if (ac.state !== "running") ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A();
+    if (ac) { if (ac.state !== "running" && !held) ac.resume(); if (el && el.paused && !held) play(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A();
     const c = ac.createDynamicsCompressor(); c.connect(ac.destination); sfx = ac.createGain(); sfx.gain.value = vS(); sfx.connect(c); song = ac.createGain(); song.gain.value = vM(); song.connect(c); talk = ac.createGain(); talk.gain.value = off() ? 0 : 1; talk.connect(c);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = .97 * b + .03 * w; d[i] = w * .35 + b * 3; }
     const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; windF = ac.createBiquadFilter(); windF.type = "bandpass"; windF.frequency.value = 380; windF.Q.value = .8; windG = ac.createGain(); windG.gain.value = 0; s.connect(windF); windF.connect(windG); windG.connect(sfx); s.start();
-    padG = ac.createGain(); padG.gain.value = 0; padG.connect(song); if (mood) { const m = mood; mood = ""; music(m); }
+    padG = ac.createGain(); padG.gain.value = 0; padG.connect(song);
+    // The song file plays from the first tap to the last, turned down to nothing where a part has other music. An iPhone
+    // on silent only lets the page be heard while a file like this is playing, so stopping it cut Hope off mid-verse.
+    el = new Audio("data/audio/music/morning-in-nazareth.mp3?v=1"); el.loop = true; el.preload = "auto"; elG = ac.createGain(); elG.gain.value = 0; try { ac.createMediaElementSource(el).connect(elG); elG.connect(song); } catch (_) { /* plays on its own */ } play();
+    if (mood) { const m = mood; mood = ""; music(m); }
   }
+  function play() { const p = el.play(); if (p) p.catch(() => {}); }
   const env = (g, t, a, d, v) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, v), t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
   function tone(f, d, v, o) { if (!ac) return; o = o || {}; const t = ac.currentTime + (o.at || 0), x = ac.createOscillator(), g = ac.createGain(); x.type = o.type || "sine"; x.frequency.setValueAtTime(f, t); if (o.to) x.frequency.exponentialRampToValueAtTime(o.to, t + d); env(g, t, o.a || .008, d, v); x.connect(g); g.connect(o.out || sfx); x.start(t); x.stop(t + d + (o.a || 0) + .1); }
   function hiss(f0, f1, d, v, q, at) { if (!ac) return; const t = ac.currentTime + (at || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; f.type = "bandpass"; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, d * .25, d * .75, v); s.connect(f); f.connect(g); g.connect(sfx); s.start(t, Math.random()); s.stop(t + d + .1); }
@@ -25,23 +32,39 @@ const JosephSound = (() => {
     setTimeout(() => chord(name, i + 1), L * 1000 - 400);
   }
   function music(m) {
-    if (m === mood) return; mood = m; if (!ac) return; const now = ac.currentTime, file = m === "day" || m === "morning";
-    if (!el && file) { el = new Audio("data/audio/music/morning-in-nazareth.mp3?v=1"); el.loop = true; el.preload = "auto"; elG = ac.createGain(); elG.gain.value = 0; try { ac.createMediaElementSource(el).connect(elG); elG.connect(song); } catch (_) { /* plays on its own */ } }
-    if (elG) elG.gain.setTargetAtTime(file ? (m === "day" ? .32 : .5) : 0, now, .6); if (el) { if (file) { const p = el.play(); if (p) p.catch(() => {}); } else setTimeout(() => { if (mood !== "day" && mood !== "morning") el.pause(); }, 2500); }
+    if (m === mood) return; const file = (n) => n === "day" || n === "morning", was = file(mood); mood = m; if (!ac) return; const now = ac.currentTime;
+    if (file(m)) { if (!was) try { el.currentTime = 0; } catch (_) { /* not loaded yet */ } if (el.paused) play(); } elG.gain.setTargetAtTime(file(m) ? (m === "day" ? .32 : .5) : 0, now, .6);
     padG.gain.setTargetAtTime(CHORDS[m] ? 1 : 0, now, CHORDS[m] ? .3 : .5); padOn = CHORDS[m] ? m : null; if (padOn) chord(padOn, 0);
   }
   function refresh() { if (!ac) return; const t = ac.currentTime; sfx.gain.setTargetAtTime(vS(), t, .04); song.gain.setTargetAtTime(vM(), t, .06); talk.gain.setTargetAtTime(off() ? 0 : 1, t, .04); }
   window.addEventListener("wwj:setting", refresh);
   const bufs = {}, load = (n) => bufs[n] || (bufs[n] = fetch(`data/joseph/${n}.mp3?v=1`).then((r) => { if (!r.ok) throw new Error("verse " + r.status); return r.arrayBuffer(); }).then((d) => new Promise((ok, no) => ac.decodeAudioData(d, ok, no))).catch(() => { delete bufs[n]; return null; }));
-  function hush() { tid++; if (tale) { try { tale.g.gain.setTargetAtTime(0, ac.currentTime, .05); tale.s.stop(ac.currentTime + .3); } catch (_) { /* over */ } tale = null; } if (song) song.gain.setTargetAtTime(vM(), ac.currentTime, .5); }
+  const duck = (k, t) => { if (song) song.gain.setTargetAtTime(vM() * k, ac.currentTime, t); }, still = () => { if (tale) { try { tale.g.gain.setTargetAtTime(0, ac.currentTime, .05); tale.s.stop(ac.currentTime + .3); } catch (_) { /* over */ } tale = null; } };
+  function hush() { book = null; still(); duck(1, .5); }
+  const mute = () => !ac || off() || S("voiceLines") === "off";
+  // Hope reads a list of clips, one after another, while the game goes on. Each is { n: clip, len: seconds, ref, parts: [[from, words]] };
+  // show(words, ref) keeps the screen with her voice, and with her voice off the words still come in their own time
+  function recite(list, show) { hush(); if (ac) list.forEach((l) => load(l.n)); book = { list, i: -1, gap: .3, show }; }
   // reads one piece after another; the music steps back while Hope speaks
-  function read(...names) {
-    hush(); if (!ac || off() || S("voiceLines") === "off") return; const id = tid;
-    (async () => { const list = await Promise.all(names.map(load)); for (const b of list) { if (id !== tid) return; if (!b) continue; song.gain.setTargetAtTime(vM() * .45, ac.currentTime, .2); const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.connect(g); g.connect(talk); tale = { s, g }; s.start(ac.currentTime + .05); await new Promise((ok) => { s.onended = ok; setTimeout(ok, b.duration * 1000 + 900); }); } if (id === tid) { tale = null; song.gain.setTargetAtTime(vM(), ac.currentTime, .6); } })();
+  function read(...names) { hush(); if (mute()) return; names.forEach(load); book = { list: names.map((n) => ({ n })), i: -1, gap: 0 }; }
+  function begin() {
+    const b = book, l = b.list[++b.i]; if (!l) { book = null; duck(1, .6); return; } b.t = 0; b.part = 0; b.len = l.len || 0; b.src = null; b.wait = !mute(); b.at = 0; b.stall = 0;
+    if (b.wait) { const i = b.i; duck(.45, .2); load(l.n).then((d) => { if (book !== b || b.i !== i || !b.wait) return; b.wait = false; if (!d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = d; s.connect(g); g.connect(talk); tale = { s, g }; b.src = s; b.len = d.duration; b.from = ac.currentTime + .03; s.start(b.from); }); }
+  }
+  // once a frame: keeps the reading in step with the sound itself, and brings the sound back if the phone took it away
+  function follow(dt) {
+    if (ac && !held && ac.state !== "running") { nudge -= dt; if (nudge <= 0) { nudge = .6; const p = ac.resume(); if (p && p.catch) p.catch(() => {}); if (el && el.paused) play(); } } else nudge = 0;
+    const b = book; if (!b) return; if (b.gap > 0 || b.i < 0) { b.gap -= dt; if (b.gap <= 0) { b.gap = 0; begin(); } if (book !== b || b.gap > 0) return; }
+    if (b.wait) { b.at += dt; if (b.at < 6) return; b.wait = false; }   // the clip never came: only the words
+    if (b.src) { const t = Math.max(0, ac.currentTime - b.from); if (t > b.t) { b.t = t; b.stall = 0; } else if ((b.stall += dt) > 8) { still(); b.src = null; } } else b.t += dt;   // a sound that stays stuck doesn't hold up the words
+    const l = b.list[b.i]; while (l.parts && b.part < l.parts.length && b.t >= l.parts[b.part][0]) { const q = l.parts[b.part++]; if (b.show) b.show(q[1], l.ref); }
+    if (b.t >= b.len) { tale = null; b.gap = l.gap || .001; }
   }
   return {
-    wake, music, read, hush, refresh, get mood() { return mood; }, preload(...n) { if (ac) n.forEach(load); },
-    sleep(z) { if (!ac) return; if (z) { ac.suspend(); if (el) el.pause(); } else { ac.resume(); if (el && (mood === "day" || mood === "morning")) { const p = el.play(); if (p) p.catch(() => {}); } } },
+    wake, music, read, recite, follow, hush, refresh, get reading() { return !!book; }, get at() { return book ? book.i : -1; }, get state() { return ac ? ac.state : "none"; }, get mood() { return mood; }, preload(...n) { if (ac) n.forEach(load); },
+    // the reading goes on to clip i once the one being read is over
+    ahead(i) { if (book && book.i < i - 1) book.i = i - 1; },
+    sleep(z) { held = z; if (!ac) return; if (z) { ac.suspend(); el.pause(); } else { ac.resume(); play(); } },
     tap() { tone(420, .06, .12, { type: "triangle", to: 300 }); }, page() { hiss(900, 1700, .16, .1, .8); },
     shave(v, k) { if (!ac || ac.currentTime - last < .055) return; last = ac.currentTime; hiss(1500 + v * 900, 1100 + v * 700, .09, .09 + .05 * k, 1.6); },
     skip() { [0, .06, .12].forEach((a) => { tone(170, .05, .2, { type: "triangle", at: a, to: 90 }); hiss(2400, 1200, .04, .16, 2, a); }); }, back(v) { if (!ac || ac.currentTime - last < .1) return; last = ac.currentTime; hiss(500, 420, .09, .025 + v * .015, .9); },

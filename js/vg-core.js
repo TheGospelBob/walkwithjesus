@@ -224,16 +224,16 @@ const VG = (() => {
     if (RICH) {
       const base = m.onBeforeCompile;
       m.onBeforeCompile = (sh) => {
-        base(sh); sh.uniforms.uGna = DETAIL.uGna; sh.uniforms.uGnb = DETAIL.uGnb;
+        base(sh); sh.uniforms.uGna = DETAIL.uGna; sh.uniforms.uGnb = DETAIL.uGnb; Object.assign(sh.uniforms, VGColor.ground);
         // the same tiles and the same mixing as the colour above, so every stone's light and shade sits on its own stone
         const f = sh.fragmentShader; if (!/float green = /.test(f)) console.error("rich ground: the colour code changed");
-        sh.fragmentShader = f.replace("#include <common>", "#include <common>\nuniform sampler2D uGna;\nuniform sampler2D uGnb;\nfloat rGreen = 0.0, rStone = 0.0; vec2 rn2(vec2 t){ return t * 2.0 - 1.0; }")
+        sh.fragmentShader = f.replace("#include <common>", "#include <common>\nuniform vec2 uCgA; uniform vec3 uCgD, uCgS, uCgG;\nuniform sampler2D uGna;\nuniform sampler2D uGnb;\nfloat rGreen = 0.0, rStone = 0.0; vec2 rn2(vec2 t){ return t * 2.0 - 1.0; }")
           .replace("float green = ", "float green = 0.0; green = ")
           .replace("vec2 cw = vec2(vGdW.x", "rGreen = green; vec2 cw = vec2(vGdW.x")
           .replace("if (pm > 0.0) diffuseColor", "rStone = max(rStone, pm); if (pm > 0.0) diffuseColor").replace("if (lm > 0.0) diffuseColor", "rStone = max(rStone, lm); if (lm > 0.0) diffuseColor")
           .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           if (uLite < 0.5) {
-              float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, 0.7) * vec3(1.14, 1.13, 1.12), 1.0 - rGreen);          // sun-bleached earth and limestone, less orange
+              float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, uCgA.x) * mix(uCgD, uCgS, rStone), 1.0 - rGreen); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, uCgA.y) * uCgG, rGreen);          // sun-bleached earth and limestone, less orange
             if (rStone < 1.0 && rGreen < 1.0) {          // small pebbles between the big soft shapes, so bare earth stays crisp up close
               vec2 pq = mat2(0.28, 0.96, -0.96, 0.28) * vec2(vGdW.x, -vGdW.z) / 0.92; vec3 LU = vec3(0.3, 0.59, 0.11);
               float pb = dot(texture2D(uDirt, pq).rgb, LU) / max(0.05, dot(texture2D(uDirt, pq, 7.0).rgb, LU)); diffuseColor.rgb *= mix(1.0, clamp(pb, 0.55, 1.5), 0.6 * (1.0 - rGreen) * (1.0 - smoothstep(9.0, 26.0, length(vViewPosition))));
@@ -2596,8 +2596,8 @@ body.vg-asking #tc .tc-right{display:none}
             c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
             c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
             gl_FragColor = vec4(c, 1.); }` });
-      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) }, gV: { value: RICH ? 0.08 : 0.16 }, gT: { value: RICH ? 1.1 : 0 } }, vertexShader: vs, depthTest: false, depthWrite: false,
-        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; uniform float gV, gT; varying vec2 vUv;
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) }, gV: { value: RICH ? 0.08 : 0.16 }, gT: { value: RICH ? 1.1 : 0 }, ...VGColor.post }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; uniform float gV, gT; uniform vec4 cA, cB; varying vec2 vUv;
           void main(){
             vec3 c = min(max(texture2D(t, vUv).rgb, 0.), 60.) + texture2D(glow, vUv).rgb * gA.z;
             gl_FragColor = vec4(c, 1.);
@@ -2607,6 +2607,11 @@ body.vg-asking #tc .tc-right{display:none}
             g *= 1. + gT * exp(-l * 16.);                                // deep shade opens up, so dark wood keeps its grain
             g = mix(vec3(l), g, gA.x);                                   // a little more colour
             g *= mix(gS, gL, smoothstep(.08, .7, l)); g = mix(vec3(.42), g, gA.y);    // the hour's own colours (js/vg-glow.js); 1 = as before
+            { g = clamp(g, 0., 1.); float hi = max(g.r, max(g.g, g.b)), lo = min(g.r, min(g.g, g.b)), st = (hi - lo) / max(hi, .001);
+              float gr = smoothstep(0., .25, (g.g - max(g.r * .92, g.b)) / max(hi, .001)), bl = smoothstep(0., .25, (g.b - g.r) / max(hi, .001));
+              g = max(mix(vec3(dot(g, vec3(.2126,.7152,.0722))), g, 1. + cA.x * (1. - st) + cA.y * gr + cA.z * bl - cB.z * smoothstep(.55, .95, st) * step(g.b, g.g) * step(g.g, g.r)), 0.);
+              g = mix(g, g * vec3(.86, 1.06, .8), gr * cB.x);
+              vec3 q = sqrt(g); g = mix(q, q * q * (3. - 2. * q), cA.w); g *= g; g *= cB.y; }
             vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - gV * smoothstep(.5, 1.1, length(v));    // soft corners
             gl_FragColor.rgb = clamp(g, 0., 1.);
             #include <colorspace_fragment>
@@ -2627,7 +2632,7 @@ body.vg-asking #tc .tc-right{display:none}
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
     POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
-    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined" && VGGlow.enabled) VGGlow.grade(POST.out.uniforms); postPass(POST.out, null);
+    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined" && VGGlow.enabled) VGGlow.grade(POST.out.uniforms); if (RICH) POST.out.uniforms.gT.value = VGColor.lift(); postPass(POST.out, null);
     renderer.shadowMap.autoUpdate = sa;
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her

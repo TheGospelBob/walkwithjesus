@@ -1,0 +1,38 @@
+/* The cave dungeon: few things on screen, warm brown and cream like the village */
+@font-face { font-family: "Lilita One"; src: url(../data/joseph/lilita.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 200 1000; src: url(../data/joseph/nunito.woff2) format("woff2"); font-display: swap; }
+:root { color-scheme: dark; --t: env(safe-area-inset-top, 0px); --cream: #fff3da; --brown: rgba(44, 28, 16, .86); --gold: #ffd34e; --ink: #4a2a10; --u: clamp(11px, min(1.35vw, 2.4vh), 26px); --l: max(calc(var(--u) * 1.6), env(safe-area-inset-left)); --r: max(calc(var(--u) * 1.6), env(safe-area-inset-right)); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #050302; color: var(--cream); font: 800 calc(var(--u) * 1.05)/1.35 Nunito, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud, #touch { position: fixed; inset: 0; pointer-events: none; }
+#hud > * { position: absolute; }
+#name { left: var(--l); top: calc(var(--t) + var(--u) * 1.3); font: 400 calc(var(--u) * 2)/1.1 "Lilita One", Nunito, sans-serif; text-shadow: 0 2px 6px #000; }
+#inv { left: var(--l); top: calc(var(--t) + var(--u) * 4.1); display: flex; gap: calc(var(--u) * .5); }
+#inv div { width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); border-radius: calc(var(--u) * .8); background: var(--brown); border: 2px solid #8a6a42; display: grid; place-items: center; }
+#inv div.no { opacity: .38; } #inv div.no svg { filter: brightness(0); opacity: .6; } #inv svg { width: 76%; }
+#inv div.new { animation: pop .5s ease-out; } @keyframes pop { 0% { background: var(--gold); } }
+#b-pause { right: var(--r); top: calc(var(--t) + var(--u) * 1.2); width: max(44px, calc(var(--u) * 3.4)); height: max(44px, calc(var(--u) * 3.4)); border-radius: calc(var(--u) * .9); background: var(--brown); display: flex; gap: 5px; align-items: center; justify-content: center; pointer-events: auto; }
+#b-pause i { width: 5px; height: 17px; border-radius: 2px; background: var(--cream); }
+#map { right: calc(var(--r) + max(44px, calc(var(--u) * 3.4)) + var(--u) * .7); top: calc(var(--t) + var(--u) * 1.2); display: grid; grid-template-columns: repeat(3, calc(var(--u) * 1.8)); gap: 4px; background: var(--brown); padding: calc(var(--u) * .5); border-radius: calc(var(--u) * .8); }
+#map i { height: calc(var(--u) * 1.15); border-radius: 4px; background: #5c452c; } #map .seen { background: #c9a873; } #map .on { background: var(--gold); }
+#prompt, #hint { left: 50%; transform: translateX(-50%); background: var(--brown); border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * .5) calc(var(--u) * 1.2); max-width: 70vw; text-align: center; }
+#prompt { bottom: calc(var(--u) * 1.8); display: flex; gap: calc(var(--u) * .6); align-items: center; font-size: calc(var(--u) * 1.2); }
+#prompt i { font: 400 calc(var(--u) * 1.15)/1 "Lilita One", sans-serif; background: var(--gold); color: var(--ink); min-width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); padding: 0 .4em; border-radius: 1em; display: grid; place-items: center; } #prompt i:empty { display: none; }
+#hint { top: calc(var(--t) + var(--u) * 1.4); max-width: min(44vw, calc(var(--u) * 34)) !important; opacity: 0; transition: opacity .3s; } #hint.on { opacity: 1; }
+#bubble { transform: translate(-50%, -100%); background: #fffaf0; color: #3b2a1c; border-radius: calc(var(--u) * 1); padding: calc(var(--u) * .6) calc(var(--u) * 1); width: max-content; max-width: min(46vw, calc(var(--u) * 26)); font-size: calc(var(--u) * 1.12); }
+#bubble small { display: block; color: #a4552a; font-size: .8em; } #bubble p { margin: 0; } #bubble i { position: absolute; right: .7em; bottom: -.7em; background: var(--gold); color: var(--ink); font: 400 .85em/1.6 "Lilita One", sans-serif; padding: 0 .6em; border-radius: 1em; } #bubble i:empty { display: none; }
+#stick { position: absolute; width: 116px; height: 116px; margin: -58px; border-radius: 50%; background: rgba(255, 243, 218, .12); border: 2px solid rgba(255, 243, 218, .35); left: calc(var(--l) + 74px); bottom: 32px; margin: 0; } #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(255, 243, 218, .6); }
+#b-act { position: absolute; right: calc(var(--r) + 14px); bottom: 34px; width: 96px; height: 96px; border-radius: 50%; background: var(--gold); color: var(--ink); font: 400 17px/1.1 "Lilita One", sans-serif; pointer-events: auto; padding: 6px; opacity: .45; } #b-act.on { opacity: 1; }
+#veil { position: fixed; inset: 0; background: #050302; opacity: 0; pointer-events: none; }
+#card { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 5, 3, .5); padding: 12px; }
+.box { background: #4a2e1a; border: 3px solid #e0b050; border-radius: calc(var(--u) * 1.4); padding: calc(var(--u) * 1.3) calc(var(--u) * 2); max-width: min(92vw, 640px); max-height: 94vh; overflow: auto; text-align: center; font-size: max(15px, calc(var(--u) * 1.15)); }
+.box svg { width: calc(var(--u) * 5.5); } .box small { display: block; color: #f3bd68; font-size: .85em; } .box h2 { margin: .1em 0 .3em; font: 400 1.75em/1.1 "Lilita One", sans-serif; } .box p { margin: 0 0 .8em; } .box p.q { font-weight: 700; }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .btns.col { flex-direction: column; }
+.btns button, #go button { background: var(--gold); color: var(--ink); font: 400 1.15em/1.1 "Lilita One", sans-serif; min-height: 46px; padding: 8px 26px; border-radius: 16px; } .btns button.b2, #go button.b2 { background: #7a5636; color: var(--cream); }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#front { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 20px; background: linear-gradient(rgba(5, 3, 2, .25), rgba(5, 3, 2, .75)); } #front h1 { margin: 0; font: 400 clamp(30px, 6vw, 72px)/1.05 "Lilita One", sans-serif; text-shadow: 0 3px 12px #000; } #front p { margin: 0; max-width: 34em; font-size: max(15px, calc(var(--u) * 1.2)); text-shadow: 0 1px 4px #000; } #go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 18px; }
+#turn { display: none; position: fixed; inset: 0; z-index: 9; background: #1a120b; place-content: center; text-align: center; gap: 6px; font-size: 17px; } #turn b { font: 400 28px "Lilita One", sans-serif; }
+@media (orientation: portrait) and (max-width: 700px) { #turn { display: grid; } }

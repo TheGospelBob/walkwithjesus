@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a120b">
+<title>The Cistern Below Nazareth</title>
+<meta name="claude:search" content="A playable test of a small top-down puzzle dungeon in a clay-toy look: six rooms of an underground limestone cistern and quarry. Push stone blocks, pull sluice levers that move bridges, light braziers with an oil lamp, vault water with a shepherd's staff, and free Gospel Bob. Works with touch, keyboard and controller.">
+<link rel="stylesheet" href="css/cave.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" hidden>
+  <div id="name"></div>
+  <div id="inv" aria-label="What you carry"></div>
+  <button id="b-pause" type="button" aria-label="Pause"><i></i><i></i></button>
+  <div id="map" aria-hidden="true"></div>
+  <div id="hint" role="status"></div>
+  <div id="prompt" hidden><i></i><span></span></div>
+  <div id="bubble" hidden><small></small><p></p><i></i></div>
+</div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="b-act" type="button">Act</button></div>
+<div id="veil"></div>
+<div id="card" hidden role="dialog" aria-modal="true"><div class="box"></div></div>
+<div id="front"><h1>The Cistern Below Nazareth</h1><p id="load">Lighting the lamps…</p><div id="go" hidden></div></div>
+<div id="turn"><b>Turn your phone sideways</b><span>The cistern is wide.</span></div>
+<script>
+// Safari has its own window.Report, and a private window may refuse storage: neither may stop the game.
+window.onerror = (m) => { const p = document.getElementById("load"); if (p && !window.CAVE_READY) p.textContent = "It didn't open: " + m; };
+</script>
+<script src="js/vendor/three.min.js"></script>
+<script src="js/vendor/GLTFLoader.js"></script>
+<script src="js/vendor/SkeletonUtils.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/cave/rules.js"></script>
+<script src="js/cave/scene.js"></script>
+<script src="js/cave/sound.js"></script>
+<script src="js/cave/game.js"></script>
+</body>
+</html>

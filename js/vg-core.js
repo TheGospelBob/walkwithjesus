@@ -855,6 +855,7 @@ body.vg-asking #tc .tc-right{display:none}
   let player = null;             // entity
   const ents = [];               // all walkers (npcs, animals), per map
   let t = 0, last = 0, raf = 0;
+  let onHold = false;            // the whole village stands still behind a page laid over it (api.hold)
   let lock = 0;                  // >0: the player can't move (cutscene)
   let camT = new THREE.Vector3(), camPos = new THREE.Vector3(), camZoom = 1, camZoomTarget = 1;
   const state = {};              // chapter flags
@@ -2660,6 +2661,7 @@ body.vg-asking #tc .tc-right{display:none}
     NAV.used = 0;
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    if (onHold) { last = now; return; }          // the cave dungeon is up (js/vg-cave.js): nothing here moves or draws
     // the 30 fps hold: skip every other screen refresh (time still adds up, so walking speed doesn't change)
     if (perf.cap) { if (now - perf.capAt < 1000 / 30 - 4) return; perf.capAt = now; }
     const c0 = performance.now();
@@ -3420,6 +3422,7 @@ body.vg-asking #tc .tc-right{display:none}
     autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
+    hold: (on) => { onHold = !!on; Input.clear(); },
     coins, addCoins, shop, setLook,
     quest, questDone, questSteps, quests: () => quests, questMarks, badge, hasBadge, toast, meter,
     canPickUp: (pr) => (chapter.canPickUp ? chapter.canPickUp(pr) : true), pickUp, dropHeld: () => { const h = held; held = null; return h; },

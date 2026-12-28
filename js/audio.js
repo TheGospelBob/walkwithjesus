@@ -172,7 +172,7 @@ const Sound = (() => {
   }
 
   function unlock() {
-    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    if (ac) { if (ac.state === "suspended" && !asleep) ac.resume(); return; }
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     ac = new Ctx();
@@ -206,6 +206,7 @@ const Sound = (() => {
     trackBus.gain.setTargetAtTime(track.url ? vol(musicLevel) * duckK * 0.9 * trackK : 0, t, ramp);
     envBus.gain.setTargetAtTime(vol(envLevel) * Math.max(duckK, 0.45), t, ramp);
   }
+  let asleep = false;            // the cave dungeon plays its own sounds: all of the village's rest
   let ambK = 1;                  // 0 where the sea ambience doesn't belong (inland Nazareth)
   // ---- Recorded music tracks (MP3), looped with a soft crossfade so the seam isn't heard
   const track = { url: null, buf: null, srcs: [], timer: 0, gen: 0 };
@@ -246,7 +247,7 @@ const Sound = (() => {
   // Pause everything while the tab is hidden.
   document.addEventListener("visibilitychange", () => {
     if (!ac) return;
-    if (document.hidden) ac.suspend(); else ac.resume();
+    if (document.hidden) ac.suspend(); else if (!asleep) ac.resume();
   });
 
   return {
@@ -257,6 +258,7 @@ const Sound = (() => {
     setSfx: (l) => { sfxLevel = l; apply(); },
     duck: (on) => { const k = on ? 0.18 : 1; if (k !== duckK) { duckK = k; apply(on ? 0.25 : 0.6); } },
     started: () => !!ac,
+    rest: (on) => { asleep = !!on; if (ac) { if (asleep) ac.suspend(); else if (!document.hidden) ac.resume(); } },
     // for mini-games that play their own music in time with the game
     ctx: () => ac,
     musicVol: () => vol(musicLevel),

@@ -161,7 +161,7 @@ const VGWeather = (() => {
   const cloths = []; let ground = null;
   const swayMat = (o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 1, vertexColors: true, side: THREE.DoubleSide }, o));
     m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWAY).replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.5));").replace("#include <begin_vertex>", `#include <begin_vertex>
-      { vec2 wa = instanceMatrix[3].xz; float far = distance(wa, cameraPosition.xz); transformed *= 1.0 - smoothstep(26.0, 38.0, far); vec2 s = wxSway(wa, position.y * position.y * 0.85); transformed.x += s.x; transformed.z += s.y; }`);
+      { vec2 wa = instanceMatrix[3].xz; float far = distance(wa, cameraPosition.xz); transformed *= 1.0 - smoothstep(38.0, 48.0, far); vec2 s = wxSway(wa, position.y * position.y * 0.85); transformed.x += s.x; transformed.z += s.y; }`);
       sh.uniforms.uWxC = U.uWxC; sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); };
     m.customProgramCacheKey = () => "wxgrass"; return m; };
   // the clay plants, bushes and small creatures: made in Tripo, cut down in Blender, one colour a face (project files living-nazareth/plants/)
@@ -171,7 +171,7 @@ const VGWeather = (() => {
     for (let i = 0; i < d.c.length; i += 3) { C.setRGB(d.c[i] / 255, d.c[i + 1] / 255, d.c[i + 2] / 255, THREE.SRGBColorSpace); for (let k = 0; k < 3; k++) c.push(C.r * tint[0], C.g * tint[1], C.b * tint[2]); }
     g.setAttribute("position", new THREE.Float32BufferAttribute(d.p.map((v) => v / 1000), 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
   }
-  const patches = [];          // each square is skipped once all its plants have shrunk away (38 m)
+  const patches = [];          // each square is skipped once all its plants have shrunk away (48 m)
   function scatter(group, geo, mat, spots, scale) {          // cut into squares, so the ones behind you aren't drawn
     const cells = {}, M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     for (const s of spots) (cells[(s[0] / 16 | 0) + "," + (s[2] / 16 | 0)] ||= []).push(s);
@@ -285,7 +285,7 @@ const VGWeather = (() => {
     haze(mist.c0 && col.a.copy(mist.c0).lerp(hor, N.tk * 0.5));
     for (const a of air) { const q = a.material.uniforms; q.time.value = S.t; q.blow.value = S.blow; q.wind.value = N.wind; q.amt.value = N[a.userData.kind]; q.lum.value = Math.max(0.25, lum); }
     if (splash.visible) { const G = cur.grid, p = VG.api.player, M = splash.matrixWorld.clone().identity(); for (let i = 0; i < SPL; i++) { const s = spl[i]; s.t += dt * 2.6; if (s.t >= 1) { s.t = rnd() * 0.3; const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11; s.x = p.x + Math.cos(a) * r; s.z = p.z + Math.sin(a) * r; const y = G.maxAt(s.x, s.z, 0.05); s.y = y > 40 || y < -1 ? -9 : y + 0.03; } const z = i < SPL * N.rain ? 0.04 + s.t * 0.15 : 0.0001; M.makeScale(z, 1, z); M.setPosition(s.x, s.y, s.z); splash.setMatrixAt(i, M); } splash.instanceMatrix.needsUpdate = true; }
-    for (const im of patches) im.visible = im.boundingSphere.center.distanceTo(camera.position) < 38 + im.boundingSphere.radius;
+    for (const im of patches) im.visible = im.boundingSphere.center.distanceTo(camera.position) < 48 + im.boundingSphere.radius;
     if (S.bfly) { const day = 1 - S.hour.stars; S.bfly.visible = N.rain < 0.2 && day > 0.5 && N.wind < 1; S.bfly.material.uniforms.time.value = S.t; S.bfly.material.uniforms.lum.value = lum; }
     S.snap = false;
   }

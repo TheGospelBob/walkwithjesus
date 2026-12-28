@@ -90,7 +90,7 @@ const VG = (() => {
   const MATS = {};
   // See-through circle: anything between the camera and Mary (a tree crown, a roof, a wall top) opens a soft hole around her.
   // A second hole can follow someone else (the lost kid). Only fragments above the person's waist and nearer the camera are cut.
-  const HOLE = { uVgHole: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uVgY: { value: new THREE.Vector4(-99, -99, -99, -99) } };
+  const HOLE = { uVgSoft: { value: 0 }, uVgHole: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] }, uVgY: { value: new THREE.Vector4(-99, -99, -99, -99) } };
   // Painted look: every box face darkens softly toward its edges and catches light along its top edge, so blocks read
   // as rounded, hand-made toys. Faces carry their own size in the "bev" attribute (Builder, Blocky.mergeParts).
   const TOY_VERT_DECL = "attribute vec4 bev;\nvarying vec4 vBev;\nvarying float vBevNy;";
@@ -117,25 +117,36 @@ const VG = (() => {
   }`;
   function seeThrough(m) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
+      sh.uniforms.uVgSoft = HOLE.uVgSoft; sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\n" + TOY_VERT_DECL).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvVgW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvVgW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n" + TOY_VERT);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TOY_FRAG_DECL).replace("#include <color_fragment>", "#include <color_fragment>\n" + TOY_FRAG);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vVgW;\nuniform vec4 uVgHole[2];\nuniform vec4 uVgY;\nuniform float uVgSoft;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      float vgCover = 1.0;
       for (int i = 0; i < 2; i++) {
         vec4 h = uVgHole[i]; vec2 yz = i == 0 ? uVgY.xy : uVgY.zw;
         if (h.z > 0.0 && vVgW.y > yz.x && vVgW.z > yz.y && gl_FragCoord.z < h.w) {
           float r = length(gl_FragCoord.xy - h.xy) / h.z;
-          if (r < 1.0) { vec2 c = mod(floor(gl_FragCoord.xy / 2.0), 2.0); float d = (c.x * 2.0 + c.y + 0.5) / 4.0; if (r < 0.62 || d > smoothstep(0.62, 1.0, r)) discard; }
+          #ifdef OPAQUE
+          float edge = uVgSoft > 0.5 ? 0.7 : 0.85;
+          #else
+          float edge = 0.85;
+          #endif
+          if (r < edge) discard;
+          if (uVgSoft > 0.5) vgCover = min(vgCover, smoothstep(0.66, 1.0, r));
         }
-      }`);
+      }`).replace("#include <opaque_fragment>", "#include <opaque_fragment>\n#ifdef OPAQUE\ngl_FragColor.a = vgCover;\n#endif");
     };
+    // the circle's edge fades by how much of each pixel is covered (the same smoothing that softens every outline). It was a
+    // pattern of dots, and those dots crawled over the walls whenever Mary walked (Bobby's flicker, 2026-12-28).
+    m.alphaToCoverage = !m.transparent;
     if (RICH) { const base = m.onBeforeCompile; m.onBeforeCompile = (sh) => { base(sh); sh.uniforms.uRichN = DETAIL.uDetail2; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRichN;").replace("#include <color_fragment>", "#include <color_fragment>\n" + RICH_FRAG); }; }
-    m.customProgramCacheKey = () => (RICH ? "vgsee3r" : "vgsee3");
+    m.customProgramCacheKey = () => (RICH ? "vgsee4r" : "vgsee4");
   }
   const _hv = new THREE.Vector3(), _bs = new THREE.Vector2();
   function setHole(i, x, y, z) {
     const h = HOLE.uVgHole.value[i];
     if (x == null) { h.z = 0; return; }
+    HOLE.uVgSoft.value = postOn() || !perfLite() ? 1 : 0;
     renderer.getDrawingBufferSize(_bs);
     _hv.set(x, y + 0.9, z).project(camera);
     h.set((_hv.x * 0.5 + 0.5) * _bs.x, (_hv.y * 0.5 + 0.5) * _bs.y, 82 * _bs.x / 1280, _hv.z * 0.5 + 0.5 - 0.0005);
@@ -350,7 +361,26 @@ const VG = (() => {
       return true;
     }
     // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
+    // Two boxes whose faces lie in exactly the same plane flicker (the two pictures fight for each pixel as the camera moves).
+    // Every face drawn is remembered, and a later box whose face would land on one is made a hair smaller on that side.
+    const planes = new Map(), HAIR = 0.006;
+    const OUT = [["w", 0, 0], ["e", 0, 1], ["t", 1, 1], ["n", 2, 0], ["s", 2, 1]];
+    function apart(B, skip) {
+      for (const [f, a, hi] of OUT) {
+        if (skip.includes(f)) continue;
+        const u = (a + 1) % 3, v = (a + 2) % 3, d = hi ? -HAIR : HAIR;
+        const hit = (at) => { const q = Math.round(at * 500); for (let i = q - 1; i <= q + 1; i++) for (const r of planes.get(f + i) || []) if (Math.abs(r[4] - at) < 0.0025 && Math.min(r[1], B[1][u]) - Math.max(r[0], B[0][u]) > 0.01 && Math.min(r[3], B[1][v]) - Math.max(r[2], B[0][v]) > 0.01) return true; return false; };
+        if (B[1][a] - B[0][a] > 0.05) for (let n = 0; n < 5 && hit(B[hi][a]); n++) B[hi][a] += d;
+      }
+      for (const [f, a, hi] of OUT) {
+        if (skip.includes(f)) continue;
+        const u = (a + 1) % 3, v = (a + 2) % 3, key = f + Math.round(B[hi][a] * 500); if (!planes.has(key)) planes.set(key, []);
+        planes.get(key).push([B[0][u], B[1][u], B[0][v], B[1][v], B[hi][a]]);
+      }
+    }
     function box(k, x0, y0, z0, x1, y1, z1, o = {}) {
+      if (x0 > x1) [x0, x1] = [x1, x0]; if (z0 > z1) [z0, z1] = [z1, z0];          // corners given the other way round would turn the box inside out
+      if (!o.ry && !o.rx && !o.ground) { const B = [[x0, y0, z0], [x1, y1, z1]]; apart(B, o.skip || ""); [[x0, y0, z0], [x1, y1, z1]] = B; }
       const st = set(k), s = o.s || S, gt = o.ground;   // ground: [X0, Z0, W, H] maps the top face onto the big ground texture
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, ry = o.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
       // rx tilts the box about its own x axis first (a canopy lifted at the front), then ry turns it
@@ -401,7 +431,7 @@ const VG = (() => {
         m.castShadow = o.cast !== false; m.receiveShadow = true;
         parent.add(m); out.push(m);
       }
-      sets.clear();
+      sets.clear(); planes.clear();
       return out;
     }
     return { box, cbox, prop, build };
@@ -481,7 +511,7 @@ const VG = (() => {
     const st = document.createElement("style");
     st.textContent = `
 #village-screen{background:#06050a;overflow:hidden}
-#village-screen canvas.vg-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#village-screen canvas.vg-gl{background:#000;position:absolute;inset:0;width:100%;height:100%;display:block}
 #village-screen canvas.vg-gl.painted{filter:saturate(1.22) contrast(1.03) brightness(1.03)}
 .vg-tilt{position:absolute;left:0;right:0;pointer-events:none;-webkit-backdrop-filter:blur(1.8px);backdrop-filter:blur(1.8px)}
 .vg-tilt.t{top:0;height:24%;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
@@ -1996,7 +2026,7 @@ body.vg-asking #tc .tc-right{display:none}
       }
       if (m.userData.prepass) m.userData.prepass.visible = fading;
       m.renderOrder = fading ? 2 : 0;
-      if (mt.transparent !== fading) { mt.transparent = fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
+      if (mt.transparent !== fading) { mt.transparent = fading; mt.alphaToCoverage = !fading; mt.needsUpdate = true; }          // three r160 bakes "opaque" into the shader
       mt.opacity = f.k; mt.depthWrite = !fading; mt.depthFunc = THREE.LessEqualDepth;
     }
   }
@@ -2396,8 +2426,10 @@ body.vg-asking #tc .tc-right{display:none}
   // Performance mode turns the sun's shadows off; a soft round shadow under each person and animal keeps them
   // standing on the ground instead of floating. One shared texture and material, so they cost almost nothing.
   let blobGeo = null, blobMat = null;
+  // farther off than their sun shadow reaches, people keep the soft one, so no shadow blinks on or off as Mary comes near
+  const farShade = (e) => !!(e.c && e.c.glb && e !== player && e.c.shadow === false && e.map === "out");
   function blobUpdate(e) {
-    const want = QUALITY[perf.level].noShadow && (e.kind === "player" || e.kind === "npc" || e.kind === "animal") && e.mesh.visible && e.pose !== 2 && maps[e.map];
+    const want = (QUALITY[perf.level].noShadow || farShade(e)) && (e.kind === "player" || e.kind === "npc" || e.kind === "animal") && e.mesh.visible && e.pose !== 2 && maps[e.map];
     if (!want) { if (e.blob) e.blob.visible = false; return; }
     if (!e.blob) {
       if (!blobMat) {
@@ -2415,7 +2447,7 @@ body.vg-asking #tc .tc-right{display:none}
     b.visible = true; b.position.set(e.x, (gy > 50 ? e.y : gy) + 0.08, e.z); b.scale.set(r, 1, r);
   }
   function animateEnt(e, dt) {
-    if (e.mesh && (e.blob || QUALITY[perf.level].noShadow)) blobUpdate(e);
+    if (e.mesh && (e.blob || QUALITY[perf.level].noShadow || farShade(e))) blobUpdate(e);
     if (!e.mesh || e.pose === 2) return;          // pose 2: a cutscene moves the mesh by hand
     e.mesh.position.set(e.x, e.y, e.z);
     if (e.c && (!e.pose || e.c.glb)) {
@@ -2440,15 +2472,15 @@ body.vg-asking #tc .tc-right{display:none}
     // sharp, everyone in view animated and shadowed, the sharpest texture filtering, and with Resolution on Auto
     // the picture is drawn at the screen's own size
     { scale: 1.0, shadowMap: 4096, shadowEvery: 1, figShadow: 40, animFar: 60, post: true, aniso: 16, native: true },
-    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 16, animFar: 20, post: true },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 30, animFar: 20, post: true },
     // Every level redraws the shadows every frame: refreshing them less often made moving people's shadows lag
     // behind and jump after them (Bobby's iPhone 16 Pro on Low, 2026-12-18). Lower levels use a smaller shadow
     // map instead, which is what saves the time.
-    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 12, animFar: 14, post: true },
-    { scale: 0.85, shadowMap: 1536, shadowEvery: 1, figShadow: 10, animFar: 12 },
-    { scale: 0.72, shadowMap: 1536, shadowEvery: 1, figShadow: 8, animFar: 10 },
-    { scale: 0.6, shadowMap: 1024, shadowEvery: 1, figShadow: 7, animFar: 8 },
-    { scale: 0.5, shadowMap: 1024, shadowEvery: 1, figShadow: 5, animFar: 6 },
+    { scale: 1.0, shadowMap: 2048, shadowEvery: 1, figShadow: 28, animFar: 14, post: true },
+    { scale: 0.85, shadowMap: 1536, shadowEvery: 1, figShadow: 16, animFar: 12 },
+    { scale: 0.72, shadowMap: 1536, shadowEvery: 1, figShadow: 12, animFar: 10 },
+    { scale: 0.6, shadowMap: 1024, shadowEvery: 1, figShadow: 9, animFar: 8 },
+    { scale: 0.5, shadowMap: 1024, shadowEvery: 1, figShadow: 7, animFar: 6 },
     // Performance (Bobby 2026-12-18: "Low still runs like garbage" on an Intel UHD 630 PC). Everything a weak
     // graphics chip struggles with goes: no sun shadows at all (soft round shadows under people instead, so nobody
     // floats), one texture copy per ground pixel instead of three, no edge smoothing, a smaller picture drawn from
@@ -3440,7 +3472,7 @@ body.vg-asking #tc .tc-right{display:none}
   const api = {
     get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
     say, flash, goal, areaBanner, titleCard, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
-    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, fitLens, toFrame, spread, enterDoor, rnd, clamp, lerp,
+    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, fitLens, toFrame, spread, SHADOW_LAYER, figShadow: () => QUALITY[perf.level].figShadow, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
     hold: (on) => { onHold = !!on; Input.clear(); },

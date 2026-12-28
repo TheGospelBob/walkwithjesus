@@ -669,7 +669,7 @@ const Nazareth = (() => {
       m.position.set(e.x, e.y, e.z);
       let d = e.turn - m.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; m.rotation.y += d * Math.min(1, dt * 6);
       const p = A.player, dp = p && p.map === e.map ? Math.hypot(p.x - e.x, p.z - e.z) : 99;
-      Figures.setShadow(e.fc, dp < 14);
+      Figures.setShadow(e.fc, dp < VG.api.figShadow());
       Figures.animateCreature(e.fc, { speed: e.speed || 0, dt, lod: dp > 16 ? 3 : dp > 10 ? 2 : 1 });
       return;
     } m.position.set(e.x, e.y + (e.speed > 0.1 ? Math.abs(Math.sin(A.t * 9 + e.seed)) * (e.akind === "chicken" ? 0.06 : 0.04) : 0), e.z);

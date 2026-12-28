@@ -5,7 +5,10 @@
 const VGProps = (() => {
   const DIR = "data/tex/rich/";
   const enabled = !/[?&]rich=0/.test(location.search);
-  // near: full detail within this many metres; far: not drawn beyond this; cast: throws a shadow while near
+  // near: full detail within this many metres (times REACH: swaps happen near the edge of the picture, not beside Mary);
+  // far: not drawn beyond this; cast: throws a shadow. The shadow always comes from the light copy, so it never blinks when a
+  // prop changes from one copy to the other.
+  const REACH = () => (VG.perf.level <= 2 ? 2.2 : VG.perf.level <= 4 ? 1.3 : 1), SHADE = 34;
   const KIND = {
     window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },
     firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, oven: { near: 10, far: 90, cast: 1 }, mill: { near: 7, far: 40, cast: 1 }, cloth: { near: 6, far: 40, cast: 1 }, ball: { near: 26, far: 26 },
@@ -46,18 +49,20 @@ const VGProps = (() => {
     wait = [];
     for (const [root, m] of by) for (const [name, items] of m) {
       const K = KIND[name], make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, name === "ball" ? ballMat : mat, items.length); im.castShadow = !!cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (items[0].col) for (let i = 0; i < items.length; i++) im.setColorAt(i, items[i].col); root.add(im); return im; };
-      sets.push({ root, items, K, hi: make(GEO[name], K.cast), lo: name === "ball" ? null : make(GEO[name + "-lo"], false) });
+      sets.push({ root, items, K, hi: make(GEO[name], false), lo: name === "ball" ? null : make(GEO[name + "-lo"], false), sh: K.cast ? make(GEO[name + "-lo"], true) : null });
+      const sh = sets[sets.length - 1].sh; if (sh) sh.layers.set(VG.api.SHADOW_LAYER);
     }
     lx = 1e9;
   }
   function pick(x, z, root) {
+    const k = REACH();
     for (const s of sets) {
-      if (s.root !== root) continue; let h = 0, l = 0;
+      if (s.root !== root) continue; let h = 0, l = 0, c = 0;
       for (const o of s.items) {
-        const d = Math.hypot(o.x - x, o.z - z); if (d > s.K.far) continue;
-        const im = d < s.K.near || !s.lo ? s.hi : s.lo, i = im === s.hi ? h++ : l++; im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col);
+        const d = Math.hypot(o.x - x, o.z - z); if (d > s.K.far) continue; if (s.sh && d < SHADE) s.sh.setMatrixAt(c++, o.M);
+        const im = d < s.K.near * k || !s.lo ? s.hi : s.lo, i = im === s.hi ? h++ : l++; im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col);
       }
-      for (const [im, n] of [[s.hi, h], [s.lo, l]]) if (im) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+      for (const [im, n] of [[s.hi, h], [s.lo, l], [s.sh, c]]) if (im) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
   }
   // each frame: new props are placed, and which stand near is worked out again when she has gone a couple of metres

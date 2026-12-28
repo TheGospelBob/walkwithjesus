@@ -99,5 +99,10 @@ const SCRIPTURE={
   "text": "And when they had brought their ships to land, they forsook all, and followed him.",
   "file": "luke-5-11.mp3",
   "secs": 4.67
+ },
+ "Matthew 13:47-48": {
+  "text": "Again, the kingdom of heaven is like unto a net, that was cast into the sea, and gathered of every kind: Which, when it was full, they drew to shore, and sat down, and gathered the good into vessels, but cast the bad away.",
+  "file": "matthew-13-47-48.mp3",
+  "secs": 13.79
  }
 };

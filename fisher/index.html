@@ -160,6 +160,18 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 [data-tab=Tuning] .vol b{width:50px}.bigpad #pJ{width:104px;height:104px}.bigpad #pJ svg{width:40px;height:40px}.bigpad #stick{width:124px;height:124px;margin:-62px 0 0 -62px;left:calc(env(safe-area-inset-left,0px) + 100px)}.bigpad.swap #stick{left:calc(100% - env(safe-area-inset-right,0px) - 100px)}.bigpad #act{min-height:60px;padding:0 24px}
 .bigt{--k:1.25;--c:1.08}.huge{--k:1.5;--c:1.16}.bigt #say{font-size:calc(19px*var(--k))}.bigt #verse p,.bigt #verse:not(.open) p{font-size:calc(18px*var(--k))}.bigt #verse b,.bigt #verse:not(.open) b{font-size:calc(16px*var(--k))}.bigt #verse:not(.open) #vbox{width:min(620px,56vw)}.bigt #talk{font-size:calc(18px*var(--k));max-width:min(400px,74vw);width:fit-content}.bigt #pop{font-size:calc(16px*var(--k))}.bigt #pop b{font-size:calc(19px*var(--k))}.bigt #tally{font-size:calc(19px*var(--k))}.bigt #act{font-size:calc(18px*var(--k))}.bigt :is(#night,#catch){font-size:calc(16px*var(--k))}.bigt #night{width:auto;min-width:200px}
 .bigt .card p,.bigt .how,.bigt .opt,.bigt .card button{font-size:calc(18px*var(--c))!important}.bigt .card small{font-size:calc(16px*var(--c))!important}.bigt .vol button{font-size:24px!important}
+/* the room under the mat: one lamp, one count, one line of help, and a thumb on each side */
+#sort{display:none}.sorting #sort{display:block}.sorting :is(#tally,#life,#act,#pad,#pop,#say,#verse,#talk,#clock){display:none!important}
+#srLamp{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);top:12px;display:flex;align-items:center;gap:4px;pointer-events:none}#srLamp img{height:46px;filter:drop-shadow(0 1px 2px rgba(43,20,4,.7))}#srLamp div{width:clamp(130px,17vw,220px);height:15px;border:2px solid #fff0d0;border-radius:9px;background:rgba(43,20,4,.62);overflow:hidden}
+#srBar{display:block;height:100%;transform-origin:0 50%;background:linear-gradient(#ffd36b,#f09a2a);border-radius:6px}.low #srBar{background:linear-gradient(#ff9d6b,#d9502a)}
+#srCount{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-weight:900;font-size:23px;font-variant-numeric:tabular-nums;color:#fff6e0;text-shadow:0 1px 3px #2b1404,0 0 9px rgba(43,20,4,.85);pointer-events:none}#srCount img{height:34px}
+#srHint{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:max-content;max-width:min(460px,60vw);padding:6px 18px;border:2px solid #f0b53c;border-radius:16px;background:rgba(56,30,14,.84);color:#fff6e0;font-weight:900;font-size:18px;line-height:1.25;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}#srHint.on{opacity:1}.bigt #srHint{font-size:calc(18px*var(--k))}
+.half{position:fixed;top:0;bottom:0;width:50%;cursor:pointer;touch-action:none}#srL{left:0}#srR{right:0}.half>span{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:104px;height:104px;border-radius:50%;display:grid;place-items:center;border:2.5px solid rgba(255,246,224,.85);background:rgba(56,30,14,.42);transition:background .12s}.half.on>span{background:rgba(56,30,14,.72)}
+#srL>span{left:calc(env(safe-area-inset-left,0px) + 22px)}#srR>span{right:calc(env(safe-area-inset-right,0px) + 22px)}.half img{width:76px}.half b{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;background:rgba(56,30,14,.94);color:#fff6e0;border:2px solid #f0b53c;border-radius:14px;padding:3px 12px;font-weight:900;font-size:16px;line-height:1.2}.half kbd{padding:1px 6px;font-size:14px;color:var(--ink)}.touch .half kbd,.xb .half kbd{display:none}.bigpad .half>span{width:128px;height:128px}
+#found,#missed{z-index:4;background:none}#found{place-items:center end;padding-right:max(20px,2.4vw)}#found>div{max-width:min(470px,54vw)}#found p{text-wrap:balance}#srRef{margin-top:8px;font-weight:900;font-size:15px;color:#a8492a}#srWon{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:12px 0 14px;font-weight:900;font-size:16px}#srWon span{display:flex;align-items:center;gap:6px}#srWon img{height:30px}.free #srLit{display:none!important}
+body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.half,#srLamp,#srCount){visibility:hidden}#missed .row{margin-top:16px}.sorting #pause :is(.tp,.keys){display:none}
+@media(max-height:480px){#found>div{padding:4px 14px 6px}#found h2{font-size:26px}#found p{font-size:15.5px;line-height:1.3;margin-top:5px}#srWon{margin:8px 0 9px}#found button{min-height:44px}}
+#res .sec{border-radius:14px;padding:0 10px;background:rgba(243,185,60,.38);color:#7a4a10}
 </style>
 <link rel="stylesheet" href="../css/clay-chapters.css?v=2">
 <link rel="stylesheet" href="../css/credits.css?v=1">
@@ -181,6 +193,8 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <div id="beat" aria-hidden="true"><h3>Pull together!</h3><div class="t"><i></i></div><div class="p"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
 <div id="fade"></div>
 <div id="pad" aria-label="Touch controls"><div id="zoneL"></div><div id="zoneR"></div><div id="stick"><i id="knob"></i></div><div id="pJ"><svg viewBox="0 0 40 40"><path d="M20 33V9M9 19 20 8l11 11"/></svg></div></div>
+<div id="sort"><div id="srL" class="half" role="button" aria-label="Keep this fish"><span><img alt="" src="art/sr_tilapia.webp"><b><kbd>←</kbd>Keep</b></span></div><div id="srR" class="half" role="button" aria-label="Cast this fish away"><span><img alt="" src="art/sr_catfish.webp"><b>Cast away<kbd>→</kbd></b></span></div>
+<div id="srLamp" role="img" aria-label="How much oil the lamp has left"><img alt="" src="art/s_lantern.webp"><div><i id="srBar"></i></div></div><div id="srCount"><img alt="Fish sorted" src="art/s_basket.webp"><span id="srN">0 of 15</span></div><div id="srHint" role="status"></div></div>
 <div id="act" role="button"><i id="beatR"></i><kbd class="e" data-key="kAct">E</kbd><kbd class="x">B</kbd><span id="actT">Push together</span><input type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
 <section id="intro" aria-label="A Fisher of Men"><button id="home" class="clay" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Chapters</button>
 <img id="logo" src="art/logo-fisher.webp?v=2026-12-27za" alt="A Fisher of Men" width="1000" height="1005">
@@ -206,6 +220,18 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <div class="two"><button id="carry">Back to the last lantern<small id="outC"></small></button><button id="fresh" class="soft">Start over<small>From the very beginning</small></button></div>
 </div></section>
 
+<section class="card" id="found" hidden><div>
+<h2>Secret found!</h2>
+<p>“Again, the kingdom of heaven is like unto a net, that was cast into the sea, and gathered of every kind: Which, when it was full, they drew to shore, and sat down, and gathered the good into vessels, but cast the bad away.”</p>
+<div id="srRef">Matthew 13:47-48 · KJV</div>
+<div id="srWon"><span id="srLit"><img alt="" src="art/s_lantern.webp">Lanterns all relit</span><span><img alt="" src="../data/clay/star.webp">Good Catch badge</span></div>
+<button id="srBack">Back to the roof</button>
+</div></section>
+<section class="card" id="missed" hidden><div>
+<h2>The lamp burned low</h2>
+<p id="srGot"></p>
+<div class="row"><button id="srAgain">Try again</button><button id="srOut" class="soft">Back to the roof</button></div>
+</div></section>
 <section class="card" id="settings" hidden><div>
 <h2>Settings</h2>
 <div id="tabs" role="tablist" aria-label="Settings"></div>
@@ -219,7 +245,7 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <div id="medals"></div>
 <p>The storm has blown out. The night is the time for nets.</p>
 <div class="row"><button id="sail" disabled>Getting the boat ready</button><button id="again" class="quiet">Run again</button><button class="totitle quiet">Title screen</button></div>
-<small>From Scripture: Simon fished this lake with nets, from a boat (Mark 1:16, Luke 5:3 to 7). He and Andrew had already met Jesus (John 1:40 to 42). The verses are the King James Version, read by Hope as in the Nazareth levels. Imagined for the game: this errand, the gear he gathers, the lanterns and how they look, the villagers, what Andrew says and does, the storm, the hidden twine, and the cart, gate, rafts, swings, perches, hoists and awnings.</small>
+<small>From Scripture: Simon fished this lake with nets, from a boat (Mark 1:16, Luke 5:3 to 7). He and Andrew had already met Jesus (John 1:40 to 42). The verses are the King James Version, read by Hope as in the Nazareth levels. Imagined for the game: this errand, the gear he gathers, the lanterns and how they look, the villagers, what Andrew says and does, the storm, the hidden twine, the room under the mat and the sorting of the catch there, and the cart, gate, rafts, swings, perches, hoists and awnings.</small>
 </div></section>
 <section class="card" id="dawn" hidden><div>
 <h2>They forsook all, and followed him</h2>
@@ -236,15 +262,16 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <script src="../js/vendor/three.min.js?v=2026-12-20m"></script>
 <script src="../js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
 <script src="level.js?v=2026-12-27za"></script>
-<script src="scripture.js?v=2026-12-27za"></script>
+<script src="scripture.js?v=2026-12-28sr"></script>
 <script src="scene.js?v=2026-12-27za"></script>
 <script src="simon.js?v=2026-12-27za"></script>
 <script src="fishing.js?v=2026-12-28k"></script>
 <script src="sound.js?v=2026-12-27za"></script>
-<script src="brothers.js?v=2026-12-28zb"></script>
+<script src="brothers.js?v=2026-12-28zc"></script>
+<script src="secret.js?v=2026-12-28sr"></script>
 <script src="life.js?v=2026-12-27za"></script>
 <script src="storm.js?v=2026-12-27za"></script>
 <script src="../js/credits.js?v=2026-12-28k"></script>
-<script src="game.js?v=2026-12-28k"></script>
+<script src="game.js?v=2026-12-28sr"></script>
 </body>
 </html>

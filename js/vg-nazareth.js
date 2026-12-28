@@ -2099,12 +2099,11 @@ const Nazareth = (() => {
     }
     async function annunciation(api) {
       Sound.track(null);          // the village song fades for Gabriel
-      const p = api.player, st = api.state;
+      const p = api.player, st = api.state, room = api.maps.mary;
       st.stage = "angel";
       api.lock(true);          // she stays in the room until he speaks (she could walk out while he was still coming in)
       try {
       // the room fills with light, and the angel comes in unto her (Luke 1:28)
-      const room = api.maps.mary;
       // he stands clear of the loom (his wings span about 1.6 m)
       await api.walkTo(p, 3.4, 5.3, 2.2);
       p.speed = 0; api.faceTo(p, gab.x, gab.z); p.face = p.turn;

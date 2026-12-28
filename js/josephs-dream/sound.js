@@ -26,7 +26,8 @@ const JosephSound = (() => {
   // music: a song file, or slow chords made here
   const CHORDS = { night: [[146.8, 220, 293.7, 349.2], [130.8, 196, 261.6, 329.6], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 246.9, 329.6]], dream: [[174.6, 261.6, 349.2, 440, 523.3], [196, 293.7, 392, 493.9, 587.3], [164.8, 246.9, 329.6, 440, 493.9], [174.6, 261.6, 349.2, 440, 698.5]] };
   function chord(name, i, me) {
-    if (!ac || padOn !== name || me !== pads) return; if (held || ac.state !== "running") { setTimeout(() => chord(name, i, me), 500); return; }   // while the sound is held its clock stands still, and chords would pile up const c = CHORDS[name][i % 4], L = name === "dream" ? 7 : 8;
+    if (!ac || padOn !== name || me !== pads) return; if (held || ac.state !== "running") { setTimeout(() => chord(name, i, me), 500); return; }   // while the sound is held its clock stands still, and chords would pile up
+    const c = CHORDS[name][i % 4], L = name === "dream" ? 7 : 8;
     c.forEach((f, k) => { tone(f, L * .9, (name === "dream" ? .045 : .038) / (1 + k * .25), { a: 2.2, type: "triangle", out: padG }); tone(f * 1.004, L * .9, .018, { a: 2.6, out: padG }); });
     const scale = c.slice(1).map((f) => f * 2); for (let n = 0; n < (name === "dream" ? 7 : 3); n++) if (Math.random() < .8) tone(scale[Math.floor(Math.random() * scale.length)], 1.8, name === "dream" ? .032 : .022, { at: .6 + n * (L / (name === "dream" ? 7 : 3.4)) + Math.random() * .25, a: .02, out: padG });
     setTimeout(() => chord(name, i + 1, me), L * 1000 - 400);

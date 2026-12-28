@@ -192,7 +192,7 @@ const VGWeather = (() => {
       // the low scrub out on the slopes becomes real little bushes
       out.group.traverse((n) => { if (n.name !== "scrub") return; n.visible = false; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
         ["bush-round", "bush-thorn"].forEach((name, k) => { const l = n.userData.at.filter((s) => (s[4] < 0.3) === !!k), im = new THREE.InstancedMesh(clayGeo(D[name]), bm, l.length);
-          l.forEach(([x, y, z, r, a], i) => { const s = r * (k ? 3.0 : 2.5); im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y - 0.04, z), q.setFromAxisAngle(Y, a * 40), new THREE.Vector3(s, s * (0.75 + a * 0.3), s))); }); im.receiveShadow = true; im.computeBoundingSphere(); n.parent.add(im); }); });
+          l.forEach(([x, y, z, r, a], i) => { const s = r * (k ? 3.0 : 2.5); im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y - 0.04, z), q.setFromAxisAngle(Y, a * 40), new THREE.Vector3(s, s * (0.75 + a * 0.3), s))); }); im.receiveShadow = true; im.computeBoundingSphere(); n.parent.add(im); VGView.watch(im); }); });
       // life: butterflies over the flowers
       const some = fl.length ? fl : [[48, 0, 38]];
       S.bfly = flock(26, { size: 0.085, col: ["#ffffff", "#ffe08a", "#ffd0a0", "#c4dcff"], at: (i) => { const s = some[(i * 37) % some.length]; return [s[0], s[1] + 0.7, s[2], 0.8]; } }, D.butterfly);

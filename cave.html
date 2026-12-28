@@ -37,6 +37,7 @@
 window.onerror = (m, f, l, c, e) => { try { parent.WWJ_CAVE.error(e || new Error(m), "page"); } catch (x) { /* on its own */ } const p = document.getElementById("load"); if (p && !window.CAVE_READY) p.textContent = "It didn't open: " + m; };
 </script>
 <script src="js/vendor/three.min.js?v=2026-12-20m"></script>
+<script src="js/still.js?v=2026-12-28x"></script>
 <script src="js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
 <script src="js/vendor/SkeletonUtils.js?v=2026-12-20m"></script>
 <script src="js/figures.js?v=2026-12-28f"></script>

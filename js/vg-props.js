@@ -47,7 +47,7 @@ const VGProps = (() => {
       if (!by.has(root)) by.set(root, new Map()); const m = by.get(root); if (!m.has(name)) m.set(name, []);
       for (const [x, y, z, s, ry, o = {}] of list) {
         const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1))).premultiply(rel);
-        m.get(name).push({ M, x: M.elements[12], z: M.elements[14], col: o.col ? new THREE.Color(o.col) : null });
+        m.get(name).push({ M, x: M.elements[12], z: M.elements[14], ball: VGView.ball(GEO[name], M), col: o.col ? new THREE.Color(o.col) : null });
       }
     }
     wait = [];
@@ -58,21 +58,29 @@ const VGProps = (() => {
     }
     lx = 1e9;
   }
+  // which copy of each one shows, by how far from her it stands; inView() then hands over the ones in view
   function pick(x, z, root) {
     const k = REACH();
     for (const s of sets) {
-      if (s.root !== root) continue; let h = 0, l = 0, c = 0, same = true;
+      if (s.root !== root) continue; let same = true;
       // which copy each one shows: most steps change nothing, and then nothing is sent to the graphics chip
       const was = s.was || (s.was = new Uint8Array(s.items.length).fill(255));
       s.items.forEach((o, i) => { const d = Math.hypot(o.x - x, o.z - z), w = d > s.K.far ? 0 : (d < s.K.near * k || !s.lo ? 1 : 2) + (s.sh && d < SHADE ? 4 : 0); if (was[i] !== w) { was[i] = w; same = false; } });
+      if (!same) s.seen = null;
+    }
+    VGView.again();
+  }
+  // the full and the light copies the camera can see, and the shadows that reach into the view (js/vg-view.js); nothing is sent when they are the same ones as before
+  function inView() {
+    for (const s of sets) {
+      if (!s.root.visible || !s.was) continue; let same = !!s.seen, h = 0, l = 0, c = 0; const seen = s.seen || (s.seen = new Uint8Array(s.items.length));
+      for (let i = 0; i < seen.length; i++) { const b = s.items[i].ball, w = s.was[i] & 3, v = (w && VGView.sees(b[0], b[1], b[2], b[3]) ? w : 0) + (s.was[i] & 4 && VGView.shades(b[0], b[1], b[2], b[3]) ? 4 : 0); if (seen[i] !== v) { seen[i] = v; same = false; } }
       if (same) continue;
-      for (const o of s.items) {
-        const d = Math.hypot(o.x - x, o.z - z); if (d > s.K.far) continue; if (s.sh && d < SHADE) s.sh.setMatrixAt(c++, o.M);
-        const im = d < s.K.near * k || !s.lo ? s.hi : s.lo, i = im === s.hi ? h++ : l++; im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col);
-      }
-      for (const [im, n] of [[s.hi, h], [s.lo, l], [s.sh, c]]) if (im) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+      for (let i = 0; i < seen.length; i++) { const o = s.items[i], w = seen[i] & 3; if (seen[i] & 4) s.sh.setMatrixAt(c++, o.M); if (!w) continue; const im = w === 1 ? s.hi : s.lo, k = w === 1 ? h++ : l++; im.setMatrixAt(k, o.M); if (o.col) im.setColorAt(k, o.col); }
+      for (const [im, n] of [[s.hi, h], [s.lo, l], [s.sh, c]]) if (im) { VGView.sent(im, n); im.visible = n > 0; }
     }
   }
+  VGView.add(inView);
   // each frame: new props are placed, and which stand near is worked out again when she has gone a couple of metres
   P.tick = (p, root) => {
     if (!P.have || !p) return; if (wait.length) flush();

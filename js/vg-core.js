@@ -500,7 +500,7 @@ const VG = (() => {
     };
     const tagAt = (x, z) => { const k = idx(x, z); return k < 0 ? 0 : tag[k]; };
     const OFF = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
-    function maxAt(x, z, r) { let m = -1e9; for (const [a, b] of OFF) m = Math.max(m, at(x + a * r, z + b * r)); return m; }
+    function maxAt(x, z, r) { let m = -1e9; for (let i = 0; i < 9; i++) { const o = OFF[i], v = at(x + o[0] * r, z + o[1] * r); if (v > m) m = v; } return m; }
     return { rect, solid, ramp, circle, at, tagAt, maxAt, x0, z0, w, d, cell, W, D, top, nav };
   }
 
@@ -912,7 +912,7 @@ body.vg-asking #tc .tc-right{display:none}
     // a shadow box big enough for the whole view, so shadows never pop in at the top of the screen
     const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 170;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.camera.layers.enable(2);          // layer 2: shadow-only stand-ins (the low-poly trees)
-    scene.add(sun); scene.add(sun.target);
+    scene.add(sun); scene.add(sun.target); VGView.sunlight(sun);
     pmrem = new THREE.PMREMGenerator(renderer);
     // three r160 picks what casts by the viewing camera's layers, so layer 3 (the houses' shadow copies) is switched on for the shadow pass only
     const sm = renderer.shadowMap, draw = sm.render;
@@ -1065,7 +1065,7 @@ body.vg-asking #tc .tc-right{display:none}
     setHole(0); setHole(1);
     const old = renderer.getSize(new THREE.Vector2()), sm = renderer.shadowMap.autoUpdate;
     renderer.setSize(Wp, Hp, false); renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = true;
-    renderer.render(scene, cam);
+    VGView.look(cam, sun); renderer.render(scene, cam);
     const cv = document.createElement("canvas"); cv.width = Wp; cv.height = Hp; cv.getContext("2d").drawImage(renderer.domElement, 0, 0, Wp, Hp);
     // put everything back
     renderer.setSize(old.x, old.y, false); renderer.shadowMap.autoUpdate = sm; renderer.shadowMap.needsUpdate = true;
@@ -1132,21 +1132,24 @@ body.vg-asking #tc .tc-right{display:none}
   const present = (e, o) => o !== e && o.map === e.map && !o.ghost && o.mesh && (o.mesh.visible || o._culled);
   // how close two of them may stand: villagers keep the width of their bodies, everyone else the width of their feet
   const apart = (e, o) => (e.kind === "npc" ? e.br : e.r) + (e.kind === "npc" && o.kind === "npc" ? o.br : o.r);
+  // Asked for every step of every walker, so things out of reach are passed over first, before anything is worked out.
   function blockedByOthers(e, x, z) {
+    if (e.ghost) return false;
+    const hits = (o, min) => { const d = Math.hypot(o.x - x, o.z - z); return d < min && d < Math.hypot(o.x - e.x, o.z - e.z); };    // only block moves that get closer
     for (const o of solids) {
-      if (o.map !== e.map || e.ghost || (o.on && !o.on())) continue;
-      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
-      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+      const min = e.r + o.r, dx = o.x - x, dz = o.z - z;
+      if (dx >= min || dx <= -min || dz >= min || dz <= -min || o.map !== e.map || (o.on && !o.on())) continue;
+      if (hits(o, min)) return true;
     }
     for (const o of props) {
-      if (o.map !== e.map || o.state !== "rest" || e.ghost) continue;
-      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
-      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
+      const min = e.r + o.r, dx = o.x - x, dz = o.z - z;
+      if (dx >= min || dx <= -min || dz >= min || dz <= -min || o.map !== e.map || o.state !== "rest") continue;
+      if (hits(o, min)) return true;
     }
     for (const o of ents) {
-      if (e.ghost || !present(e, o)) continue;
-      const d = Math.hypot(o.x - x, o.z - z), min = apart(e, o);
-      if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;    // only block moves that get closer
+      const min = apart(e, o), dx = o.x - x, dz = o.z - z;
+      if (dx >= min || dx <= -min || dz >= min || dz <= -min || !present(e, o)) continue;
+      if (hits(o, min)) return true;
     }
     return false;
   }
@@ -1951,7 +1954,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (mapOpen) closeMap();                          // the village map puts its own view back first
     for (const m of Object.values(maps)) m.group.visible = m.group.matrixWorldAutoUpdate = false;
     for (const p of pops) p.t = 0;
-    cur = maps[id]; cur.group.visible = cur.group.matrixWorldAutoUpdate = true;
+    cur = maps[id]; cur.group.visible = cur.group.matrixWorldAutoUpdate = true; VGView.again();
     place(player, id, x, z, face);
     for (const e of ents) if (e.mesh && e.map !== id && e.mesh.parent === cur.group) e.mesh.parent.remove(e.mesh);
     ui.vig.classList.toggle("in", !!cur.interior); if (RICH) ui.vig.style.opacity = cur.interior ? 0.55 : 0.2;
@@ -2074,7 +2077,7 @@ body.vg-asking #tc .tc-right{display:none}
     const t0 = performance.now(), shown = [], cull = [], fades = cur.fades.filter((f) => !(f.k < 0.99));
     const lit = (o) => { let l = false; o.traverse((n) => { if (n.isLight) l = true; }); return l; };
     try {
-      snapCam();
+      snapCam(); VGView.look(camera, sun);
       cur.group.traverse((o) => {
         if (!o.visible && !lit(o)) { shown.push(o); o.visible = true; }          // a hidden lamp stays hidden: the number of lights is part of every shader
         if (!o.matrixWorldAutoUpdate) { cull.push([o, "matrixWorldAutoUpdate", false]); o.matrixWorldAutoUpdate = true; }
@@ -2720,6 +2723,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
     const o = chapter && chapter.hole && !dio ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
+    VGView.look(camera, sun);
     renderer.render(scene, camera);
     if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
     if (!player || !player.mesh || !player.mesh.visible || !cur.occluders) return;
@@ -3349,7 +3353,7 @@ body.vg-asking #tc .tc-right{display:none}
     [sc.left, sc.right, sc.top, sc.bottom, sc.far] = dio.box; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
     if (dio.inside && cur === dio.inside) { dio.out.group.visible = dio.out.group.matrixWorldAutoUpdate = false; dio.inside.group.visible = true; applyLight(dio.inside.lightName ? dio.inside.lightName() : (isNight() ? "interiorNight" : "interior")); }
     const cv = ui.map.querySelector("canvas"); cv.width = 1920; cv.height = 1080;
-    ui.map.classList.remove("dio"); dio = null;
+    ui.map.classList.remove("dio"); dio = null; VGView.again();
   }
   // draw the village through the map camera: fog pushed back to suit the height, the sun's shadow box over the view
   function dioRender() {

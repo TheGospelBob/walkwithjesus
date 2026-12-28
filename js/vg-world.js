@@ -225,9 +225,9 @@ const NazWorld = (() => {
         const y = t.bg ? t.y : Math.max(0, g.at(t.x, t.z)), h = 3.1 * t.s * (0.92 + r1 * 0.16) * tall * (kind === "fig" ? 0.9 : 1), k = h / H, kw = k * wide / tall;
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((r3 - 0.5) * 0.1, r2 * Math.PI * 2, (r4 - 0.5) * 0.1));
         const mtx = new THREE.Matrix4().compose(new THREE.Vector3(t.x, y - 0.028 * h, t.z), q, new THREE.Vector3(kw * (0.94 + r3 * 0.14), k, kw * (0.94 + r4 * 0.14)));
-        const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c) };
+        const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c), ball: VGView.ball(hi.geo, mtx) };
       });
-      im.count = sh.count = 0; out.group.add(im, sh);
+      mats.forEach((o, i) => { for (const m of [im, sh]) { m.setMatrixAt(i, o.mtx); m.setColorAt(i, o.col); } }); im.count = sh.count = 0; out.group.add(im, sh);
       sets.push({ im, sh, mats });
     }
     // only the grid cell under the trunk (paths steer round it); the trunk itself blocks as a round solid added each
@@ -240,12 +240,24 @@ const NazWorld = (() => {
     const pick = (px, pz, low) => {
       lx = px; lz = pz;
       for (const s of sets) {
-        let n = 0; const side = 26 * VG.api.spread();
-        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -side && dx < side && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
-        for (const m of [s.im, s.sh]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-        s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
+        s.near = []; const side = 26 * VG.api.spread();
+        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -side && dx < side && dz > -30 && dz < 16) s.near.push(o); }
+        s.low = low; s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
       }
+      VGView.again();
     };
+    // of those, the detailed trees the camera can see, and the light copies whose shadows reach into the view
+    VGView.add(() => {
+      if (!out.group.visible) return;
+      for (const s of sets) {
+        let n = 0, c = 0;
+        for (const o of s.near) {
+          const b = o.ball; if (!s.low && VGView.sees(b[0], b[1], b[2], b[3])) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); n++; }
+          if (VGView.shades(b[0], b[1], b[2], b[3])) { s.sh.setMatrixAt(c, o.mtx); s.sh.setColorAt(c, o.col); c++; }
+        }
+        VGView.sent(s.im, n); VGView.sent(s.sh, c); s.im.visible = n > 0; s.sh.visible = c > 0;
+      }
+    });
     pick(L.W / 2, L.D / 2, false);
     const prev = out.update;
     out.update = (dt, A) => {
@@ -254,7 +266,7 @@ const NazWorld = (() => {
       if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 4); }
     };
     out.treeSets = sets;
-    out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks
+    out.allTrees = () => { for (const s of sets) { s.near = s.mats; s.low = false; s.im.visible = true; } lx = 1e9; VGView.again(); };   // for the map still; the next update re-picks
   }
   // fig leaves: the olive's grey-green turned a deeper, fresher green (trunk and soil untouched)
   // clay jars: Bobby's terracotta pot when it has loaded (turned by a hash of its place, so rows don't look stamped), else blocks

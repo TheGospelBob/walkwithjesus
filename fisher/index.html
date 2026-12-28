@@ -170,9 +170,15 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 .tag{position:fixed;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;padding:3px 13px;border:2px solid #f0b53c;border-radius:14px;background:rgba(56,30,14,.90);color:#fff6e0;font-weight:900;font-size:16px;line-height:1.25;pointer-events:none}.tag kbd{padding:1px 6px;font-size:14px;color:var(--ink)}.touch .tag kbd,.xb .tag kbd{display:none}.bigt .tag{font-size:calc(16px*var(--k))}
 #srShow{display:none;position:fixed;pointer-events:none}#srShow.on{display:block}.xb #srShow.on{display:none}#srShow i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;border:4px solid #fff6e0;background:rgba(255,211,107,.55);box-shadow:0 2px 8px rgba(43,20,4,.5);opacity:0;animation:srflick 1.7s cubic-bezier(.5,0,.5,1) infinite}
 @keyframes srflick{0%{transform:scale(1.35);opacity:0}16%{transform:scale(1);opacity:1}30%{transform:none;opacity:1}62%{transform:translate(calc(var(--dx)*.92),calc(var(--dy)*.92));opacity:.9}78%,100%{transform:translate(var(--dx),var(--dy)) scale(.8);opacity:0}}
-#found,#missed{z-index:4;background:none}#found{place-items:center end;padding-right:max(20px,2.4vw)}#found>div{max-width:min(470px,54vw)}#found p{text-wrap:balance}#srRef{margin-top:8px;font-weight:900;font-size:15px;color:#a8492a}#srWon{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:12px 0 14px;font-weight:900;font-size:16px}#srWon span{display:flex;align-items:center;gap:6px}#srWon img{height:30px}.free #srLit{display:none!important}
-body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srCount){visibility:hidden}#missed .row{margin-top:16px}.sorting #pause :is(.tp,.keys){display:none}
-@media(max-height:480px){#found>div{padding:4px 14px 6px}#found h2{font-size:26px}#found p{font-size:15.5px;line-height:1.3;margin-top:5px}#srWon{margin:8px 0 9px}#found button{min-height:44px}}
+#found,#caught{z-index:4;background:none}#found{place-items:center end;padding-right:max(20px,2.4vw)}#found>div{max-width:min(470px,54vw)}#found p{text-wrap:balance}#srRef{margin-top:8px;font-weight:900;font-size:15px;color:#a8492a}#srWon{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:12px 0 14px;font-weight:900;font-size:16px}#srWon span{display:flex;align-items:center;gap:6px}#srWon img{height:30px}.free #srLit{display:none!important}
+body:has(:is(#found,#caught):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srCount){visibility:hidden}#caught{place-items:center end;padding-right:max(20px,2.4vw)}#caught>div{max-width:min(470px,54vw)}#caught .row{margin-top:14px;flex-wrap:nowrap}#caught .row button{padding:0 16px;white-space:nowrap}#caught .row [hidden]{display:none}.replay #retry{display:none}.replay #pause .two{grid-template-columns:1fr}.sorting #pause :is(.tp,.keys,#bag){display:none}.sorting #pause .cols{grid-template-columns:1fr}.sorting #pause .stack{width:320px;max-width:none;margin:12px auto 0}
+@media(max-height:480px){#caught>div{padding:4px 14px 6px}#caught h2{font-size:26px}#caught .stars img{width:42px}#srStars{margin-top:3px}#srScore{margin-top:5px}#srPrize{margin-top:6px;font-size:15px}#caught .row{margin-top:8px}#caught button{min-height:44px;font-size:16px}#found>div{padding:4px 14px 6px}#found h2{font-size:26px}#found p{font-size:15.5px;line-height:1.3;margin-top:5px}#srWon{margin:8px 0 9px}#found button{min-height:44px}}
+.stars{display:flex;justify-content:center;gap:10px}.stars img{width:52px;filter:drop-shadow(0 2px 2px rgba(74,44,24,.35))}.stars .off{filter:grayscale(1) brightness(.8) opacity(.35)}#srStars{margin-top:8px}#srStars img:not(.off){animation:srpop .45s both}#srStars img:nth-child(2){animation-delay:.25s!important}#srStars img:nth-child(3){animation-delay:.5s!important}@keyframes srpop{from{transform:scale(.3);opacity:0}}
+#sorts{display:flex;align-items:center;justify-content:center;gap:12px}#sorts[hidden]{display:none}#sorts .stars{gap:3px}#sorts .stars img{width:22px}
+#srScore{display:flex;justify-content:center;gap:24px;margin-top:10px;font-size:15px;color:#6d4a2e}#srScore b{display:block;font:400 25px/1.15 "Lilita One",Nunito,sans-serif;color:#4a2c18;white-space:nowrap}#srBest{margin-top:4px;font-weight:900;font-size:16px;color:#a8492a}
+#srPrize{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-weight:800;font-size:16px;line-height:1.25;text-align:left}#srPrize[hidden]{display:none}#srPrize img{height:34px;filter:grayscale(1) opacity(.45)}#srPrize.on{padding:6px 12px;border-radius:14px;background:rgba(243,185,60,.38)}#srPrize.on img{filter:none}#srPrize.won img{display:none}#srWon[hidden]{display:none}#srWon[hidden]+button{margin-top:12px}.free #srPrize{display:none}
+.tag i{font-style:normal;font-variant-numeric:tabular-nums}.tag i[hidden]{display:none}.tag .ok{color:#b9f08a}.tag .ok::before{content:"\2713\FE0E  "}.tag .no{color:#ffb09a}.tag .no::before{content:"\2717\FE0E  "}.tag .hop{animation:srhop .3s}@keyframes srhop{40%{transform:scale(1.35)}}.calm .tag .hop,.calm #srStars img{animation:none!important}
+#life i:nth-child(4){display:none}.four #life i:nth-child(4){display:block}
 #res .sec{border-radius:14px;padding:0 10px;background:rgba(243,185,60,.38);color:#7a4a10}
 </style>
 <link rel="stylesheet" href="../css/clay-chapters.css?v=2">
@@ -183,7 +189,7 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 <div id="pop" role="status"><img alt=""><span><b></b><i style="font-style:normal"></i></span></div>
 <div id="clock" aria-hidden="true">0:00</div>
 <div id="tally"><img alt="Net weights" src="art/s_weight.webp?v=2026-12-27za"><span id="cnt">0</span></div>
-<div id="life" class="lamps" role="img"><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i></div>
+<div id="life" class="lamps" role="img"><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i><i><svg viewBox="0 0 14 22"><path d="M7 21.500C1.500 18.500 1 12.500 7 .5c6 12 5.500 18 0 21z" fill="#ffb02e"/><path d="M7 20.500c-3-2.200-2.800-6 0-11 2.800 5 3 8.800 0 11z" fill="#fff3c4"/></svg></i></div>
 <div id="speed" aria-hidden="true"></div>
 <button id="menuB" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M14 10v20M26 10v20"/></svg></button>
 <div id="say" role="status"></div>
@@ -195,7 +201,7 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 <div id="beat" aria-hidden="true"><h3>Pull together!</h3><div class="t"><i></i></div><div class="p"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
 <div id="fade"></div>
 <div id="pad" aria-label="Touch controls"><div id="zoneL"></div><div id="zoneR"></div><div id="stick"><i id="knob"></i></div><div id="pJ"><svg viewBox="0 0 40 40"><path d="M20 33V9M9 19 20 8l11 11"/></svg></div></div>
-<div id="sort"><div id="srPad"></div><div id="srShow" aria-hidden="true"><i></i></div><b id="srL" class="tag"><kbd>←</kbd>Keep</b><b id="srR" class="tag">Cast away<kbd>→</kbd></b>
+<div id="sort"><div id="srPad"></div><div id="srShow" aria-hidden="true"><i></i></div><b id="srL" class="tag"><kbd>←</kbd>Keep<i id="kOk" class="ok">0</i><i id="kNo" class="no" hidden>0</i></b><b id="srR" class="tag">Cast away<i id="cOk" class="ok">0</i><i id="cNo" class="no" hidden>0</i><kbd>→</kbd></b>
 <div id="srLamp" role="img" aria-label="How much oil the lamp has left"><img alt="" src="art/s_lantern.webp"><div><i id="srBar"></i></div></div><div id="srCount"><img alt="Fish sorted" src="art/s_basket.webp"><span id="srN">0 of 12</span><small id="srNet">Net 1 of 3</small></div><div id="srHint" role="status"></div></div>
 <div id="act" role="button"><i id="beatR"></i><kbd class="e" data-key="kAct">E</kbd><kbd class="x">B</kbd><span id="actT">Push together</span><input type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
 <section id="intro" aria-label="A Fisher of Men"><button id="home" class="clay" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Chapters</button>
@@ -205,6 +211,7 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 <div id="bar"><i></i></div>
 <button id="go" disabled>Loading</button>
 <button id="fast" class="soft" hidden>Timed run</button>
+<button id="sorts" class="soft" hidden>Sort the Catch<span id="sortsS" class="stars"></span></button>
 <button id="peek" class="soft" hidden>Go to the secret</button>
 <button class="toset soft">Settings</button>
 </div></section>
@@ -224,16 +231,19 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 </div></section>
 
 <section class="card" id="found" hidden><div>
-<h2>Secret found!</h2>
+<h2 id="foundT">Secret found!</h2>
 <p>“Again, the kingdom of heaven is like unto a net, that was cast into the sea, and gathered of every kind: Which, when it was full, they drew to shore, and sat down, and gathered the good into vessels, but cast the bad away.”</p>
 <div id="srRef">Matthew 13:47-48 · KJV</div>
-<div id="srWon"><span id="srLit"><img alt="" src="art/s_lantern.webp">Lanterns all relit</span><span><img alt="" src="../data/clay/star.webp">Good Catch badge</span></div>
+<div id="srWon"><span id="srLit"><img alt="" src="art/s_lantern.webp">Lanterns all relit</span><span><img id="srStar" alt="" src="../data/clay/star.webp">Good Catch badge</span></div>
 <button id="srBack">Back to the roof</button>
 </div></section>
-<section class="card" id="missed" hidden><div>
-<h2>The lamp burned low</h2>
-<p id="srGot"></p>
-<div class="row"><button id="srAgain">Try again</button><button id="srOut" class="soft">Back to the roof</button></div>
+<section class="card" id="caught" hidden><div>
+<h2 id="srT">Great catch!</h2>
+<div id="srStars" class="stars" role="img"></div>
+<div id="srScore"></div>
+<div id="srBest"></div>
+<div id="srPrize"><img alt="" src="art/s_lantern.webp"><span id="srPrizeT"></span></div>
+<div class="row"><button id="srNext">Continue</button><button id="srAgain" class="soft">Play again</button><button id="srOut" class="soft">Back to the roof</button></div>
 </div></section>
 <section class="card" id="settings" hidden><div>
 <h2>Settings</h2>
@@ -271,10 +281,10 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 <script src="fishing.js?v=2026-12-28k"></script>
 <script src="sound.js?v=2026-12-27za"></script>
 <script src="brothers.js?v=2026-12-28zc"></script>
-<script src="secret.js?v=2026-12-28ss"></script>
+<script src="secret.js?v=2026-12-28st"></script>
 <script src="life.js?v=2026-12-27za"></script>
 <script src="storm.js?v=2026-12-27za"></script>
 <script src="../js/credits.js?v=2026-12-28k"></script>
-<script src="game.js?v=2026-12-28ss"></script>
+<script src="game.js?v=2026-12-28st"></script>
 </body>
 </html>

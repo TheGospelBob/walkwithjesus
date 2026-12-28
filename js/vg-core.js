@@ -2504,15 +2504,16 @@ body.vg-asking #tc .tc-right{display:none}
             c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
             c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
             gl_FragColor = vec4(c, 1.); }` });
-      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
-        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; varying vec2 vUv;
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; varying vec2 vUv;
           void main(){
-            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * .45;
+            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * gA.z;
             gl_FragColor = vec4(c, 1.);
             #include <tonemapping_fragment>
             vec3 g = gl_FragColor.rgb;
             float l = dot(g, vec3(.2126,.7152,.0722));
-            g = mix(vec3(l), g, 1.04);                                   // a little more colour
+            g = mix(vec3(l), g, gA.x);                                   // a little more colour
+            g *= mix(gS, gL, smoothstep(.08, .7, l)); g = mix(vec3(.42), g, gA.y);    // the hour's own colours (js/vg-glow.js); 1 = as before
             vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - .16 * smoothstep(.5, 1.1, length(v));    // soft corners
             gl_FragColor.rgb = clamp(g, 0., 1.);
             #include <colorspace_fragment>
@@ -2533,7 +2534,7 @@ body.vg-asking #tc .tc-right{display:none}
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
     POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
-    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; postPass(POST.out, null);
+    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined" && VGGlow.enabled) VGGlow.grade(POST.out.uniforms); postPass(POST.out, null);
     renderer.shadowMap.autoUpdate = sa;
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her

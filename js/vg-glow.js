@@ -34,10 +34,7 @@ const VGGlow = (() => {
           vec3 w = c + side * position.x * aP.w; vUv = uv; float d = distance(cameraPosition.xz, foot.xz), f = dot(normalize(foot - cameraPosition), uDir);
           vK = aS.y * smoothstep(2.5, 6.5, d) * (1. - smoothstep(24., 38., d)) * mix(.45, 1.15, smoothstep(-.4, .8, f)) * (.9 + .1 * sin(uT * .35 + aP.x)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
       fragmentShader: `uniform float uK; uniform vec3 uCol; varying vec2 vUv; varying float vK;
-        void main(){ float x = 1. - abs(vUv.x * 2. - 1.), a = x * x * (3. - 2. * x) * smoothstep(0., .3, vUv.y) * (1. - smoothstep(.55, 1., vUv.y)); gl_FragColor = vec4(uCol * a * vK * uK, 1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }` }));
+        void main(){ float x = 1. - abs(vUv.x * 2. - 1.), a = x * x * (3. - 2. * x) * smoothstep(0., .3, vUv.y) * (1. - smoothstep(.55, 1., vUv.y)); gl_FragColor = vec4(uCol * a * vK * uK, 1.); }          // no screen conversion: straight to a phone's screen it would turn a faint beam into a white bar` }));
   }
   function beams(list, len) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), P = new Float32Array(list.length * 4), Q = new Float32Array(list.length * 2);

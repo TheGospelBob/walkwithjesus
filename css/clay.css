@@ -22,7 +22,7 @@
 .vp-clay, .vg-confirm .row-btns button, .vg-end .row-btns button, .vg-shop button, .vg-shop #vg-shop-list button, .vg-chooser button, .vh-tab, .vp-q, .vg-prompt,
 #wwj-report button, #wwj-update button, #tc-a2hs button, #options-screen .op-tab, #options-screen .pill, #options-screen .tr, #opt-narrator, .ti-chapters.clay-round,
 .jr-clay, .jr-key, .jr-del, #wwj-chapters .sh-row button, #wwj-chapters .sh-done, .ng-btn, .ng-pts, .ng-res .won, .hs-choice button,
-.vs-root .clay, .vb-root .clay, .br-top.ng-clay, .br-slips.ng-clay, .br-rd.ng-clay, .br-ord.ng-clay, .br-key.ng-clay, .br-help.ng-clay, .br-stop.ng-clay {
+.vs-root .clay, .vb-root .clay, #studio-intro .si-btn, .br-top.ng-clay, .br-slips.ng-clay, .br-rd.ng-clay, .br-ord.ng-clay, .br-key.ng-clay, .br-help.ng-clay, .br-stop.ng-clay {
   background: linear-gradient(var(--clay-fill, #f8ebca), var(--clay-fill, #f8ebca)) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 17px / 1px stretch !important;
   border-radius: 14px !important; box-shadow: var(--clay-drop-s) !important; color: var(--clay-ink) !important; text-shadow: none !important; }
 /* chosen, main, or on */

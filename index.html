@@ -31,13 +31,13 @@
   <link rel="preload" as="image" href="data/chapters/card-joseph.webp?v=2" media="(orientation: portrait)">
   <link rel="preload" as="image" href="data/chapters/card-flight.webp?v=1" media="(orientation: portrait)">
   <link rel="preload" as="image" href="data/chapters/card-fisher.webp?v=1" media="(orientation: portrait)">
-    <link rel="stylesheet" href="css/style.css?v=2026-12-27h">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-28t">
   <link rel="stylesheet" href="css/touch.css?v=8">
   <link rel="stylesheet" href="css/shelf.css?v=2026-12-27h">
   <link rel="stylesheet" href="css/journals.css?v=2026-12-20m">
   <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-28n">
   <link rel="stylesheet" href="css/vg-ending.css?v=2026-12-28n">
-  <link rel="stylesheet" href="css/clay.css?v=3">
+  <link rel="stylesheet" href="css/clay.css?v=4">
 </head>
 <body>
   <!-- BETA ACCESS GATE -->
@@ -196,6 +196,7 @@
       gate.remove();
       window.removeEventListener("keydown", gateKeys, true);
       window.removeEventListener("keyup", gateKeys, true);
+      document.dispatchEvent(new CustomEvent("wwj:gateopen"));   // the studio intro starts now (js/studio-intro.js)
     }
 
     // While the gate is up, keys (and controller buttons, which arrive as keys) go only to the gate, never to the
@@ -266,7 +267,9 @@
 
 
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
-  <script src="js/logo-loader.js?v=2026-12-26y"></script>
+  <!-- GospelBob Studio logo video, once per visit, while the game loads behind it -->
+  <script src="js/studio-intro.js?v=1"></script>
+  <script src="js/logo-loader.js?v=2026-12-28t"></script>
   <div id="stage" class="vidtitle">
     <div id="scene" aria-hidden="true">
       <canvas id="ti-bg" class="st-layer"></canvas>
@@ -602,7 +605,7 @@
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
-  <script>window.WWJ_BUILD = "2026-12-28s";</script>
+  <script>window.WWJ_BUILD = "2026-12-28t";</script>
   <script src="js/vendor/three.min.js?v=2026-12-20m"></script>
   <script src="js/bible.js?v=2026-12-20m"></script>
   <script src="js/settings.js?v=2026-12-20m"></script>

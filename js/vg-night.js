@@ -37,9 +37,10 @@ const VGNight = (() => {
       if (d.house && d.locked && !d.byNight) { const day = d.locked, syn = d.house.id === "syn"; d.byNight = true; d.locked = () => (asleep() ? (syn ? "The synagogue is dark and shut for the night." : "The house is dark and the door is shut. Everyone is asleep.") : typeof day === "function" ? day() : day); }
     }
     buildCovers(); buildRooms();
+    api.player.noTag = 7;          // the gates at the sides of the stalls are for the sellers
   }
   function teardown() {
-    if (!S) return; if (S.off) S.off();
+    if (!S) return; if (S.off) S.off(); for (const g of S.api.maps.out.stallGates || []) g.rotation.y = 0;
     for (const m of [...S.extras, ...S.covers, ...S.panes]) if (m.parent) m.parent.remove(m);
     S = null;
   }
@@ -64,7 +65,7 @@ const VGNight = (() => {
     NazWorld.L.stalls.forEach((s, i) => {
       const h = tall[s.goods] || 0.36, g = new THREE.Group(); g.position.set(s.x, 0, s.z);
       const top = drape(2.5, 1.0, 0.34, s.goods === "cloth" ? [[-0.6, 0.55, h], [0.25, 0.5, h], [0.88, 0.4, h]] : [[-0.72, 0.42, h], [0, 0.44, h], [0.72, 0.42, h]], lin[i % 2]); top.position.y = 0.87; g.add(top);
-      const back = drape(2.6, 0.62, 0.16, [[-0.8, 0.4, h * 1.05], [0, 0.4, h * 1.05], [0.8, 0.4, h * 1.05]], lin[i % 2]); back.position.set(0, 1.07, -1.67); g.add(back);
+      const back = drape(2.6, s.goods === "pots" || s.goods === "cloth" ? 0.62 : 0.92, 0.16, [[-0.8, 0.4, h * 1.05], [0, 0.4, h * 1.05], [0.8, 0.4, h * 1.05]], lin[i % 2]); back.position.set(0, 1.07, -1.67); g.add(back);
       g.visible = false; out.group.add(g); S.covers.push(g);
       out.spots.push({ chapter: true, x: s.x, z: s.z + 0.3, r: 1.9, label: "Stall closed", when: () => asleep(), act: () => S.api.flash("The goods are covered for the night. The market opens again in the morning.") });
     });
@@ -121,7 +122,7 @@ const VGNight = (() => {
     if (e.nDoor) return e.nDoor;
     const bed = BEDS[e.name], ds = S.api.maps.out.doors.filter((d) => d.house && (bed ? d.to && d.to.map === bed[0] : d.house.id !== "syn" && !d.to && Math.abs((d.y || 0) - (e.y || 0)) < 0.5));
     ds.sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z));
-    const few = ds.slice(0, bed ? 1 : 3); return (e.nDoor = few.length ? few[(e.seed * 7 | 0) % few.length] : null);
+    const few = ds.slice(0, bed ? 1 : 2); return (e.nDoor = few.length ? few[(e.seed * 7 | 0) % few.length] : null);
   }
   function keep(e) { if (e.night) return e.night; return (e.night = { at: "day", map: e.map, x: e.x, z: e.z, face: e.home, turn: e.turn, route: e.route, ri: e.ri, act: e.act === "pack" ? "sell" : e.act, curAct: e.curAct, update: e.update, talk: e.talk, label: e.talkLabel, r: e.talkR, greet: e.greet }); }
   function hide(e) { e.map = "indoors"; e.speed = 0; e.nav = null; e._culled = false; if (e.mesh) { e.mesh.visible = false; if (e.mesh.parent) e.mesh.parent.remove(e.mesh); } if (e.blob) e.blob.visible = false; }
@@ -153,10 +154,10 @@ const VGNight = (() => {
     if (now || !here || !d) { arrive(); return; }
     if (n.at !== "going") { n.at = "going"; n.since = A.t; n.wait = rnd() * 9; return; }
     if (A.t - n.since < n.wait || e.talking) return;
-    if (!n.off) { n.off = true; e.route = [[d.x, d.z + 0.75, 1e6]]; e.ri = 0; e.wait = 0; e.curAct = null; e.nav = null; }
-    const p = A.player, far = Math.hypot(p.x - e.x, p.z - e.z) > 24;
+    if (!n.off) { n.off = true; e.route = [...way(e, n), [d.x, d.z + 0.75, 1e6]]; e.ri = 0; e.wait = 0; e.curAct = null; e.nav = null; }
+    const p = A.player;
     if (Math.hypot(e.x - d.x, e.z - d.z - 0.75) < 0.8) { if (Math.hypot(p.x - e.x, p.z - e.z) < 14) Sound.sfx("door"); if (d.door && p.map === "out") swing(d); arrive(); }
-    else if (A.t - n.since > 75 && far) arrive();          // held up out of sight
+    else if (A.t - n.since > 25 && unseen(e)) arrive();          // once she can't see them, they needn't walk the whole way
   }
   function swing(d) { S.api.tween(260, (u) => { d.door.rotation.y = d.openSign * u * 1.5; }).then(() => S && S.api.tween(420, (u) => { d.door.rotation.y = d.openSign * (1 - u) * 1.5; })); }
   function wake(e, now) {
@@ -172,7 +173,24 @@ const VGNight = (() => {
     if (!e.route) back(e, n);
   }
   // someone who stands at one spot all day walks back to it, and stays there
-  function back(e, n) { e.route = [[n.x, n.z, 1e6, n.act || null, n.face]]; e.ri = 0; e.wait = 0; }
+  function back(e, n) { e.route = [...way(e, n).reverse(), [n.x, n.z, 1e6, n.act || null, n.face]]; e.ri = 0; e.wait = 0; }
+  // the way out of (and into) a stall leads through its gate
+  // out to where the ground is open again; where the next stall stands close, it bends round the counter
+  function way(e, n) {
+    const s = n.act === "sell" && NazWorld.L.stalls.find((o) => Math.abs(o.x - n.x) < 1.2 && Math.abs(o.z - 1 - n.z) < 0.6); if (!s) return [];
+    return s.goods === "figs" || s.goods === "bread" ? [[s.x + 2, s.z - 1, 0.01], [s.x + 2, s.z + 1.1, 0.01]] : [[s.x + 2.5, s.z - 1, 0.01]];
+  }
+  const _v = new THREE.Vector3();
+  function unseen(e) {
+    const p = S.api.player, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 30) return true; if (d < 5) return false;
+    _v.set(e.x, e.y + 0.8, e.z).project(S.api.camera()); return _v.z > 1 || Math.abs(_v.x) > 1.15 || Math.abs(_v.y) > 1.2;
+  }
+  function gates(dt) {
+    for (const g of S.api.maps.out.stallGates || []) {
+      const s = g.userData.stall, open = S.api.ents.some((e) => e.kind === "npc" && e.map === "out" && e.speed > 0 && Math.abs(e.x - s.x - 1.3) < 1.3 && Math.abs(e.z - s.z + 1) < 0.7), to = open ? -1.75 : 0;
+      if (g.rotation.y !== to) { const k = g.rotation.y + (to - g.rotation.y) * (1 - Math.exp(-dt * 7)); g.rotation.y = Math.abs(to - k) < 0.005 ? to : k; }
+    }
+  }
 
   function sort(now) { for (const e of people()) { if (wantsHome(e)) { if (!e.nWait || e.nWait < S.api.t) home(e, now); } else if (e.night) wake(e, now); } }
   function watchman(on, now) {
@@ -215,6 +233,7 @@ const VGNight = (() => {
   function settle() { if (!S) return; const p = VGClock.now().phase; for (const m of [...S.covers, ...S.panes, ...S.extras]) m.visible = p === "night"; hens(); sort(true); watchman(asleep(), true); S.late = false; }
   function update(dt) {
     if (!S) return; const A = S.api;
+    if (A.cur && A.cur.id === "out") gates(dt);
     if (S.watch) { const w = S.watch, e = w.e, f = 0.9 + 0.06 * Math.sin(A.t * 11) + 0.04 * Math.sin(A.t * 6.1); w.pool.position.set(e.x + Math.sin(e.turn) * 0.4, e.y + 0.05, e.z + Math.cos(e.turn) * 0.4); w.pool.visible = !e._culled; w.pool.material.opacity = 0.5 * f; w.fl.scale.y = 1.7 * f; }
     // sleepers breathe, and now and then a "z" drifts up
     if (A.cur && QUIET.includes(A.cur.id) && asleep()) {

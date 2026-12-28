@@ -1204,6 +1204,8 @@ body.vg-asking #tc .tc-right{display:none}
     e.pace = (e.pace == null ? 1 : e.pace) + (pace - (e.pace == null ? 1 : e.pace)) * Math.min(1, dt * 5); speed *= e.pace;
     const s = Math.min(d0, speed * dt);
     let ok = moveEnt(e, ux * s, uz * s);
+    // nudged a few centimetres into a corner by passers-by: every step would count as blocked, so ease back out first
+    if (!ok && e.stuck > 0.4 && freeCorner(e, dt)) { e.nav = null; return false; }
     if (!ok) {
       e.stuck = (e.stuck || 0) + dt;
       const side = e.side || (e.side = 1);
@@ -1212,6 +1214,15 @@ body.vg-asking #tc .tc-right{display:none}
     } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 2);
     if (ok) e.turn = Math.atan2(ux, uz);
     e.speed = ok ? speed : 0;
+    return false;
+  }
+  function freeCorner(e, dt) {
+    const g = gridFor(e); if (g.maxAt(e.x, e.z, e.r) <= e.y + STEP) return false;
+    for (let R = 0.05; R <= 0.35; R += 0.05) for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, x = e.x + Math.cos(a) * R, z = e.z + Math.sin(a) * R, top = g.maxAt(x, z, e.r);
+      if (top > e.y + STEP || top < e.y - STEP) continue;
+      const s = Math.min(R, dt * 0.8); e.x += Math.cos(a) * s; e.z += Math.sin(a) * s; return true;
+    }
     return false;
   }
   function faceTo(e, x, z) { e.turn = Math.atan2(x - e.x, z - e.z); }

@@ -1938,7 +1938,7 @@ body.vg-asking #tc .tc-right{display:none}
   // who the player is talking with (the view comes round to them)
   function speakerNow() { let b = null, d = 4; for (const e of ents) if (e !== player && e.map === cur.id && e.talking) { const k = Math.hypot(e.x - player.x, e.z - player.z); if (k < d) { d = k; b = e; } } return b; }
   function camUpdate(dt) {
-    if (typeof VGFirst !== "undefined" && !FP()) VGFirst.off(camera, player, cur);
+    if (typeof VGFirst !== "undefined" && !FP()) VGFirst.off(camera, player, cur, cine || api.stageScene ? null : dt);
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
     if (FP()) VGFirst.cam(camera, camT, player, cur, dt, talkQ && speakerNow());
     else if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }

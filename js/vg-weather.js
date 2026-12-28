@@ -1,8 +1,9 @@
 // Living Nazareth (mockup, Bobby 2026-12-27): a real sky, weather that comes and goes, and scenery that moves.
 // Only runs with the walk-in views (js/vg-first.js), so the live game is unchanged.
 //
-//   VGWeather.set("rain")        ease to a kind of weather (see KINDS); set(k, true) = at once
-//   VGWeather.auto(true)         let the weather change by itself
+//   VGWeather.set("rain")        stay on one kind of weather (see KINDS); set(k, true) = at once
+//   VGWeather.auto(true)         back to real weather (the default): each day draws its own, see "a day's weather" below
+//   VGWeather.plan()             what this day holds, hour by hour
 //
 // Everything is made in code. Each piece marked SLOT can take a picture from Bobby instead (see SLOTS).
 // Comfort: nothing here moves the camera. No lightning flashes, no shaking, and trees and grass sway slowly.
@@ -18,6 +19,7 @@ const VGWeather = (() => {
   const KINDS = {
     clear: { name: "Fair morning" },
     wind: { name: "Windy", cover: 0.5, wind: 1.25, leaf: 1, mote: 0.2, shade: 0.75 },
+    cloud: { name: "Passing clouds", cover: 0.72, dark: 0.08, sun: 0.88, wind: 0.55, shade: 0.95, mote: 0.3 },
     gather: { name: "Cloud in the west", cover: 0.4, west: 1, dark: 0.25, wind: 0.8, leaf: 0.35, sun: 0.8, shade: 0.8, mote: 0, tint: ["#a9b0b4", 0.25] },
     rain: { name: "Spring rain", cover: 0.95, dark: 0.75, sun: 0.22, hemi: 0.92, wind: 0.7, rain: 1, wet: 1, near: 18, far: 115, mote: 0, shade: 0.2, tint: ["#8d989e", 0.8] },
     after: { name: "After the rain", cover: 0.52, dark: 0.12, sun: 1.05, wind: 0.35, wet: 0.85, bow: 1, mote: 0.3, shade: 0.6 },
@@ -25,15 +27,43 @@ const VGWeather = (() => {
     evening: { name: "Red evening", cover: 0.55, wind: 0.25, sun: 1.1, light: "dusk", mote: 0.5, shade: 0.2 },
     night: { name: "Starry night", cover: 0.3, wind: 0.2, light: "night", mote: 0, shade: 0, sun: 1.25, hemi: 1.15 },
   };
-  const ORDER = ["clear", "wind", "gather", "rain", "after", "evening", "night", "mist"];
+  const ORDER = ["clear", "wind", "cloud", "gather", "rain", "after", "evening", "night", "mist"];
   // with the village clock there (js/vg-clock.js) the hour is its business: evening and night are no longer kinds of weather
   const clock = () => (typeof VGClock !== "undefined" ? VGClock : null);
-  const order = () => (clock() ? ORDER.filter((k) => !KINDS[k].light && (k !== "mist" || VG.lightNow() === "morning")) : ORDER);
-  const next = () => { const o = order(); return o[(o.indexOf(S.kind) + 1) % o.length]; };
-  const HOLD = 32;
+  // ---------------------------------------------------------------- a day's weather (Bobby, 2026-12-28: random from day to day like the
+  // real thing, mostly sunny or windy, hardly ever rain). Each day is drawn once, when its morning comes, and holds one kind of
+  // weather for each part of the day. Most days nothing changes, or the wind gets up toward afternoon as it does in Galilee.
+  // Rain is about one day in fifteen, never on the first day and never again within three days, and always builds up and clears.
+  const HRS = ["morning", "day", "noon", "afternoon", "dusk", "night"], ODDS = { rain: 0.08, cloud: 0.08, wind: 0.32 };
+  function draw(first, dry) {
+    const p = HRS.map(() => "clear"), r = rnd(), at = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    if (!first && dry >= 3 && r < ODDS.rain) { const s = at(1, 3); p[s - 1] = "gather"; p[s] = "rain"; if (s < 4) p[s + 1] = "after"; }
+    else if (r < ODDS.rain + ODDS.cloud) { const s = at(0, 3), n = at(1, 2); for (let i = s; i < s + n; i++) p[i] = "cloud"; }
+    else if (r < ODDS.rain + ODDS.cloud + ODDS.wind) { const s = at(0, 2), e = at(3, 4); for (let i = s; i <= e; i++) p[i] = "wind"; }
+    else if (rnd() < 0.12) p[0] = "mist";
+    return p;
+  }
+  const DAYS = { p: null, ph: null, dry: 0, wait: 0, due: null };
+  const keep = () => { try { localStorage.setItem("wwj.first.sky", JSON.stringify({ p: DAYS.p, ph: DAYS.ph, dry: DAYS.dry })); } catch (e) { /* */ } };
+  const hourNow = () => { const h = clock() ? clock().now().phase : VG.lightNow(); return HRS.includes(h) ? h : DAYS.ph || "morning"; };
+  function newDay() { const first = !DAYS.p; DAYS.p = draw(first, DAYS.dry); DAYS.dry = DAYS.p.includes("rain") ? 0 : DAYS.dry + 1; }
+  // once a frame: has the hour moved on? The weather follows a little later, so sky and clock never turn over together
+  function days(dt) {
+    const h = hourNow(), i = HRS.indexOf(h);
+    if (h !== DAYS.ph) {
+      if (!DAYS.ph) { try { const k = JSON.parse(localStorage.getItem("wwj.first.sky")); if (k && k.p && k.p.length === 6 && k.p.every((x) => KINDS[x]) && i >= HRS.indexOf(k.ph)) { DAYS.p = k.p; DAYS.dry = k.dry || 0; } } catch (e) { /* */ } if (!DAYS.p) newDay(); DAYS.jump = true; }
+      else if (i < HRS.indexOf(DAYS.ph)) newDay();
+      DAYS.ph = h; DAYS.due = DAYS.p[i]; DAYS.wait = 6 + rnd() * 34; keep();
+    }
+    if (!S.auto || !DAYS.due) return;
+    if (DAYS.jump) { change(DAYS.due, true); DAYS.due = null; DAYS.jump = false; return; }          // she slept, or just came in
+    DAYS.wait -= dt; if (DAYS.wait <= 0) { if (DAYS.due !== S.kind) change(DAYS.due); DAYS.due = null; }
+  }
+  // what the sign may promise: the next part of today, when it brings something else
+  const next = () => { if (!DAYS.p || !DAYS.ph) return null; const i = HRS.indexOf(DAYS.ph), n = DAYS.due && DAYS.due !== S.kind ? DAYS.due : DAYS.p[i + 1]; return n && n !== S.kind && !(n === "after" && i + 1 === 5) ? n : null; };
   const NUM = ["cover", "dark", "west", "sun", "hemi", "wind", "rain", "wet", "near", "far", "leaf", "mote", "bow", "shade"];
   const full = (k) => Object.assign({}, BASE, KINDS[k]);
-  const S = { kind: "clear", now: full("clear"), tint: null, tk: 0, auto: false, t: 0, hold: 0, blow: 0, drift: 0, ready: false };
+  const S = { kind: "clear", now: full("clear"), tint: null, tk: 0, auto: true, t: 0, age: 0, blow: 0, drift: 0, ready: false };
 
   // ---------------------------------------------------------------- shared by every clay material: cloud shadows, wet ground, puddles
   // plain objects, so three.js hands the same ones to every material
@@ -111,7 +141,7 @@ const VGWeather = (() => {
       uniforms: { rich: { value: /[?&]rich=0/.test(location.search) ? 0 : 1 }, top: V(), hor: V(), glow: V(), sun: { value: new THREE.Vector3(0, 1, 0) }, wx: { value: new THREE.Vector4() }, wy: { value: new THREE.Vector4() } },
       vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: SKYF }));
     dome.renderOrder = -10; dome.frustumCulled = false; dome.castShadow = false; sc.add(dome); makeClouds(sc);
-    col.top = new THREE.Color("#4f9be0"); col.hor = new THREE.Color("#f3dcb8"); col.glow = new THREE.Color("#fff1c8"); col.a = new THREE.Color(); col.b = new THREE.Color(); S.tint = new THREE.Color("#ffffff");
+    col.top = new THREE.Color("#4f9be0"); col.hor = new THREE.Color("#f3dcb8"); col.glow = new THREE.Color("#fff1c8"); col.a = new THREE.Color(); col.b = new THREE.Color(); col.c = new THREE.Color(); S.tint = new THREE.Color("#ffffff");
     S.hour = { stars: 0, red: 0 };
   }
 
@@ -163,8 +193,9 @@ const VGWeather = (() => {
 
   // ---------------------------------------------------------------- things in the air, in one box round the camera: rain, leaves, pollen
   // one small quad each, moved entirely on the graphics chip
-  let air = [];
+  let air = []; const AIR = { uHeart: { value: null }, uFlat: { value: 0 } };          // the middle of that box: the lens, or Mary in the classic view
   function cloudOf(n, kind) {
+    AIR.uHeart.value ||= new THREE.Vector3();
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const o = new Float32Array(n * 4); for (let i = 0; i < o.length; i++) o[i] = rnd(); g.setAttribute("o", new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = n;
     const move = { // box size, position in the box, then the quad
@@ -172,9 +203,9 @@ const VGWeather = (() => {
       leaf: ["vec3 B = vec3(22.0, 5.0, 22.0); vec3 q = o.xyz * B + vec3(t * (3.0 + o.w * 1.6), -t * 0.35 + sin(t * 1.3 + o.w * 40.0) * 0.35, t * 0.9 + sin(t + o.x * 30.0) * 0.5);", "float an = t * (2.0 + o.w * 3.0) + o.x * 30.0; vec3 e1 = vec3(cos(an), sin(an * 0.7) * 0.6, sin(an)), e2 = normalize(vec3(-sin(an) * 0.5, 1.0, cos(an) * 0.5)); w += (e1 * position.x * 0.5 + e2 * position.y) * 0.15;", "vec2 z = uv2 - 0.5; if (abs(z.x) > 0.5 * (1.0 - 4.0 * z.y * z.y)) discard; a = amt; c = mix(vec3(0.42, 0.47, 0.22), vec3(0.70, 0.56, 0.28), id) * lum;"],
       mote: ["vec3 B = vec3(16.0, 5.0, 16.0); vec3 q = o.xyz * B + vec3(t * 0.25 + sin(t * 0.5 + o.w * 20.0) * 0.3, sin(t * 0.4 + o.w * 30.0) * 0.4, t * 0.1);", "vec3 f = normalize(w - cameraPosition), sd = normalize(cross(vec3(0.0, 1.0, 0.0), f)), up = cross(f, sd); w += (sd * position.x + up * position.y) * (0.03 + o.w * 0.03);", "a = amt * 0.6 * smoothstep(0.5, 0.05, length(uv2 - 0.5)) * (0.5 + 0.5 * sin(time + id * 50.0)); c = vec3(1.0, 0.93, 0.72) * lum;"],
     }[kind];
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 }, blow: { value: 0 }, wind: { value: 0 }, amt: { value: 0 }, lum: { value: 1 } },
-      vertexShader: `attribute vec4 o; uniform float time, wind, blow; varying vec2 uv2; varying float id; varying float fd; void main(){ uv2 = position.xy + 0.5; id = o.w; float t = ${kind === "leaf" ? "blow" : "time"};
-        ${move[0]} vec3 lo = cameraPosition - B * vec3(0.5, ${kind === "rain" ? "0.4" : "0.55"}, 0.5); vec3 w = lo + mod(q - lo, B); vec3 rel = abs(w - lo - B * 0.5) / B * 2.0; fd = smoothstep(1.0, 0.75, max(rel.x, rel.z)) * smoothstep(1.4, 3.2, distance(w, cameraPosition));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 }, blow: { value: 0 }, wind: { value: 0 }, amt: { value: 0 }, lum: { value: 1 }, ...AIR },
+      vertexShader: `attribute vec4 o; uniform float time, wind, blow, uFlat; uniform vec3 uHeart; varying vec2 uv2; varying float id; varying float fd; void main(){ uv2 = position.xy + 0.5; id = o.w; float t = ${kind === "leaf" ? "blow" : "time"};
+        ${move[0]} vec3 lo = uHeart - B * vec3(0.5, uFlat > 0.5 ? 0.12 : ${kind === "rain" ? "0.4" : "0.55"}, 0.5); vec3 w = lo + mod(q - lo, B); vec3 rel = abs(w - lo - B * 0.5) / B * 2.0; fd = smoothstep(1.0, 0.75, max(rel.x, rel.z)) * smoothstep(1.4, 3.2, distance(w, cameraPosition));
         ${move[1]} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
       fragmentShader: `uniform float amt, lum, time; varying vec2 uv2; varying float id; varying float fd; void main(){ float a; vec3 c; ${move[2]} gl_FragColor = vec4(c, a * fd);
         #include <colorspace_fragment>
@@ -287,32 +318,47 @@ return g;
   let lastHour = null;
   function set(k, now) {
     if (!KINDS[k]) return; if (KINDS[k].light && clock()) { if (clock().go) clock().go(KINDS[k].light); return; }
-    const from = S.kind; S.kind = k; S.hold = 0; if (now) { S.snap = true; }
-    const A = VG.api, L = KINDS[k].light; void from;
+    S.auto = false; S.slow = 1; change(k, now);
+  }
+  function change(k, now) {
+    S.kind = k; S.age = 0; if (S.auto) S.slow = 0.14; if (now) S.snap = true;          // by itself the weather turns over about a minute
+    const A = VG.api, L = KINDS[k].light;
     if (A.cur && !A.cur.interior && !clock()) {
       const own = A.chapterLight ? A.chapterLight() : "morning";
       if (L) { if (!lastHour) lastHour = own; (now ? A.applyLight : A.fadeLight)(L, 7); } else if (lastHour) { (now ? A.applyLight : A.fadeLight)(lastHour, 7); lastHour = null; }
     }
     marks();
   }
-  const auto = (on) => { S.auto = on; S.hold = 0; marks(); };
+  const auto = (on) => { S.auto = on; if (on && DAYS.p && DAYS.ph) { DAYS.due = DAYS.p[HRS.indexOf(DAYS.ph)]; DAYS.wait = 0; } marks(); };
+  if (enabled && clock()) clock().on((p, was, o) => { if (o && o.now) DAYS.jump = S.snap = true; });
 
   // ---------------------------------------------------------------- once a frame, from the walk-in camera
   const lights = {};
   function lightMul(l, key, k) { const m = lights[key] || (lights[key] = { base: l.intensity, put: l.intensity }); if (Math.abs(l.intensity - m.put) > 1e-4) m.base = l.intensity; m.put = l.intensity = m.base * k; }
-  function update(camera, cur, dt) {
+  // the haze belongs to the sky here; the village's own is kept and put back for the classic view and the map
+  const mist = {};
+  function haze(near, far, c) {
+    const f = VG.api.scene().fog; if (!f) return;
+    if (f !== mist.f) { mist.f = f; mist.n0 = f.near; mist.f0 = f.far; mist.c0 = f.color.clone(); mist.put = f.color.clone(); } else if (!f.color.equals(mist.put)) mist.c0.copy(f.color);
+    f.near = near == null ? mist.n0 : near; f.far = far == null ? mist.f0 : far; f.color.copy(c || mist.c0); mist.put.copy(f.color);
+  }
+  // flat: the classic view from above. No sky in sight, but the same rain, wind, wet ground and cloud shadows
+  function update(camera, cur, dt, flat) {
     const sc = VG.api.scene(), out = VG.api.maps.out;
     if (!dome) { makeSky(sc); sc.traverse((n) => { if (n.isDirectionalLight) S.sun = n; if (n.isHemisphereLight) S.hemi = n; }); air = [cloudOf(2600, "rain"), cloudOf(70, "leaf"), cloudOf(150, "mote")]; makeSplash(); sc.add(...air, splash); ui(); }
     if (out && !S.meadow) { S.meadow = meadow(out); }
-    S.inside = !!cur.interior; S.t += dt; if (S.auto && !VG.api.locked()) { S.hold += dt; if (S.hold > HOLD) set(next()); }
-    const T = full(S.kind), N = S.now, snap = S.snap;
-    for (const k of NUM) { const sp = k === "wet" ? (T.wet < N.wet ? 0.12 : 0.35) : k === "rain" ? 0.5 : 0.32; N[k] = snap ? T[k] : N[k] + (T[k] - N[k]) * (1 - Math.exp(-dt * sp * 1.6)); }
-    N.tk = snap ? T.tint[1] : (N.tk || 0) + (T.tint[1] - (N.tk || 0)) * (1 - Math.exp(-dt * 0.5)); if (T.tint[1] > 0) S.tint.lerp(col.a.set(T.tint[0]), snap ? 1 : 1 - Math.exp(-dt * 0.8));
+    S.inside = !!cur.interior; S.t += dt; S.age += dt; days(dt);
+    const T = full(S.kind), N = S.now, snap = S.snap, sl = S.slow || 1, sky = hourNow();
+    // a rainbow needs a low sun behind you: none at night or at noon, and it fades after a minute or so
+    if (sky === "night" || sky === "noon" || (S.auto && S.age > 90)) T.bow = 0;
+    for (const k of NUM) { const sp = k === "wet" ? (T.wet < N.wet ? 0.12 : 0.35) : k === "rain" ? 0.5 : 0.32; N[k] = snap ? T[k] : N[k] + (T[k] - N[k]) * (1 - Math.exp(-dt * sp * 1.6 * (k === "wet" && T.wet < N.wet ? 0.4 : k === "bow" && !T.bow ? Math.max(sl, 0.3) : sl))); }
+    N.tk = snap ? T.tint[1] : (N.tk || 0) + (T.tint[1] - (N.tk || 0)) * (1 - Math.exp(-dt * 0.5 * sl)); if (T.tint[1] > 0) S.tint.lerp(col.a.set(T.tint[0]), snap ? 1 : 1 - Math.exp(-dt * 0.8));
     S.blow += dt * (0.4 + N.wind * 0.9); S.drift += dt * (0.001 + N.wind * 0.005); S.wclock = (S.wclock || 0) + dt * (0.55 + N.wind * 0.75);
     const inn = S.inside, A = U.uWxA.value, B = U.uWxB.value, C = U.uWxC.value;
-    dome.visible = far.visible = !inn; for (const a of air) a.visible = !inn && N[a.userData.kind] > 0.02; splash.visible = !inn && N.rain > 0.05; sound();
+    dome.visible = far.visible = !inn && !flat; for (const a of air) a.visible = !inn && N[a.userData.kind] > 0.02; splash.visible = !inn && N.rain > 0.05; sound();
     if (S.sun) { lightMul(S.sun, "sun", inn ? 1 : N.sun); lightMul(S.hemi, "hemi", inn ? 1 : N.hemi); }
-    A.x = S.t * (0.5 + N.wind * 1.2); A.y = S.t * 0.25; A.z = inn ? 0 : N.shade * 0.62; A.w = inn ? 0 : N.wet; C.x = N.rain; C.y = N.wind; C.z = S.wclock; B.w = S.t; if (inn) { S.snap = false; return; }
+    A.x = S.t * (0.5 + N.wind * 1.2); A.y = S.t * 0.25; A.z = inn ? 0 : N.shade * 0.62; A.w = inn ? 0 : N.wet; C.x = N.rain; C.y = N.wind; C.z = S.wclock; B.w = S.t; if (inn) { haze(); S.snap = false; return; }
+    const heart = AIR.uHeart.value; if (flat) { const p = VG.api.player; heart.set(p.x, p.y + 1.5, p.z - 2); } else heart.copy(camera.position); AIR.uFlat.value = flat ? 1 : 0;
 
     const hour = VG.lightNow(), H = HOURS[hour] || HOURS.morning, k = snap ? 1 : 1 - Math.exp(-dt * 0.55), D = dome.material.uniforms;
     col.top.lerp(col.a.set(H[0]), k); col.hor.lerp(col.a.set(H[1]), k); col.glow.lerp(col.a.set(H[2]), k);
@@ -322,18 +368,18 @@ return g;
     const F = FARU; F.lit.value.set("#fff6e4").multiplyScalar(lum); F.foot.value.set("#8ea2c0").multiplyScalar(lum); F.ridge.value.set("#fff4e2").lerp(col.a.set("#e08a78"), S.hour.red).lerp(col.a.set("#2c3a6e"), S.hour.stars); F.sunC.value.set("#ffffff").lerp(col.a.set("#ffb48a"), S.hour.red);
     if (S.hour.stars > 0.01) { F.lit.value.lerp(col.a.set("#5f73ad"), S.hour.stars); F.foot.value.lerp(col.a.set("#1c2752"), S.hour.stars); }
     D.sun.value.fromArray(VG.sunDir() || [-14, 22, 10]); if (hour === "dusk") D.sun.value.y *= 0.42; else if (hour !== "night") D.sun.value.y *= 0.8;
-    D.wx.value.set(N.cover, N.dark, N.west, N.bow); D.wy.value.set(S.hour.stars, S.hour.red, S.t, 0);
+    D.wx.value.set(N.cover, N.dark, N.west, N.bow * Math.max(0, 1 - S.hour.stars * 1.6)); D.wy.value.set(S.hour.stars, S.hour.red, S.t, 0);
     F.hor.value.copy(D.hor.value); F.sun.value.copy(D.sun.value); F.wx.value.copy(D.wx.value); F.turn.value = S.drift; F.haze.value = clamp((115 - N.far) / 57, 0, 1); dome.position.copy(camera.position);
     S.moon.position.set(-0.55, 0.36, -0.75).normalize().multiplyScalar(285).add(camera.position); S.moon.material.opacity = S.hour.stars * (1 - N.dark);
-    if (sc.fog) { sc.fog.near = N.near; sc.fog.far = N.far; sc.fog.color.copy(D.hor.value); }
+    if (flat) haze(null, null, mist.c0 && col.c.copy(mist.c0).lerp(D.hor.value, N.tk * 0.5)); else haze(N.near, N.far, D.hor.value);
     col.a.copy(D.top.value).lerp(D.hor.value, 0.45).multiplyScalar(1 - N.dark * 0.15); B.x = col.a.r; B.y = col.a.g; B.z = col.a.b;
     for (const a of air) { const q = a.material.uniforms; q.time.value = S.t; q.blow.value = S.blow; q.wind.value = N.wind; q.amt.value = N[a.userData.kind]; q.lum.value = Math.max(0.25, lum); }
     if (splash.visible) { const G = cur.grid, p = VG.api.player, M = splash.matrixWorld.clone().identity(); for (let i = 0; i < SPL; i++) { const s = spl[i]; s.t += dt * 2.6; if (s.t >= 1) { s.t = rnd() * 0.3; const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11; s.x = p.x + Math.cos(a) * r; s.z = p.z + Math.sin(a) * r; const y = G.maxAt(s.x, s.z, 0.05); s.y = y > 40 || y < -1 ? -9 : y + 0.03; } const z = i < SPL * N.rain ? 0.04 + s.t * 0.15 : 0.0001; M.makeScale(z, 1, z); M.setPosition(s.x, s.y, s.z); splash.setMatrixAt(i, M); } splash.instanceMatrix.needsUpdate = true; }
     for (const im of patches) im.visible = im.boundingSphere.center.distanceTo(camera.position) < 38 + im.boundingSphere.radius;
-    if (S.bfly) { const day = 1 - S.hour.stars; S.bfly.visible = N.rain < 0.2 && day > 0.5 && N.wind < 1; S.birds.visible = day > 0.3 && N.rain < 0.5; for (const f of [S.bfly, S.birds]) { f.material.uniforms.time.value = S.t; f.material.uniforms.lum.value = lum; } }
+    if (S.bfly) { const day = 1 - S.hour.stars; S.bfly.visible = N.rain < 0.2 && day > 0.5 && N.wind < 1; S.birds.visible = !flat && day > 0.3 && N.rain < 0.5; for (const f of [S.bfly, S.birds]) { f.material.uniforms.time.value = S.t; f.material.uniforms.lum.value = lum; } }
     S.snap = false;
   }
-  function off() { if (dome) { S.inside = true; sound(); dome.visible = far.visible = splash.visible = false; for (const a of air) a.visible = false; } if (S.sun) { lightMul(S.sun, "sun", 1); lightMul(S.hemi, "hemi", 1); } U.uWxA.value.z = 0; U.uWxA.value.w = 0; }
+  function off() { haze(); if (dome) { S.inside = true; sound(); dome.visible = far.visible = splash.visible = false; for (const a of air) a.visible = false; } if (S.sun) { lightMul(S.sun, "sun", 1); lightMul(S.hemi, "hemi", 1); } U.uWxA.value.z = 0; U.uWxA.value.w = 0; }
 
   // ---------------------------------------------------------------- the picker
   let el = null, chipT = 0;
@@ -342,8 +388,8 @@ return g;
     st.textContent = `.wx-list { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 90; width: min(520px, 90vw); box-sizing: border-box; padding: 14px; border-radius: 20px; border: 3px solid #b8884e; background: #fbf0d6; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
       .wx-list[hidden] { display: none; } .wx-list button { min-height: 48px; border-radius: 12px; border: 2px solid #cda56a; background: #fff8e8; color: #4a2f1c; font: 800 14px Nunito, system-ui, sans-serif; } .wx-list .on { background: #d99a35; border-color: #a8691c; }`;
     document.head.append(st); el = { list: Object.assign(document.createElement("div"), { className: "wx-list", hidden: true }) };
-    el.list.innerHTML = [...ORDER.map((k) => [k, KINDS[k].name]), ["auto", "Let it change"]].map(([k, n]) => `<button type="button" data-w="${k}">${n}</button>`).join("");
-    el.list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; el.list.hidden = true; if (b.dataset.w === "auto") { auto(true); chip("The weather will change by itself"); } else { auto(false); set(b.dataset.w); } };
+    el.list.innerHTML = [...ORDER.map((k) => [k, KINDS[k].name]), ["auto", "Real weather"]].map(([k, n]) => `<button type="button" data-w="${k}">${n}</button>`).join("");
+    el.list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; el.list.hidden = true; if (b.dataset.w === "auto") { auto(true); chip("Every day brings its own weather"); } else set(b.dataset.w); };
     for (const n of ["pointerdown", "touchstart"]) for (const x of [el.list]) x.addEventListener(n, (e) => e.stopPropagation());
     document.body.append(el.list); setInterval(() => { if (!VG.isRunning() || VG.api.locked()) el.list.hidden = true; }, 300);
   }
@@ -351,5 +397,5 @@ return g;
   function chip(t) { const c = document.querySelector(".vf-chip"); if (!c) return; c.textContent = t; c.classList.add("on"); clearTimeout(chipT); chipT = setTimeout(() => c.classList.remove("on"), 1800); }
 
   if (enabled) patch();
-  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS, next, pick: () => { ui(); el.list.hidden = !el.list.hidden; marks(); } };
+  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS, next, draw, plan: () => ({ ...DAYS }), pick: () => { ui(); el.list.hidden = !el.list.hidden; marks(); } };
 })();

@@ -18,7 +18,7 @@ const VGScreen = (() => {
     map: S('<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12"/>'), task: S('<path d="M7 5h11v11a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h8v1a2 2 0 0 0 3 1.700M7 5a2 2 0 0 0-2 2v6M10 9h5M10 12h5"/>'),
     gear: S('<circle cx="12" cy="12" r="3"/><path d="M12 4v2.500M12 17.500V20M4 12h2.500M17.500 12H20M6.300 6.300l1.800 1.800M15.900 15.900l1.800 1.800M17.700 6.300l-1.800 1.800M8.100 15.900l-1.800 1.800"/>'),
     clear: S('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M18 6l-1.400 1.400M7.400 16.600L6 18"/>'), moon: S('<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>'),
-    wind: S('<path d="M3 9h10.500a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.700 2.700 0 1 1-2.700 2.700M3 17h7"/>'), gather: S(cloud), rain: S(small + '<path d="M8 18l-.8 2.500M12 18l-.8 2.500M16 18l-.8 2.500"/>'),
+    wind: S('<path d="M3 9h10.500a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.700 2.700 0 1 1-2.700 2.700M3 17h7"/>'), gather: S(cloud), cloud: S(cloud), rain: S(small + '<path d="M8 18l-.8 2.500M12 18l-.8 2.500M16 18l-.8 2.500"/>'),
     after: S('<path d="M3.500 18a8.500 8.500 0 0 1 17 0M7 18a5 5 0 0 1 10 0"/>'), mist: S('<path d="M4 8h13M7 12h13M4 16h12"/>'), evening: S('<path d="M7 16a5 5 0 0 1 10 0M3 19.500h18M12 5v3M5.500 9l1.700 1.700M18.500 9l-1.700 1.700"/>'),
   };
   I.night = I.moon; I.then = S('<path d="M9 5l7 7-7 7" stroke-width="3"/>');
@@ -71,7 +71,7 @@ const VGScreen = (() => {
   }
   const put = (k, sel, html) => { if (last[k] !== html) { last[k] = html; root.querySelector(sel).innerHTML = html; } };
   function draw() {
-    const T = VGThumbs.now(), W = VGWeather, night = T.night, k = W.S.kind, ic = (q) => (night && (q === "clear") ? I.moon : I[q] || I.clear), n = W.S.auto ? W.next() : null;
+    const T = VGThumbs.now(), W = VGWeather, night = T.night, k = night && W.S.kind === "after" ? "clear" : W.S.kind, ic = (q) => (night && (q === "clear") ? I.moon : I[q] || I.clear), n = W.S.auto ? W.next() : null;
     put("sky", ".sc-sky", `${ic(k)}<span>${T.name}</span><span class="w" style="opacity:.75">${VGThumbs.say(k, night)}</span>${n ? `<span class="nx">${I.then}${ic(n)}</span>` : ""}`);
     const v = (id) => ((document.getElementById(id) || {}).textContent || "").replace(/\s/g, ""), c = [["❖", v("vg-pages")], ["✦", v("vg-notes")], ["◉", (document.querySelector("#vg-coinbox b") || {}).textContent || "0"]].map(([i, t]) => `<span><i>${i}</i>${t}</span>`).join("");
     if (last.n && last.n !== c) countT = performance.now(); put("n", ".sc-n", c); put("n2", ".sc-n2", c);
@@ -79,11 +79,15 @@ const VGScreen = (() => {
     if (kind === "clear") { const u = (((T.hour - 6) % 12) + 12) % 12 / 12, x = 10 + u * 148, y = 20 - Math.sin((x - 4) / 160 * Math.PI) * 14; put("path", ".sc-path", `<path d="M4 20Q84 -8 164 20" fill="none" stroke="#fffaf0" stroke-width="1.200" opacity=".65"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.500" fill="${night ? "#e9e4cf" : "#ffd879"}"/>`); }
   }
   // the view's own choices (turning, dark edges, classic view) move from the top of the screen into Settings > Graphics
-  function entry() { const g = document.getElementById("vg-s-gx"); if (!g || document.getElementById("sc-view")) return; const r = document.createElement("div"); r.className = "vp-row"; r.innerHTML = `<div><b>View & comfort</b><i>Turning, soft edges, classic view</i></div><div class="vp-seg"><button type="button" class="vp-clay" id="sc-view">Open</button></div>`; r.querySelector("button").addEventListener("click", () => VGFirst.openPanel()); g.parentElement.append(r); }
+  function entry() { const g = document.getElementById("vg-s-gx"); if (!g || document.getElementById("sc-view")) return; const r = document.createElement("div"); r.className = "vp-row"; r.innerHTML = `<div><b>View & comfort</b><i>Turning speed, buttons on a phone</i></div><div class="vp-seg"><button type="button" class="vp-clay" id="sc-view">Open</button></div>`; r.querySelector("button").addEventListener("click", () => VGFirst.openPanel()); g.parentElement.append(r);
+    // which view the village is seen from: the still one from above (the game opens with it) or behind Mary
+    const w = document.createElement("div"); w.className = "vp-row"; w.innerHTML = `<div><b>View</b><i>From above, or walk behind Mary</i></div><div class="vp-seg" id="sc-mode"><button type="button" class="vp-clay" data-v="classic">Classic</button><button type="button" class="vp-clay" data-v="behind">Behind Mary</button></div>`;
+    w.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { Sound.sfx("move"); VGFirst.setMode(b.dataset.v); mode(); } }); g.after(w); mode(); }
+  const mode = () => document.querySelectorAll("#sc-mode .vp-clay").forEach((b) => b.classList.toggle("on", b.dataset.v === VGFirst.S.mode));
   setInterval(() => {
     const A = VG.isRunning() && VG.api.cur && VG.api.player, host = document.querySelector(".vh"), on = !!(A && host); document.body.classList.toggle("sc-on", on);
     if (!on) { if (root) root.hidden = true; return; } if (!root) { build(); entry(); }
-    const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!document.querySelector("#village-screen.vg-cine"); root.hidden = busy; if (busy) { if (open) DO.menu(); return; }
+    const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!document.querySelector("#village-screen.vg-cine"); root.hidden = busy; if (busy) { if (open) DO.menu(); mode(); return; }
     const r = document.getElementById("stage").getBoundingClientRect(), box = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; Object.assign(root.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
     const p = VG.api.player, moved = Math.hypot(p.x - px, p.z - pz) > 0.02 || Math.abs(VGFirst.S.yaw - py) > 0.01, t = performance.now(); px = p.x; pz = p.z; py = VGFirst.S.yaw; if (moved) stillT = t;
     root.classList.toggle("show", t - stillT > 1100 || t < seenT + 1800); document.body.classList.toggle("sc-walk", moved); draw();

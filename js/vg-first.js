@@ -2,7 +2,7 @@
 //
 //   eyes    through Mary's eyes
 //   behind  a camera behind Mary that you turn yourself
-//   classic the view the game has today
+//   classic the still view from above, the one the game opens with (Bobby, 2026-12-28: Behind Mary is an option in Settings)
 //
 // It opens with ?view=eyes (or behind / classic); without that this file does nothing at all, so the live game is unchanged.
 //
@@ -17,8 +17,8 @@ const VGFirst = (() => {
   const q = window.WWJ_VIEW || new URLSearchParams(location.search).get("view");
   const enabled = /^(eyes|behind|classic)$/.test(q || "");
   const MODES = ["eyes", "behind", "classic"], NAMES = { eyes: "Mary's eyes", behind: "Behind Mary", classic: "Classic" };
-  const S = { mode: enabled ? q : "classic", yaw: Math.PI, pitch: -0.04, eyeY: null, turnTo: null, edge: 0, moved: 0, snapHeld: false, dist: 4 };
   const store = (k, d) => { try { return localStorage.getItem("wwj.first." + k) || d; } catch (e) { return d; } };
+  const S = { mode: q === "classic" ? (store("view") === "behind" ? "behind" : "classic") : enabled ? q : "classic", yaw: Math.PI, pitch: -0.04, eyeY: null, turnTo: null, edge: 0, moved: 0, snapHeld: false, dist: 4 };
   const O = { turn: store("turn", "medium"), step: store("step", "off"), edges: store("edges", "on"), buttons: store("buttons", "corner") };
   const setOpt = (k, v) => { O[k] = v; try { localStorage.setItem("wwj.first." + k, v); } catch (e) { /* */ } panelMarks(); };
   const EYE = 1.52, LENS = { eyes: 56, behind: 46 };
@@ -104,12 +104,13 @@ const VGFirst = (() => {
     if (ui.edge) ui.edge.style.opacity = (S.edge * 0.75).toFixed(2);
   }
   // back to the classic view (also for cut scenes): everything as it was
-  function off(camera, p, cur) {
+  // dt: the classic view is on in the village, so the weather goes on there; without it everything stops (map, cut scenes)
+  function off(camera, p, cur, dt) {
     if (!enabled) return;
     if (camera.near !== 1) { camera.fov = 30; camera.near = 1; camera.far = 160; camera.updateProjectionMatrix(); }
     if (dome) dome.visible = false;
-    if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.off();
-    fog(false); shell(cur, false); veil(p, false); if (near.size) brush(p, cur, false); hud(false);
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { if (dt != null) VGWeather.update(camera, cur, dt, true); else VGWeather.off(); } else fog(false);
+    shell(cur, false); veil(p, false); if (near.size) brush(p, cur, false); hud(false);
     if (ui.edge) ui.edge.style.opacity = 0;
   }
   // through her eyes Mary herself isn't drawn, but her shadow still falls on the ground (layer 3 = the sun's pass only)
@@ -240,8 +241,8 @@ const VGFirst = (() => {
   let chipT = 0;
   function setMode(m) {
     if (!enabled || !MODES.includes(m)) return;
-    S.mode = m; S.eyeY = null; S.dist = 4.2; S.turnTo = null;
-    if (m === "behind") S.pitch = -0.07; else S.pitch = -0.04;
+    S.mode = m; try { localStorage.setItem("wwj.first.view", m); } catch (e) { /* */ } S.eyeY = null; S.dist = 4.2; S.turnTo = null;
+    if (m === "behind") { S.pitch = -0.07; if (VG.api.player) S.yaw = VG.api.player.face; } else S.pitch = -0.04;
     if (ui.chip) { ui.chip.textContent = NAMES[m]; ui.chip.classList.add("on"); clearTimeout(chipT); chipT = setTimeout(() => ui.chip.classList.remove("on"), 1400); }
     panelMarks(); if (m === "classic" && VG.recam) VG.recam();
   }

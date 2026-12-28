@@ -69,12 +69,13 @@ const VGThumbs = (() => {
     clear: svg(sun(16, 16, 7)), clearN: svg(moon),
     wind: svg(`<g fill="none" stroke="#6f8fae" stroke-width="3" stroke-linecap="round"><path d="M3 12h16a4 4 0 1 0-4-4"/><path d="M3 18h22a4 4 0 1 1-4 4"/><path d="M5 24h9"/></g>`),
     gather: svg(sun(21, 11, 5) + cloud(1, 6, 1, "#e6e2da")),
+    cloud: svg(sun(21, 11, 5) + cloud(1, 6, 1, "#f4f0e6")),
     rain: svg(cloud(2, 0, 1.05, "#a9b7c6") + '<g stroke="#4f86b8" stroke-width="2.8" stroke-linecap="round"><path d="M10 25l-1.500 4M17 25l-1.500 4M24 25l-1.500 4"/></g>'),
     after: svg('<g fill="none" stroke-width="3"><path d="M4 26a12 12 0 0 1 24 0" stroke="#d8705a"/><path d="M7 26a9 9 0 0 1 18 0" stroke="#efb63e"/><path d="M10 26a6 6 0 0 1 12 0" stroke="#7fae5a"/><path d="M13 26a3 3 0 0 1 6 0" stroke="#6d8fc4"/></g>'),
     evening: svg('<path d="M7 23a9 9 0 0 1 18 0z" fill="#ef8a4e" ' + ln + '/><g stroke="#c9651c" stroke-width="2.4" stroke-linecap="round"><path d="M3 27h26M16 6v4M5 12l3 3M27 12l-3 3"/></g>'), night: svg(moon),
     mist: svg('<g stroke="#b3a68e" stroke-width="3.2" stroke-linecap="round"><path d="M5 9h18M9 15h18M4 21h20M10 27h14"/></g>'),
   };
-  const SAY = { clear: "Fair", wind: "Windy", gather: "Cloudy", rain: "Rain", after: "Clearing up", mist: "Mist", evening: "Fair", night: "Clear" };
+  const SAY = { clear: "Fair", wind: "Windy", gather: "Clouds in the west", cloud: "Cloudy", rain: "Rain", after: "Clearing up", mist: "Mist", evening: "Fair", night: "Clear" };
   const FALL = { morning: [8, "Morning"], day: [10, "Day"], noon: [12, "Midday"], afternoon: [15, "Afternoon"], dusk: [18, "Evening"], night: [22, "Night"] };
   const now = () => { if (typeof VGClock !== "undefined") return VGClock.now(); const [hour, name] = FALL[VG.lightNow()] || FALL.morning; return { hour, name, night: VG.lightNow() === "night" }; };
   let sign = null, last = "";
@@ -88,7 +89,7 @@ const VGThumbs = (() => {
     const host = document.querySelector("#village-screen .vh"); if (!host) return;
     if (!sign) { sign = Object.assign(document.createElement("div"), { className: "sky-sign" }); sign.setAttribute("role", "status"); host.append(sign); sign.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); VGWeather.pick(); }); }
     sign.hidden = !!VG.api.cur.interior || VG.api.locked() || !VG.api.ui.bubble.hidden; if (sign.hidden) return;
-    const t = now(), W = VGWeather, k = SAY[W.S.kind] ? W.S.kind : "clear", n = W.S.auto ? W.next() : null, nk = n && SAY[n] ? n : n ? "clear" : null, h = Math.round(t.hour * 4) / 4, key = [k, nk, h, t.name, t.night].join();
+    const t = now(), W = VGWeather, k = t.night && W.S.kind === "after" ? "clear" : SAY[W.S.kind] ? W.S.kind : "clear", n = W.S.auto ? W.next() : null, nk = n && SAY[n] ? n : n ? "clear" : null, h = Math.round(t.hour * 4) / 4, key = [k, nk, h, t.name, t.night].join();
     if (key === last) return; last = key; const ic = (q) => (q === "clear" && t.night ? ICON.clearN : ICON[q]);
     sign.setAttribute("aria-label", `${t.name}. ${SAY[k]}.${nk ? ` Next: ${SAY[nk]}.` : ""}`);
     sign.innerHTML = `${dial(h, t.night)}<div><b></b><small></small></div><div class="now">${ic(k)}</div>${nk ? `<div class="nx"><span>next</span>${ic(nk)}</div>` : ""}`;

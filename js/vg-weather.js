@@ -113,51 +113,43 @@ const VGWeather = (() => {
 
   // ---------------------------------------------------------------- sculpted clouds, hills and moon (SLOTS)
   // Piles of faceted clay balls, after Bobby's clouds in Joseph's Dream: cream on top, blue in the creases. They swell up
-  // out of nothing when the sky clouds over and shrink away again. The hills are faceted ranges in the same clay.
+  // out of nothing when the sky clouds over and shrink away again. The hills are Bobby's painting.
   let far = null; const FARU = { lit: { value: new THREE.Color() }, foot: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3() }, sunC: { value: new THREE.Color() }, wx: { value: new THREE.Vector4() }, turn: { value: 0 }, haze: { value: 0 }, ridge: { value: new THREE.Color() } };
   const LITF = "vec3 n = normalize(cross(dFdx(vw), dFdy(vw))); vec3 S = normalize(sun);";
-  function ball(p, ao, balls, i, detail) {          // one dented ball of clay, darker where it presses into its neighbours
-    const [bx, by, bz, r, sq] = balls[i], g = new THREE.IcosahedronGeometry(1, detail), a = g.attributes.position, v = new THREE.Vector3(), seen = {};
-    for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k).normalize(); const key = [v.x, v.y, v.z].map((q) => q.toFixed(3)).join(), d = seen[key] || (seen[key] = [0.93 + rnd() * 0.10, (rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09]);
-      const x = bx + (v.x + d[1]) * r * d[0], y = by + v.y * r * sq * d[0], z = bz + (v.z + d[2]) * r * d[0]; p.push(x, y, z); let o = 1;
-      balls.forEach(([cx, cy, cz, cr, cs], j) => { if (j !== i) o = Math.min(o, clamp((Math.hypot(x - cx, (y - cy) / cs, z - cz) / cr - 0.98) * 2.6, 0, 1)); }); ao.push(o); }
-  }
-  function cloudShape(kind) {
-    const B = []; let n;
-    if (kind === 0) { B.push([0, 0.52, 0, 0.62, 0.9], [-0.62, 0.3, 0.1, 0.48, 0.9], [0.62, 0.26, 0.08, 0.5, 0.88], [-0.2, 0.12, 0.42, 0.5, 0.85], [0.34, 0.08, 0.42, 0.44, 0.85], [-1.12, 0.06, 0, 0.34, 0.85], [1.14, 0.04, 0, 0.34, 0.85], [-1.48, -0.04, 0, 0.19, 0.85], [1.48, -0.05, 0, 0.18, 0.85], [-0.7, 0, 0.36, 0.36, 0.8], [0.84, -0.02, 0.32, 0.32, 0.8], [0.05, -0.12, 0.1, 0.62, 0.6]); }          // a tall heap
-    else { n = kind === 1 ? 7 : 5; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, e = 1 - u * u * 0.55; B.push([u * (kind === 1 ? 1.7 : 1.1), 0.02, 0.24, 0.40 * e * (0.9 + rnd() * 0.25), 0.8], [u * (kind === 1 ? 1.45 : 0.9), 0.24 * e, -0.05, 0.36 * e * (0.85 + rnd() * 0.3), 0.8]); if (i % 2) B.push([u * 1.2, -0.16, 0.1, 0.34 * e, 0.62]); } }          // a long roll, a short roll
-    const p = [], ao = []; B.forEach((_, i) => ball(p, ao, B, i, B[i][3] > 0.43 ? 2 : 1)); return [p, ao];
-  }
   function makeClouds(sc) {
     far = new THREE.Group(); sc.add(far); let sd = 5; const jr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     const put = [[], [], []];
     // [bearing, height above the horizon, size, how cloudy it must be, belongs to the bank in the west]
     for (let i = 0; i < 62; i++) { const e = i < 44 ? 0.12 + jr() * 0.26 : 0.42 + jr() * 0.42; put[i % 3].push([i * 2.399 + jr() * 0.5, e, (i < 44 ? 17 : 30) * (0.7 + jr() * 0.75), 0.02 + (i * 0.618 % 1) * 0.80, 0]); }
     for (let i = 0; i < 8; i++) put[i % 3].push([i / 8 * 6.283 + 0.35 + jr() * 0.3, 0.29 + jr() * 0.13, 20 + jr() * 9, 0, 0]);          // a few that are nearly always there, clear of the hills
-    for (let i = 0; i < 24; i++) put[i % 3 === 1 ? 1 : 0].push([-Math.PI / 2 + (jr() - 0.5) * 2.0, 0.06 + (i % 4) * 0.08 + jr() * 0.05, 22 + jr() * 12, 0, 1]);
-    const vs = `attribute float ao; attribute vec4 at; attribute float bank; uniform float turn; uniform vec4 wx; varying vec3 vw; varying float vao, vy, vb;
+    for (let i = 0; i < 24; i++) put[i % 3 === 1 ? 1 : 2].push([-Math.PI / 2 + (jr() - 0.5) * 2.0, 0.06 + (i % 4) * 0.08 + jr() * 0.05, 22 + jr() * 12, 0, 1]);
+    const vs = `attribute float ao; attribute vec3 nm; attribute vec4 at; attribute float bank; uniform float turn; uniform vec4 wx; varying vec3 vw, vn; varying float vao, vy, vb;
       void main(){ float az = at.x + (bank > 0.5 ? 0.0 : turn * (0.7 + 0.6 * fract(at.w * 7.0))); vec3 out_ = vec3(sin(az), 0.0, cos(az)), side = vec3(out_.z, 0.0, -out_.x);
-        float k = bank > 0.5 ? smoothstep(0.0, 1.0, wx.z * 1.35 - at.y * 0.8) : smoothstep(at.w, at.w + 0.14, wx.x); float s = at.z * k;
-        vec3 c = (out_ * cos(at.y) + vec3(0.0, sin(at.y), 0.0)) * (235.0 + 20.0 * fract(at.w * 5.0)); vec3 l = -side * position.x + vec3(0.0, position.y, 0.0) - out_ * position.z;
+        float k = bank > 0.5 ? smoothstep(0.0, 1.0, wx.z * 1.35 - at.y * 0.8) : smoothstep(at.w, at.w + 0.14, wx.x); float s = at.z * k; float f = fract(at.w * 11.0) > 0.5 ? 1.0 : -1.0; vec3 p = position * vec3(f, 1.0, f), m = nm * vec3(f, 1.0, f);
+        vec3 c = (out_ * cos(at.y) + vec3(0.0, sin(at.y), 0.0)) * (235.0 + 20.0 * fract(at.w * 5.0)); vec3 l = -side * p.x + vec3(0.0, p.y, 0.0) - out_ * p.z; vn = -side * m.x + vec3(0.0, m.y, 0.0) - out_ * m.z;
         vw = c + l * s; vao = ao; vy = position.y; vb = bank; gl_Position = projectionMatrix * viewMatrix * vec4(vw + cameraPosition, 1.0); if (k < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`;
-    const fs = `uniform float haze; uniform vec3 lit, foot, hor, sun, sunC; uniform vec4 wx; varying vec3 vw; varying float vao, vy, vb; void main(){ ${LITF} if (dot(n, vw) > 0.0) n = -n;
+    const fs = `uniform float haze; uniform vec3 lit, foot, hor, sun, sunC; uniform vec4 wx; varying vec3 vw, vn; varying float vao, vy, vb; void main(){ ${LITF} if (dot(n, vw) > 0.0) n = -n; n = normalize(mix(n, normalize(vn), 0.45));
         float dk = clamp(wx.y + vb * 0.55, 0.0, 1.0), l = 0.5 + 0.5 * dot(n, normalize(vec3(S.x, max(S.y, 0.35), S.z))), up = 0.5 + 0.5 * n.y; float t = clamp(l * 0.55 + up * 0.55 - 0.10 + vy * 0.10, 0.0, 1.0) * mix(0.55, 1.0, vao);
         vec3 c = mix(foot, lit, smoothstep(0.12, 0.92, t)); c = mix(c, c * sunC, 0.75 * (1.0 - dk)); c *= mix(vec3(1.0), vec3(0.42, 0.47, 0.57), dk);
         c = mix(hor, c, (0.55 + 0.45 * smoothstep(0.0, 0.26, normalize(vw).y)) * (1.0 - haze * 0.75)); gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`;
     const m = new THREE.ShaderMaterial({ uniforms: FARU, vertexShader: vs, fragmentShader: fs, fog: false });
-    put.forEach((l, k) => { const [p, ao] = cloudShape(k), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("ao", new THREE.Float32BufferAttribute(ao, 1));
-      g.setAttribute("at", new THREE.InstancedBufferAttribute(new Float32Array(l.flatMap((q) => q.slice(0, 4))), 4)); g.setAttribute("bank", new THREE.InstancedBufferAttribute(new Float32Array(l.map((q) => q[4])), 1)); g.instanceCount = l.length;
-      const c = new THREE.Mesh(g, m); c.frustumCulled = false; c.renderOrder = -8; far.add(c); });
-    // three far ranges, paler with distance; to the east the round top of Mount Tabor
-    const hp = [], hk = []; const ring = (R, h0, h1, N, kf, tabor) => { const at = (i, row) => { i = (i + N) % N; const a = (i + row * 0.5) / N * 6.283185, r = Math.abs(Math.sin(i * 12.9898 + R) * 43758.5453 % 1), sw = 0.55 + 0.45 * Math.sin(a * 3 + R) * Math.sin(a * 5 + R * 2), T = tabor ? Math.max(0, 1 - Math.pow((a - 1.3) / 0.19, 2)) * 16 : 0;
-        const H = Math.max((h0 + (h1 - h0) * sw) * (0.8 + r * 0.4), T), y = [-14, H * 0.45, H][row], d = R + [-16, -6, 4][row] + r * 5; return [Math.sin(a) * d, y, Math.cos(a) * d]; };
-      for (let i = 0; i < N; i++) for (let w = 0; w < 2; w++) { const a = at(i, w), b = at(i + 1, w), c = at(i, w + 1), d = at(i + 1, w + 1); hp.push(...a, ...b, ...c, ...b, ...d, ...c); for (let q = 0; q < 6; q++) hk.push(kf); } };
-    ring(270, 14, 27, 84, 0.30, false); ring(256, 8, 19, 76, 0.48, true); ring(242, 3, 11, 90, 0.68, false);
-    const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute("k", new THREE.Float32BufferAttribute(hk, 1));
-    const hills = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: FARU, side: THREE.DoubleSide, fog: false, vertexShader: "attribute float k; varying vec3 vw; varying float vk; void main(){ vw = position; vk = k; gl_Position = projectionMatrix * viewMatrix * vec4(position + vec3(cameraPosition.x, 0.0, cameraPosition.z), 1.0); }",
-      fragmentShader: `uniform float haze; uniform vec3 hor, ridge, sun; uniform vec4 wx; varying vec3 vw; varying float vk; void main(){ ${LITF} if (dot(n, vw) > 0.0) n = -n; float l = 0.62 + 0.55 * dot(n, S); vec3 c = mix(hor, ridge * l * 1.15, vk * (1.0 - wx.y * 0.5) * (1.0 - haze * 0.75)); c = mix(hor, c, smoothstep(-10.0, 6.0, vw.y)); gl_FragColor = vec4(c, 1.0);
+    // the three clay clouds were made in Tripo (two from Bobby's own cloud pictures) and cut down in Blender: project files living-nazareth/clouds/
+    fetch("data/sky/clouds.json?v=1").then((r) => r.json()).then((D) => ["tall", "long", "storm"].forEach((name, k) => { const d = D[name], l = put[k], big = k === 2 ? 0.8 : 1;
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(d.p.map((v) => v / 1000), 3)); g.setAttribute("nm", new THREE.Float32BufferAttribute(d.n.map((v) => v / 100), 3)); g.setAttribute("ao", new THREE.Float32BufferAttribute(d.a.map((v) => v / 255), 1)); g.setIndex(d.i);
+      g.setAttribute("at", new THREE.InstancedBufferAttribute(new Float32Array(l.flatMap((q) => [q[0], q[1], q[2] * big, q[3]])), 4)); g.setAttribute("bank", new THREE.InstancedBufferAttribute(new Float32Array(l.map((q) => q[4])), 1)); g.instanceCount = l.length;
+      const c = new THREE.Mesh(g, m); c.frustumCulled = false; c.renderOrder = -8; far.add(c); })).catch(() => {});
+    // Bobby's painting of the far hills (2026-12-27), once round the village: Mount Tabor to the east, the join due north behind
+    // the hillside. made by project files living-nazareth/make_hills.py; its rows 340..1000 with the horizon at row 640
+    const R = 262, deg = (row) => Math.tan((640 - row) * 0.5 / 13.875 * Math.PI / 180) * R, hp = [], hu = [], hi = [], N = 96;
+    for (let i = 0; i <= N; i++) { const a = Math.PI - i / N * 2 * Math.PI, x = Math.sin(a) * R, z = Math.cos(a) * R; hp.push(x, deg(340), z, x, deg(1000), z); hu.push(i / N, 1, i / N, 0); if (i < N) { const k = i * 2; hi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute("uv", new THREE.Float32BufferAttribute(hu, 2)); hg.setIndex(hi);
+    const ht = new THREE.TextureLoader().load("data/sky/far-hills.webp?v=1"); ht.colorSpace = THREE.SRGBColorSpace; ht.anisotropy = 4;
+    const hills = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: Object.assign({ map: { value: ht } }, FARU), side: THREE.DoubleSide, fog: false, transparent: true, depthWrite: false,
+      vertexShader: "varying vec2 vUv; varying float vy; void main(){ vUv = uv; vy = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(position + vec3(cameraPosition.x, 0.0, cameraPosition.z), 1.0); }",
+      fragmentShader: `uniform sampler2D map; uniform float haze; uniform vec3 hor, ridge; uniform vec4 wx; varying vec2 vUv; varying float vy; void main(){ vec4 t = texture2D(map, vUv); if (t.a < 0.01) discard;
+        float air = 0.13 + 0.12 * smoothstep(10.0, 34.0, vy); air = mix(air, 0.72, wx.y); air = mix(air, 0.95, haze); gl_FragColor = vec4(mix(t.rgb * ridge, hor, air), t.a);
         #include <colorspace_fragment>
       }` })); hills.frustumCulled = false; hills.renderOrder = -9; far.add(hills);
     // Bobby's clay moon from the dream
@@ -323,7 +315,7 @@ const VGWeather = (() => {
     S.hour.stars += ((hour === "night" ? 1 : 0) - S.hour.stars) * k; S.hour.red += ((hour === "dusk" ? 1 : 0) - S.hour.red) * k;
     const lum = 1 - S.hour.stars * 0.78 - S.hour.red * 0.15; col.b.copy(S.tint).multiplyScalar(lum);
     D.top.value.copy(col.top).lerp(col.b, N.tk * 0.85); D.hor.value.copy(col.hor).lerp(col.b, N.tk * 0.8); D.glow.value.copy(col.glow);
-    const F = FARU; F.lit.value.set("#fff6e4").multiplyScalar(lum); F.foot.value.set("#8ea2c0").multiplyScalar(lum); F.ridge.value.set("#8b9a78").lerp(col.a.set("#8a5a68"), S.hour.red).lerp(col.a.set("#1d2750"), S.hour.stars); F.sunC.value.set("#ffffff").lerp(col.a.set("#ffb48a"), S.hour.red);
+    const F = FARU; F.lit.value.set("#fff6e4").multiplyScalar(lum); F.foot.value.set("#8ea2c0").multiplyScalar(lum); F.ridge.value.set("#fff4e2").lerp(col.a.set("#e08a78"), S.hour.red).lerp(col.a.set("#2c3a6e"), S.hour.stars); F.sunC.value.set("#ffffff").lerp(col.a.set("#ffb48a"), S.hour.red);
     if (S.hour.stars > 0.01) { F.lit.value.lerp(col.a.set("#5f73ad"), S.hour.stars); F.foot.value.lerp(col.a.set("#1c2752"), S.hour.stars); }
     D.sun.value.fromArray(VG.sunDir() || [-14, 22, 10]); if (hour === "dusk") D.sun.value.y *= 0.42; else if (hour !== "night") D.sun.value.y *= 0.8;
     D.wx.value.set(N.cover, N.dark, N.west, N.bow); D.wy.value.set(S.hour.stars, S.hour.red, S.t, 0);

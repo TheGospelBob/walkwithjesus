@@ -234,6 +234,10 @@ const VG = (() => {
           .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           if (uLite < 0.5) {
               float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, 0.7) * vec3(1.14, 1.13, 1.12), 1.0 - rGreen);          // sun-bleached earth and limestone, less orange
+            if (rStone < 1.0 && rGreen < 1.0) {          // small pebbles between the big soft shapes, so bare earth stays crisp up close
+              vec2 pq = mat2(0.28, 0.96, -0.96, 0.28) * vec2(vGdW.x, -vGdW.z) / 0.92; vec3 LU = vec3(0.3, 0.59, 0.11);
+              float pb = dot(texture2D(uDirt, pq).rgb, LU) / max(0.05, dot(texture2D(uDirt, pq, 7.0).rgb, LU)); diffuseColor.rgb *= mix(1.0, clamp(pb, 0.55, 1.5), 0.6 * (1.0 - rGreen) * (1.0 - smoothstep(9.0, 26.0, length(vViewPosition))));
+            }
             float far = 1.0 - smoothstep(14.0, 34.0, length(vViewPosition)); vec2 w = vec2(vGdW.x, -vGdW.z), gn = vec2(0.0);
             if (far > 0.0) {
               if (rStone < 1.0) {
@@ -287,6 +291,7 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
+    if (RICH && /^cloth/.test(key)) { const m = MATS[key]; m.emissive = new THREE.Color("#ffffff"); m.emissiveMap = m.map; m.emissiveIntensity = 0.07; }          // daylight comes through woven cloth, so the underside of an awning is never black
     if (MATS[key].map) MATS[key].userData.base = MATS[key].map;
     if (MATS[key].color) MATS[key].userData.baseColor = MATS[key].color.clone();
     if (PH_KEYS[key] || MULT_KEYS[key]) paintMat(MATS[key]);

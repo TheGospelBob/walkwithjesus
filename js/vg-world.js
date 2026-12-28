@@ -207,13 +207,11 @@ const NazWorld = (() => {
       const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
       return { geo, mat: src.material, H: bb.max.y - bb.min.y };
     };
-    const hi0 = geoOf("tree"), lo0 = geoOf("tree_lo") || hi0;
-    const old = fine() && VGProps.olive ? { hi: { geo: VGProps.geo("olive"), mat: VGProps.mat, H: VGProps.dim("olive")[1] }, lo: { geo: VGProps.geo("olive-lo") } } : null;          // an old olive with a gnarled trunk (mockup)
+    const hi = geoOf("tree"), lo = geoOf("tree_lo") || hi, H = hi.H;
     const hash = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
     const sets = [];
     for (const kind of ["olive", "fig"]) {
       const list = L.trees.filter((t) => (kind === "fig") === (t.k === "fig")); if (!list.length) continue;
-      const own = old && kind === "olive" ? old : null, hi = own ? own.hi : hi0, lo = own ? own.lo : lo0, H = hi.H;
       const m = hi.mat.clone(); VG.seeThrough(m); groundBlend(m, H);          // olives and figs share one leaf green (Bobby, 2026-12-11), so they differ only in size and shape
       // the detailed tree is drawn; a 2.8k-triangle copy casts its shadow (layer 2 = the sun's shadow pass only),
       // and stands in for the drawn one too at the lower quality levels
@@ -430,7 +428,7 @@ const NazWorld = (() => {
     if (h.court) court(b, grid, h, y0);
     if (!h.noDoorJars) jar(b, dx + 1.15, y0, z1 + 0.5, 1.1), out.grid.rect(dx + 0.85, z1 + 0.2, dx + 1.45, z1 + 0.8, VG.SOLID);
     if (!h.noDoorJars && rnd() < 0.6) { jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL"); out.grid.rect(dx - 1.35, z1 + 0.25, dx - 1.05, z1 + 0.65, VG.SOLID); }
-    if (h.vine && fine()) b.prop("rich:vine", x1 - 1.25, y0, z1 + 0.1, 0.95, 0, { sx: 0.8, sz: 0.3, sy: 1.12 });
+    if (h.vine && fine()) b.prop("rich:vine", x1 - 1.2, y0, z1 + 0.1, 0.84, 0, { sx: 0.8, sz: 0.3, sy: 1.12 });
     else if (h.vine) { for (let i = 0; i < 7; i++) b.cbox(i % 2 ? "leafF" : "leaf", x1 - 0.4 - i * 0.35, y0 + 1.6 + Math.sin(i) * 0.5 + i * 0.12, z1 + 0.06, 0.5, 0.45, 0.12); }
     if (h.porch) {
       for (let x = x0 + 1; x <= x1 - 1; x += 2) { b.cbox("plasterW", x, y0, z1 + 1.1, 0.4, 2.6, 0.4); grid.solid(x - 0.25, z1 + 0.85, x + 0.25, z1 + 1.35); }
@@ -450,12 +448,12 @@ const NazWorld = (() => {
   // and flax drying on the roof. (Mary's own water jar by the door is the chapter's, so the house puts none there.)
   function court(b, grid, h, y0) {
     const S = (ax, az, bx, bz) => grid.rect(ax, az, bx, bz, VG.SOLID), top = y0 + h.h;
-    b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
-    b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
+    if (fine()) b.prop("rich:oven", 16.3, y0, 17.25, 0.98, 0); else b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); if (!fine()) b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); if (!fine()) b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
+    if (!fine()) b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
     if (fine()) b.prop("rich:firewood", 16.42, y0, 19.3, 1.5, Math.PI / 2, { sx: 1.05 });
     else for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.8 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 16.18 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
     S(15.8, 18.75, 17.05, 19.85);          // 0.9 m clear of the stairs: at 0.6 m whoever dropped off them was shut in behind the oven (Bobby, 2026-12-20)
-    b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
+    if (fine()) b.prop("rich:mill", 7.7, y0, 21.6, 1, 0.6); else b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); if (!fine()) b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); if (!fine()) b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
     jar(b, 7.5, y0, 23.25, 1.2); jar(b, 8.3, y0, 23.35, 0.85, "clayL"); S(7.1, 22.85, 8.6, 23.65);
     jar(b, 16.75, y0, 23.2, 1.1); jar(b, 16.0, y0, 23.4, 0.8, "clayL"); S(15.7, 22.8, 17.1, 23.65);
     b.box("straw", h.x0 + 0.7, top + 0.03, h.z0 + 0.8, h.x0 + 2.6, top + 0.06, h.z0 + 2.2);
@@ -645,11 +643,13 @@ const NazWorld = (() => {
     for (let i = 0; i < 5; i++) b.box(i % 2 ? "clothW" : s.c, x - 1.5 + i * 0.6, yf - 0.22, zf - 0.02, x - 0.9 + i * 0.6, yf - 0.02, zf + 0.04);
     // goods on the counter, facing the shopper
     if (s.goods === "pots") { jar(b, x - 0.7, 0.86, z, 0.7); jar(b, x, 0.86, z, 0.85, "clayL"); jar(b, x + 0.7, 0.86, z, 0.7); }
+    else if (s.goods === "cloth" && fine()) { for (const [dx, k, ry] of [[-0.75, 1, 0.1], [0, 0.82, -0.15], [0.72, 0.95, 0.06]]) b.prop("rich:cloth", x + dx, 0.86, z, 0.92, ry, { sy: k * 0.8 }); }
     else if (s.goods === "cloth") { b.box("clothR", x - 1.0, 0.86, z - 0.3, x - 0.2, 1.06, z + 0.3); b.box("clothB", x - 0.1, 0.86, z - 0.3, x + 0.6, 1.01, z + 0.3); b.box("clothW", x + 0.65, 0.86, z - 0.3, x + 1.1, 1.11, z + 0.3); }
     else for (let i = -1; i <= 1; i++) basket(b, x + i * 0.75, 0.86, z, goods);
     // spare stock on the back shelf
     for (let i = -1; i <= 1; i++) {
       if (s.goods === "pots") jar(b, x + i * 0.8, 1.06, z - 1.68, 0.55, i ? "clay" : "clayL");
+      else if (s.goods === "cloth" && fine()) b.prop("rich:cloth", x + i * 0.8, 1.06, z - 1.68, 0.58, i * 0.1, { sx: 1.2 });
       else if (s.goods === "cloth") b.box(i ? "clothR" : "clothW", x + i * 0.8 - 0.3, 1.06, z - 1.8, x + i * 0.8 + 0.3, 1.3, z - 1.55);
       else basket(b, x + i * 0.8, 1.06, z - 1.68, goods);
     }
@@ -791,7 +791,7 @@ const NazWorld = (() => {
     for (let z = pa.z0 + 1; z < pa.z1; z += 7) { b.cbox("straw", pa.x1 - 2, 0, z, 1.4, 0.7, 1.2); g.rect(pa.x1 - 2.7, z - 0.6, pa.x1 - 1.3, z + 0.6, 0.7); }
     // farmyard: a courtyard fence, a clay oven (tabun), firewood, the olive press
     fence(b, g, 11.5, 47.5, 11.5, 53); fence(b, g, 11.5, 53, 24, 53, (x) => x > 16 && x < 18.5);
-    b.cbox("clay", 13.5, 0, 50, 1.2, 0.8, 1.2); b.cbox("clayL", 13.5, 0.8, 50, 0.6, 0.2, 0.6); g.rect(12.9, 49.4, 14.1, 50.6, VG.SOLID);
+    if (fine()) b.prop("rich:oven", 13.5, 0, 50, 0.98, 0.5); else { b.cbox("clay", 13.5, 0, 50, 1.2, 0.8, 1.2); b.cbox("clayL", 13.5, 0.8, 50, 0.6, 0.2, 0.6); } g.rect(12.9, 49.4, 14.1, 50.6, VG.SOLID);
     for (let i = 0; i < 6; i++) b.box("bark", 21.5, i * 0.18, 49 + (i % 2) * 0.1, 23.5, i * 0.18 + 0.17, 49.8); g.rect(21.5, 49, 23.5, 49.8, 1.1);
     const pr = L.press; b.cbox("stone", pr.x, 0, pr.z, 2.4, 0.6, 2.4); b.cbox("rock", pr.x, 0.6, pr.z, 0.7, 1.1, 1.6, { ry: 0.3 }); b.box("wood", pr.x - 2.5, 1.2, pr.z - 0.1, pr.x + 0.2, 1.35, pr.z + 0.1);
     jar(b, pr.x + 1.6, 0, pr.z + 0.9); g.rect(pr.x - 1.2, pr.z - 1.2, pr.x + 1.2, pr.z + 1.2, VG.SOLID); g.rect(pr.x + 1.3, pr.z + 0.6, pr.x + 1.9, pr.z + 1.2, 0.7);
@@ -803,7 +803,7 @@ const NazWorld = (() => {
     b.box("dark", tw.x - 0.4, 2, tw.z + tw.w / 2, tw.x + 0.4, 3.5, tw.z + tw.w / 2 + 0.02);
     g.rect(tw.x - tw.w / 2, tw.z - tw.w / 2, tw.x + tw.w / 2, tw.z + tw.w / 2, VG.SOLID);
     // vine rows on the lower terrace
-    for (let z = 7; z < 13.6; z += 1.7) { for (let x = 30.5; x < 50; x += 0.9) { b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + rnd() * 0.2, 0.55); if (rnd() < 0.25) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, VG.SOLID); }   // solid: at 2.4 m you could hop onto a row from the terrace above and stand on air
+    for (let z = 7; z < 13.6; z += 1.7) { const F = fine(); if (F) for (let x = 31, i = 0; x < 50; x += 1.55, i++) b.prop("rich:vine", x, 0, z, 0.62, i % 2 ? Math.PI : 0, { sx: 0.95 + (i * 7 % 5) * 0.05, sy: 0.95 + (i * 3 % 4) * 0.05, sz: 0.55 }); for (let x = 30.5; x < 50; x += 0.9) { const lh = rnd(); if (!F) b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + lh * 0.2, 0.55); if (rnd() < 0.25 && !F) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } if (F) { b.box("wood", 30.2, 1.05, z - 0.03, 50, 1.12, z + 0.03); for (let x = 30.3; x < 50.2; x += 3.27) b.cbox("wood", x, 0, z, 0.12, 1.5, 0.12); } else b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, VG.SOLID); }   // solid: at 2.4 m you could hop onto a row from the terrace above and stand on air
     // wheat (low, you can walk through it) and some stones on the ploughed field
     for (let i = 0; i < 700; i++) { const f = L.fields[1]; b.cbox("straw", f.x0 + rnd() * (f.x1 - f.x0), 0, f.z0 + rnd() * (f.z1 - f.z0), 0.08, 0.5 + rnd() * 0.25, 0.08); }
     // the vegetable garden: raised rows of tilled soil with lentils, onions and leeks (all grown in Galilee)
@@ -826,8 +826,9 @@ const NazWorld = (() => {
     // (jars here are props you can pick up and break: see L.pots, placed by the chapter)
     [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { const gy = Math.max(0, g.maxAt(x, z, 0.32)); basket(b, x, gy, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
     // a cart by the south road
+    if (fine()) b.prop("rich:cart", 54.2, 0, 58.7, 1.18, Math.PI); else {
     b.box("wood", 53, 0.6, 58, 55.6, 0.8, 59.4); b.box("wood", 53, 0.8, 58, 55.6, 1.1, 58.1); b.box("wood", 53, 0.8, 59.3, 55.6, 1.1, 59.4);
-    for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8);
+    for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8); }
     g.rect(52.8, 57.8, 55.8, 59.6, VG.SOLID);
     b.build(out.group);
     // grass tufts as one instanced cloud: only where the ground is painted green, never on the paving or bare earth
@@ -933,7 +934,7 @@ const NazWorld = (() => {
       m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); m.grid.rect(x + 0.55, z - 0.36, x + 0.88, z - 0.04, VG.SOLID); m.grid.rect(x - 1.35, z - 0.75, x - 0.8, z + 0.75, VG.SOLID);
     },
     ladder(m, x, y0, y1) { const b = m.b; b.box("wood", x - 0.35, y0, 0.05, x - 0.27, y1, 0.13); b.box("wood", x + 0.27, y0, 0.05, x + 0.35, y1, 0.13); for (let y = y0 + 0.3; y < y1; y += 0.35) b.box("wood", x - 0.3, y, 0.07, x + 0.3, y + 0.06, 0.12); },
-    oven(m, x, z) { m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
+    oven(m, x, z) { if (fine()) m.b.prop("rich:oven", x, 0, z, 0.8, 0); else m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); if (!fine()) m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
   };
 
   function buildRooms(api) {

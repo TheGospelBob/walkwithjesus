@@ -1,5 +1,5 @@
 // Finer props for the Behind Mary view (MOCKUP): plank doors, stone windows with lattice, woven baskets, grain sacks,
-// firewood, herbs, a cart, a grape vine and an old olive, made in Tripo and cleaned up in Blender (project files
+// firewood, herbs, a cart, a grape vine, clay ovens, hand mills and folded cloth, made in Tripo and cleaned up in Blender (project files
 // living-nazareth/rich). All of them share one colour picture and one depth picture, so each kind is one draw. Each has a
 // light copy that stands in farther off. The village asks for them through Builder.prop("rich:name", ...).
 const VGProps = (() => {
@@ -8,7 +8,7 @@ const VGProps = (() => {
   // near: full detail within this many metres; far: not drawn beyond this; cast: throws a shadow while near
   const KIND = {
     window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },
-    firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, ball: { near: 26, far: 26 },
+    firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, oven: { near: 10, far: 90, cast: 1 }, mill: { near: 7, far: 40, cast: 1 }, cloth: { near: 6, far: 40, cast: 1 }, ball: { near: 26, far: 26 },
   };
   const GEO = {}, P = { have: false, enabled, ready: Promise.resolve(), geo: (n) => GEO[n], KIND };
   let mat = null, ballMat = null, wait = [], sets = [], lx = 1e9, lz = 1e9, lm = null;
@@ -19,7 +19,7 @@ const VGProps = (() => {
     o.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(raw(g.u)), 2, true)); o.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(g.i)), 1)); o.userData.dim = g.d; o.computeBoundingBox(); o.computeBoundingSphere(); return o;
   }
   async function load() {
-    const v = "?v=2", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+    const v = "?v=3", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
     const [g, map, normalMap] = await Promise.all([fetch(DIR + "props.json" + v).then((r) => r.json()), pic("props.webp", true), pic("props-n.webp")]);
     for (const n in g) GEO[n] = unpack(g[n]);
     GEO.ball = new THREE.IcosahedronGeometry(1, 1);

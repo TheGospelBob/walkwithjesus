@@ -1024,7 +1024,6 @@ const Nazareth = (() => {
     if (typeof VGCave !== "undefined") VGCave.update(dt, api);
     if (typeof VGTower !== "undefined") VGTower.update(dt, api);
     if (typeof VGCheer !== "undefined" && (!gamesOn() || VGCheer.dancing())) VGCheer.update(dt, api);
-    if (st.stage === "road" && !st.filmPre && typeof VGEnding !== "undefined" && VGEnding.prefetchFilm) { st.filmPre = true; VGEnding.prefetchFilm(); }          // the credits film starts loading
     if (!st.flowerObjs) return;
     for (const o of st.flowerObjs) {
       if (o.got) continue;
@@ -2140,7 +2139,7 @@ const Nazareth = (() => {
     function askLeave(api) {
       const st = api.state; if (st.asking) return; st.asking = true;
       if (!api.ask) { leaveNazareth(api); return; }
-      api.ask("Leave Nazareth?", st.left ? "Mary sets out for the hill country again (Luke 1:39). This plays the credits again." : "Mary sets out for the hill country (Luke 1:39). This ends the chapter and plays the credits.", {
+      api.ask("Leave Nazareth?", `Mary sets out for the hill country${st.left ? " again" : ""} (Luke 1:39). This ends the chapter and takes you back to choose another.`, {
         yes: "Set out", no: "Stay",
         onYes: () => { st.asking = false; leaveNazareth(api); },
         onNo: () => stayInNazareth(api),
@@ -2163,18 +2162,9 @@ const Nazareth = (() => {
       const t0 = performance.now(); const f = api.fade(true, 1400);
       while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
       await f;
-      // Bobby 2026-12-12: the south road goes straight into the Gospel Bob credits film, then back to the title,
-      // where Continue reads "Return to Nazareth" (free roam to finish side tasks). The old roll is the fallback.
-      if (typeof VGEnding !== "undefined" && VGEnding.film) { VGEnding.film(api, { onDone: () => api.stop("quit"), onError: () => chapterClose(api) }); return; }
-      if (typeof VGEnding !== "undefined") { chapterClose(api); return; }
-      api.end({
-        title: "Highly Favoured", sub: `Chapter complete · Pages: ${st.pages.length} of ${ch.pages.length} · Notes: ${st.notes.size} of ${NOTES.length}`,
-        html: pagesHtml(api, ch) + (window.WWJ_ONLY_NAZARETH ? '<p class="vg-soon">Mary sets out for the hill country of Judah (Luke 1:39).<br><b>More of the story is coming soon.</b></p>' : ""),
-        buttons: window.WWJ_ONLY_NAZARETH ? [{ label: "Back to title", fn: () => api.stop("quit") }] : [
-          { label: "Continue: With Haste", fn: () => api.stop("next") },
-          { label: "Back to title", fn: () => api.stop("quit") },
-        ],
-      });
+      // Bobby 2026-12-28: no credits here (they wait for the last chapter, js/credits.js). The chapter is done, so the
+      // player goes back to the chapter select. Continue on Mary's title still reads "Return to Nazareth".
+      api.stop("done");
     }
     // the clay chapter-close screen and credits (js/vg-ending.js)
     function chapterClose(api) {
@@ -2374,7 +2364,7 @@ const Nazareth = (() => {
   }
   function level(id) {
     const make = id === "joseph" ? josephChapter : maryChapter;
-    return { village: true, title: id === "joseph" ? "Fear Not, Joseph" : "Highly Favoured", isRunning: () => VG.isRunning(), start: (cb) => VG.run(make(), (reason) => cb(reason === "next" ? "next" : "quit")) };
+    return { village: true, title: id === "joseph" ? "Fear Not, Joseph" : "Highly Favoured", isRunning: () => VG.isRunning(), start: (cb) => VG.run(make(), (reason) => cb(reason === "next" || reason === "done" ? reason : "quit")) };
   }
   // ------------------------------------------------------------ entry from the title menu
   function open(exitCb) {

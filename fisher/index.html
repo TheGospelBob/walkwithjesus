@@ -6,7 +6,7 @@
   // Opened from the chapter select (../js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("../"); })();
-  window.WWJ_BUILD = "2026-12-28h"; window.VER = "?v=2026-12-27za"; window.WWJ_HOME = "../";
+  window.WWJ_BUILD = "2026-12-28j"; window.VER = "?v=2026-12-27za"; window.WWJ_HOME = "../";
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -162,6 +162,7 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 .bigt .card p,.bigt .how,.bigt .opt,.bigt .card button{font-size:calc(18px*var(--c))!important}.bigt .card small{font-size:calc(16px*var(--c))!important}.bigt .vol button{font-size:24px!important}
 </style>
 <link rel="stylesheet" href="../css/clay-chapters.css?v=1">
+<link rel="stylesheet" href="../css/credits.css?v=1">
 </head>
 <body>
 <canvas id="gl" aria-label="Simon on the shore of the Sea of Galilee"></canvas>
@@ -224,7 +225,7 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <h2>They forsook all, and followed him</h2>
 <div id="dres"></div>
 <p id="dnight">All night long the nets were empty. At his word they were so full that they began to break.</p>
-<div class="row"><button class="totitle">Title screen</button><button id="dhome" class="soft" hidden>Chapters</button></div>
+<div class="row"><button id="dhome" hidden>Continue</button><button class="totitle soft">Title screen</button></div>
 <div class="row again"><b>Play again:</b><button id="frun" class="quiet">Gear run</button><button id="fagain" class="quiet">Night</button><button id="magain" class="quiet">Morning</button></div>
 <small>From Scripture: Luke 5:1 to 11, King James Version, read by Hope. Jesus speaks only his words from that passage, and so does Simon when he answers him. Imagined for the game: what the brothers say to each other in the night, how the people look, and Andrew being in the boat, since Luke does not name him here.</small>
 </div></section>
@@ -238,11 +239,12 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 <script src="scripture.js?v=2026-12-27za"></script>
 <script src="scene.js?v=2026-12-27za"></script>
 <script src="simon.js?v=2026-12-27za"></script>
-<script src="fishing.js?v=2026-12-27za"></script>
+<script src="fishing.js?v=2026-12-28j"></script>
 <script src="sound.js?v=2026-12-27za"></script>
 <script src="brothers.js?v=2026-12-27za"></script>
 <script src="life.js?v=2026-12-27za"></script>
 <script src="storm.js?v=2026-12-27za"></script>
-<script src="game.js?v=2026-12-27za"></script>
+<script src="../js/credits.js?v=2026-12-28j"></script>
+<script src="game.js?v=2026-12-28j"></script>
 </body>
 </html>

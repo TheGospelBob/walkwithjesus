@@ -120,3 +120,5 @@ body .vp-back .bk { display: block; width: 26px; height: 26px; margin: 4px 0 0 -
 body.vh-on #village-screen .vg-count { background: linear-gradient(#f8ebca, #f8ebca) center / calc(100% - 5px) calc(100% - 5px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 15px / 1px stretch; border-radius: 14px; box-shadow: var(--clay-drop-s); color: var(--clay-ink); }
 body .vg-count i .cl-i { width: 24px; height: 24px; margin: -4px 0; }
 body .hs-count { font-family: "Lilita One", Nunito, sans-serif; } body .hs-count .n { font-weight: 400; } body .hs-count :is(.k, .s) { font-family: Nunito, sans-serif; font-weight: 900; }
+/* these two dim the picture behind them */
+#wwj-report, body .vg-confirm { box-shadow: var(--clay-drop), 0 0 0 100vmax rgba(20, 12, 6, .4) !important; }

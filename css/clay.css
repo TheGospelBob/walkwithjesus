@@ -1,0 +1,122 @@
+/* One clay look for every menu, card and button (Bobby, 2026-12-28: "I want this clay menu style to be consistent through the whole game").
+   Loaded after every other stylesheet. It only changes what things are made of, never where they sit.
+   The pieces are modeled in Blender (tools/make_clay.py) and live in data/clay. Each is stretched as nine parts (border-image), so
+   corners stay round at any size (a flat fill in the same colour lies under it, or hairlines show between the nine parts):
+     slab      cards and panels            btn / btngold / btnclay   buttons, the chosen one, signs
+     round     round buttons               note                      brown clay with a gold rim: words over the picture
+   A new card or button: add its selector to the right list below. The 1px border is needed (Safari draws no border image without one). */
+:root {
+  --clay-ink: #4a2c18; --clay-soft: #7a5432; --clay-line: rgba(74, 44, 24, .2);
+  --clay-drop: 0 5px 11px rgba(40, 22, 8, .42); --clay-drop-s: 0 3px 5px rgba(40, 22, 8, .34);
+}
+
+/* ------------------------------------------------ slabs */
+.vp-card, .vg-confirm, .vg-note, .vg-end, .vg-shop, .vg-chooser, .vh-drawer, .vh-now, .vh-pop, .vg-keys, .vg-narr, .vg-bubble.scripture,
+#wwj-report, #wwj-update, #tc-a2hs, #options-screen .op-card, .jr-card, .jr-card-btn, .jr-row-btn, .jr-field, .sh-box, #wwj-chapters .ch-card,
+.ng-root .ng-mod, .ng-daily, .ng-card, .hs-choice, .vc-card, .vc-shelf, .vc-beat, .vb-root .clay.card, .vs-root .clay.vs-say, .vb-root .clay.gauge {
+  background: linear-gradient(var(--clay-fill, #f2e4bd), var(--clay-fill, #f2e4bd)) center / calc(100% - 6px) calc(100% - 6px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/slab.webp?v=1) 84 fill / 24px / 2px stretch !important;
+  border-radius: 18px !important; box-shadow: var(--clay-drop) !important; color: var(--clay-ink) !important; }
+.vh-now, .vh-pop, .vg-keys, .jr-field { border-image-width: 16px !important; }
+
+/* ------------------------------------------------ buttons */
+.vp-clay, .vg-confirm .row-btns button, .vg-end .row-btns button, .vg-shop button, .vg-shop #vg-shop-list button, .vg-chooser button, .vh-tab, .vp-q, .vg-prompt,
+#wwj-report button, #wwj-update button, #tc-a2hs button, #options-screen .op-tab, #options-screen .pill, #options-screen .tr, #opt-narrator, .ti-chapters.clay-round,
+.jr-clay, .jr-key, .jr-del, #wwj-chapters .sh-row button, #wwj-chapters .sh-done, .ng-btn, .ng-pts, .ng-res .won, .hs-choice button,
+.vs-root .clay, .vb-root .clay, .br-top.ng-clay, .br-slips.ng-clay, .br-rd.ng-clay, .br-ord.ng-clay, .br-key.ng-clay, .br-help.ng-clay, .br-stop.ng-clay {
+  background: linear-gradient(var(--clay-fill, #f8ebca), var(--clay-fill, #f8ebca)) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 17px / 1px stretch !important;
+  border-radius: 14px !important; box-shadow: var(--clay-drop-s) !important; color: var(--clay-ink) !important; text-shadow: none !important; }
+/* chosen, main, or on */
+.vp-clay.vp-gold, .vp-clay.on, .vp-tile.open, .vp-clay.sel, .vp-q.sel, .vg-confirm .row-btns #vg-c-yes, .vg-confirm.many .row-btns .pill, .vg-end .row-btns .btn-back, .vg-shop .row-btns button, .vh-tab.on,
+#wwj-report button.on, #wwj-report #wr-send, #wwj-update .up-go, #tc-a2hs button, #options-screen :is(.op-tab[aria-selected="true"], .pill[aria-checked="true"], .tr[aria-checked="true"]),
+.jr-gold, .jr-shift[aria-pressed="true"], #wwj-chapters .sh-row button[aria-pressed="true"], #wwj-chapters .sh-done, .ng-btn.pri, .ng-res .won, .hs-choice button.on,
+.vs-step.on, .vb-root .step.on, .jr-card-btn.jr-goldj, .jr-row-btn.jr-goldj { border-image-source: url(../data/clay/btngold.webp?v=1) !important; --clay-fill: #f3b840; }
+.jr-card-btn.jr-goldj, .jr-row-btn.jr-goldj { border-image-slice: 66 fill !important; }
+.jr-hold, .vs-chip.warn, .vb-root .chip.warn, .br-ord.hot { border-image-source: url(../data/clay/btnclay.webp?v=1) !important; --clay-fill: #c26b42; }
+.jr-hold, .jr-hold * { color: #fff4e2 !important; }
+@media (hover: hover) { .vp-clay:hover, .jr-clay:hover, .jr-key:hover, .ng-btn:hover, .ng-card:hover, #options-screen :is(.op-tab, .pill, .tr):hover, .vg-confirm button:hover { filter: brightness(1.05); } }
+
+/* a place pressed into the slab */
+.vp-goal, .vp-info, .vp-coins, .vp-tile small, .ng-meds span, .jr-chips b {
+  background: rgba(122, 78, 38, .11) !important; box-shadow: inset 0 2px 4px rgba(74, 44, 24, .28), inset 0 -1px 0 rgba(255, 252, 240, .8) !important; }
+.vp-tile small, .jr-chips b { background: #6b4227 !important; color: #ffe9bd !important; box-shadow: 0 2px 3px rgba(40, 22, 8, .35) !important; }
+
+/* signs: a terracotta slab with cream letters */
+.vp-sign, #options-screen .op-sign, .jr-sign, .vc-sign, .ng-h, .vg-hour .hb {
+  background: linear-gradient(var(--clay-fill, #c26b42), var(--clay-fill, #c26b42)) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/btnclay.webp?v=1) 66 fill / 20px / 1px stretch !important;
+  border-radius: 16px !important; box-shadow: var(--clay-drop-s) !important; color: #fff1d6 !important; text-shadow: 0 2px 0 rgba(90, 36, 14, .75) !important; }
+.vg-hour .hb::before, .vg-hour .hb::after { display: none; }
+.vg-hour .ht { font: 400 22px/1.15 "Lilita One", Nunito, sans-serif; letter-spacing: .3px; }
+
+/* round buttons */
+.clay-round:not(.ti-chapters), .vp-back, #tc[data-mode=map] .tc-mapbar .tc-sm {
+  background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat !important; border: 0 !important; box-shadow: var(--clay-drop-s) !important; border-image: none !important; border-radius: 50% !important;
+  color: var(--clay-ink) !important; text-shadow: none !important; }
+.clay-round:not(.ti-chapters):hover, .clay-round:not(.ti-chapters):focus-visible, #tc[data-mode=map] .tc-mapbar .tc-sm.on { background-image: url(../data/clay/roundgold.webp?v=1) !important; }
+.jr-plus, .vp-goal .s, .vp-q.main .s { background: url(../data/clay/roundgold.webp?v=1) center / 100% 100% no-repeat !important; box-shadow: none !important; }
+/* rolled clay in place of drawn arrows */
+#opt-back svg, #jr-layer .clay-round svg { visibility: hidden; }
+#opt-back::before, #jr-layer .clay-round::before { content: ""; position: absolute; width: 48%; height: 48%; background: url(../data/clay/back.webp?v=1) center / contain no-repeat; transform: translateX(-4%); }
+#opt-back, #jr-layer .clay-round { position: relative; }
+.ti-sound svg { display: none !important; }
+.ti-sound::before { content: ""; width: 66%; height: 66%; background: url(../data/clay/sound.webp?v=1) center / contain no-repeat; }
+.ti-sound[aria-pressed="true"]::before { background-image: url(../data/clay/mute.webp?v=1); }
+.jr-plus svg { visibility: hidden; } .jr-plus { position: relative; } .jr-plus::before { content: ""; position: absolute; inset: 26%; background: url(../data/clay/plus.webp?v=1) center / contain no-repeat; }
+
+/* clay pictures (js: `<img class="cl-i">`) */
+body .cl-i { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
+body .vp-tile .e .cl-i { width: 42px; height: 42px; margin: -4px 0 -3px; }
+body .vp-rail .vp-ico, body .vp-acts .vp-ico { left: 10px; width: 32px; height: 32px; margin-top: -17px; }
+body .vp-sp h4 .cl-i { display: inline-block; width: 26px; height: 26px; vertical-align: -8px; }
+body .vp-coins .coin { background: url(../data/clay/coin.webp?v=1) center / contain no-repeat !important; box-shadow: none !important; width: 24px !important; height: 24px !important; margin: -3px 0; }
+
+/* ------------------------------------------------ words over the picture: brown clay, gold rim */
+body .vg-toast, body .vg-think, body .vg-bubble.coin, body .vg-flash, body .vg-meter, body .ng-pill, body .ng-tip, body .hs-pill, #jr-saved {
+  background: linear-gradient(var(--clay-fill, #4e3323), var(--clay-fill, #4e3323)) center / calc(100% - 14px) calc(100% - 14px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/note.webp?v=1) 62 fill / 17px / 1px stretch !important;
+  border-radius: 15px !important; box-shadow: var(--clay-drop) !important; color: #fff3d6; }
+body .vg-flash:not(.on) { box-shadow: none !important; }
+body .vg-flash .fk, body .vg-result .rk, body .vg-hour .hn { color: #f6d488; }
+body .vg-think { padding: 9px 17px 10px 12px; }
+
+/* ------------------------------------------------ type: Lilita One for names, Nunito for the rest, one brown ink */
+body .vg-area { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; letter-spacing: .4px; }
+body .vg-confirm h2, #wwj-report h2, body .vg-end h2, body .vg-shop h2, body .vg-chooser h2, body .vg-note h3, body .jr-card h2, body .sh-box h2, body .ng-mod h2, body .vg-keys h4 {
+  font-family: "Lilita One", Nunito, sans-serif !important; font-weight: 400 !important; color: var(--clay-ink) !important; -webkit-text-stroke: 0 !important; text-shadow: none !important; }
+body .vg-confirm p, #wwj-report p, body .vg-shop .sub, body .vg-shop .info, body .vg-end .sub, body .vg-chooser p, body .vg-note .tag, body .vg-note .k, body .vg-note .cl, #wwj-update small, #tc-a2hs small, body .jr-count { color: var(--clay-soft) !important; opacity: 1 !important; }
+#wwj-update :is(b, em), #tc-a2hs :is(b, em) { color: #8a4a14 !important; } #tc-a2hs .sh { border-color: #8a4a14; } #tc-a2hs .sh::before { background: #8a4a14; }
+#wwj-update .up-btns button { min-height: 40px; }
+body .vg-end .pages :is(b), body .vg-shop #vg-shop-list button em { color: #9a5a14 !important; } body .vg-end .pages .miss { color: #8a6a48; } body .vg-shop #vg-shop-list button.own em { color: #4a8a2a !important; }
+body .vg-shop #vg-shop-list button { padding: 10px 14px; } body .vg-end .row-btns button, body .vg-shop .row-btns button { height: 48px; padding: 0 24px 2px; font: 900 18px Nunito, sans-serif; }
+body .vg-shop button:focus, body .vg-end button:focus { outline: none; } body.nav-pad :is(.vg-shop, .vg-end, .vg-chooser) button:focus, body :is(.vg-shop, .vg-end, .vg-chooser) button:focus-visible { outline: 4px solid #f0a828; outline-offset: 1px; }
+body .vg-meter .bar { background: #3a2214; border-color: #8a5e36; }
+body .vg-prompt { padding: 5px 13px 6px 5px; font-weight: 900; }
+body .vh-drawer h4, body .vp-card h4, body .vh-now small, body .vh-pop small, body .vg-narr .r, body .vg-bubble.scripture .n { color: #a0601a; }
+body .vh-tab { padding: 6px 13px 7px !important; font-size: 12.5px; color: var(--clay-ink) !important; }
+body .vh-drawer { padding: 14px 16px 12px; }
+body .jr-card-btn, body .jr-row-btn { transition: transform .08s; }
+body .jr-field { background: rgba(255, 252, 240, .0) !important; }
+
+/* the chapter cards keep their size and lift; the gold rim marks the one you are on */
+#wwj-chapters .ch-card { opacity: 1 !important; filter: none !important; box-shadow: 0 calc(var(--u) * .7) calc(var(--u) * 1.5) rgba(80, 45, 10, .38) !important; }
+#wwj-chapters .ch-card:not(.soon):is(:focus, :hover) { border-image-source: url(../data/clay/btngold.webp?v=1) !important; --clay-fill: #f3b840; border-image-slice: 66 fill !important; }
+/* the shelf's small settings card */
+#wwj-chapters .sh-row button, #wwj-chapters .sh-done { font-family: Nunito, sans-serif; } body .sh-box { padding: 26px 24px 24px !important; }
+
+/* sliders: a rolled gold string with a clay bead */
+#options-screen .slide input::-webkit-slider-thumb { background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat; box-shadow: 0 3px 5px rgba(40, 22, 8, .4); }
+#options-screen .slide input::-moz-range-thumb { background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat; }
+
+/* the village games: the picture cards sit on slabs, buttons are clay */
+body .ng-root .ng-clay, body .ng-card { color: var(--clay-ink); }
+body .ng-card .pic { left: 12px; right: 12px; top: 12px; height: 130px; } body .ng-card .nm { left: 17px; } body .ng-card .bs { left: 17px; } body .ng-card.lock .bs { right: 16px; }
+body .ng-card.ng-sel, body .ng-daily.ng-sel, body .ng-btn.ng-sel { outline: 5px solid #ffd34e; outline-offset: 0; }
+body .ng-pill, body .ng-tip { padding: 11px 26px; } body .ng-btn.pri { color: #4a2408 !important; }
+
+/* key caps */
+body .vg-keys kbd, body .ng-btn kbd, body .ng-keys kbd { background: #fff8e6; border: 0; box-shadow: inset 0 -2px 0 rgba(120, 80, 40, .3), 0 1px 2px rgba(40, 22, 8, .3); color: var(--clay-ink); }
+body .vp-back .bk { display: block; width: 26px; height: 26px; margin: 4px 0 0 -3px; }
+#options-screen #op-play .row { height: 75px; }
+
+/* the counts in games that keep the old top corner, and Mary's counting in hide and seek */
+body.vh-on #village-screen .vg-count { background: linear-gradient(#f8ebca, #f8ebca) center / calc(100% - 5px) calc(100% - 5px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 15px / 1px stretch; border-radius: 14px; box-shadow: var(--clay-drop-s); color: var(--clay-ink); }
+body .vg-count i .cl-i { width: 24px; height: 24px; margin: -4px 0; }
+body .hs-count { font-family: "Lilita One", Nunito, sans-serif; } body .hs-count .n { font-weight: 400; } body .hs-count :is(.k, .s) { font-family: Nunito, sans-serif; font-weight: 900; }

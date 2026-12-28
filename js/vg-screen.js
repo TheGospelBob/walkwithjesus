@@ -27,6 +27,7 @@ const VGScreen = (() => {
     .sc-sky { display: flex; align-items: center; gap: calc(10px * var(--u)); padding-bottom: calc(8px * var(--u)); margin-bottom: calc(3px * var(--u)); border-bottom: 2px solid rgba(74,44,24,.2); } .sc-sky img { width: calc(56px * var(--u)); height: calc(56px * var(--u)); } .sc-sky b { display: block; font: 400 calc(20px * var(--u))/1.05 "Lilita One", Nunito, sans-serif; } .sc-sky span { display: block; white-space: nowrap; margin-top: calc(3px * var(--u)); font: 800 calc(12px * var(--u))/1.2 Nunito, sans-serif; color: #7a5432; } .sc-sky strong { display: block; margin-top: calc(3px * var(--u)); font: 900 calc(14px * var(--u))/1.1 Nunito, sans-serif; }
     .sc-tray button { display: flex; align-items: center; gap: calc(12px * var(--u)); width: 100%; height: calc(46px * var(--u)); padding: 0 calc(8px * var(--u)); font: 900 calc(18px * var(--u))/1 Nunito, sans-serif; } .sc-tray button:active { opacity: .6; } .sc-tray button img { width: calc(35px * var(--u)); height: calc(35px * var(--u)); } .sc-tray button b { margin-left: auto; }
     .sc-nums { display: flex; justify-content: space-around; margin-top: calc(4px * var(--u)); padding-top: calc(9px * var(--u)); border-top: 2px solid rgba(74,44,24,.2); font-size: calc(14px * var(--u)); }
+    .sc-nums span, .sc-toast span { display: flex; align-items: center; gap: calc(5px * var(--u)); } .sc-nums img, .sc-toast img { width: calc(20px * var(--u)); height: calc(20px * var(--u)); }
     .sc-toast { position: absolute; right: calc(76px * var(--u)); top: calc(24px * var(--u)); display: flex; gap: calc(11px * var(--u)); color: #fffaf0; font-size: calc(14px * var(--u)); text-shadow: 0 1px 2px rgba(34,20,10,.85), 0 0 9px rgba(34,20,10,.5); opacity: 0; transition: opacity .35s; } .sc-toast i { color: #ffdf8c; } .sc.count .sc-toast { opacity: 1; }`;
   document.head.append(st);
 
@@ -67,7 +68,7 @@ const VGScreen = (() => {
   }
   function draw() {
     if (open) put("sky", ".sc-sky", sky());
-    const v = (id) => ((document.getElementById(id) || {}).textContent || "").replace(/\s/g, ""), c = [["❖", v("vg-pages")], ["✦", v("vg-notes")], ["◉", (document.querySelector("#vg-coinbox b") || {}).textContent || "0"]].map(([i, t]) => `<span><i>${i}</i>${t}</span>`).join("");
+    const v = (id) => ((document.getElementById(id) || {}).textContent || "").replace(/\s/g, ""), c = [["book", v("vg-pages")], ["task", v("vg-notes")], ["coin", (document.querySelector("#vg-coinbox b") || {}).textContent || "0"]].map(([i, t]) => `<span><img src="data/clay/${i}.webp?v=1" alt="">${t}</span>`).join("");
     if (last.n && last.n !== c) countT = performance.now(); put("n", ".sc-toast", c); put("n2", ".sc-nums", c);
     const b = document.querySelector(".vh-badge"), q = b && !b.hidden ? b.textContent : ""; if (last.q !== q) { last.q = q; const e = $(".sc-menu em"); e.hidden = !q; e.textContent = q; $(".sc-tray button b").textContent = q; }
   }

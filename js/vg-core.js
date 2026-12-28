@@ -777,7 +777,7 @@ body.vg-asking #tc .tc-right{display:none}
 <div class="vg-area" id="vg-area"></div>
 <div class="vg-goal" id="vg-goal"></div>
 <canvas class="vg-mini" id="vg-mini" width="300" height="220"></canvas>
-<div class="vg-count"><span title="Pages of the account"><i>❖</i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i>✦</i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i>◉</i><b id="vg-coins">0</b></span></div>
+<div class="vg-count"><span title="Pages of the account"><i><img class="cl-i" src="data/clay/book.webp?v=1" alt=""></i><b id="vg-pages">0 / 3</b></span><span title="Nazareth notes found"><i><img class="cl-i" src="data/clay/task.webp?v=1" alt=""></i><b id="vg-notes">0 / 5</b></span><span title="Bronze coins (prutah)" id="vg-coinbox"><i><img class="cl-i" src="data/clay/coin.webp?v=1" alt=""></i><b id="vg-coins">0</b></span></div>
 <div class="vg-help" id="vg-help"></div>
 <div class="vg-keys off" id="vg-keys" aria-live="polite"></div>
 <div class="vg-prompt" id="vg-prompt" hidden><b id="vg-prompt-k">X</b><span id="vg-prompt-t"></span></div>
@@ -795,34 +795,34 @@ body.vg-asking #tc .tc-right{display:none}
 <div class="vg-meter" id="vg-meter" hidden><div class="l"></div><div class="bar"><i></i></div></div>
 <div class="vg-pause" id="vg-pause" data-tabs hidden><div class="vp-dim"></div>
   <div class="vp-rail"><h2 class="vp-sign">Paused</h2>
-  <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff4cc" stroke="#8a5a18" stroke-width="1.5" stroke-linejoin="round"/></svg></span>Resume</button>
-  <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#9ccf6a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Village map</button>
-  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6v13.5" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Save game</button>
-  <button type="button" class="vp-clay" id="vg-p-set"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M12 2.5l2 2.6 3.2-.8.6 3.2 3 1.4-1.4 3 1.4 3-3 1.4-.6 3.2-3.2-.8-2 2.6-2-2.6-3.2.8-.6-3.2-3-1.4 1.4-3-1.4-3 3-1.4.6-3.2 3.2.8z" fill="#c8a878" stroke="#3b2a1c" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fbf2de" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Settings</button>
-  <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z" fill="#e8b08a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="#8d5730" stroke="#3b2a1c" stroke-width="1.4"/></svg></span>Quit game</button>
+  <button type="button" class="vp-clay vp-gold" id="vg-p-resume"><span class="vp-ico"><img class="cl-i" src="data/clay/playl.webp?v=1" alt=""></span>Resume</button>
+  <button type="button" class="vp-clay" id="vg-p-map"><span class="vp-ico"><img class="cl-i" src="data/clay/map.webp?v=1" alt=""></span>Village map</button>
+  <button type="button" class="vp-clay" id="vg-p-save"><span class="vp-ico"><img class="cl-i" src="data/clay/book.webp?v=1" alt=""></span>Save game</button>
+  <button type="button" class="vp-clay" id="vg-p-set"><span class="vp-ico"><img class="cl-i" src="data/clay/gear.webp?v=1" alt=""></span>Settings</button>
+  <button type="button" class="vp-clay vp-quit" id="vg-p-quit"><span class="vp-ico"><img class="cl-i" src="data/clay/house.webp?v=1" alt=""></span>Quit game</button>
   <small class="vg-build"></small></div>
   <div class="vp-hints" id="vg-p-hints"></div>
   <div class="vp-main" id="vg-qlog">
     <div class="vp-card" role="tabpanel">
-      <button type="button" class="vp-clay vp-back" id="vg-p-back" aria-label="Back">‹<small></small></button>
+      <button type="button" class="vp-clay vp-back" id="vg-p-back" aria-label="Back"><span class="bk"><img class="cl-i" src="data/clay/back.webp?v=1" alt=""></span><small></small></button>
       <div class="vp-up" id="vg-p-up">
       <div class="vp-pane" data-pane="nz"><div class="vp-nz" id="vg-q-nz"></div></div>
       <div class="vp-pane" data-pane="jr"><div class="vp-jr2"><div class="vp-qlist" id="vg-q-list"></div><div class="vp-info" id="vg-q-qd"></div></div></div>
       <div class="vp-pane" data-pane="bd"><div class="vp-gw"><div class="vp-grid" id="vg-q-bd"></div><div class="vp-info" id="vg-q-sel"></div></div></div>
       <div class="vp-pane" data-pane="it"><div class="vp-gw"><div class="vp-grid" id="vg-q-it"></div><div class="vp-info" id="vg-q-idesc"></div></div></div>
       <div class="vp-pane" data-pane="lf"><div class="vp-gw"><div class="vp-lf" id="vg-q-lf"></div><div class="vp-info" id="vg-q-lfd"></div></div></div>
-      <div class="vp-pane vp-sp" data-pane="so"><h4>🔊 Sound</h4><div id="vg-s-so"></div></div>
-      <div class="vp-pane vp-sp" data-pane="bi"><h4>📖 Bible</h4><div id="vg-s-bi"></div></div>
-      <div class="vp-pane vp-sp" data-pane="pl"><h4>🎮 Play</h4><div id="vg-s-pl"></div></div>
-      <div class="vp-pane vp-sp" data-pane="gx"><h4>🖼️ Graphics</h4><div id="vg-s-gx"></div>
+      <div class="vp-pane vp-sp" data-pane="so"><h4><img class="cl-i" src="data/clay/sound.webp?v=1" alt=""> Sound</h4><div id="vg-s-so"></div></div>
+      <div class="vp-pane vp-sp" data-pane="bi"><h4><img class="cl-i" src="data/clay/book.webp?v=1" alt=""> Bible</h4><div id="vg-s-bi"></div></div>
+      <div class="vp-pane vp-sp" data-pane="pl"><h4><img class="cl-i" src="data/clay/pad.webp?v=1" alt=""> Play</h4><div id="vg-s-pl"></div></div>
+      <div class="vp-pane vp-sp" data-pane="gx"><h4><img class="cl-i" src="data/clay/picture.webp?v=1" alt=""> Graphics</h4><div id="vg-s-gx"></div>
         <div class="vp-row"><div><b>Camera</b><i>How high the camera sits</i></div><div class="vp-seg" id="vg-p-view"><button type="button" class="vp-clay" data-v="low">Low</button><button type="button" class="vp-clay" data-v="medium">Medium</button><button type="button" class="vp-clay" data-v="high">High</button></div></div>
         <div class="vp-row"><div><b>FPS counter</b><i>Frame rate in the corner</i></div><div class="vp-seg" id="vg-p-fps"><button type="button" class="vp-clay" data-v="on">On</button><button type="button" class="vp-clay" data-v="off">Off</button></div></div>
       </div>
-      <div class="vp-pane vp-sp" data-pane="hp"><h4>❓ Help</h4><div class="vp-acts">
-        <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#f4e4c0" stroke="#3b2a1c" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7 14h10" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/></svg></span>Controls</button>
-        <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#f0a828" stroke="#3b2a1c" stroke-width="1.6"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.8 2.6c-.8.4-1.1.9-1.1 1.8" stroke="#3b2a1c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#3b2a1c"/></svg></span>I'm stuck</button>
-        <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4" stroke="#3b2a1c" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5h12l-2.5 4 2.5 4H5z" fill="#e05a3a" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round"/></svg></span>Report a problem</button>
-        <button type="button" class="vp-clay" id="vg-p-reset"><span class="vp-ico" style="font-size:22px">↺</span>Reset settings</button>
+      <div class="vp-pane vp-sp" data-pane="hp"><h4><img class="cl-i" src="data/clay/help.webp?v=1" alt=""> Help</h4><div class="vp-acts">
+        <button type="button" class="vp-clay" id="vg-p-keys"><span class="vp-ico"><img class="cl-i" src="data/clay/pad.webp?v=1" alt=""></span>Controls</button>
+        <button type="button" class="vp-clay" id="vg-p-stuck"><span class="vp-ico"><img class="cl-i" src="data/clay/help.webp?v=1" alt=""></span>I'm stuck</button>
+        <button type="button" class="vp-clay" id="vg-p-report"><span class="vp-ico"><img class="cl-i" src="data/clay/flag.webp?v=1" alt=""></span>Report a problem</button>
+        <button type="button" class="vp-clay" id="vg-p-reset"><span class="vp-ico"><img class="cl-i" src="data/clay/reset.webp?v=1" alt=""></span>Reset settings</button>
         </div><p class="vp-note">Your game saves itself as you play. Reset only puts the settings back the way they started.</p></div>
       </div>
       <div class="vp-tilerow" id="vg-q-tiles"></div>
@@ -2882,6 +2882,7 @@ body.vg-asking #tc .tc-right{display:none}
   // Bobby picked the calm layout "A" (2026-12-13): pause opens on Your Nazareth (ring, coins, the goal now, 4 tiles).
   // A tile opens Journal / Badges / Items / Lost & Found with the tabs on top; Settings holds everything else.
   // B / Esc steps back to Your Nazareth first, then resumes.
+  const clayIco = (n) => `<img class="cl-i" src="data/clay/${n}.webp?v=1" alt="">`;      // clay menu pictures (tools/make_clay.py)
   let pauseTabId = "nz";
   const PAGE_IDS = ["nz", "jr", "bd", "it", "lf"];
   // Bobby 2026-12-13 (drawer): the rail never moves, the 4 tiles never move. A tile opens its drawer in the space above
@@ -2895,8 +2896,8 @@ body.vg-asking #tc .tc-right{display:none}
     const row = ui.qlog.querySelector("#vg-q-tiles"); if (!row || (row.dataset.mode === "set") === on) return;
     if (!on) { row.dataset.mode = ""; renderHome(); return; }
     row.dataset.mode = "set";
-    const T = [["so", "🔊", "Sound"], ["bi", "📖", "Bible"], ["pl", "🎮", "Play"], ["gx", "🖼️", "Graphics"], ["hp", "❓", "Help"]];
-    row.innerHTML = T.map(([g, e, l]) => `<button type="button" class="vp-clay vp-tile" data-go="${g}"><span class="e">${e}</span>${l}</button>`).join("");
+    const T = [["so", "sound", "Sound"], ["bi", "book", "Bible"], ["pl", "pad", "Play"], ["gx", "picture", "Graphics"], ["hp", "help", "Help"]];
+    row.innerHTML = T.map(([g, e, l]) => `<button type="button" class="vp-clay vp-tile" data-go="${g}"><span class="e">${clayIco(e)}</span>${l}</button>`).join("");
     row.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => {
       if (pauseTabId === b.dataset.go) { pauseTab(b.dataset.go, "first"); return; }
       Sound.sfx("select"); pauseTab(b.dataset.go, Input.device() === "touch" ? false : "first");
@@ -2972,7 +2973,7 @@ body.vg-asking #tc .tc-right{display:none}
     let items = []; try { items = chapter.items ? chapter.items(api) : []; } catch (e) { items = []; }
     let lost = null; try { lost = chapter.finds ? chapter.finds(api) : null; } catch (e) { lost = null; }
     const lostOpen = lost ? lost.sections.reduce((a, s) => a + s.list.filter((it) => it.found || it.now).length, 0) : 0;
-    const tile = (go, icon, label, tag) => `<button type="button" class="vp-clay vp-tile" data-go="${go}"><span class="e">${icon}</span>${label}${tag != null && tag !== "" ? `<small>${esc(tag)}</small>` : ""}</button>`;
+    const tile = (go, icon, label, tag) => `<button type="button" class="vp-clay vp-tile" data-go="${go}"><span class="e">${clayIco(icon)}</span>${label}${tag != null && tag !== "" ? `<small>${esc(tag)}</small>` : ""}</button>`;
     box.innerHTML = `
       <div class="vp-nzl">
         <div class="vp-ring" style="--p:${pct}"><div><b>${pct}%</b><span>${esc(place)}</span></div></div>
@@ -2986,10 +2987,10 @@ body.vg-asking #tc .tc-right{display:none}
       </div>
 `;
     const row = ui.qlog.querySelector("#vg-q-tiles");
-    row.innerHTML = tile("jr", "📜", "Journal", side.length ? `${side.filter((q) => q.done).length}/${side.length}` : "") +
-      tile("bd", "🏅", "Badges", bAll.length ? `${stats[stats.length - 1].n}/${bAll.length}` : "") +
-      tile("it", "🏺", "Items", items.filter((it) => it.have).length) +
-      (lost ? tile("lf", "🧺", "Lost &amp; Found", lostOpen || "") : "");
+    row.innerHTML = tile("jr", "task", "Journal", side.length ? `${side.filter((q) => q.done).length}/${side.length}` : "") +
+      tile("bd", "badge", "Badges", bAll.length ? `${stats[stats.length - 1].n}/${bAll.length}` : "") +
+      tile("it", "basket", "Items", items.filter((it) => it.have).length) +
+      (lost ? tile("lf", "find", "Lost &amp; Found", lostOpen || "") : "");
     row.querySelectorAll(".vp-tile").forEach((b) => (b.onclick = () => {
       if (pauseTabId === b.dataset.go) { pauseTab(b.dataset.go, "first"); return; }      // already open: step into it
       Sound.sfx("select"); pauseTab(b.dataset.go, Input.device() === "touch" ? false : "first");

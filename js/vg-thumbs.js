@@ -92,7 +92,7 @@ const VGThumbs = (() => {
     if (key === last) return; last = key; const ic = (q) => (q === "clear" && t.night ? ICON.clearN : ICON[q]);
     sign.setAttribute("aria-label", `${t.name}. ${SAY[k]}.${nk ? ` Next: ${SAY[nk]}.` : ""}`);
     sign.innerHTML = `${dial(h, t.night)}<div><b></b><small></small></div><div class="now">${ic(k)}</div>${nk ? `<div class="nx"><span>next</span>${ic(nk)}</div>` : ""}`;
-    sign.querySelector("b").textContent = t.name; sign.querySelector("small").textContent = SAY[k];
+    sign.querySelector("b").textContent = t.name; sign.querySelector("small").textContent = k === "clear" && t.night ? "Clear" : SAY[k];
   }
 
   let yaw = 0, pitch = 0;

@@ -327,9 +327,9 @@ return g;
       const own = A.chapterLight ? A.chapterLight() : "morning";
       if (L) { if (!lastHour) lastHour = own; (now ? A.applyLight : A.fadeLight)(L, 7); } else if (lastHour) { (now ? A.applyLight : A.fadeLight)(lastHour, 7); lastHour = null; }
     }
-    marks();
+   
   }
-  const auto = (on) => { S.auto = on; if (on && DAYS.p && DAYS.ph) { DAYS.due = DAYS.p[HRS.indexOf(DAYS.ph)]; DAYS.wait = 0; } marks(); };
+  const auto = (on) => { S.auto = on; if (on && DAYS.p && DAYS.ph) { DAYS.due = DAYS.p[HRS.indexOf(DAYS.ph)]; DAYS.wait = 0; } };
   if (enabled && clock()) clock().on((p, was, o) => { if (o && o.now) DAYS.jump = S.snap = true; });
 
   // ---------------------------------------------------------------- once a frame, from the walk-in camera
@@ -345,7 +345,7 @@ return g;
   // flat: the classic view from above. No sky in sight, but the same rain, wind, wet ground and cloud shadows
   function update(camera, cur, dt, flat) {
     const sc = VG.api.scene(), out = VG.api.maps.out;
-    if (!dome) { makeSky(sc); sc.traverse((n) => { if (n.isDirectionalLight) S.sun = n; if (n.isHemisphereLight) S.hemi = n; }); air = [cloudOf(2600, "rain"), cloudOf(70, "leaf"), cloudOf(150, "mote")]; makeSplash(); sc.add(...air, splash); ui(); }
+    if (!dome) { makeSky(sc); sc.traverse((n) => { if (n.isDirectionalLight) S.sun = n; if (n.isHemisphereLight) S.hemi = n; }); air = [cloudOf(2600, "rain"), cloudOf(70, "leaf"), cloudOf(150, "mote")]; makeSplash(); sc.add(...air, splash); }
     if (out && !S.meadow) { S.meadow = meadow(out); }
     S.inside = !!cur.interior; S.t += dt; S.age += dt; days(dt);
     const T = full(S.kind), N = S.now, snap = S.snap, sl = S.slow || 1, sky = hourNow();
@@ -381,21 +381,6 @@ return g;
   }
   function off() { haze(); if (dome) { S.inside = true; sound(); dome.visible = far.visible = splash.visible = false; for (const a of air) a.visible = false; } if (S.sun) { lightMul(S.sun, "sun", 1); lightMul(S.hemi, "hemi", 1); } U.uWxA.value.z = 0; U.uWxA.value.w = 0; }
 
-  // ---------------------------------------------------------------- the picker
-  let el = null, chipT = 0;
-  function ui() {
-    if (el) return; const st = document.createElement("style");
-    st.textContent = `.wx-list { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 90; width: min(520px, 90vw); box-sizing: border-box; padding: 14px; border-radius: 20px; border: 3px solid #b8884e; background: #fbf0d6; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-      .wx-list[hidden] { display: none; } .wx-list button { min-height: 48px; border-radius: 12px; border: 2px solid #cda56a; background: #fff8e8; color: #4a2f1c; font: 800 14px Nunito, system-ui, sans-serif; } .wx-list .on { background: #d99a35; border-color: #a8691c; }`;
-    document.head.append(st); el = { list: Object.assign(document.createElement("div"), { className: "wx-list", hidden: true }) };
-    el.list.innerHTML = [...ORDER.map((k) => [k, KINDS[k].name]), ["auto", "Real weather"]].map(([k, n]) => `<button type="button" data-w="${k}">${n}</button>`).join("");
-    el.list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; el.list.hidden = true; if (b.dataset.w === "auto") { auto(true); chip("Every day brings its own weather"); } else set(b.dataset.w); };
-    for (const n of ["pointerdown", "touchstart"]) for (const x of [el.list]) x.addEventListener(n, (e) => e.stopPropagation());
-    document.body.append(el.list); setInterval(() => { if (!VG.isRunning() || VG.api.locked()) el.list.hidden = true; }, 300);
-  }
-  const marks = () => { if (el) el.list.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.w === "auto" ? S.auto : !S.auto && b.dataset.w === S.kind)); };
-  function chip(t) { const c = document.querySelector(".vf-chip"); if (!c) return; c.textContent = t; c.classList.add("on"); clearTimeout(chipT); chipT = setTimeout(() => c.classList.remove("on"), 1800); }
-
   if (enabled) patch();
-  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS, next, draw, plan: () => ({ ...DAYS }), pick: () => { ui(); el.list.hidden = !el.list.hidden; marks(); } };
+  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS, next, draw, plan: () => ({ ...DAYS }) };
 })();

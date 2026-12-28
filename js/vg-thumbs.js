@@ -87,7 +87,7 @@ const VGThumbs = (() => {
   }
   function draw() {
     const host = document.querySelector("#village-screen .vh"); if (!host) return;
-    if (!sign) { sign = Object.assign(document.createElement("div"), { className: "sky-sign" }); sign.setAttribute("role", "status"); host.append(sign); sign.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); VGWeather.pick(); }); }
+    if (!sign) { sign = Object.assign(document.createElement("div"), { className: "sky-sign" }); sign.setAttribute("role", "status"); host.append(sign); }
     sign.hidden = !!VG.api.cur.interior || VG.api.locked() || !VG.api.ui.bubble.hidden; if (sign.hidden) return;
     const t = now(), W = VGWeather, k = t.night && W.S.kind === "after" ? "clear" : SAY[W.S.kind] ? W.S.kind : "clear", n = W.S.auto ? W.next() : null, nk = n && SAY[n] ? n : n ? "clear" : null, h = Math.round(t.hour * 4) / 4, key = [k, nk, h, t.name, t.night].join();
     if (key === last) return; last = key; const ic = (q) => (q === "clear" && t.night ? ICON.clearN : ICON[q]);

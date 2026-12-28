@@ -1,82 +1,100 @@
-// A lighter game screen (mockup, Bobby 2026-12-27: "more transparent, less distracting, blended into the screen"; the pause,
-// map and settings buttons were "bulky" and the top "too busy"). Bobby picked "corner" (2026-12-27); the other two stay reachable by VGScreen.set() until this goes into the game:
+// The game screen in clay (mockup, Bobby 2026-12-28: map button top left, the weather sign top middle, the menu button top right,
+// all in the game's clay style; a tap on the weather tells the weather and the time of day, and nobody can change it).
+// Three designs to choose from, by VGScreen.set():
 //
-//   glass   thin white drawings straight on the picture, no boxes: pause and map left, the hour, the counts and tasks right
-//   corner  two small things only: a menu button that opens into pause, map, tasks and settings, and one glass pill with the hour
-//   clear   nothing while Mary walks but the sun on a hair-thin path; stand still or touch the top and the rest fades in
+//   stone   smooth field stones with the clay pieces lying on them
+//   wood    little wooden signs that hang from the top of the screen, like the village signposts
+//   clay    nothing behind the pieces: only the clay map, sun and menu themselves
 //
+// The pieces are modeled and rendered in Blender (make_hud.py in the project files, living-nazareth/hud-clay), pictures in data/hud.
 // It replaces the clay sign, the counter pill, the round 📜 and the three round buttons, and reads the same numbers they show.
 // Like the view itself, this does nothing without ?view=. It shows indoors too.
 const VGScreen = (() => {
   if (typeof VGFirst === "undefined" || !VGFirst.enabled) return {};
-  const KIND = ["glass", "corner", "clear"]; let kind = "corner", root = null, open = false, stillT = 0, seenT = 0, last = {}, px = 0, pz = 0, py = 0, drawer = false, countT = -1e9;   // drawer: the task list was open a moment ago (a press anywhere else already folds it)
-
-  const S = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
-  const cloud = '<path d="M7 18a4 4 0 0 1 .3-8A5.500 5.500 0 0 1 18 9.500a4.300 4.300 0 0 1 0 8.500z"/>', small = '<path d="M6.500 15a3.600 3.600 0 0 1 .3-7.200A5 5 0 0 1 16.500 7.300a3.900 3.900 0 0 1 .5 7.700z"/>';
-  const I = {
-    pause: S('<path d="M9 6v12M15 6v12" stroke-width="2.6"/>'), menu: S('<path d="M5 8h14M5 12h14M5 16h14" stroke-width="2.1"/>'), close: S('<path d="M7 7l10 10M17 7L7 17"/>'),
-    map: S('<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12"/>'), task: S('<path d="M7 5h11v11a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h8v1a2 2 0 0 0 3 1.700M7 5a2 2 0 0 0-2 2v6M10 9h5M10 12h5"/>'),
-    gear: S('<circle cx="12" cy="12" r="3"/><path d="M12 4v2.500M12 17.500V20M4 12h2.500M17.500 12H20M6.300 6.300l1.800 1.800M15.900 15.900l1.800 1.800M17.700 6.300l-1.800 1.800M8.100 15.900l-1.800 1.800"/>'),
-    clear: S('<circle cx="12" cy="12" r="4"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M18 6l-1.400 1.400M7.400 16.600L6 18"/>'), moon: S('<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>'),
-    wind: S('<path d="M3 9h10.500a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.700 2.700 0 1 1-2.700 2.700M3 17h7"/>'), gather: S(cloud), cloud: S(cloud), rain: S(small + '<path d="M8 18l-.8 2.500M12 18l-.8 2.500M16 18l-.8 2.500"/>'),
-    after: S('<path d="M3.500 18a8.500 8.500 0 0 1 17 0M7 18a5 5 0 0 1 10 0"/>'), mist: S('<path d="M4 8h13M7 12h13M4 16h12"/>'), evening: S('<path d="M7 16a5 5 0 0 1 10 0M3 19.500h18M12 5v3M5.500 9l1.700 1.700M18.500 9l-1.700 1.700"/>'),
-  };
-  I.night = I.moon; I.then = S('<path d="M9 5l7 7-7 7" stroke-width="3"/>');
+  const KIND = ["stone", "wood", "clay"], store = (v) => { try { if (v) localStorage.setItem("wwj.first.hud", v); return localStorage.getItem("wwj.first.hud"); } catch (e) { return null; } };
+  let kind = KIND.includes(store()) ? store() : "wood", root = null, open = "", last = {}, drawer = false, countT = -1e9;          // open: "", "menu" or "sky"; drawer: the task list was open a moment ago (a press anywhere else already folds it)
+  const pic = (n) => `data/hud/${n}.webp`, img = (n, c = "") => `<img src="${pic(n)}" alt="" draggable="false"${c ? ` class="${c}"` : ""}>`;
 
   const st = document.createElement("style");
   st.textContent = `
     body.sc-on .sky-sign, body.sc-on #village-screen .vg-count, body.sc-on #tc .tc-pause, body.sc-on #tc .tc-map, body.sc-on #tc .tc-gear, body.sc-on #tc .tc-view, body.sc-on .vf-open { display: none !important; }
     body.sc-on #village-screen .vh-btn { opacity: 0; pointer-events: none; }
-    .sc { position: fixed; z-index: 62; pointer-events: none; color: #fffaf0; font: 800 13px/1 Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px rgba(34,20,10,.75), 0 0 9px rgba(34,20,10,.4); transition: opacity .3s; -webkit-user-select: none; user-select: none; }
-    .sc[hidden] { display: none; } .sc svg { display: block; filter: drop-shadow(0 1px 1.500px rgba(34,20,10,.7)); }
-    .sc button { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; color: inherit; touch-action: none; -webkit-tap-highlight-color: transparent; } .sc button:active { opacity: .55; } .sc button:focus-visible { outline: 2px solid #fff3d6; border-radius: 12px; }
-    .sc button svg { width: 25px; height: 25px; }
-    .sc-l, .sc-r { position: absolute; top: 4px; display: flex; align-items: center; transition: opacity .45s; } .sc-l { left: 6px; } .sc-r { right: 8px; gap: 14px; height: 44px; }
-    .sc-sky { display: flex; align-items: center; gap: 7px; pointer-events: auto; height: 44px; white-space: nowrap; } .sc-sky svg { width: 21px; height: 21px; } .sc-sky .nx { display: flex; align-items: center; gap: 4px; opacity: .62; } .sc-sky .nx svg { width: 17px; height: 17px; } .sc-sky .nx svg:first-child { width: 9px; }
-    .sc-n { display: flex; gap: 11px; opacity: .88; } .sc-n span { display: flex; gap: 4px; align-items: center; } .sc-n i { font-style: normal; color: #ffdf8c; font-size: 12px; }
-    .sc-task { position: relative; } .sc-task em { position: absolute; right: 4px; top: 5px; min-width: 15px; height: 15px; box-sizing: border-box; border-radius: 8px; background: #f3d07a; color: #3a2414; font: 900 10px/15px Nunito, sans-serif; text-align: center; text-shadow: none; } .sc-task em[hidden] { display: none; }
-    .sc .sc-path { position: absolute; left: 50%; top: 3px; width: 168px; height: 24px; margin-left: -84px; display: none; opacity: .8; } .sc .sc-menu, .sc-tray { display: none; }
-    body.sc-on #village-screen .vg-area { top: 13px !important; left: 70px !important; } body.sc-on #village-screen:has(.vg-hour) .vg-area { opacity: 0 !important; }
+    body.sc-on #village-screen .vg-area { top: 26px !important; left: 118px !important; } body.sc-on #village-screen:has(.vg-hour) .vg-area { opacity: 0 !important; }
     @media (max-height: 460px) { .vf-card { padding-top: 10px !important; padding-bottom: 12px !important; } .vf-card .vf-row { padding-top: 3px !important; padding-bottom: 3px !important; } }
-    /* the thumb controls follow suit */
+    /* the thumb controls stay light */
     body.sc-on #tc .tc-stick { background: none; border-width: 1.500px; border-color: rgba(255,250,240,.38); box-shadow: none; } body.sc-on #tc .tc-knob { background: rgba(255,250,240,.34); box-shadow: 0 1px 5px rgba(34,20,10,.25); } body.sc-on #tc .tc-stick:not(.live) { opacity: .5; }
     body.sc-on #tc .tc-btn { background: rgba(40,26,18,.2); border: 1.500px solid rgba(255,250,240,.55); box-shadow: none; } body.sc-on #tc .tc-btn.on { background: rgba(255,240,205,.4); }
-    .sc-n { transition: opacity .35s; } .sc[data-k=glass]:not(.count) .sc-n { opacity: 0; } .sc[data-k=glass] .sc-r { gap: 10px; } .sc[data-k=glass] .sc-n { order: -1; margin-right: 8px; } .sc[data-k=glass] .w { display: none; } .sc[data-k=corner].count .sc-n { display: flex; order: -1; }
-    /* corner */
-    .sc[data-k=corner] button.sc-one, .sc[data-k=corner] .sc-n, .sc[data-k=corner] .sc-r > button.sc-task { display: none; }
-    .sc[data-k=corner] button.sc-menu { display: grid; } .sc-menu > span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(40,26,18,.26); border: 1px solid rgba(255,250,240,.34); position: relative; } .sc-menu svg { width: 20px !important; height: 20px !important; } .sc-menu em { position: absolute; right: -1px; top: -1px; width: 9px; height: 9px; border-radius: 50%; background: #f3d07a; } .sc-menu em[hidden] { display: none; }
-    .sc[data-k=corner] .sc-sky { height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: rgba(40,26,18,.26); border: 1px solid rgba(255,250,240,.26); } .sc[data-k=corner] .sc-sky .w, .sc[data-k=corner] .sc-sky .nx { display: none; }
-    .sc[data-k=corner].open .sc-tray { display: block; position: absolute; left: 8px; top: 48px; width: 178px; padding: 5px 4px 9px; border-radius: 16px; background: rgba(40,26,18,.58); border: 1px solid rgba(255,250,240,.24); pointer-events: auto; animation: scIn .16s ease-out; } @keyframes scIn { from { opacity: 0; } }
-    .sc .sc-tray button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; font: 800 15px Nunito, sans-serif; } .sc-tray button svg { width: 21px; height: 21px; } .sc-tray button b { margin-left: auto; color: #f3d07a; } .sc-tray .sc-n2 { display: flex; justify-content: space-between; margin: 5px 12px 0; padding-top: 10px; border-top: 1px solid rgba(255,250,240,.2); } .sc-n2 i { font-style: normal; color: #ffdf8c; margin-right: 4px; }
-    /* clear */
-    .sc[data-k=clear] .sc-path { display: block; transition: opacity .45s; } .sc[data-k=clear].show .sc-path { opacity: 0; } .sc[data-k=clear] .sc-l, .sc[data-k=clear] .sc-r { opacity: 0; } .sc[data-k=clear].show .sc-l, .sc[data-k=clear].show .sc-r { opacity: 1; } .sc[data-k=clear]:not(.show) :is(button, .sc-sky) { pointer-events: none; }
-    .sc-top { display: none; position: absolute; left: 0; right: 0; top: 0; height: 46px; } .sc[data-k=clear]:not(.show) .sc-top { display: block; pointer-events: auto; } body.sc-clear.sc-walk #tc.bh .tc-hop { opacity: .4; }`;
+
+    .sc { position: fixed; z-index: 62; pointer-events: none; --ink: #4a2c18; --soft: #7a5432; --lift: drop-shadow(0 calc(2px * var(--u)) calc(3px * var(--u)) rgba(40,22,8,.45)); font: 900 calc(16px * var(--u))/1.1 Nunito, system-ui, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; }
+    .sc[hidden], .sc [hidden] { display: none !important; } .sc img { display: block; -webkit-user-drag: none; }
+    :where(.sc) button { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; color: inherit; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    .sc button:focus-visible { outline: 3px solid #fff3cc; outline-offset: 2px; border-radius: 14px; }
+    /* map left, sign middle, menu right */
+    .sc-b, .sc-sign { position: absolute; display: grid; place-items: center; background: center / 100% 100% no-repeat; filter: var(--lift); transition: transform .09s; } .sc-b:active, .sc-sign:active { transform: scale(.94); }
+    .sc-b { top: calc(5px * var(--u)); width: calc(58px * var(--u)); height: calc(58px * var(--u)); } .sc-map { left: calc(10px * var(--u)); } .sc-menu { right: calc(10px * var(--u)); }
+    .sc-b > img { width: 64%; } .sc-b em { position: absolute; right: 2%; top: 4%; min-width: calc(18px * var(--u)); height: calc(18px * var(--u)); box-sizing: border-box; padding: 0 calc(4px * var(--u)); border-radius: 99px; background: linear-gradient(#ffd978, #eda22c); box-shadow: inset 0 calc(-2px * var(--u)) 0 rgba(140,80,10,.35); color: #3a2414; font: 900 calc(11px * var(--u))/calc(17px * var(--u)) Nunito, sans-serif; text-align: center; }
+    .sc-sign { left: 50%; translate: -50% 0; grid-auto-flow: column; justify-content: center; gap: calc(7px * var(--u)); white-space: nowrap; top: calc(6px * var(--u)); width: calc(172px * var(--u)); height: calc(56px * var(--u)); }
+    .sc-sign img { width: calc(38px * var(--u)); height: calc(38px * var(--u)); }
+    /* the card under the sign, and the menu under its button */
+    .sc-card, .sc-tray { position: absolute; background: center / 100% 100% no-repeat; pointer-events: auto; filter: var(--lift); animation: scIn .18s ease-out; box-sizing: border-box; } @keyframes scIn { from { opacity: 0; transform: translateY(-6px); } }
+    .sc-card { left: 50%; margin-left: calc(-150px * var(--u)); width: calc(300px * var(--u)); height: calc(202px * var(--u)); top: calc(64px * var(--u)); padding: calc(20px * var(--u)) calc(26px * var(--u)); }
+    .sc-now { display: flex; align-items: center; gap: calc(14px * var(--u)); } .sc-now > img { width: calc(74px * var(--u)); height: calc(74px * var(--u)); } .sc-now b { display: block; font: 400 calc(25px * var(--u))/1.05 "Lilita One", Nunito, sans-serif; } .sc-now span { display: block; margin-top: calc(4px * var(--u)); font: 800 calc(14px * var(--u))/1.2 Nunito, sans-serif; color: var(--soft); } .sc-now strong { display: block; margin-top: calc(6px * var(--u)); font: 900 calc(17px * var(--u))/1.1 Nunito, sans-serif; }
+    .sc-arc { display: block; width: 100%; height: calc(58px * var(--u)); margin-top: calc(4px * var(--u)); overflow: visible; }
+    .sc-x { position: absolute; right: calc(8px * var(--u)); top: calc(6px * var(--u)); width: calc(44px * var(--u)); height: calc(44px * var(--u)); display: grid !important; place-items: center; } .sc-x img { width: calc(26px * var(--u)); }
+    .sc-tray { right: calc(10px * var(--u)); top: calc(66px * var(--u)); width: calc(196px * var(--u)); height: calc(214px * var(--u)); padding: calc(12px * var(--u)) calc(14px * var(--u)); }
+    .sc-tray button { display: flex; align-items: center; gap: calc(12px * var(--u)); width: 100%; height: calc(50px * var(--u)); padding: 0 calc(6px * var(--u)); font: 900 calc(18px * var(--u))/1 Nunito, sans-serif; } .sc-tray button:active { opacity: .6; } .sc-tray button img { width: calc(36px * var(--u)); height: calc(36px * var(--u)); } .sc-tray button b { margin-left: auto; }
+    .sc-nums { display: flex; justify-content: space-around; margin-top: calc(6px * var(--u)); padding-top: calc(8px * var(--u)); border-top: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); font-size: calc(14px * var(--u)); } .sc i { font-style: normal; margin-right: 4px; color: #a8691c; }
+    .sc-toast { position: absolute; right: calc(76px * var(--u)); top: calc(23px * var(--u)); display: flex; gap: calc(11px * var(--u)); color: #fffaf0; font-size: calc(14px * var(--u)); text-shadow: 0 1px 2px rgba(34,20,10,.85), 0 0 9px rgba(34,20,10,.5); opacity: 0; transition: opacity .35s; } .sc-toast i { color: #ffdf8c; } .sc.count .sc-toast { opacity: 1; }
+    /* 1 stone */
+    .sc[data-k=stone] .sc-b { background-image: url(${pic("stone")}); } .sc[data-k=stone] .sc-sign { background-image: url(${pic("stonewide")}); } .sc[data-k=stone] .sc-card { background-image: url(${pic("stonecard")}); } .sc[data-k=stone] .sc-tray { background-image: url(${pic("stonetray")}); }
+    .sc[data-k=stone] .sc-b > img { width: 60%; }
+    /* 2 wood: the ropes run up out of the picture */
+    .sc[data-k=wood] { --cut: #fff0cf; } .sc[data-k=wood] .sc-b { top: calc(-9px * var(--u)); width: calc(62px * var(--u)); height: calc(70px * var(--u)); background-image: url(${pic("wood")}); padding-top: calc(17px * var(--u)); } .sc[data-k=wood] .sc-b > img { width: calc(39px * var(--u)); } .sc[data-k=wood] .sc-b em { top: 22%; right: -2%; }
+    .sc[data-k=wood] .sc-sign { top: calc(-12px * var(--u)); width: calc(176px * var(--u)); height: calc(71px * var(--u)); padding-top: calc(20px * var(--u)); background-image: url(${pic("woodwide")}); } .sc[data-k=wood] :is(.sc-sign, .sc-card, .sc-tray) { color: var(--cut); --soft: #f3d5a4; text-shadow: 0 calc(1.500px * var(--u)) 0 rgba(60,28,8,.75); } .sc[data-k=wood] i { color: #ffd978; }
+    .sc[data-k=wood] .sc-card { background-image: url(${pic("woodcard")}); height: calc(236px * var(--u)); top: calc(52px * var(--u)); padding-top: calc(48px * var(--u)); } .sc[data-k=wood] .sc-tray { background-image: url(${pic("woodtray")}); height: calc(232px * var(--u)); top: calc(56px * var(--u)); padding-top: calc(38px * var(--u)); } .sc[data-k=wood] .sc-arc { margin-top: calc(18px * var(--u)); } .sc[data-k=wood] .sc-nums { border-top-color: transparent; } .sc[data-k=wood] .sc-x { top: calc(34px * var(--u)); }
+    /* 3 only the clay */
+    .sc[data-k=clay] .sc-b { width: calc(54px * var(--u)); height: calc(54px * var(--u)); } .sc[data-k=clay] .sc-b > img { width: 96%; } .sc[data-k=clay] .sc-menu > img { width: 78%; }
+    .sc[data-k=clay] .sc-sign { top: calc(3px * var(--u)); height: calc(58px * var(--u)); width: auto; padding: 0 calc(10px * var(--u)); color: #fff6e0; font: 400 calc(20px * var(--u))/1 "Lilita One", Nunito, sans-serif; text-shadow: 0 0 calc(3px * var(--u)) #4a2c18, 0 calc(1px * var(--u)) calc(2px * var(--u)) #4a2c18, 0 calc(2px * var(--u)) 0 #4a2c18; } .sc[data-k=clay] .sc-sign img { width: calc(52px * var(--u)); height: calc(52px * var(--u)); }
+    .sc[data-k=clay] .sc-card { background-image: url(${pic("card")}); } .sc[data-k=clay] .sc-tray { background-image: url(${pic("cardtray")}); }`;
   document.head.append(st);
 
+  // red clay is lost against wood and red earth: there the menu, the cross and the pause are cream and gold
+  const tone = (n) => n + (kind === "wood" || (kind === "clay" && n === "menu") || (kind === "clay" && n === "close" && open !== "sky") ? "l" : "");
   const press = (n) => { Input.touchButton(n, true); setTimeout(() => Input.touchButton(n, false), 70); };
-  const DO = { pause: () => press("pause"), map: () => press("map"), task: () => { const b = document.querySelector(".vh-btn"); if (b && !drawer) b.click(); drawer = false; }, gear: () => { press("pause"); let n = 0; const t = setInterval(() => { const b = document.getElementById("vg-p-set"), p = document.getElementById("vg-pause"); if (!p.hidden) { b.click(); clearInterval(t); } else if (++n > 40) clearInterval(t); }, 50); }, menu: () => { open = !open; root.classList.toggle("open", open); root.querySelector(".sc-menu span").firstElementChild.outerHTML = open ? I.close : I.menu; }, sky: () => VGWeather.pick() };
-  function set(k) { kind = k; if (open) DO.menu(); seenT = performance.now(); last = {}; root.dataset.k = k; document.body.classList.toggle("sc-clear", k === "clear"); }
+  const show = (w) => { open = open === w ? "" : w; root.querySelector(".sc-card").hidden = open !== "sky"; root.querySelector(".sc-tray").hidden = open !== "menu"; root.querySelector(".sc-menu").firstElementChild.src = pic(tone(open === "menu" ? "close" : "menu")); root.querySelector(".sc-tray [data-a=pause] img").src = pic(tone("pause")); root.querySelector(".sc-sign").setAttribute("aria-expanded", open === "sky"); };
+  const DO = { pause: () => press("pause"), map: () => press("map"), menu: () => { Sound.sfx("move"); show("menu"); }, sky: () => { Sound.sfx("move"); show("sky"); }, task: () => { const b = document.querySelector(".vh-btn"); if (b && !drawer) b.click(); drawer = false; },
+    gear: () => { press("pause"); let n = 0; const t = setInterval(() => { const b = document.getElementById("vg-p-set"), p = document.getElementById("vg-pause"); if (!p.hidden) { b.click(); clearInterval(t); } else if (++n > 40) clearInterval(t); }, 50); } };
+  function set(k) { if (!KIND.includes(k)) return; kind = k; store(k); if (root) { root.dataset.k = k; last = { box: last.box }; show(open); } }
   function build() {
     root = Object.assign(document.createElement("div"), { className: "sc" });
-    root.innerHTML = `<svg class="sc-path" viewBox="0 0 168 24"></svg><div class="sc-top"></div>
-      <div class="sc-l"><button type="button" class="sc-menu" data-a="menu" aria-label="Menu"><span>${I.menu}<em hidden></em></span></button><button type="button" class="sc-one" data-a="pause" aria-label="Pause">${I.pause}</button><button type="button" class="sc-one" data-a="map" aria-label="Map">${I.map}</button></div>
-      <div class="sc-r"><div class="sc-sky" data-a="sky" role="status"></div><div class="sc-n"></div><button type="button" class="sc-task" data-a="task" aria-label="Tasks">${I.task}<em></em></button></div>
-      <div class="sc-tray"><button type="button" data-a="pause">${I.pause}Pause</button><button type="button" data-a="map">${I.map}Map</button><button type="button" data-a="task">${I.task}Tasks<b></b></button><button type="button" data-a="gear">${I.gear}Settings</button><div class="sc-n2"></div></div>`;
+    root.innerHTML = `<button type="button" class="sc-b sc-map" data-a="map" aria-label="Map">${img("map")}</button>
+      <button type="button" class="sc-sign" data-a="sky"></button><div class="sc-toast"></div>
+      <button type="button" class="sc-b sc-menu" data-a="menu" aria-label="Menu">${img("menu")}<em hidden></em></button>
+      <div class="sc-card" role="status" hidden></div>
+      <div class="sc-tray" hidden><button type="button" data-a="pause">${img("pause")}Pause</button><button type="button" data-a="task">${img("task")}Tasks<b></b></button><button type="button" data-a="gear">${img("gear")}Settings</button><div class="sc-nums"></div></div>`;
     document.body.append(root);
-    root.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (e.target.classList.contains("sc-top")) { seenT = performance.now() + 2500; return; }
-      const a = e.target.closest("[data-a]"); if (a) { if (open && a.dataset.a !== "menu") DO.menu(); DO[a.dataset.a](); } });
-    root.addEventListener("click", (e) => { const a = e.detail === 0 && e.target.closest("button"); if (a) DO[a.dataset.a](); });
-    document.addEventListener("pointerdown", (e) => { if (open && !e.target.closest(".sc")) DO.menu(); }, true);
+    const go = (a) => { if (open === "menu" && !["menu", "sky"].includes(a)) show("menu"); DO[a](); };
+    root.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); const a = e.target.closest("[data-a]"); if (a) go(a.dataset.a); });
+    root.addEventListener("click", (e) => { const a = e.detail === 0 && e.target.closest("[data-a]"); if (a) go(a.dataset.a); });
+    document.addEventListener("pointerdown", (e) => { if (open === "menu" && !e.target.closest(".sc")) show("menu"); }, true);          // the weather card stays until it is closed by a button
+    for (const n of ["close", "closel", "sun", "moon", "evening", "cloud", "cloudn", "wind", "rain", "gather", "after", "mist", kind === "stone" ? "stonecard" : kind === "wood" ? "woodcard" : "card"]) new Image().src = pic(n);
     set(kind);
   }
   const put = (k, sel, html) => { if (last[k] !== html) { last[k] = html; root.querySelector(sel).innerHTML = html; } };
+  // the hour as people say it today, beside the hour as the Gospels count it
+  const plain = (h) => { const n = Math.round(h) % 24, t = n % 12 || 12; return n === 12 ? "About noon" : n === 0 ? "About midnight" : `About ${t} ${n < 12 ? "in the morning" : n < 17 ? "in the afternoon" : n < 21 ? "in the evening" : "at night"}`; };
   function draw() {
-    const T = VGThumbs.now(), W = VGWeather, night = T.night, k = night && W.S.kind === "after" ? "clear" : W.S.kind, ic = (q) => (night && (q === "clear") ? I.moon : I[q] || I.clear), n = W.S.auto ? W.next() : null;
-    put("sky", ".sc-sky", `${ic(k)}<span>${T.name}</span><span class="w" style="opacity:.75">${VGThumbs.say(k, night)}</span>${n ? `<span class="nx">${I.then}${ic(n)}</span>` : ""}`);
+    const T = VGThumbs.now(), night = T.night, w = night && VGWeather.S.kind === "after" ? "clear" : VGWeather.S.kind, say = w === "clear" && night ? "Clear and starry" : w === "clear" && T.phase === "dusk" ? "Clear sunset" : { clear: "Sunny", wind: "Windy", cloud: "Some clouds", gather: "Rain clouds coming", rain: "Rain", after: "The rain has passed", mist: "Morning mist" }[w] || "Sunny";
+    const p = night ? { clear: "moon", cloud: "cloudn", mist: "cloudn" }[w] || w : T.phase === "dusk" && w === "clear" ? "evening" : { clear: "sun" }[w] || w, name = p in { sun: 1, moon: 1, evening: 1, cloud: 1, cloudn: 1, wind: 1, rain: 1, gather: 1, after: 1, mist: 1 } ? p : "sun";
+    put("sky", ".sc-sign", `${img(name)}<span>${T.name}</span>`); const lab = `${T.name}. ${say}. Tap for more`; if (last.lab !== lab) { last.lab = lab; root.querySelector(".sc-sign").setAttribute("aria-label", lab); }
+    if (open === "sky") {
+      const u = Math.max(0.04, Math.min(0.96, night ? ((T.hour + 6) % 24) / 12 : (T.hour - 6) / 12)), a = Math.PI * (1 - u), x = 120 + Math.cos(a) * 104, y = 52 - Math.sin(a) * 40;
+      put("card", ".sc-card", `<button type="button" class="sc-x" data-a="sky" aria-label="Close">${img(tone("close"))}</button><div class="sc-now">${img(name)}<div><b>${T.name}</b><span>${plain(T.hour)}</span><strong>${say}</strong></div></div>
+        <svg class="sc-arc" viewBox="0 0 240 58"><path d="M16 52A104 40 0 0 1 224 52" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray=".1 9" opacity=".6"/><path d="M4 53H236" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".45"/><image href="${pic(night ? "moon" : "sun")}" x="${(x - 16).toFixed(1)}" y="${(y - 16).toFixed(1)}" width="32" height="32"/></svg>`);
+    }
     const v = (id) => ((document.getElementById(id) || {}).textContent || "").replace(/\s/g, ""), c = [["❖", v("vg-pages")], ["✦", v("vg-notes")], ["◉", (document.querySelector("#vg-coinbox b") || {}).textContent || "0"]].map(([i, t]) => `<span><i>${i}</i>${t}</span>`).join("");
-    if (last.n && last.n !== c) countT = performance.now(); put("n", ".sc-n", c); put("n2", ".sc-n2", c);
-    const b = document.querySelector(".vh-badge"), q = b && !b.hidden ? b.textContent : ""; if (last.q !== q) { last.q = q; for (const e of root.querySelectorAll(".sc-task em, .sc-menu em")) e.hidden = !q; root.querySelector(".sc-task em").textContent = q; root.querySelector(".sc-tray b").textContent = q; }
-    if (kind === "clear") { const u = (((T.hour - 6) % 12) + 12) % 12 / 12, x = 10 + u * 148, y = 20 - Math.sin((x - 4) / 160 * Math.PI) * 14; put("path", ".sc-path", `<path d="M4 20Q84 -8 164 20" fill="none" stroke="#fffaf0" stroke-width="1.200" opacity=".65"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.500" fill="${night ? "#e9e4cf" : "#ffd879"}"/>`); }
+    if (last.n && last.n !== c) countT = performance.now(); put("n", ".sc-toast", c); put("n2", ".sc-nums", c);
+    const b = document.querySelector(".vh-badge"), q = b && !b.hidden ? b.textContent : ""; if (last.q !== q) { last.q = q; const e = root.querySelector(".sc-menu em"); e.hidden = !q; e.textContent = q; root.querySelector(".sc-tray b").textContent = q; }
   }
   // the view's own choices (turning, dark edges, classic view) move from the top of the screen into Settings > Graphics
   function entry() { const g = document.getElementById("vg-s-gx"); if (!g || document.getElementById("sc-view")) return; const r = document.createElement("div"); r.className = "vp-row"; r.innerHTML = `<div><b>View & comfort</b><i>Turning speed, buttons on a phone</i></div><div class="vp-seg"><button type="button" class="vp-clay" id="sc-view">Open</button></div>`; r.querySelector("button").addEventListener("click", () => VGFirst.openPanel()); g.parentElement.append(r);
@@ -87,11 +105,9 @@ const VGScreen = (() => {
   setInterval(() => {
     const A = VG.isRunning() && VG.api.cur && VG.api.player, host = document.querySelector(".vh"), on = !!(A && host); document.body.classList.toggle("sc-on", on);
     if (!on) { if (root) root.hidden = true; return; } if (!root) { build(); entry(); }
-    const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!document.querySelector("#village-screen.vg-cine"); root.hidden = busy; if (busy) { if (open) DO.menu(); mode(); return; }
-    const r = document.getElementById("stage").getBoundingClientRect(), box = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; Object.assign(root.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
-    const p = VG.api.player, moved = Math.hypot(p.x - px, p.z - pz) > 0.02 || Math.abs(VGFirst.S.yaw - py) > 0.01, t = performance.now(); px = p.x; pz = p.z; py = VGFirst.S.yaw; if (moved) stillT = t;
-    root.classList.toggle("show", t - stillT > 1100 || t < seenT + 1800); document.body.classList.toggle("sc-walk", moved); draw();
-    drawer = document.body.classList.contains("vh-open"); root.classList.toggle("count", drawer || t < countT + 4000);
+    const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!document.querySelector("#village-screen.vg-cine"); root.hidden = busy; if (busy) { if (open) show(open); mode(); return; }
+    const r = document.getElementById("stage").getBoundingClientRect(), box = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; const u = Math.max(0.9, Math.min(1.6, r.height / 430)).toFixed(3); document.body.style.setProperty("--u", u); Object.assign(root.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+    draw(); drawer = document.body.classList.contains("vh-open"); root.classList.toggle("count", drawer || performance.now() < countT + 4000);
   }, 100);
   return { set, KIND, get kind() { return kind; } };
 })();

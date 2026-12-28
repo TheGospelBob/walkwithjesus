@@ -761,6 +761,7 @@ const Nazareth = (() => {
   }
   function checkGrand(api) {
     if (api.player.name !== "Mary" || loadV().grand || !grandReady(api)) return;
+    if (typeof VGNight !== "undefined" && VGNight.asleep()) return;          // the village is asleep: the party waits for the morning (js/vg-night.js calls again)
     if (typeof VGCheer !== "undefined" && VGCheer.busy()) return;          // the 100% celebration calls again when it's over
     saveV("g", (v) => { v.grand = true; v.owned = [...new Set([...(v.owned || []), "festival"])]; });
     if (typeof Figures !== "undefined") Figures.load("mary_golden").catch(() => {});          // ready by the time the card is closed
@@ -837,6 +838,7 @@ const Nazareth = (() => {
   // in the afternoon, and at evening the sellers pack up, the ovens smoke for supper and the flock is gathered in.
   // (Invented village life; resting in the heat of the day, Genesis 18:1; sheep into the fold at night, John 10.)
   function dayPhase(st) {
+    if (typeof VGClock !== "undefined" && VGClock.running) return VGClock.now().phase;          // the shared clock (js/vg-clock.js); Joseph's evening has none
     if (st.stage === "road") return "morning";          // the next morning (Luke 1:39): stalls open again
     if (["dusk", "angel", "done", "leaving"].includes(st.stage)) return "dusk";
     return ["morning", "morning", "noon", "afternoon", "dusk"][Math.min(4, st.chores || 0)];
@@ -868,16 +870,16 @@ const Nazareth = (() => {
       for (const e of resters) if (e.resting) { e.resting = false; goTo(e, e.base.x, e.base.z, e.base.act, e.base.face); }
     }
     // evening: stalls close, the shepherd gathers the flock near the gate
-    for (const e of outs) if (e.base && e.base.act === "sell") { e.act = e.curAct = ph === "dusk" ? "pack" : "sell"; }
+    for (const e of outs) if (e.base && e.base.act === "sell") { e.act = e.curAct = ph === "dusk" || ph === "night" ? "pack" : "sell"; }
     const pa = NazWorld.L.pasture;
     if (pa) for (const e of api.ents) {
       if (e.map !== "out" || (e.akind !== "sheep" && e.akind !== "lamb")) continue;
       if (!e.region0) e.region0 = e.region;
       if (!e.region0 || e.region0[0] < pa.x0 - 1) continue;
       const gt = pa.gate || [pa.z0 + 2, pa.z0 + 6];
-      e.region = ph === "dusk" ? [pa.x0 + 1, gt[0] - 2, pa.x0 + 5, gt[1] + 2] : e.region0; e.target = null;
+      e.region = ph === "dusk" || ph === "night" ? [pa.x0 + 1, gt[0] - 2, pa.x0 + 5, gt[1] + 2] : e.region0; e.target = null;
     }
-    st.smokeK = ph === "dusk" ? 1.8 : ph === "noon" ? 0.7 : 1;
+    st.smokeK = ph === "night" ? 0.15 : ph === "dusk" ? 1.8 : ph === "noon" ? 0.7 : 1;
   }
   // ---- everyday life: clay bread ovens with smoke, cloth airing over the parapets, sparrows that scatter
   // (invented placement; daily bread in clay ovens, Luke 11:3; sparrows, Matthew 10:29)
@@ -921,15 +923,16 @@ const Nazareth = (() => {
     const joseph = () => api.ents.some((e) => e.name === "Joseph" && e.map === "out" && Math.hypot(e.x - 42.6, e.z - 18.85) < 3);
     VGSound.addEmitter("hammer", 42.6, 18.85, 18, [3, 7], 2.4, joseph);
     VGSound.addEmitter("saw", 42.0, 19.5, 16, [7, 13], 1.8, joseph);
-    VGSound.addEmitter("rustle", 11.4, 35.6, 12, [5, 9], 1.2);                 // winnowing at the threshing floor
-    VGSound.addEmitter("grind", 26, 50.5, 13, [3, 6], 1.6);                       // the olive press
-    VGSound.addEmitter("grind", 32.2, 35.4, 11, [2.5, 4.5], 1.4);              // a hand mill in the baking house
+    const up = () => !(typeof VGNight !== "undefined" && VGNight.asleep());          // people at work: quiet at night
+    VGSound.addEmitter("rustle", 11.4, 35.6, 12, [5, 9], 1.2, up);                 // winnowing at the threshing floor
+    VGSound.addEmitter("grind", 26, 50.5, 13, [3, 6], 1.6, up);                       // the olive press
+    VGSound.addEmitter("grind", 32.2, 35.4, 11, [2.5, 4.5], 1.4, up);              // a hand mill in the baking house
     VGSound.addEmitter("drip", 48, 38, 9, [3, 7], 1);
     for (const [x, z] of [[17, 62], [9, 57], [26, 60], [56, 12], [72, 10]]) VGSound.addEmitter("rustle", x, z, 14, [5, 11], 0.9);
-    for (const [x, z] of OVENS) { VGSound.addEmitter("crackle", x, z, 8, [1.2, 3.2], 1.4); VGSound.addLoop("fire", x, z, 5, 0.45); }
+    for (const [x, z] of OVENS) { VGSound.addEmitter("crackle", x, z, 8, [1.2, 3.2], 1.4, up); VGSound.addLoop("fire", x, z, 5, 0.45, up); }
     for (const [x, z] of FLOCKS) VGSound.addEmitter("chirp", x, z, 11, [2.5, 6], 1.5, () => (st.birds || []).some((b) => b.state === "ground" && Math.hypot(b.hx - x, b.hz - z) < 2.5));
-    VGSound.addLoop("murmur", 63.5, 46, 18, 2);                                 // the market
-    VGSound.addLoop("murmur", 48, 38.5, 13, 1.4);                               // talk at the well
+    VGSound.addLoop("murmur", 63.5, 46, 18, 2, up);                                 // the market
+    VGSound.addLoop("murmur", 48, 38.5, 13, 1.4, up);                               // talk at the well
     VGSound.addLoop("breeze", 48, 36, 999, 0.6);
     VGSound.addEmitter("rooster", henX, henZ, 30, [9, 20], 1.2, () => dayPhase(st) === "morning");
     // no evening crickets: their high trills beeped over the village song (Bobby 2026-12-15: "we only want the overworld sound")
@@ -970,7 +973,9 @@ const Nazareth = (() => {
     }
     for (const k of st.airing || []) { k.rotation.x = Math.sin(t * 1.7 + k.userData.sway) * 0.07; }
     const near = (b) => p.map === "out" && Math.hypot(p.x - b.x, p.z - b.z) < (p.speed > 3 ? 3.2 : 2.0);
+    const roost = typeof VGNight !== "undefined" && VGNight.asleep();          // the sparrows have gone to roost
     for (const b of st.birds) {
+      if (roost) { b.g.visible = false; continue; }
       b.t -= dt;
       if (b.state !== "away") b.g.visible = Math.abs(b.x - p.x) < 24 && Math.abs(b.z - p.z) < 24;          // sparrows too far off to see aren't drawn
       if (b.state === "ground") {
@@ -1008,7 +1013,7 @@ const Nazareth = (() => {
       VGCheer.install(api, { loadV, saveV, houseLamps, glowSprite, potMesh, lightName: () => (api.state && api.state.light) || "morning", items: (a) => sharedHooks.items(a), after: () => checkGrandSoon(api) });
     } catch (e) { console.warn("cheer", e); }
   }
-  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); if (typeof VGCheer !== "undefined") VGCheer.teardown(api); if (typeof VGGames !== "undefined") VGGames.teardown(api); }
+  function teardownExtras(api) { for (const o of api.state.flowerObjs || []) o.m.parent && o.m.parent.remove(o.m); if (typeof VGNight !== "undefined") { VGNight.teardown(); VGClock.stop(); } if (typeof VGCave !== "undefined") VGCave.teardown(api); if (typeof VGTower !== "undefined") VGTower.teardown(api); if (typeof VGLost !== "undefined") VGLost.teardown(api); if (typeof VGHide !== "undefined") VGHide.teardown(api); if (typeof VGCheer !== "undefined") VGCheer.teardown(api); if (typeof VGGames !== "undefined") VGGames.teardown(api); }
   const gamesOn = () => typeof VGGames !== "undefined" && VGGames.active();          // a village game is up (js/vg-games.js): events wait
   function updateExtras(dt, api) {
     const st = api.state, p = api.player;
@@ -1543,7 +1548,7 @@ const Nazareth = (() => {
     if (lamps) return lamps;
     lamps = [];
     for (const h of NazWorld.L.houses) { const s = glowSprite(2.2, "255,190,110", 0); s.position.set(h.door + (h.lampDx || 0.9), (h.base || 0) + 2.1, h.z1 + 0.25); api.maps.out.group.add(s); lamps.push(s); }
-    api.maps.out.onLight = (name) => lamps.forEach((s) => (s.material.opacity = name === "dusk" ? 0.55 : name === "night" ? 0.9 : 0));
+    api.maps.out.onLight = (name) => lamps.forEach((s, i) => (s.material.opacity = name === "dusk" ? 0.55 : name === "night" ? (i % 3 === 0 ? 0.85 : 0.1) : 0));          // at night most homes are dark
     return lamps;
   }
 
@@ -1740,6 +1745,16 @@ const Nazareth = (() => {
         // Mary's big jar at home
         const home = api.maps.mary; home.spots = home.spots.filter((s) => !s.chapter);
         home.spots.push({ chapter: true, x: 2.2, z: 5.7, r: 1.7, label: () => (st.stage === "carry" || (st.extra && carrying) ? "Pour the water" : "The household jar"), act: () => pour(api) });
+        // sleeping in her bed passes the time, and the village follows the hour (js/vg-clock.js, js/vg-night.js)
+        if (typeof VGClock !== "undefined") {
+          const hiding = () => typeof VGHide !== "undefined" && !!VGHide.game;
+          VGClock.start({ api, phase: "morning", set: (p) => { st.light = st.clock = p; st.night = p === "night"; },
+            runs: () => st.stage === "road" && !!st.left && !api.locked() && !gamesOn() && !hiding() && !(typeof VGCheer !== "undefined" && VGCheer.busy()) });
+          VGNight.install(api, { glowSprite, person, look: vlook, gamesOn, hiding, morning: () => checkGrandSoon(api),
+            busy: () => (jar && jar.visible ? "Set the water jar down first." : api.held ? "Set down what you're carrying first." : gamesOn() || hiding() ? "Finish the game first." : ""),
+            settle: () => rhythm(api),
+            canSleep: () => !["dusk", "angel", "done", "leaving"].includes(st.stage) });
+        }
         // Gabriel waits, unseen
         // Bobby's clay Gabriel (his own clips: a hovering Idle with wing beats). Wings, halo and staff are tradition, not Luke 1.
         // figH 1.06: the model is 2.07 tall with the halo, so his body matches the villagers' height. Blocky stand-in if it didn't load.
@@ -1750,6 +1765,7 @@ const Nazareth = (() => {
         const resumed = restoreDay(api, nb);
         // intro
         api.goal("");
+        if (typeof VGNight !== "undefined") { rhythm(api); VGNight.settle(); }          // everyone where the hour has them before the picture opens
         if (resumed) {
           // Welcome back: the card names the hour the day stands at (invented wording)
           const st = api.state, n = st.chores || 0, who = ((typeof Journals !== "undefined" && Journals.active && Journals.active()) || {}).name;
@@ -1763,7 +1779,7 @@ const Nazareth = (() => {
             api.goal("Set out on the south road to the hill country");
             checkGrandSoon(api);
           });
-          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: n ? HOURS[Math.min(n, 3)][0] : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); checkGrandSoon(api); });
+          else api.titleCard({ kicker: "CHAPTER ONE · WELCOME BACK", title: typeof VGClock !== "undefined" && VGClock.now().phase !== "morning" ? VGClock.now().name : "Morning in Nazareth", sub: `${hi} ${n} of 4 chores done. Your day picks up where you left it.` }).then(() => { dayCheck(api, true); checkGrandSoon(api); });
         } else
         // the chapter's title card first (Bobby picked the storybook ribbon), then Luke 1:26-27
         api.titleCard({ kicker: "CHAPTER ONE", title: "Morning in Nazareth", sub: "Luke 1:26 · Nazareth, a city of Galilee" }).then(() => api.say([{ ref: "Luke 1:26" }, { ref: "Luke 1:27" }], () => {
@@ -1773,6 +1789,7 @@ const Nazareth = (() => {
       },
       update(dt, api) {
         updateFinds(dt, api, ch);
+        if (typeof VGClock !== "undefined") { VGClock.tick(dt); VGNight.update(dt); }
         waterTick(api.t); updateExtras(dt, api); updateCoins(dt, api); if (typeof VGLost !== "undefined") VGLost.update(dt, api); if (typeof VGHide !== "undefined") VGHide.update(dt, api); if (api.state.kidCheck) api.state.kidCheck(); buyStep(api, false); dayTick(dt, api);
         { const st = api.state, on = st.stage === "jar" && api.cur.id === "out"; if (st.jarMark) { st.jarMark.visible = on; st.jarGlow.visible = on; st.jarMark.position.set(JAR.x, 2.35 + Math.sin(api.t * 4) * 0.12, JAR.z); st.jarGlow.position.set(JAR.x, 1.45, JAR.z); st.jarGlow.material.opacity = 0.45 + Math.sin(api.t * 3) * 0.2; } }
         updateCarry(dt, api);
@@ -1786,7 +1803,11 @@ const Nazareth = (() => {
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       questSteps: () => (["dusk", "angel", "done", "road", "leaving"].includes(A.state.stage) ? [] : chores(A).map((c) => ({ ok: c.ok, name: { water: "Fetch the water", bread: "Bake the bread", wool: "Wool for the weaver", kid: "Find the lost kid" }[c.id] }))),
-      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); return { marks, flowers, signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : A.state.stage === "home" ? choreAt(A) : null, heroColor: "#3f6fae" }; },
+      mapExtra() { const st = A.state, marks = A.questMarks(), flowers = typeof VGTower !== "undefined" && VGTower.viewed(loadV()) ? flowersLeft() : null; if (typeof VGLost !== "undefined" && VGLost.marks) marks.push(...VGLost.marks()); if (st.barley === "offer") marks.push({ x: 41.6, z: 53.2 }); if (st.kid === "offer") marks.push({ x: 80.6, z: 36.8 }); const ex = { marks, flowers, signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: A.state.stage === "start" ? { x: 21.5, z: 21.4 } : A.state.stage === "jar" ? JAR : A.state.stage === "buy" ? (A.coins() >= 3 ? { x: 68, z: 41.8 } : { x: 55.6, z: 34.6 }) : A.state.stage === "fetch" || A.state.empty ? { x: 48, z: 38 } : A.state.stage === "carry" || A.state.stage === "dusk" ? HOME : A.state.stage === "road" && !A.state.left ? { x: 48, z: 64.6 } : A.state.stage === "home" ? choreAt(A) : null, heroColor: "#3f6fae" };
+        // everyone she needs is asleep: the guide leads to her bed instead
+        if (typeof VGNight !== "undefined" && VGNight.asleep() && (["start", "jar", "buy"].includes(st.stage) || (st.stage === "home" && (chores(A).find((c) => !c.ok) || {}).id !== "kid"))) ex.goalAt = { ...HOME };
+        return ex; },
+      spotOK: (o) => typeof VGNight === "undefined" || VGNight.spotOK(o),
       pins: pinsGet, setPins: pinsSet,
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },
@@ -1963,6 +1984,7 @@ const Nazareth = (() => {
         pos: dayPos(api),
       };
       if (road) d.road = true;
+      if (st.clock && (st.clock !== "morning" || !road)) d.clock = st.clock;          // the hour: after a sleep or in free roam it no longer follows from the chores
       if (st.left) d.left = true;          // the credits were seen: free roam, the guide no longer points at the south road
       // steps are saved at once; a new spot alone is saved at most every 10 s, quietly (no "Saved" tag)
       const j = JSON.stringify(d); if (j === daySaved) return;
@@ -1990,9 +2012,9 @@ const Nazareth = (() => {
       }
       const qs = api.quests();
       for (const q of d.quests || []) if (!qs.find((x) => x.id === q.id)) qs.push({ ...q });
-      const n = chores(api).filter((c) => c.ok).length; st.chores = n; st.light = DAY_LIGHT[Math.min(n, 3)];          // the sun stands where the day left off, without the "chores done" pop-up
+      const n = chores(api).filter((c) => c.ok).length; st.chores = n; setHour(d.clock || (d.road ? "morning" : DAY_LIGHT[Math.min(n, 3)]), true);          // the sun stands where the day left off, without the "chores done" pop-up
       if (d.road) {
-        st.stage = "road"; st.light = "morning"; roadGreets(api);
+        st.stage = "road"; roadGreets(api);
         // Bobby 2026-12-19: Mary's day is over by now, so its old "Say good morning" step must not come back as a guide
         const m = qs.find((q) => q.id === "main"); if (m) { m.done = true; m.at = null; }
         if (d.left) st.left = true;
@@ -2008,6 +2030,11 @@ const Nazareth = (() => {
     // ---- Mary's day: four chores move the sun across the sky; when all are done, evening comes (all invented)
     const DAY_LIGHT = ["morning", "day", "noon", "afternoon", "dusk"];
     const HOURS = [null, ["The third hour", "The sun climbs over Nazareth"], ["The sixth hour", "Midday. The sun stands high"], ["The ninth hour", "Long shadows slant across the hills"]];
+    // the hour, through the shared clock (js/vg-clock.js) when it's there
+    function setHour(p, now, secs) {
+      if (typeof VGClock !== "undefined" && VGClock.running) { VGClock.go(p, { now, secs }); return; }
+      A.state.light = p; if (A.cur && A.cur.id === "out") { if (now) A.applyLight(p); else A.fadeLight(p, secs || 8); }
+    }
     function chores(api) {
       const st = api.state, qs = api.quests(), done = (id) => !!qs.find((q) => q.id === id && q.done);
       return [
@@ -2041,10 +2068,11 @@ const Nazareth = (() => {
       const st = api.state, list = chores(api), n = list.filter((c) => c.ok).length;
       const left = list.filter((c) => !c.ok);
       if (n !== st.chores || force) {
-        const was = st.chores; st.chores = n; st.light = DAY_LIGHT[n];
-        if (api.cur.id === "out") { if (force) api.applyLight(st.light); else api.fadeLight(st.light, 8); }
+        const was = st.chores; st.chores = n;
+        // a finished chore moves the day on. Time never runs backwards: if Mary already slept past that hour, it stays
+        if (typeof VGClock === "undefined" || VGClock.later(DAY_LIGHT[n], VGClock.now().phase)) setHour(DAY_LIGHT[n], force);
         // the Gospels count the hours from sunrise: the third hour is mid-morning, the sixth is noon, the ninth mid-afternoon
-        if (n > was && n < 4 && !force) api.hourCard({ kicker: `${n} of 4 chores done`, title: HOURS[n][0], sub: HOURS[n][1] });
+        if (n > was && n < 4 && !force) { const c = typeof VGClock !== "undefined" ? VGClock.now() : { name: HOURS[n][0], sub: HOURS[n][1] }; api.hourCard({ kicker: `${n} of 4 chores done`, title: c.name, sub: c.sub }); }
       }
       if (left.length) {
         const step = `Today's chores: ${n} of 4 done. Next: ${left[0].hint}${left.length > 1 ? ` (also: ${left.slice(1).map((c) => c.name).join(", ")})` : ""}.`;
@@ -2053,10 +2081,11 @@ const Nazareth = (() => {
         return;
       }
       // every chore done: evening falls
-      st.stage = "dusk"; st.light = "dusk"; if (api.cur.id === "out") { if (force) api.applyLight("dusk"); else api.fadeLight("dusk", 10); }
-      api.quest("main", { step: "The day's work is done. Evening is falling: go home.", at: { map: "out", x: HOME.x, z: HOME.z + 0.6 } });
-      api.goal("Evening is falling. Go home.");
-      api.hourCard({ kicker: "All four chores done", title: "Evening", sub: "The sun is setting over the hills. Time to go home.", ms: 5000 });
+      st.stage = "dusk"; const late = typeof VGClock !== "undefined" && VGClock.now().night;          // finished after dark: it stays night
+      if (!late) setHour("dusk", force, 10);
+      api.quest("main", { step: late ? "The day's work is done, and it is late: go home." : "The day's work is done. Evening is falling: go home.", at: { map: "out", x: HOME.x, z: HOME.z + 0.6 } });
+      api.goal(late ? "It is late. Go home." : "Evening is falling. Go home.");
+      api.hourCard({ kicker: "All four chores done", title: late ? "Night" : "Evening", sub: late ? "The village is asleep. Time to go home." : "The sun is setting over the hills. Time to go home.", ms: 5000 });
     }
     async function annunciation(api) {
       Sound.track(null);          // the village song fades for Gabriel
@@ -2093,7 +2122,7 @@ const Nazareth = (() => {
     async function nextMorning(api) {
       const st = api.state; api.lock(true);
       await api.fade(true, 1100);
-      st.light = "morning"; st.stage = "road";
+      st.stage = "road"; setHour("morning", true);
       api.gotoMap("out", HOME.x, HOME.z + 1.0, 0); api.applyLight("morning");
       roadGreets(api);
       await api.wait(400); await api.fade(false, 1100);
@@ -2235,6 +2264,7 @@ const Nazareth = (() => {
       onPropBreak(pr, api) { gritBreak(api, pr); },
       onPropHit(pr, hit, api) { propReact(api, pr, hit); },
       mapExtra() { const s = A.state.stage; return { signs: signList(), pins: pinsGet(), people: peopleList(), goalAt: s === "home" ? { x: 35, z: 23 } : s === "mary" ? maryDoor() : null, heroColor: "#8a6a44" }; },
+      spotOK: (o) => typeof VGNight === "undefined" || VGNight.spotOK(o),
       pins: pinsGet, setPins: pinsSet,
       drawMap(g, W, H, info) { NazWorld.drawMap(g, W, H, info, this.mapExtra()); },
       drawDiorama(g, W, H, info) { NazWorld.drawDiorama(g, W, H, info, this.mapExtra()); },

@@ -50,3 +50,11 @@ body.c-fisher, .c-fisher body { font-family: Nunito, system-ui, sans-serif; font
 @media (max-height: 480px) { .c-fisher #pause > div { padding: 8px 24px 6px; } .c-fisher #pause .cols { margin-top: 8px; }
   .c-fisher #pause .stack { gap: 5px; } .c-fisher #pause .stack button { min-height: 40px; padding: 4px 10px; font-size: 16px; line-height: 1.15; } .c-fisher #pause .two { gap: 6px; }
   .c-fisher #pause .two small { font-size: 13px; margin: 0; } .c-fisher #pause .tp { margin-top: 5px; font-size: 14px; } .c-fisher #pause .stack button:focus-visible { outline-width: 2px; outline-offset: 0; } }
+
+/* the Flight to Egypt title: Story Mode is a gold clay button, the three below it round clay ones (Bobby, 2026-12-28) */
+.c-flight .plank { box-sizing: border-box; background: linear-gradient(#f3b840, #f3b840) center / calc(100% - 5px) calc(100% - 5px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/btngold.webp?v=1) 66 fill / 24px / 1px stretch;
+  border-radius: 20px; box-shadow: var(--clay-drop); color: var(--clay-ink); text-shadow: none; aspect-ratio: 1100 / 250; }
+.c-flight .plank svg { background: url(../data/clay/playl.webp?v=1) center / contain no-repeat; } .c-flight .plank svg > * { visibility: hidden; }
+.c-flight .studs i { background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat !important; border: 0 !important; box-shadow: var(--clay-drop-s) !important; }
+.c-flight .studs i svg { stroke: #7a4630 !important; }
+.c-flight .studs [data-go="home"] i svg { background: url(../data/clay/book.webp?v=1) center / contain no-repeat; } .c-flight .studs [data-go="home"] i svg > * { visibility: hidden; }

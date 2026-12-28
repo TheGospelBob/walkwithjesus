@@ -899,7 +899,7 @@ body.vg-asking #tc .tc-right{display:none}
     // which graphics chip draws the game (shown in the F3 readout); a software renderer means the browser isn't using the graphics card
     try { const gl = renderer.getContext(), ex = gl.getExtension("WEBGL_debug_renderer_info"); perf.gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (_) { perf.gpu = "unknown"; }
     perf.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(perf.gpu);
-    if (perf.software && localStorage.getItem("wwj.quality2") == null) perf.level = QUALITY.length - 1;
+    if (perf.software && localStorage.getItem("wwj.quality3") == null) perf.level = QUALITY.length - 1;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1465,9 +1465,13 @@ body.vg-asking #tc .tc-right{display:none}
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
   function bubbleAt(el, e, extra = 0.25) {
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
-    const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
-    const { W: SW, H: SH } = stageSize();
+    // (asking the page for a bubble's size every frame made it lay everything out again, so the size is kept until the words change)
+    const { W: SW, H: SH } = stageSize(), p = toScreen(e.x, headY(e) + extra, e.z), k = SW + "|" + SH + "|" + el.className + "|" + el.textContent;
+    let b = el._box; if (!b || b.k !== k || !b.w) b = el._box = { k, w: el.offsetWidth, h: el.offsetHeight, x: null };
+    const w = b.w || 200, h = b.h || 60, m = 10;
     const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
+    if (b.x != null && Math.abs(b.x - x) < 0.05 && Math.abs(b.y - y) < 0.05 && Math.abs(b.p - p.x) < 0.05) return;
+    b.x = x; b.y = y; b.p = p.x;
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
@@ -1855,6 +1859,10 @@ body.vg-asking #tc .tc-right{display:none}
     if (d.locked) { const msg = typeof d.locked === "function" ? d.locked() : d.locked; if (msg) { flash(msg); Sound.sfx("denied"); return; } }
     if (d.onTry && d.onTry(d) === false) return;
     lock++;
+    try { await throughDoor(d); }
+    finally { player.ghost = false; player.speed = 0; ui.fade.classList.remove("on"); lock = Math.max(0, lock - 1); Input.clear(); }
+  }
+  async function throughDoor(d) {
     const p = player, nx = Math.sin(d.face), nz = Math.cos(d.face);            // the way through the door
     // One smooth walk in: a curve from where the hero stands that bends onto the door's centre line well before the
     // doorway, so the last steps go straight through it. No sidestep to a fixed doorstep, no stop and turn. The door
@@ -1898,24 +1906,22 @@ body.vg-asking #tc .tc-right{display:none}
     }
     await fade(false, 420);
     // a step into the room
-    if (d.to) { const fx = Math.sin(d.to.face), fz = Math.cos(d.to.face), t1 = performance.now(); while (performance.now() - t1 < 300) { const dt = await frame(); moveEnt(p, fx * 2 * dt, fz * 2 * dt); p.speed = 2; } p.speed = 0; }
-    lock = Math.max(0, lock - 1);
-    Input.clear();
+    if (d.to) { const fx = Math.sin(d.to.face), fz = Math.cos(d.to.face), t1 = performance.now(); while (performance.now() - t1 < 300) { const dt = await frame(); moveEnt(p, fx * 2 * dt, fz * 2 * dt); p.speed = 2; } }
   }
   // Leaving a room: stepping onto its exit sends you back out the door you came in.
   async function exitRoom(ex) {
     lock++;
-    await fade(true, 380);
-    gotoMap(ex.map, ex.x, ex.z, ex.face);
-    camZoom = 0.9;
     const door = ex.door;
-    if (door) door.rotation.y = door.userData.openSign * 1.9;
-    await fade(false, 380);
-    const fx = Math.sin(ex.face), fz = Math.cos(ex.face);
-    const t1 = performance.now(); while (performance.now() - t1 < 340) { const dt = await frame(); moveEnt(player, fx * 2.2 * dt, fz * 2.2 * dt); player.speed = 2.2; player.turn = ex.face; }
-    player.speed = 0;
+    try {
+      await fade(true, 380);
+      gotoMap(ex.map, ex.x, ex.z, ex.face);
+      camZoom = 0.9;
+      if (door) door.rotation.y = door.userData.openSign * 1.9;
+      await fade(false, 380);
+      const fx = Math.sin(ex.face), fz = Math.cos(ex.face);
+      const t1 = performance.now(); while (performance.now() - t1 < 340) { const dt = await frame(); moveEnt(player, fx * 2.2 * dt, fz * 2.2 * dt); player.speed = 2.2; player.turn = ex.face; }
+    } finally { player.speed = 0; ui.fade.classList.remove("on"); lock = Math.max(0, lock - 1); }
     if (door) { Sound.sfx("door"); tween(320, (u) => (door.rotation.y = door.userData.openSign * (1 - u) * 1.9)); }
-    lock = Math.max(0, lock - 1);
     if (ex.onExit) ex.onExit();
     Input.clear();
   }
@@ -1932,7 +1938,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
   let frameWaiters = [];
   const frame = () => new Promise((r) => frameWaiters.push(r));
-  function tween(ms, fn) { return new Promise((r) => { const t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / ms); fn(u * u * (3 - 2 * u)); if (u < 1) frameWaiters.push(step); else r(); }; step(); }); }
+  function tween(ms, fn) { return new Promise((r) => { const t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / ms); try { fn(u * u * (3 - 2 * u)); } catch (err) { r(); throw err; } if (u < 1) frameWaiters.push(step); else r(); }; step(); }); }
 
   function gotoMap(id, x, z, face) {
     if (mapOpen) closeMap();                          // the village map puts its own view back first
@@ -2511,9 +2517,9 @@ body.vg-asking #tc .tc-right{display:none}
     } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
     else { BASE_W = 1280; BASE_H = 720; }
   }
-  const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "" };
+  const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "", fell: null, rest: 0, restFor: 60000 };
   perf.level = AUTO_TOP;
-  try { const q = localStorage.getItem("wwj.quality2"); if (q != null && QUALITY[+q]) perf.level = Math.max(AUTO_TOP, +q); } catch (_) {}
+  try { const q = localStorage.getItem("wwj.quality3"); if (q != null && QUALITY[+q]) perf.level = Math.max(AUTO_TOP, +q); } catch (_) {}
   perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
   function perfUpdate(dt) {
@@ -2530,19 +2536,31 @@ body.vg-asking #tc .tc-right{display:none}
     if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.className = "vg-fps"; perf.el.style.cssText = "position:absolute;left:calc(env(safe-area-inset-left, 0px) + 8px);top:calc(env(safe-area-inset-top, 0px) + 8px);font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
+    // A phone in Low Power Mode (or a browser saving energy) draws 30 pictures a second whatever the game asks of it. That
+    // looked just like a slow graphics chip, so Auto went down to its blurriest level for nothing, and stayed there. If
+    // the lowest level turns out no faster than the one it started from, the picture goes back up and Auto rests a while.
+    if (perf.fell && perf.level === QUALITY.length - 1 && perf.lock == null && !lock && gset("graphics") === "auto") {
+      if (perf.fps > 50) perf.fell = null;
+      else if (++perf.fell.n >= 3) {
+        const f = perf.fell; perf.fell = null;
+        if (f.fps > perf.fps * 0.87) { perf.rest = performance.now() + perf.restFor; perf.restFor = Math.min(600000, perf.restFor * 3); setQuality(f.level); return; }
+      }
+      if (perf.fell) return;
+    }
     // Performance mode: when the screen's full rate can't be held, settle on an even 30 (every other refresh)
     if (Q.cap && !perf.cap && perf.lock == null && perf.fps < 50) { if (++perf.capLow >= 4) { perf.cap = true; perf.capLow = 0; } } else if (!perf.cap) perf.capLow = 0;
     if (perf.cap) return;
     if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
     if (perf.fps < 48) {
-      perf.high = 0;
+      perf.high = 0; if (performance.now() < perf.rest) return;
       if (++perf.low >= 3 && perf.level < QUALITY.length - 1) {
         // a step up that turned out too slow is not tried again this session
         if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
+        if (!perf.fell) perf.fell = { level: perf.level, fps: perf.fps, n: 0 };
         setQuality(perf.level + 1);
       }
     } else {
-      perf.low = 0;
+      perf.low = 0; perf.fell = null;
       if (perf.fps > 57 && perf.level > AUTO_TOP && !perf.banned[perf.level - 1]) {
         if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); }
       } else perf.high = 0;
@@ -2554,7 +2572,7 @@ body.vg-asking #tc .tc-right{display:none}
   window.addEventListener("wwj:setting", (e) => {
     const k = e.detail && e.detail.k;
     if (k !== "graphics" && k !== "resolution" && k !== "*") return;
-    perf.banned = {}; perf.tried = 0;
+    perf.banned = {}; perf.tried = 0; perf.fell = null; perf.rest = 0; still = null;
     if (k !== "resolution" && gset("graphics") === "auto") perf.level = AUTO_TOP;          // Auto starts from the top again and steps down if needed
     applyQuality(); clearTimeout(perf.lock); perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1500);
   });
@@ -2584,7 +2602,7 @@ body.vg-asking #tc .tc-right{display:none}
   function stepQuality(lv) {
     const up = lv < perf.level;
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = up ? lv : 0;          // a step up is on trial (perfUpdate)
-    try { localStorage.setItem("wwj.quality2", String(lv)); } catch (_) {}
+    try { localStorage.setItem("wwj.quality3", String(lv)); } catch (_) {}
     applyQuality();
     perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
   }
@@ -2737,6 +2755,7 @@ body.vg-asking #tc .tc-right{display:none}
   // around it (14 ms, then 19 ms), and moving by the timer made walking judder even at a full 60 fps. So the time is
   // rounded to whole beats of the screen, measured from the last frames, and what the rounding leaves over is paid back
   // a little at a time, so nothing runs fast or slow.
+  const shownPrompt = { t: null, k: null, x: NaN, y: NaN };          // what the button prompt says now: the page is only touched when it changes
   const PACE = { last: [], beat: 1 / 60, n: 0, owed: 0 };
   function pace(raw) {
     const P = PACE;
@@ -2746,13 +2765,27 @@ body.vg-asking #tc .tc-right{display:none}
     else if (k >= 1 && Math.abs(raw - k * P.beat) < 0.35 * P.beat) { dt = k * P.beat; P.owed += raw - dt; const most = (Math.abs(P.owed) > P.beat ? 0.1 : 0.02) * dt, pay = clamp(P.owed * 0.1, -most, most); P.owed -= pay; dt += pay; }
     return Math.min(1 / 20, dt);
   }
+  // One part of the village going wrong must not stop the parts after it (the camera, the talk button, the drawing)
+  function part(name, fn, a, b) {
+    try { fn(a, b); }
+    catch (err) { if (!perf.err) console.error(name, err); if (window.Report) Report.error(err, { where: name }); perf.err = `${name}: ${String((err && err.message) || err).slice(0, 70)}`; }
+  }
+  const chapterStep = (dt) => chapter.update(dt, api), mapStep = (dt) => cur.update(dt, api);
+  // The pause menu lies over a still picture, so one drawing is enough: the phone rests while the game is paused.
+  // It is drawn again when a setting or the screen's shape changes, and once a second in case the browser let go of it.
+  let still = null, stillN = 0;
+  function pausedFrame() {
+    const k = ui.gl.width + "|" + ui.gl.height + "|" + aspect() + "|" + perf.level;
+    if (k !== still || ++stillN >= 60) { stillN = 0; renderFrame(); still = ui.gl.width + "|" + ui.gl.height + "|" + aspect() + "|" + perf.level; }
+  }
   function loopBody(now) {
     const raw = (now - (last || now)) / 1000; last = now; perf.rawDt = raw;
     // frame times snap to the screen's refresh when they're close, so timer noise doesn't become a speed wobble.
     // Camera and walk are unchanged (Bobby, 2026-12-12: no camera bounce, no faster steps)
     const dt = pace(raw);
-    const ws = frameWaiters; frameWaiters = []; ws.forEach((f) => f(dt));
-    if (paused) { clickAct = false; padScroll(dt); renderer.render(scene, camera); return; }
+    const ws = frameWaiters; frameWaiters = []; for (const f of ws) part("scene", f, dt);          // a scene that trips doesn't leave the others waiting for good
+    if (paused) { clickAct = false; padScroll(dt); pausedFrame(); return; }
+    still = null;
     t += dt;
     if (mapOpen) { mapUpdate(dt); return; }
     if (noteOpen) { if (Input.pressed("act") || Input.pressed("hop") || Input.pressed("pause") || Input.pressed("map") || clickAct) closeNote(); }
@@ -2779,9 +2812,9 @@ body.vg-asking #tc .tc-right{display:none}
     }
     for (const e of ents) if (e.map === cur.id && !e._culled) animateEnt(e, dt);
     perfUpdate(dt);
-    if (chapter.update) chapter.update(dt, api);
-    if (cur.update) cur.update(dt, api);
-    propsUpdate(dt);
+    if (chapter.update) part("chapter", chapterStep, dt);
+    if (cur.update) part("map", mapStep, dt);
+    part("props", propsUpdate, dt);
     toastUpdate(dt);
     lightUpdate(dt); hourUpdate(); lateUpdate(dt);
     keysUpdate(dt);
@@ -2792,13 +2825,17 @@ body.vg-asking #tc .tc-right{display:none}
     if (!cur.interior && !lock) for (const a of cur.areas) if (player.x > a.x0 && player.x < a.x1 && player.z > a.z0 && player.z < a.z1) { if (areaName !== a.name) areaBanner(a.name, a.sub); break; }
     if (areaT > -10) { areaT -= dt; if (areaT <= 0) ui.area.classList.remove("show"); }
     flashUpdate();
-    thinkUpdate(dt); askUpdate();
+    part("hint", thinkUpdate, dt); askUpdate();
     // what X does here
     focus = talkQ || noteOpen || askOpen ? null : findFocus();
     if (focus && !lock) {
-      ui.prompt.hidden = false; ui.promptT.textContent = focus.label; ui.promptK.textContent = Input.glyph("act"); ui.promptK.dataset.k = ui.promptK.textContent;
+      const gl = Input.glyph("act"), pr = shownPrompt;
+      if (ui.prompt.hidden) ui.prompt.hidden = false;
+      if (pr.t !== focus.label) ui.promptT.textContent = pr.t = focus.label;
+      if (pr.k !== gl) ui.promptK.textContent = ui.promptK.dataset.k = pr.k = gl;
       const y = focus.o && focus.o.c ? headY(focus.o) + 0.25 : (focus.o.y || 0) + (focus.o.py || (focus.o.mesh ? 1.0 : 1.8));
-      const sp = toScreen(focus.x, y, focus.z); ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px";
+      const sp = toScreen(focus.x, y, focus.z);
+      if (!(Math.abs(sp.x - pr.x) < 0.05 && Math.abs(sp.y - pr.y) < 0.05)) { pr.x = sp.x; pr.y = sp.y; ui.prompt.style.left = sp.x + "px"; ui.prompt.style.top = sp.y + "px"; }
       if (Input.pressed("act")) { ui.prompt.hidden = true; Sound.sfx("select"); Input.rumble && Input.rumble("interact"); focus.fn(); }
     } else { ui.prompt.hidden = true; if (!talkQ && !askOpen && !noteOpen && !lock && Input.pressed("act") && !player.move && !(player.waveT > 0)) { player.waveT = 0.7; player.idleT = 0; player.fidget = null; } }
     popsUpdate(dt);
@@ -3457,7 +3494,7 @@ body.vg-asking #tc .tc-right{display:none}
       }
       propsUpdate(dt); lightUpdate(dt);
     }
-    drawMapNow();
+    part("village map", drawMapNow);          // even if it can't be drawn, it can be closed
     const pm = Input.pressed("map"), pp = Input.pressed("pause"), pb = Input.pressed("back"), pa = Input.pressed("act") && Input.device() !== "pad";
     if (pm || pp || pb || pa) {
       closeMap(); Sound.sfx("back"); Input.clear();
@@ -3571,7 +3608,7 @@ body.vg-asking #tc .tc-right{display:none}
     Input.setMapButton(true);
     // music: the chapter's recorded song replaces the title's music; no sea sounds inland
     if (typeof Sound !== "undefined" && Sound.track) { Sound.holdMusic(true); Sound.ambience(false); if (Sound.trackLevel) Sound.trackLevel(0.5); Sound.track(ch.music || null); }
-    running = true; last = 0; t = 0; Input.clear();
+    running = true; last = 0; t = 0; Input.clear(); cancelAnimationFrame(raf);          // never two loops at once
     raf = requestAnimationFrame(loop);
   }
   // ---------------------------------------------------------------- controls card (Bobby's report, 2026-12-10: no built-in guide)

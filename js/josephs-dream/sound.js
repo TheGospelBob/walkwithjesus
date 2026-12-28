@@ -1,7 +1,7 @@
 // Joseph's Dream: effects and the night and dream music are made here with Web Audio. The workshop and the morning use
 // Bobby's "Morning in Nazareth", and Hope reads every verse (cut from her own reading of Matthew 1).
 const JosephSound = (() => {
-  let ac = null, sfx, song, talk, noise, cur = null, el = null, elG = null, padG = null, padOn = null, crick = 0, tale = null, book = null, held = false, nudge = 0, mood = "", windG, windF, last = 0;
+  let ac = null, sfx, song, talk, noise, cur = null, el = null, elG = null, padG = null, padOn = null, pads = 0, crick = 0, tale = null, book = null, held = false, nudge = 0, mood = "", windG, windF, last = 0;
   const S = (k) => { try { return Settings.get(k); } catch (_) { return k === "voiceLines" ? "on" : 5; } }, off = () => S("muted") === "on";
   const vS = () => off() ? 0 : S("sfx") / 5 * .6, vM = () => off() ? 0 : S("music") / 5;
   // "playback" lets an iPhone play this with its silent switch on (Safari 17 and later)
@@ -25,16 +25,16 @@ const JosephSound = (() => {
   function key(f, v, at, d) { if (!ac) return; [[1, 1, d || .3], [2, .1, .12], [3.93, .08, .04]].forEach(([m, k, l]) => tone(f * m, l, v * k, { at })); }
   // music: a song file, or slow chords made here
   const CHORDS = { night: [[146.8, 220, 293.7, 349.2], [130.8, 196, 261.6, 329.6], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 246.9, 329.6]], dream: [[174.6, 261.6, 349.2, 440, 523.3], [196, 293.7, 392, 493.9, 587.3], [164.8, 246.9, 329.6, 440, 493.9], [174.6, 261.6, 349.2, 440, 698.5]] };
-  function chord(name, i) {
-    if (!ac || padOn !== name) return; const c = CHORDS[name][i % 4], L = name === "dream" ? 7 : 8;
+  function chord(name, i, me) {
+    if (!ac || padOn !== name || me !== pads) return; if (held || ac.state !== "running") { setTimeout(() => chord(name, i, me), 500); return; }   // while the sound is held its clock stands still, and chords would pile up const c = CHORDS[name][i % 4], L = name === "dream" ? 7 : 8;
     c.forEach((f, k) => { tone(f, L * .9, (name === "dream" ? .045 : .038) / (1 + k * .25), { a: 2.2, type: "triangle", out: padG }); tone(f * 1.004, L * .9, .018, { a: 2.6, out: padG }); });
     const scale = c.slice(1).map((f) => f * 2); for (let n = 0; n < (name === "dream" ? 7 : 3); n++) if (Math.random() < .8) tone(scale[Math.floor(Math.random() * scale.length)], 1.8, name === "dream" ? .032 : .022, { at: .6 + n * (L / (name === "dream" ? 7 : 3.4)) + Math.random() * .25, a: .02, out: padG });
-    setTimeout(() => chord(name, i + 1), L * 1000 - 400);
+    setTimeout(() => chord(name, i + 1, me), L * 1000 - 400);
   }
   function music(m) {
     if (m === mood) return; const file = (n) => n === "day" || n === "morning", was = file(mood); mood = m; if (!ac) return; const now = ac.currentTime;
     if (file(m)) { if (!was) try { el.currentTime = 0; } catch (_) { /* not loaded yet */ } if (el.paused) play(); } elG.gain.setTargetAtTime(file(m) ? (m === "day" ? .32 : .5) : 0, now, .6);
-    padG.gain.setTargetAtTime(CHORDS[m] ? 1 : 0, now, CHORDS[m] ? .3 : .5); padOn = CHORDS[m] ? m : null; if (padOn) chord(padOn, 0);
+    padG.gain.setTargetAtTime(CHORDS[m] ? 1 : 0, now, CHORDS[m] ? .3 : .5); padOn = CHORDS[m] ? m : null; if (padOn) chord(padOn, 0, ++pads);
   }
   function refresh() { if (!ac) return; const t = ac.currentTime; sfx.gain.setTargetAtTime(vS(), t, .04); song.gain.setTargetAtTime(vM(), t, .06); talk.gain.setTargetAtTime(off() ? 0 : 1, t, .04); }
   window.addEventListener("wwj:setting", refresh);

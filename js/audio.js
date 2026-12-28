@@ -172,7 +172,8 @@ const Sound = (() => {
   }
 
   function unlock() {
-    if (ac) { if (ac.state === "suspended" && !asleep) ac.resume(); return; }
+    // an iPhone says "interrupted", not "suspended", after a call or the lock screen
+    if (ac) { if (ac.state !== "running" && !asleep) { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } return; }
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     ac = new Ctx();

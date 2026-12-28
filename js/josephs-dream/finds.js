@@ -26,7 +26,7 @@ const JosephFinds = (() => {
   }
   // one he went past waits for him again farther on
   function move(id, x, y, z) { const f = live.find((q) => q.id === id); if (!f || f.t >= 0) return; f.at.set(x, y, z); f.m.position.copy(f.at); f.light.position.set(x + .1 * f.size, y + .24 * f.size, z + .14); }
-  function clear() { live.forEach((f) => { f.root.remove(f.m, f.light); f.light.material.dispose(); }); live = []; }
+  function clear() { live.forEach((f) => { f.root.remove(f.m, f.light); f.light.material.map.dispose(); f.light.material.dispose(); f.m.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }); live = []; }
   const seen = (f) => { if (f.t >= 0 || !f.on) return null; const p = G.toScreen(f.at.clone().setY(f.at.y + .15 * f.size)); return p.x > 10 && p.x < innerWidth - 10 && p.y > 10 && p.y < innerHeight - 6 ? p : null; };
   function take(f) { if (f.t >= 0) return; f.t = 0; f.light.material.opacity = 0; if (!has(f.id)) G.save.finds.push(f.id); G.keep(); JosephSound.found(); G.buzz(40); const n = G.save.finds.length; G.award("find", n === LIST.length ? "All 8 carvings found!" : `You found the wooden ${LIST.find((q) => q[0] === f.id)[1]}!`, `${n} of ${LIST.length} carvings`); document.querySelector("#award .fd").style.setProperty("--i", LIST.findIndex((q) => q[0] === f.id)); G.good(true); }
   // a finger on it, or the F key and the X button for one in view

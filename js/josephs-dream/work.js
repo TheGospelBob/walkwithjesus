@@ -51,7 +51,7 @@ const JosephWork = (() => {
     if (await rate(slips)) { at++; await G.blink(() => { if (me === g) begin(ORDER[at]); }); if (me === g) G.how(ORDER[at]); }
   }
   // every eighth of a job is one good move; a slip ends the run
-  function count(slips) { if (slips > g.seen) { g.seen = slips; g.beat = Math.floor(G.prog * 8 + .01); return G.miss(); const t = G.left(slips); G.slips(slips); return t && G.wait(.9).then(() => G.pop(t)); } const b = Math.floor(G.prog * 8 + .01); if (b > g.beat) { g.beat = b; G.good(); } }
+  function count(slips) { if (slips > g.seen) { g.seen = slips; g.beat = Math.floor(G.prog * 8 + .01); G.miss(); G.slips(slips); const t = G.left(slips); if (t) G.wait(.9).then(() => G.pop(t)); return; } const b = Math.floor(G.prog * 8 + .01); if (b > g.beat) { g.beat = b; G.good(); } }
   // one leg is left when the news comes, and the light goes out of the day
   async function news() {
     const me = g; g.news = true; await G.wait(.5); if (me !== g || !await rate(jobs.fit.slips)) return;

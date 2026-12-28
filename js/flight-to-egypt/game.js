@@ -5,7 +5,7 @@
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem("wwj.flight." + k); localStorage.setItem("wwj.flight." + k, v); } catch (_) { /* storage off */ } return null; };
   const media = (q) => window.matchMedia ? matchMedia(q) : { matches: false };
   let calm = store("calm") ? store("calm") === "1" : media("(prefers-reduced-motion: reduce)").matches;
-  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, crashes: 0, time: 0, heat: 0, danger: 0, shield: 0, magnet: 0, dawn: 0, slow: 1, seen: {}, leg: 0, streak: 0, mult: 1, lampPts: 0, clean: 0, close: 0, unbanked: 0, snap: null, stop: 0 }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0, slowMs = 0, frames = 0;
+  const G = { state: "load", mode: "story", dist: 0, speed: 0, lamps: 0, food: 0, shields: 0, extra: 0, crashes: 0, time: 0, heat: 0, danger: 0, shield: 0, magnet: 0, dawn: 0, slow: 1, seen: {}, leg: 0, streak: 0, mult: 1, lampPts: 0, clean: 0, close: 0, unbanked: 0, snap: null, stop: 0 }; let renderer, scene, cam, t = 0, last = 0, camX = 0, shakeT = 9, cw = 0, ch = 0, icons = {}, shownLamps = -1, shownScore = -1, shownDist = -1, hintT = 0, overT = 0, dustT = 0, quality = 0;
 
   // ---- the stage: 9:16, or the whole screen of a tall phone; never stretched
   let sizedW = 0, sizedH = 0;   // the window size last used: an iPhone can report the old one right after a turn
@@ -61,7 +61,7 @@
   }
   function brief() { if (!store("taught")) hint(touch() ? "Swipe left or right to steer" : "Left and right arrows to steer", 3.4); else { $("#plan").innerHTML = goals(); $("#plan").classList.add("on"); planT = 3.4; } }
   const GLIDE = 2.2, MELT = 1.1, titleCam = new THREE.Vector3(), titleAim = new THREE.Vector3(), soft5 = (k) => k * k * k * (k * (k * 6 - 15) + 10); let glide = 1, road, melt = null;
-  const aimAt = new THREE.Vector3(), rp = new THREE.Vector3(); let restK = 0, planT = 0, shownMult = -1;
+  const aimAt = new THREE.Vector3(), rp = new THREE.Vector3(); let restK = 0, planT = 0, shownMult = -1, shownShield = -1, shownDusk = "";
   const touch = () => media("(pointer: coarse)").matches;
   function hint(s, secs) { const h = $("#hint"); h.textContent = s; h.classList.add("on"); hintT = secs; }
   function pause(quiet) {
@@ -132,7 +132,7 @@
       restK += ((G.state === "rest" && overT && !calm ? 1 : 0) - restK) * (1 - Math.exp(-dt * (G.state === "rest" ? 1.1 : 2.6))); if (restK > .001) { cam.position.lerp(rp.set(-3.6, 4.0, 8.6), restK); aimAt.lerp(rp.set(2.9, -3.2, -7), restK); }
       if (glide < 1) { glide = Math.min(1, glide + dt / GLIDE); const k = soft5(glide); I.view(titleCam, titleAim, t, calm, cam.aspect); cam.position.lerpVectors(titleCam, rp.copy(cam.position), k); aimAt.lerpVectors(titleAim, rp.copy(aimAt), k); if (glide === 1 && playing) { $("#hud").hidden = false; brief(); } }
       cam.lookAt(aimAt); }
-    X.update(dt, t, G.heat, cam, G.speed); $("#dusk").style.opacity = (Math.min(1, G.heat) * (.62 + .1 * Math.sin(t * 9))).toFixed(2); A.ride(dt, G.speed, S.air < 0); hud(dt);
+    X.update(dt, t, G.heat, cam, G.speed); { const o = (Math.min(1, G.heat) * (.62 + .1 * Math.sin(t * 9))).toFixed(2); if (o !== shownDusk) $("#dusk").style.opacity = shownDusk = o; } A.ride(dt, G.speed, S.air < 0); hud(dt);
   }
   // a word before each new sight, and the goals that belong to it
   function sights() {
@@ -160,7 +160,7 @@
     const s = score(), sh = Math.floor(s / 5) * 5; if (sh !== shownScore) { shownScore = sh; $("#n-score").textContent = String(sh).padStart(5, "0").replace(/(\d+)(\d{3})$/, "$1,$2"); }
     const d = Math.floor(Math.max(0, G.mode === "story" ? Math.min(G.dist, GOAL) : G.dist)); if (d !== shownDist) { shownDist = d; $("#n-dist").textContent = G.mode === "story" ? `${num(d)}m / ${num(GOAL)}m` : num(d) + "m"; if (G.mode === "story") { const k = d / GOAL; $("#fill").style.transform = `scaleX(${k})`; $("#i-cart").style.transform = `translateX(${k * $("#bar").clientWidth}px)`; } }
     { const top = G.mult >= 5 ? 1 : (G.streak - LIT[G.mult - 1]) / (LIT[G.mult] - LIT[G.mult - 1]); if (G.mult !== shownMult) { const e = $("#light"); e.hidden = G.mult < 2; $("#n-light").textContent = "x" + G.mult; e.dataset.m = G.mult; if (shownMult > 0 && G.mult > shownMult) { e.classList.remove("up"); void e.offsetWidth; e.classList.add("up"); } shownMult = G.mult; } if (G.mult > 1) $("#f-light").style.transform = `scaleX(${top})`; }
-    $("#n-shield").textContent = G.shield > 1 ? G.shield : ""; $("#i-shield").hidden = !G.shield; const on = G.magnet > 0; $("#power").hidden = !on; if (on) $("#ring").style.strokeDashoffset = 100 - G.magnet / (G.magnetFor || 8) * 100;
+    if (G.shield !== shownShield) { shownShield = G.shield; $("#n-shield").textContent = G.shield > 1 ? G.shield : ""; $("#i-shield").hidden = !G.shield; } const on = G.magnet > 0; if ($("#power").hidden === on) $("#power").hidden = !on; if (on) $("#ring").style.strokeDashoffset = 100 - G.magnet / (G.magnetFor || 8) * 100;
   }
   const archAt = () => G.mode === "story" && G.state !== "menu" ? GOAL : null;
   // one frame. While the title melts away, its road is drawn first, kept as a picture, and laid over the run's, fainter each frame
@@ -176,9 +176,10 @@
   }
   function loop(now) {
     requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 1 / 60; last = now; if (innerWidth !== sizedW || innerHeight !== sizedH) size(); if (G.state === "pause" || !$("#turn").hidden) return; step(Math.min(.045, raw)); draw();
-    // if frames run slow for two seconds, ease the load: first the shadows, then the sharpness
-    if (raw < .2 && G.state === "play") { slowMs += raw; frames++; if (slowMs > 2) { const fps = frames / slowMs; slowMs = frames = 0; if (fps < 52 && quality < 4) { quality++; W.dir.castShadow = false; if (quality > 2) W.shorten(); size(); } } }
+    if (G.state === "play") pace.feed(raw * 1000);
   }
+  // if frames run slow, ease the load: first the shadows, then the sharpness
+  const pace = Pace(5, (q) => { quality = q; W.dir.castShadow = !q; W.shorten(q > 2); size(); });
 
   // ---- hands
   function act(a) { if (G.state === "play") { A.wake(); R.act(a); } }
@@ -191,7 +192,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key; A.wake(); if (k === "p" || k === "P" || k === "Escape" || k === "GoBack" || k === "MediaPlayPause") { e.preventDefault(); if (e.repeat) return; if (G.state === "play") pause(); else if (G.state === "pause") resume(); return; } if (k === "m" || k === "M") { mute(!A.muted); return; }
     if (G.state === "play") { if (KEYS[k]) { e.preventDefault(); if (!e.repeat) act(KEYS[k]); } return; } if (k === " " || k === "Enter") { document.body.classList.add("keys"); if (document.activeElement.tagName !== "BUTTON") { e.preventDefault(); const c = screens.map($).find((s) => !s.hidden); if (c) c.querySelector("button").click(); } } else if (KEYS[k] && k.length > 1) { e.preventDefault(); menuKey(KEYS[k]); }
   });
-  let padWas = {}; function pad() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, n = { left: b(14) || x < -.55, right: b(15) || x > .55, up: b(12) || y < -.55, down: b(13) || y > .55, a: b(0), b: b(1), start: b(9) }; for (const k in n) { if (n[k] && !padWas[k]) { A.wake(); if (k === "start") { G.state === "play" ? pause() : resume(); } else if (G.state === "play") act(k === "a" ? "up" : k === "b" ? "down" : k); else if (k === "a") { const f = document.activeElement; if (f && f.tagName === "BUTTON") f.click(); } else if (k !== "b") menuKey(k); } } padWas = n; }
+  let padWas = {}; function pad() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, n = { left: b(14) || x < -.55, right: b(15) || x > .55, up: b(12) || y < -.55, down: b(13) || y > .55, a: b(0), b: b(1), start: b(9) }; for (const k in n) { if (n[k] && !padWas[k]) { A.wake(); if (k === "start") { G.state === "play" ? pause() : resume(); } else if (G.state === "play") act(k === "a" ? "up" : k === "b" ? "down" : k); else if (k === "a") { const f = document.activeElement; if (f && f.tagName === "BUTTON" && f.offsetParent) f.click(); else { const c = screens.map($).find((s) => !s.hidden), q = c && c.querySelector("button"); if (q) q.click(); } } else if (k !== "b") menuKey(k); } } padWas = n; }
   setInterval(pad, 16);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); A.sleep(document.hidden); }); addEventListener("resize", size); addEventListener("orientationchange", () => setTimeout(size, 120));
   $("#b-pause").onclick = () => pause(); $("#b-mute").onclick = () => { A.wake(); mute(!A.muted); }; $("#intro").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; A.wake(); A.tap(); b.dataset.go === "home" ? home() : b.dataset.go === "cart" ? shop() : start(b.dataset.go); });
@@ -204,8 +205,8 @@
       const S1 = P("pickup_guiding_light", null).glow; icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
       for (const k of ["blue", "red"]) icons[k] = picture([mm(P("cart_extras", "blanket_" + k).clay)], [.25, .3, 1], .8); { const st = P("cart_extras", "lantern_star"); icons.star = picture([mm(st.clay), mm(st.glow, GL())], [.2, .1, 1], .8); }
       W.init(scene); R.init(scene); I.init(scene); road = new THREE.Group(); scene.add(road); T.init(road); for (const l of road.children.filter((c) => c.isLight)) scene.add(l); X.init(scene); { const r = R.root, par = r.parent; R.update(.016, 0, 0, true); const bl = r.children[0]; icons.cart = picture([r], [1, .22, .3], .5); par.add(r); }
-      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); road.visible = true; renderer.compile(scene, cam); road.visible = false; meltAway(); renderer.compile(melt.quad, melt.view); draw(); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); A.load(); requestAnimationFrame(loop);
-    } catch (e) { $("#lmsg").hidden = false; $("#lmsg").textContent = "The road could not be loaded. Check your connection and open the chapter again."; console.error(e); }
+      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); road.visible = true; W.dir.castShadow = false; renderer.compile(scene, cam); W.dir.castShadow = true; renderer.compile(scene, cam); road.visible = false; meltAway(); renderer.compile(melt.quad, melt.view); draw(); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); A.load(); requestAnimationFrame(loop);
+    } catch (e) { $("#lmsg").hidden = false; $("#lmsg").innerHTML = 'The road could not be loaded. Check your connection. <button class="clay sand">Try again</button>'; $("#lmsg button").onclick = () => location.reload(); console.error(e); }
   }
   window.FlightGame = { G, shop, onward, step, act, start, pause, resume, menu, draw, get glide() { return glide; }, info: () => renderer.info.render, get cam() { return cam; }, setCalm(v) { calm = v; }, get quality() { return quality; } };
   boot();

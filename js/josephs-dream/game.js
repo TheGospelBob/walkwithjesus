@@ -9,7 +9,7 @@
   const save = Object.assign({ part: "work", best: [], gold: null, perfect: [], finds: [], streak: 0, seen: ["work"], done: false, calm: null }, (() => { try { return JSON.parse(localStorage.getItem("wwj.joseph")) || {}; } catch (_) { return {}; } })()), keep = () => { try { localStorage.setItem("wwj.joseph", JSON.stringify(save)); } catch (_) { /* storage off */ } };
   const media = (q) => window.matchMedia ? matchMedia(q).matches : false; if (!save.gold) save.gold = save.best.filter((k) => k === "night" || k === "dream");   // stars from before the gold ones
   if (save.calm === null) save.calm = media("(prefers-reduced-motion: reduce)");
-  let renderer, cam, scene, last = 0, W = 0, H = 0, ratio = 0, slow = 0, frames = 0, clock = 0, run = 0, device = media("(pointer: coarse)") ? "touch" : "keys", waiting = null, popT = 0, awT = 0, capT = 0, streak = 0, fresh = false;
+  let renderer, cam, scene, last = 0, W = 0, H = 0, ratio = 0, slow = 0, clock = 0, run = 0, device = media("(pointer: coarse)") ? "touch" : "keys", waiting = null, popT = 0, awT = 0, capT = 0, streak = 0, fresh = false;
   const S = { screen: "load", part: "dream", paused: false, talk: false }, built = {}, ready = {};
 
   // ---- what each part may use
@@ -72,10 +72,12 @@
   async function go(p, light, again) {
     S.screen = "between"; await cover(light); quiet(); show(null); const me = run;
     if (!built[p]) { $("#lmsg").hidden = true; $("#loading").classList.remove("gone"); try { await prepare(p); } catch (e) { return trouble(e, () => go(p, light, again)); } $("#loading").classList.add("gone"); } if (me !== run) return;
-    S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
+    S.part = p; S.screen = "play"; S.paused = false; save.part = p; if (!save.seen.includes(p)) save.seen.push(p); keep(); scene = built[p]; renderer.shadowMap.enabled = !!MOD[p].shadows; warm(scene); $("#hud").hidden = false; MOD[p].start(); A.music(MOD[p].song); A.preload(...(VOICES[p] || [])); last = 0; uncover();
     const n = PARTS[PARTS.indexOf(p) + 1]; if (n) prepare(n).catch(() => {});
     if (!again && p !== "dream") await how(p === "work" ? MOD.work.ORDER[MOD.work.at] : p);   // the clouds have theirs after the angel has spoken
   }
+  // the graphics chip gets the whole part ready while the screen is still dark, also what only shows up later (wind, petals, a glow)
+  const warmed = new Set(); function warm(s) { if (warmed.has(s)) return; warmed.add(s); try { renderer.compile(s, cam); s.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k of ["map", "emissiveMap"]) if (m[k] && m[k].isTexture) renderer.initTexture(m[k]); if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) renderer.initTexture(v); } } }); } catch (e) { console.warn(e); } }
   const VOICES = { work: ["v18"], night: ["n19", "n30", "n31", "n32", "n33", "n34", "n35", "i2", "i6", "n20"], dream: ["v20b", "v20c", "v20d", "v20e", "v21a", "v21b", "v21c"], last: [], home: ["v24", "v25"] };
   function next(light) { const n = PARTS[PARTS.indexOf(S.part) + 1]; if (n) go(n, light); else finish(); }
   // what has been earned: gold stars, carvings and the longest streak
@@ -172,9 +174,9 @@
   function draw() { if (!scene) return; size(); if (!W || !H) return; const M = MOD[S.part]; if (M.camera) M.camera(cam, W, H); else { const k = M.drift && !save.calm ? .035 : 0, t = clock * .11; K.frame(cam, M.still(), W, H, [Math.sin(t) * k, Math.sin(t * .7) * k * .4, 0], M.zoom, M.lift); } renderer.render(scene, cam); }
   function tick(now) {
     requestAnimationFrame(tick); if (window.JosephManual) return; const ms = last ? now - last : 16; last = now; step(Math.min(.05, ms / 1000)); draw();
-    if (S.screen === "play" && ms < 250) { run2 += ms; if (++frames === 90) { if (run2 / 90 > 24 && slow < 2) slow++; frames = 0; run2 = 0; } }
+    if (S.screen === "play" && !S.paused) pace.feed(ms);
   }
-  let run2 = 0;
+  const pace = Pace(3, (l) => { slow = l; });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); A.sleep(true); } else if (!S.paused) A.sleep(false); }); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
   async function boot() {

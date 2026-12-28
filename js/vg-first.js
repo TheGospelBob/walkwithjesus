@@ -255,7 +255,7 @@ const VGFirst = (() => {
       let id = null, x = 0, y = 0, far = 0, t0 = 0;
       zone.addEventListener("pointerdown", (e) => { if (!live()) return; e.preventDefault(); e.stopImmediatePropagation(); id = e.pointerId; x = e.clientX; y = e.clientY; far = 0; t0 = performance.now(); try { zone.setPointerCapture(id); } catch (_) { /* */ } }, true);
       zone.addEventListener("pointermove", (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; far += Math.hypot(dx, dy); if (far > 6) look(dx, dy, true); });
-      zone.addEventListener("pointerup", (e) => { if (e.pointerId !== id) return; e.stopImmediatePropagation(); id = null; if (far < 10 && performance.now() - t0 < 300) { const b = typeof VGThumbs !== "undefined" ? VGThumbs.tap() : "act"; Input.touchButton(b, true); setTimeout(() => Input.touchButton(b, false), 60); } }, true);
+      zone.addEventListener("pointerup", (e) => { if (e.pointerId !== id) return; e.stopImmediatePropagation(); id = null; if (far < 10 && performance.now() - t0 < 300) { const b = typeof VGThumbs !== "undefined" ? VGThumbs.tap() : "act"; Input.touchButton(b, true); setTimeout(() => Input.touchButton(b, false), b === "hop" ? 180 : 60); } }, true);
       zone.addEventListener("pointercancel", () => { id = null; });
     }
     let drag = false;

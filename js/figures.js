@@ -280,6 +280,9 @@ const Figures = (() => {
     // kneeling (grinding, praying): knees down, shins back, the body lowered
     const kneel = !!c.kneeling; c.kneelK = (c.kneelK || 0) + ((kneel ? 1 : 0) - (c.kneelK || 0)) * Math.min(1, dt * 10);
     if (c.kneelK > 0.01) { turnBone(c, B["thigh.L"], -0.25 * c.kneelK, 0); turnBone(c, B["thigh.R"], -0.25 * c.kneelK, 0); turnBone(c, B["shin.L"], 1.5 * c.kneelK, 0); turnBone(c, B["shin.R"], 1.5 * c.kneelK, 0); }
+    // seated on a stool (the potter): thighs forward, shins down, the hips lowered to the seat; c.kick swings the right foot
+    c.seatK = (c.seatK || 0) + ((c.seated ? 1 : 0) - (c.seatK || 0)) * Math.min(1, dt * 10);
+    if (c.seatK > 0.01) { const q = c.seatK, kk = c.kick || 0; turnBone(c, B["thigh.L"], -1.25 * q, 0); turnBone(c, B["thigh.R"], (-1.25 + kk * 0.12) * q, 0); turnBone(c, B["shin.L"], 1.15 * q, 0); turnBone(c, B["shin.R"], (1.15 - kk * 0.35) * q, 0); }
     // legs tucked up in a jump or a vault (c.tuck 0..1, set by the game each frame)
     const tk = c.tuck || 0;
     if (tk > 0.01) { turnBone(c, B["thigh.L"], -1.0 * tk, 0); turnBone(c, B["thigh.R"], -0.7 * tk, 0); turnBone(c, B["shin.L"], 1.3 * tk, 0); turnBone(c, B["shin.R"], 1.0 * tk, 0); }
@@ -289,7 +292,7 @@ const Figures = (() => {
     // squash on landing, stretch on take-off
     c.squash *= Math.pow(0.0005, dt);
     const sq = c.squash; c.rig.scale.set(1 + sq * 0.16, 1 - sq * 0.16, 1 + sq * 0.16);
-    c.rig.position.y = -c.kneelK * c.H * 0.19 + (air > 0 ? 0.02 : 0);
+    c.rig.position.y = -(c.kneelK * 0.19 + c.seatK * (c.seatDrop || 0.1)) * c.H + (air > 0 ? 0.02 : 0);
     c.group.rotation.y += (c.turn - c.group.rotation.y) * Math.min(1, (s.dt || 0.016) * 12);
   }
   // play a named clip of the figure's once (Mary's "Admire"), blended in and out over fade seconds; resolves when it ends

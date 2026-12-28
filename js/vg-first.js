@@ -27,8 +27,9 @@ const VGFirst = (() => {
 
   // rooms whose walls we can close (the potter's, the weaver's...); the cave and the tower room keep the classic view
   const roomOK = (cur) => !cur || !cur.interior || cur.w != null;
-  const on = (cur) => enabled && S.mode !== "classic" && roomOK(cur);
-  const eyes = (cur) => on(cur) && (S.mode === "eyes" || (cur && cur.interior));          // indoors there is no room behind her for a camera
+  // Bobby picked Behind Mary and not her eyes (2026-12-27): indoors, where there is no room behind her for a camera, today's view stays
+  const on = (cur) => enabled && S.mode !== "classic" && roomOK(cur) && !(S.mode === "behind" && cur && cur.interior);
+  const eyes = (cur) => on(cur) && S.mode === "eyes";
 
   // ---------------------------------------------------------------- moving: "up" on the stick is the way you look
   function axis(ax, az, cur) {
@@ -37,7 +38,7 @@ const VGFirst = (() => {
     return [-fz * ax - fx * az, fx * ax - fz * az];
   }
   const speed = (cur) => (eyes(cur) ? 0.72 : on(cur) ? 0.85 : 1);          // near the ground the same pace feels much faster
-  const snap = (face, cur) => { S.yaw = face; S.pitch = eyes(cur) ? -0.04 : -0.2; S.eyeY = null; S.turnTo = null; S.edge = 0; };
+  const snap = (face, cur) => { S.yaw = face; S.pitch = eyes(cur) ? -0.04 : -0.07; S.eyeY = null; S.turnTo = null; S.edge = 0; };
 
   // ---------------------------------------------------------------- looking
   function look(dx, dy, touch) {          // pixels of drag
@@ -62,7 +63,7 @@ const VGFirst = (() => {
   function cam(camera, camT, p, cur, dt, talkTo) {
     if (!v.t) v.t = new THREE.Vector3();
     const first = eyes(cur);
-    sky(cur); shell(cur, true); hud(first);
+    if (!(typeof VGWeather !== "undefined" && VGWeather.enabled)) sky(cur); shell(cur, true); hud(first);
     stick(dt);
     if (talkTo && talkTo !== S.talking && first) faceTo(talkTo.x, talkTo.y + 1.25 * (talkTo.mesh ? talkTo.mesh.scale.y : 1), talkTo.z, p);
     S.talking = talkTo || null;
@@ -95,7 +96,8 @@ const VGFirst = (() => {
     camera.lookAt(v.t);
     if (dome) dome.position.copy(camera.position);
     camT.set(p.x + fx * 9, 0, p.z + fz * 9);          // the sharp shadows sit where you look
-    veil(p, first); brush(p, cur, first);
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.update(camera, cur, dt);
+    veil(p, first); brush(p, cur, first, first ? null : camera.position);
     // soft dark edges while turning (less sideways motion at the rim of the eye)
     const want = first && O.edges === "on" ? clamp(S.moved / Math.max(dt, 1e-3) / 1.6, 0, 1) : 0; S.moved = 0;
     S.edge += (want - S.edge) * (1 - Math.exp(-dt * (want > S.edge ? 9 : 4)));
@@ -106,16 +108,23 @@ const VGFirst = (() => {
     if (!enabled) return;
     if (camera.near !== 1) { camera.fov = 30; camera.near = 1; camera.far = 160; camera.updateProjectionMatrix(); }
     if (dome) dome.visible = false;
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.off();
     fog(false); shell(cur, false); veil(p, false); if (near.size) brush(p, cur, false); hud(false);
     if (ui.edge) ui.edge.style.opacity = 0;
   }
   // through her eyes Mary herself isn't drawn, but her shadow still falls on the ground (layer 3 = the sun's pass only)
   const near = new Set();
   // someone brushing right past the lens would fill the whole view: closer than an arm's length they aren't drawn (their shadow is)
-  function brush(p, cur, first) {
+  // behind Mary the same goes for someone who steps between her and the camera
+  // how far someone stands from the line between the lens and Mary (0.4 m more counts as clear)
+  function inWay(e, p, lens) {
+    const dx = p.x - lens.x, dz = p.z - lens.z, L = Math.hypot(dx, dz) || 1, u = ((e.x - lens.x) * dx + (e.z - lens.z) * dz) / L;
+    return u > L - 0.35 || u < -0.5 ? 99 : Math.abs((e.x - lens.x) * dz - (e.z - lens.z) * dx) / L + 0.4;
+  }
+  function brush(p, cur, first, lens) {
     for (const e of VG.api.ents) {
       if (e === p || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
-      const d = e.map === cur.id ? Math.hypot(e.x - p.x, e.z - p.z) : 99, hide = first && !e.talking && d < (near.has(e) ? 1.0 : 0.85);
+      const d = e.map === cur.id ? (lens ? inWay(e, p, lens) : Math.hypot(e.x - p.x, e.z - p.z)) : 99, hide = (first || !!lens) && (!e.talking || !!lens) && d < (near.has(e) ? 1.0 : 0.85);
       if (hide === near.has(e)) continue;
       if (hide) near.add(e); else near.delete(e);
       e.mesh.traverse((n) => { if (n.isMesh || n.isSprite) n.layers.set(hide ? 3 : 0); });
@@ -215,7 +224,7 @@ const VGFirst = (() => {
     ui.open = Object.assign(document.createElement("button"), { type: "button", className: "vf-open", textContent: "View & comfort" });
     ui.panel = document.createElement("div"); ui.panel.className = "vf-panel"; ui.panel.hidden = true;
     const row = (t, k, list) => `<div class="vf-row"><span>${t}</span><div data-k="${k}">${list.map(([id, n]) => `<button type="button" data-v="${id}">${n}</button>`).join("")}</div></div>`;
-    ui.panel.innerHTML = `<div class="vf-card"><h3>View &amp; comfort</h3>${row("View", "mode", MODES.map((m) => [m, NAMES[m]]))}${row("Turning speed", "turn", [["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]])}${row("Stick turns in steps", "step", [["off", "Off"], ["on", "On"]])}${row("Soft dark edges while turning", "edges", [["off", "Off"], ["on", "On"]])}<button type="button" class="vf-done">Done</button></div>`;
+    ui.panel.innerHTML = `<div class="vf-card"><h3>View &amp; comfort</h3>${row("View", "mode", MODES.filter((m) => m !== "eyes" || q === "eyes").map((m) => [m, NAMES[m]]))}${row("Turning speed", "turn", [["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]])}${row("Stick turns in steps", "step", [["off", "Off"], ["on", "On"]])}${row("Soft dark edges while turning", "edges", [["off", "Off"], ["on", "On"]])}<button type="button" class="vf-done">Done</button></div>`;
     ui.open.onclick = () => { ui.panel.hidden = false; panelMarks(); };
     ui.panel.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { const k = b.parentElement.dataset.k; if (k === "mode") setMode(b.dataset.v); else setOpt(k, b.dataset.v); } else if (e.target === ui.panel || e.target.closest(".vf-done")) { ui.panel.hidden = true; ui.open.blur(); } });
     for (const n of ["pointerdown", "touchstart"]) for (const el of [ui.panel, ui.open]) el.addEventListener(n, (e) => e.stopPropagation());
@@ -231,11 +240,11 @@ const VGFirst = (() => {
   function setMode(m) {
     if (!enabled || !MODES.includes(m)) return;
     S.mode = m; S.eyeY = null; S.dist = 4.2; S.turnTo = null;
-    if (m === "behind") S.pitch = -0.2; else S.pitch = -0.04;
+    if (m === "behind") S.pitch = -0.07; else S.pitch = -0.04;
     if (ui.chip) { ui.chip.textContent = NAMES[m]; ui.chip.classList.add("on"); clearTimeout(chipT); chipT = setTimeout(() => ui.chip.classList.remove("on"), 1400); }
     panelMarks(); if (m === "classic" && VG.recam) VG.recam();
   }
-  const cycle = () => setMode(MODES[(MODES.indexOf(S.mode) + 1) % 3]);
+  const cycle = () => setMode(S.mode === "behind" ? "classic" : "behind");
 
   // ---------------------------------------------------------------- thumbs, mouse, keys, R3
   function listen(tc) {

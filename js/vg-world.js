@@ -189,6 +189,7 @@ const NazWorld = (() => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
+      if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.sway(sh, H);          // the crowns move in the wind (mockup)
       sh.uniforms.uTreeGround = { value: TREE_GROUND }; sh.uniforms.uTreeH = { value: H };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTreeL = position;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;\nuniform vec3 uTreeGround;\nuniform float uTreeH;").replace("#include <color_fragment>", `#include <color_fragment>
@@ -799,6 +800,7 @@ const NazWorld = (() => {
     const tuft = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), VG.mat("grassTuft"), 1400); let n = 0; const M = new THREE.Matrix4();
     for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); if (!green(x, z) || paved(x, z)) continue; M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
     tuft.count = n; tuft.receiveShadow = true; tuft.name = "tufts"; out.group.add(tuft);
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { out.greenAt = green; out.pavedAt = paved; }          // where the mockup's meadow may grow
     return out;
   }
 

@@ -165,7 +165,7 @@ const VGRush = (() => {
         flyM.forEach((m, i) => { const f = s.fly[i]; m.visible = !!f; if (!f) return; f.t += dt * 2.4; const u = Math.min(1, f.t); m.position.set(lerp(f.from[0], f.to[0], u), lerp(f.from[1], f.to[1], u) + Math.sin(u * Math.PI) * 0.45, lerp(f.from[2], f.to[2], u)); m.rotation.set(0.5 * (1 - u), 0, 0); m.material.color.copy(COL[f.kind]); });
         s.fly = s.fly.filter((f) => f.t < 1);
         I.fireScene({}, dt, 0.34, 1); K.maryAtOven({}, dt, -1, 0.3 + s.reach * 0.5); mary.group.position.x = MARY; mary.group.position.z = 0.35;
-        hud.innerHTML = draw(s, SP, K, r, mult()) + I.drawPops(dt);
+        VG.paint(hud, draw(s, SP, K, r, mult()) + "\x01" + I.drawPops(dt));
       }
     } finally {
       oven.g.scale.setScalar(1); wall.scale.y = 1; wall.position.y = 0.575; oven.smoke.forEach((q) => (q.m.visible = true));
@@ -185,26 +185,26 @@ const VGRush = (() => {
   }
   function draw(s, SP, K, r, mult) {
     const touch = Input.device() === "touch", A = (big) => VGBread.gl("A", "👆", big); let h = K.titleH("🫓", "The Baker's Rush", "“Give us this day our daily bread.” · Matthew 6:11");
-    h += `<div class="clay br-top">${Math.round(s.score).toLocaleString("en-US")}<span class="m${mult > 1 ? " on" : ""}">×${mult}</span></div>`;
-    h += `<div class="clay br-slips">Slips ${[0, 1, 2].map((i) => `<i class="${i < s.slips ? "x" : ""}">${i < s.slips ? "✕" : ""}</i>`).join("")}</div>`;
-    h += `<div class="clay br-rd">Round ${s.r}${s.streak > 1 ? ` · ${s.streak} in a row` : ""}</div>`;
+    h += "\x01" + `<div class="clay br-top">${Math.round(s.score).toLocaleString("en-US")}<span class="m${mult > 1 ? " on" : ""}">×${mult}</span></div>`;
+    h += "\x01" + `<div class="clay br-slips">Slips ${[0, 1, 2].map((i) => `<i class="${i < s.slips ? "x" : ""}">${i < s.slips ? "✕" : ""}</i>`).join("")}</div>`;
+    h += "\x01" + `<div class="clay br-rd">Round ${s.r}${s.streak > 1 ? ` · ${s.streak} in a row` : ""}</div>`;
     for (const n of s.line) {
       if (n.state !== "wait" && n.state !== "in") continue;
       const [x, y] = K.scr(new THREE.Vector3(QX[n.q], 0.98, QZ)), u = clamp(n.left / n.max, 0, 1), soft = n.items.some((i) => !i.crisp), cr = n.items.some((i) => i.crisp);
-      h += `<div class="clay br-ord${u < 0.28 ? " hot" : ""}" style="left:${x}px;top:${y}px"><div class="l">${n.items.map((i) => `<div class="br-loaf${i.crisp ? " c" : ""}${i.got ? " g" : ""}"></div>`).join("")}</div><div class="br-lb">${soft && cr ? "soft and crisp" : cr ? "crisp" : "soft"}</div><div class="br-wait"><i style="width:${u * 100}%;background:${u > 0.5 ? "#6fae4c" : u > 0.28 ? "#e0a02a" : "#d0452a"}"></i></div></div>`;
+      h += "\x01" + `<div class="clay br-ord${u < 0.28 ? " hot" : ""}" style="left:${x}px;top:${y}px"><div class="l">${n.items.map((i) => `<div class="br-loaf${i.crisp ? " c" : ""}${i.got ? " g" : ""}"></div>`).join("")}</div><div class="br-lb">${soft && cr ? "soft and crisp" : cr ? "crisp" : "soft"}</div><div class="br-wait"><i style="width:${u * 100}%;background:${u > 0.5 ? "#6fae4c" : u > 0.28 ? "#e0a02a" : "#d0452a"}"></i></div></div>`;
     }
     SP.forEach((q, i) => {
       const L = q.loaf, [x, y] = q.at, me = i === s.sel && !touch;
-      if (L && L.u < BURN) h += `<div class="br-spot" style="left:${x}px;top:${y}px">${gauge(L.u)}</div>`;
-      else if (me || !L) h += `<div class="br-spot" style="left:${x}px;top:${y}px;width:78px;height:78px;border-radius:50%;border:4px dashed rgba(255,226,150,${me ? 0.95 : 0.4})"></div>`;
-      if (me) h += `<div class="br-spot" style="left:${x}px;top:${y}px;width:104px;height:104px;border-radius:50%;border:5px solid #ffd34e;box-shadow:0 0 16px rgba(255,205,80,.8)"></div>`;
+      if (L && L.u < BURN) h += "\x01" + `<div class="br-spot" style="left:${x}px;top:${y}px">${gauge(L.u)}</div>`;
+      else if (me || !L) h += "\x01" + `<div class="br-spot" style="left:${x}px;top:${y}px;width:78px;height:78px;border-radius:50%;border:4px dashed rgba(255,226,150,${me ? 0.95 : 0.4})"></div>`;
+      if (me) h += "\x01" + `<div class="br-spot" style="left:${x}px;top:${y}px;width:104px;height:104px;border-radius:50%;border:5px solid #ffd34e;box-shadow:0 0 16px rgba(255,205,80,.8)"></div>`;
       const st = !L ? "" : L.u >= BURN ? "dark" : L.u >= CRISP ? "crisp" : L.u >= SOFT ? "soft" : "";
       const label = !L ? "Dough" : st === "dark" ? "Clear it" : st === "crisp" ? "Crisp" : st === "soft" ? "Soft" : "";
-      if (label && (st || (me && !s.end) || (touch && s.t < 12 && !SP.some((x) => x.loaf)))) h += `<div class="clay br-key ${st}" style="left:${x}px;top:${y + 54}px${st && !me ? ";padding-left:14px" : ""}">${me || (touch && !L) ? A() : ""} ${label}</div>`;
+      if (label && (st || (me && !s.end) || (touch && s.t < 12 && !SP.some((x) => x.loaf)))) h += "\x01" + `<div class="clay br-key ${st}" style="left:${x}px;top:${y + 54}px${st && !me ? ";padding-left:14px" : ""}">${me || (touch && !L) ? A() : ""} ${label}</div>`;
     });
-    { const [x, y] = K.scr(new THREE.Vector3(TB[0], 0.36, TB[2] + 0.24)); h += `<div class="br-shelf" style="left:${x}px;top:${y + 18}px">${s.shelf.length ? `Table ${s.shelf.length} of ${SHELF}` : "Spare loaves go here"}</div>`; }
-    if (s.news > 0) h += `<div class="ng-tip" style="top:128px;font-size:21px;padding:9px 24px"><b style="color:#ffd977">Round ${s.r}</b> &nbsp;${NEWS[Math.min(s.r, NEWS.length - 1)]}</div>`;
-    if (!touch) h += `<div class="clay br-help"><span>${Input.device() === "pad" ? '<span class="g stick">L</span>' : '<span class="g key">◀ ▶</span>'} choose a spot</span><span>${A()} slap on, peel off</span><span><i class="br-loaf"></i>soft</span><span><i class="br-loaf c"></i>crisp</span></div>`;
+    { const [x, y] = K.scr(new THREE.Vector3(TB[0], 0.36, TB[2] + 0.24)); h += "\x01" + `<div class="br-shelf" style="left:${x}px;top:${y + 18}px">${s.shelf.length ? `Table ${s.shelf.length} of ${SHELF}` : "Spare loaves go here"}</div>`; }
+    if (s.news > 0) h += "\x01" + `<div class="ng-tip" style="top:128px;font-size:21px;padding:9px 24px"><b style="color:#ffd977">Round ${s.r}</b> &nbsp;${NEWS[Math.min(s.r, NEWS.length - 1)]}</div>`;
+    if (!touch) h += "\x01" + `<div class="clay br-help"><span>${Input.device() === "pad" ? '<span class="g stick">L</span>' : '<span class="g key">◀ ▶</span>'} choose a spot</span><span>${A()} slap on, peel off</span><span><i class="br-loaf"></i>soft</span><span><i class="br-loaf c"></i>crisp</span></div>`;
     return h;
   }
 

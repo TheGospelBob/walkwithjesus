@@ -225,11 +225,12 @@ const VGWeather = (() => {
 
   // ---------------------------------------------------------------- rain and wind to listen to
   const snd = {};
-  function sound() {
+  function sound(force) {
     if (!snd.ac) { if (typeof Sound === "undefined" || !Sound.started || !Sound.started()) return; const ac = Sound.ctx(), bus = Sound.envBus && Sound.envBus(); if (!ac || !bus) return;
       const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
       const mk = (type, f, q) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(bus); s.start(); return { g, fl }; };
       snd.ac = ac; snd.rain = mk("highpass", 1800, 0.3); snd.low = mk("lowpass", 420, 0.4); snd.wind = mk("bandpass", 330, 0.9); }
+    if (snd.ac.state !== "running" || (!force && S.t - (snd.at || -1) < 0.1 && S.t >= (snd.at || 0))) return; snd.at = S.t;          // ten times a second: every change glides
     const t = snd.ac.currentTime, inn = S.inside ? 0.35 : 1, N = S.now, go = VG.isRunning() && !VG.api.locked ? 1 : 1;
     snd.rain.g.gain.setTargetAtTime(N.rain * 0.05 * inn * go, t, 0.6); snd.low.g.gain.setTargetAtTime(N.rain * 0.10 * inn * go, t, 0.6);
     snd.wind.g.gain.setTargetAtTime(Math.max(0, N.wind - 0.4) * (0.10 + 0.05 * Math.sin(S.t * 0.7)) * inn, t, 0.8); snd.wind.fl.frequency.setTargetAtTime(300 + 120 * Math.sin(S.t * 0.45), t, 0.8);
@@ -284,12 +285,12 @@ const VGWeather = (() => {
     top.lerp(hor, 0.45).multiplyScalar(1 - N.dark * 0.15); B.x = top.r; B.y = top.g; B.z = top.b;
     haze(mist.c0 && col.a.copy(mist.c0).lerp(hor, N.tk * 0.5));
     for (const a of air) { const q = a.material.uniforms; q.time.value = S.t; q.blow.value = S.blow; q.wind.value = N.wind; q.amt.value = N[a.userData.kind]; q.lum.value = Math.max(0.25, lum); }
-    if (splash.visible) { const G = cur.grid, p = VG.api.player, M = splash.matrixWorld.clone().identity(); for (let i = 0; i < SPL; i++) { const s = spl[i]; s.t += dt * 2.6; if (s.t >= 1) { s.t = rnd() * 0.3; const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11; s.x = p.x + Math.cos(a) * r; s.z = p.z + Math.sin(a) * r; const y = G.maxAt(s.x, s.z, 0.05); s.y = y > 40 || y < -1 ? -9 : y + 0.03; } const z = i < SPL * N.rain ? 0.04 + s.t * 0.15 : 0.0001; M.makeScale(z, 1, z); M.setPosition(s.x, s.y, s.z); splash.setMatrixAt(i, M); } splash.instanceMatrix.needsUpdate = true; }
+    if (splash.visible) { const G = cur.grid, p = VG.api.player, M = S.m4 || (S.m4 = new THREE.Matrix4()); M.identity(); for (let i = 0; i < SPL; i++) { const s = spl[i]; s.t += dt * 2.6; if (s.t >= 1) { s.t = rnd() * 0.3; const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11; s.x = p.x + Math.cos(a) * r; s.z = p.z + Math.sin(a) * r; const y = G.maxAt(s.x, s.z, 0.05); s.y = y > 40 || y < -1 ? -9 : y + 0.03; } const z = i < SPL * N.rain ? 0.04 + s.t * 0.15 : 0.0001; M.makeScale(z, 1, z); M.setPosition(s.x, s.y, s.z); splash.setMatrixAt(i, M); } splash.instanceMatrix.needsUpdate = true; }
     for (const im of patches) im.visible = im.boundingSphere.center.distanceTo(camera.position) < 48 + im.boundingSphere.radius;
     if (S.bfly) { const day = 1 - S.hour.stars; S.bfly.visible = N.rain < 0.2 && day > 0.5 && N.wind < 1; S.bfly.material.uniforms.time.value = S.t; S.bfly.material.uniforms.lum.value = lum; }
     S.snap = false;
   }
-  function off() { haze(); if (splash) { S.inside = true; sound(); splash.visible = false; for (const a of air) a.visible = false; } if (S.sun) { lightMul(S.sun, "sun", 1); lightMul(S.hemi, "hemi", 1); } U.uWxA.value.z = 0; U.uWxA.value.w = 0; }
+  function off() { haze(); if (splash) { S.inside = true; sound(true); splash.visible = false; for (const a of air) a.visible = false; } if (S.sun) { lightMul(S.sun, "sun", 1); lightMul(S.hemi, "hemi", 1); } U.uWxA.value.z = 0; U.uWxA.value.w = 0; }
 
   patch();
   return { set, auto, sway, update, off, S, KINDS, draw, plan: () => ({ ...DAYS }) };

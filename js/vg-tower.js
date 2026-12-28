@@ -150,6 +150,7 @@ const VGTower = (() => {
     if (S.placed < 4) { api.flash(`“…and ${PHRASES[i]}”. It fits! (${progress()})`, 3); task(api); S.busy = false; return; }
     // the last one: the verse is whole and the door opens
     api.lock(true);
+    try {
     await api.wait(500);
     await new Promise((r) => api.showNote(ISA, r));
     try { Sound.sfx("rumble"); } catch (e) { /* */ }
@@ -157,9 +158,9 @@ const VGTower = (() => {
     try { Sound.sfx("door"); } catch (e) { /* */ }
     const door = S.out.door;
     await api.tween(900, (u) => (door.rotation.y = -1.6 * u));
+    } finally { api.lock(false); S.busy = false; S.out.door.rotation.y = -1.6; }          // the verse is whole: the door stands open whatever happened
     S.open = true; save((t) => { t.open = true; t.placed = 4; t.bag = []; });
     api.questDone("tower");
-    api.lock(false); S.busy = false;
     api.flash("The watchtower door creaks open.", 3);
     // the badge comes with opening the door (Bobby 2026-12-15: unlocking the tower gave no badge)
     setTimeout(() => api.badge("tower"), 1200);
@@ -179,12 +180,13 @@ const VGTower = (() => {
   }
   async function lookout(api) {
     if (S.busy) return; S.busy = true; api.lock(true);
-    const p = api.player, first = !S.view;
+    const p = api.player, first = !S.view; let pins = [], left = [];
+    try {
     await api.fade(true, 380);
     api.gotoMap("out", TW.x + 0.2, TW.z + 0.4, Math.PI); p.y = 5.5; p.camY = null;
-    const left = H.flowersLeft();
+    left = H.flowersLeft();
     // a soft red glow standing over each hidden anemone, seen from the top of the tower
-    const pins = left.map(([x, z]) => {
+    pins = left.map(([x, z]) => {
       const y = api.maps.out.grid.maxAt(x, z, 0.1), sp = new THREE.Sprite(flowerSprite());
       sp.scale.set(2.6, 2.6, 1); sp.position.set(x, (y > 50 ? 0 : y) + 2.2, z); sp.renderOrder = 5; api.maps.out.group.add(sp); return sp;
     });
@@ -197,6 +199,7 @@ const VGTower = (() => {
     else api.flash("Watchman's view: you've already found every anemone. Well watched!", 4);
     await api.wait(2600);
     await api.fade(true, 380);
+    } finally {
     pins.forEach((c) => { c.parent && c.parent.remove(c); });
     api.cine(null);
     // down in the middle of the room, out of reach of both the ladder and the page: back at the ladder's foot the same
@@ -204,6 +207,7 @@ const VGTower = (() => {
     api.gotoMap("tower", ROOM.w / 2 + 0.2, ROOM.d / 2 + 0.4, 0);
     await api.fade(false, 380);
     api.lock(false); S.busy = false;
+    }
     if (first && left.length && api.openMap) api.openMap();          // the map with the flowers on it, once; after that it's one button away
   }
 

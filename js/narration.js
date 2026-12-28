@@ -84,7 +84,8 @@ const Narration = (() => {
     audio = new Audio(`data/audio/${id}/${rec.file}`);
     audio.volume = o.volume ?? 1;
     cur = { id, chapter, onEnd: o.onEnd, last: -1 };
-    const done = () => { const cb = cur && cur.onEnd; stop(); if (cb) cb(); };
+    const me = audio;
+    const done = () => { if (audio !== me) return; const cb = cur && cur.onEnd; stop(); if (cb) cb(); };          // a reading that was stopped must not end the next one
     audio.addEventListener("ended", done);
     audio.addEventListener("error", done);
     timer = setInterval(() => {
@@ -107,7 +108,7 @@ const Narration = (() => {
   // so seeking to a verse works even on simple local servers without range requests.
   const blobs = {};
   async function blobUrl(url) {
-    if (!blobs[url]) blobs[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => URL.createObjectURL(b));
+    if (!blobs[url]) blobs[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch((e) => { delete blobs[url]; throw e; });
     return blobs[url];
   }
   function playList(id, segs, o = {}) {

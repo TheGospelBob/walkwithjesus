@@ -214,6 +214,7 @@ const Sound = (() => {
   const bufCache = {};
   function loadBuf(url) {
     if (!bufCache[url]) bufCache[url] = fetch(url).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)));
+    bufCache[url].catch(() => { delete bufCache[url]; });          // a dropped connection: the next try fetches it again
     return bufCache[url];
   }
   function playTrack(url, xf = 2.5) {
@@ -224,6 +225,8 @@ const Sound = (() => {
     if (!url) return;
     loadBuf(url).then((buf) => {
       if (gen !== track.gen) return;
+      // an unpacked song takes 40 to 70 MB, so only the one playing is kept (phones close a page that holds too much)
+      for (const k of Object.keys(bufCache)) if (k !== url) delete bufCache[k];
       const dur = buf.duration, step = Math.max(4, dur - xf);
       let at = ac.currentTime + 0.15;
       const startOne = () => {
@@ -237,7 +240,7 @@ const Sound = (() => {
         track.timer = setTimeout(startOne, Math.max(0, (at - ac.currentTime - 1.5) * 1000));
       };
       startOne();
-    }).catch(() => { /* missing file: stay silent */ });
+    }).catch(() => { if (gen === track.gen) track.url = null; /* no song: stay silent, and let the next call try again */ });
   }
   function stopTrack(fade = 1.2) {
     clearTimeout(track.timer); track.gen++;
@@ -245,6 +248,8 @@ const Sound = (() => {
     for (const { src, g } of track.srcs) { try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.05); } catch (e) { /* already stopped */ } }
     track.srcs = []; track.url = null;
   }
+  // A call or an alarm can put the sound to sleep while the game stays in front: the next touch or key wakes it.
+  for (const ev of ["pointerup", "touchend", "keydown"]) window.addEventListener(ev, () => { if (ac && ac.state !== "running" && !asleep && !document.hidden) unlock(); }, { capture: true, passive: true });
   // Pause everything while the tab is hidden.
   document.addEventListener("visibilitychange", () => {
     if (!ac) return;

@@ -1938,6 +1938,13 @@ body.vg-asking #tc .tc-right{display:none}
   }
   let frameWaiters = [];
   const frame = () => new Promise((r) => frameWaiters.push(r));
+  // a mini game's screen text, drawn anew every frame: the pieces (split by \x01) that read the same as last time are left alone,
+  // so only what moves costs the phone any work
+  function paint(el, html) {
+    const parts = html.split("\x01"), had = el._parts || (el._parts = []);
+    parts.forEach((h, i) => { let p = had[i]; if (!p) { p = had[i] = { el: document.createElement("div"), h: "" }; p.el.style.display = "contents"; el.appendChild(p.el); } if (p.h !== h) { p.h = h; p.el.innerHTML = h; } });
+    for (let i = parts.length; i < had.length; i++) if (had[i].h) { had[i].h = ""; had[i].el.textContent = ""; }
+  }
   function tween(ms, fn) { return new Promise((r) => { const t0 = performance.now(); const step = () => { const u = Math.min(1, (performance.now() - t0) / ms); try { fn(u * u * (3 - 2 * u)); } catch (err) { r(); throw err; } if (u < 1) frameWaiters.push(step); else r(); }; step(); }); }
 
   function gotoMap(id, x, z, face) {
@@ -3696,7 +3703,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
 
   return {
-    run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
+    run, stop, chooser, paint, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, fuse, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
     lightNow: () => lightNow, sunDir: () => sun.userData.dir, recam: () => { if (running && cur) snapCam(); },
     get scene() { initGL(); return scene; },

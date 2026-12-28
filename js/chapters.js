@@ -139,7 +139,7 @@
       scene.hidden = false; title.hidden = false;                   // Mary's title screen, unchanged
       el.classList.add("leave");
       const first = title.querySelector(".menu-item:not([hidden]):not([disabled])"); if (first) first.focus();
-      setTimeout(() => { el.hidden = true; open = false; try { if (fx()) fx().close(); } catch (_) { /* */ } busy = false; card.classList.remove("picked"); el.classList.remove("go", "leave"); }, 620);
+      setTimeout(() => { el.hidden = true; open = false; try { if (fx()) { fx().close(); if (fx().free) fx().free(); } } catch (_) { /* */ } busy = false; card.classList.remove("picked"); el.classList.remove("go", "leave"); }, 620);
     }, 720);
   }
   el.addEventListener("click", (e) => { const c = e.target.closest(".ch-card, .sh-card"); if (c) { choose(c); return; }

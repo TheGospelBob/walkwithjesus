@@ -103,6 +103,7 @@ const VGHide = (() => {
     const p = api.player, spots = pickSpots(api), ks = kids(api).slice(0, 4);
     G = { t: 0, kids: [], quiet: 0, hint: 0, phase: "count" };
     ks.forEach((e, i) => {
+      if (e.hsSave) restore(e);          // a game stopped a moment ago: put the child right first, or this one would keep the wrong ways
       const [x, z, face] = spots[i], [bx, bz] = BASE[i];
       e.hsK = { state: "run", x, z, face, bx, bz, gig: 2 + rnd() * 4 };
       e.hsSave = { update: e.update, route: e.route, greet: e.greet, ri: e.ri, wait: e.wait, home: e.home, x: e.x, z: e.z, act: e.curAct };
@@ -125,8 +126,9 @@ const VGHide = (() => {
       G.eyes = false; p.pose = 0; dim.style.opacity = "0";
       await api.wait(1300);
     } finally {
-      dim.remove(); cnt.remove(); G.eyes = false; p.pose = 0; api.lock(false); S.busy = false;
+      dim.remove(); cnt.remove(); if (G) G.eyes = false; p.pose = 0; api.lock(false); if (S) S.busy = false;
     }
+    if (!G) return;
     G.phase = "seek"; pill(api);
     if (!api.quests().some((q) => q.id === "hide" && q.done)) api.quest("hide", { title: "Hide and seek", step: "Find the four children hiding around the well and the plaza. Listen for giggles!", at: null });
   }
@@ -174,8 +176,8 @@ const VGHide = (() => {
     for (const k of G.kids) { const hk = k.e.hsK; if (hk && hk.state === "hid") { hk.state = "back"; if (hk.talk) k.e.talk = hk.talk; } }
     if (why) { const e = G.kids.find((k) => !k.found); if (e) api.pop(e.e, why, 2.6); }
     if (G.pill) G.pill.remove();
-    const ks = G.kids; G = null;
-    setTimeout(() => { for (const k of ks) restore(k.e); }, 3000);
+    const ks = G.kids.map((k) => [k.e, k.e.hsK]); G = null;
+    setTimeout(() => { for (const [e, k] of ks) if (e.hsK === k) restore(e); }, 3000);          // not if they are already in a new game
   }
 
   // ---------------------------------------------------------------- talking to the children by the well

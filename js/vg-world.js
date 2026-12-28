@@ -1018,7 +1018,7 @@ const NazWorld = (() => {
   // rounded blocks with lit rims, blob trees, stone terrace ledges. Our own style, drawn from the layout.
   let toyMap = null; const TPX = 12;
   // the map art: a still of the real village from above once it has been taken (on first opening the map), else the painted map
-  let snap = null, outMap = null;
+  let snap = null, outMap = null, snapBad = 0;
   const mapArt = () => snap || toyMapCanvas();
   // a touch brighter and softer than the raw render, closer to the clay concept map (no ctx.filter: Safari ignores it)
   function mapTone(raw) {
@@ -1028,11 +1028,11 @@ const NazWorld = (() => {
   }
   function mapHide() { const A = VG.api; return [...(A.ents || []).map((e) => e.mesh), A.player && A.player.mesh, A.held && A.held.mesh]; }
   function snapMap() {
-    if (snap || !outMap || !VG.snapTop) return;
+    if (snap || !outMap || !VG.snapTop || snapBad > 2) return;
     try {
       if (outMap.allTrees) outMap.allTrees();
       snap = mapTone(VG.snapTop({ x0: 0, z0: 0, w: W, d: D, px: 20, tilt: 0.38, show: outMap.group, hide: mapHide() }));
-    } catch (e) { console.warn("map still failed", e); snap = null; }
+    } catch (e) { console.warn("map still failed", e); snap = null; snapBad++; }
   }
   function toyMapCanvas() {
     if (toyMap) return toyMap;

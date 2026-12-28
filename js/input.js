@@ -32,7 +32,7 @@ const Input = (() => {
       if (e.type === "keyup") for (const n of KEYS[e.key] || []) { if (n in held) held[n] = false; if (n in keyHeld) keyHeld[n] = false; }
       return;
     }
-    if (!gameMode()) return;
+    if (!gameMode()) { if (e.type === "keyup") for (const n of KEYS[e.key] || []) { if (n in held) held[n] = false; if (n in keyHeld) keyHeld[n] = false; } return; }          // a key let go between chapters must not stay down
     const names = KEYS[e.key];
     if (!names) return;
     e.preventDefault();

@@ -104,7 +104,7 @@ void main(){
     [im, mk, lt, cl].forEach((i, k) => tex(i, k));
     gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uMask, 1); gl.uniform1i(U.uLet, 2); gl.uniform1i(U.uCloud, 3);
     occ = oc; ctx = ov.getContext("2d");
-    glc.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; glc.remove(); ov.remove(); });
+    glc.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (e.target !== glc) return; ready = false; glc.remove(); ov.remove(); });
     host.appendChild(glc); host.appendChild(ov);
     ready = true; resize(); readClock(true);
     if (running) loop();
@@ -238,6 +238,12 @@ void main(){
     },
     replay() { tOpen = performance.now(); },
     close() { running = false; cancelAnimationFrame(raf); },
+    // a chapter is starting: give the painting's graphics memory back to it (it's made again on the next visit)
+    free() {
+      if (running || !ready) return;
+      const x = gl.getExtension("WEBGL_lose_context"); ready = false; glc.remove(); ov.remove(); if (x) x.loseContext();
+      host = glc = gl = prog = ov = ctx = occ = null; U = {};
+    },
   };
   // Keep the canvas matched to the screen. On iPhone, turning the phone fires "resize" before the page has its new size,
   // so the canvas kept its old (portrait) shape and the browser stretched it to fill the landscape screen. Also watch

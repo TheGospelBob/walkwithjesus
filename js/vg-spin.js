@@ -127,8 +127,14 @@ const VGSpin = (() => {
     const top = new THREE.Vector3(-0.62, 1.5, 0.05), dir = top.clone().sub(hr).normalize();
     B.distaff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); B.distaff.position.copy(hr).addScaledVector(dir, -0.62); B.distaff.updateMatrixWorld();
   }
-  function tube(B, old, pts, r) { if (old) { B.scene.remove(old); old.geometry.dispose(); } const k = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, r, 6), B.M.thread); k.castShadow = true; B.scene.add(k); return k; }
-  function cone(B, old, a, b, r0, r1) { if (old) { B.scene.remove(old); old.geometry.dispose(); } const k = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 10, 1, true), B.M.fiber); k.position.copy(a).add(b).multiplyScalar(0.5); k.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); B.scene.add(k); return k; }
+  // the thread and the drawn-out wool: lasting pieces that are moved and stretched between two points, never built anew
+  const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+  function span(m, a, b) { m.position.copy(a).add(b).multiplyScalar(0.5); _d.copy(b).sub(a); const L = Math.max(1e-4, _d.length()); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(UP, _d.divideScalar(L)); m.visible = true; }
+  function tube(B, m, a, b, r) { if (!m) { m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 6, 1, true), B.M.thread); m.castShadow = true; B.scene.add(m); } span(m, a, b); return m; }
+  function cone(B, m, a, b, r0, r1) {
+    if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), B.M.fiber); m.userData.g = {}; B.scene.add(m); }
+    m.geometry = m.userData.g[r1] || (m.userData.g[r1] = new THREE.CylinderGeometry(r1, r0, 1, 10, 1, true)); span(m, a, b); return m;
+  }
 
   // ---------------------------------------------------------------- prompts that match the device
   function dev() { const d = Input.device(); return d === "pad" ? (Input.padType() === "ps" ? "ps" : Input.padType() === "switch" ? "switch" : "xbox") : d === "touch" ? "touch" : "kbd"; }
@@ -363,7 +369,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
           T.ring.position.set(s.hx, 0.575, s.hz);
           T.burrs.forEach((b) => { const on = b === nb; b.m.material.emissive.set(on ? "#c08a20" : "#000000"); b.m.material.emissiveIntensity = on ? 0.6 + Math.sin(s.t * 10) * 0.3 : 0; });
           T.ring.material.color.set(nb ? "#ffe070" : "#fff4d8");
-          hud.innerHTML = hudPick(s, nb, handXY) + drawPops(pops, dt);
+          VG.paint(hud, hudPick(s, nb, handXY) + "\x01" + drawPops(pops, dt));
         } else {
           // ---- part 2: the spinning song
           if (!s.started) { if (!songBuf && songLoad && s.t < 3) { /* still decoding the song: wait a moment */ } else { s.started = true; startVerse(); } }
@@ -411,9 +417,9 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
           const cop = Math.min(1.9, 0.6 + s.cop * 1.1); B.S.cop.scale.set(cop, 2.6 + Math.min(1, cop) * 0.4, cop); if (master) dyeBands(B, s.colors, cop);
           const src = new THREE.Vector3(0.035, 1.02, 0.07).applyMatrix4(B.distaff.matrixWorld), f = handPos.clone().add(new THREE.Vector3(-0.07, 0.03, 0.02));
           B.fiber = cone(B, B.fiber, src, f, 0.024, draftHeld ? 0.006 : 0.01);
-          B.yarn = tube(B, B.yarn, [handPos.clone(), handPos.clone().lerp(top, 0.5), top.clone()], 0.0035);
+          B.yarn = tube(B, B.yarn, handPos, top, 0.0035);
           B.floorGlow.visible = false;
-          hud.innerHTML = hudSong(s, ct, b) + drawPops(pops, dt);
+          VG.paint(hud, hudSong(s, ct, b) + "\x01" + drawPops(pops, dt));
         }
       }
     } finally {
@@ -449,14 +455,14 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
   function hudPick(s, nb, [x, y]) {
     const touch = dev() === "touch";
     let h = head(1);
-    h += `<div class="abs clay vs-pips" style="gap:8px"><span>🌰</span><span>${s.got} / 8 picked</span><span style="margin-left:8px${s.time < 8 ? ";color:#b0401e" : ""}">☀️ ${Math.ceil(s.time)}s</span></div>`;
+    h += "\x01" + `<div class="abs clay vs-pips" style="gap:8px"><span>🌰</span><span>${s.got} / 8 picked</span><span style="margin-left:8px${s.time < 8 ? ";color:#b0401e" : ""}">☀️ ${Math.ceil(s.time)}s</span></div>`;
     if (!s.doneT) {
-      if (nb) h += at(x + 80, y - 30, "clay vs-chip", `${gl("hop", 1)} ${touch ? "Tap again to pluck" : "Pluck the " + nb.kind}`, `translate(0,-50%) scale(${pulse()})`);
-      else h += at(x + 80, y - 30, "clay vs-chip", touch ? `${gl("move", 1)} Tap a burr or straw` : `${gl("move", 1)} Feel through the wool`, "translate(0,-50%)");
+      if (nb) h += "\x01" + at(x + 80, y - 30, "clay vs-chip", `${gl("hop", 1)} ${touch ? "Tap again to pluck" : "Pluck the " + nb.kind}`, `translate(0,-50%) scale(${pulse()})`);
+      else h += "\x01" + at(x + 80, y - 30, "clay vs-chip", touch ? `${gl("move", 1)} Tap a burr or straw` : `${gl("move", 1)} Feel through the wool`, "translate(0,-50%)");
     }
-    h += touch ? `<div class="abs clay vs-help"><span>${gl("move")} tap burrs and straw to pluck them</span><span style="opacity:.75">two hide deep in the fleece</span></div>`
-      : `<div class="abs clay vs-help"><span>${gl("move")} move your hand</span><span>${gl("hop")} pluck burrs and straw</span><span style="opacity:.75">two hide deep in the fleece</span></div>`;
-    if (!touch) h += `<div class="abs clay vs-x">${gl("pause")} stop</div>`;
+    h += "\x01" + (touch ? `<div class="abs clay vs-help"><span>${gl("move")} tap burrs and straw to pluck them</span><span style="opacity:.75">two hide deep in the fleece</span></div>`
+      : `<div class="abs clay vs-help"><span>${gl("move")} move your hand</span><span>${gl("hop")} pluck burrs and straw</span><span style="opacity:.75">two hide deep in the fleece</span></div>`);
+    if (!touch) h += "\x01" + `<div class="abs clay vs-x">${gl("pause")} stop</div>`;
     return h;
   }
   const LEAD = 2.2;
@@ -464,12 +470,12 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     const touch = dev() === "touch";
     let h = `<div class="abs clay vs-title"><span class="ic">🎶</span><div><h1>The spinning song${s.master ? ": Master" : ""}</h1><small>Spin to the beat · Proverbs 31:19</small></div></div>`
       + `<div class="abs vs-steps">${s.master ? "" : `<div class="vs-step clay done"><i>✓</i>Pick it clean</div>`}${[0, 1, 2].map((i) => `<div class="vs-step clay ${i === s.vi && !s.endT ? "on" : i < s.vi ? "done" : ""}"><i>${i < s.vi ? "✓" : i + 1}</i>Verse ${i + 1}</div>`).join("")}</div>`;
-    h += `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${Array.from({ length: s.handsMax }, (_, i) => i).map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
-    if (s.combo > 2 && !s.endT) h += `<div class="abs clay vs-combo">${s.combo} in a row</div>`;
+    h += "\x01" + `<div class="abs clay vs-pips" style="gap:5px"><span style="margin-right:4px">Steady hands</span>${Array.from({ length: s.handsMax }, (_, i) => i).map((i) => `<div class="vs-tuft${i < s.hands ? "" : " off"}"></div>`).join("")}</div>`;
+    if (s.combo > 2 && !s.endT) h += "\x01" + `<div class="abs clay vs-combo">${s.combo} in a row</div>`;
     if (s.master) {
       const tr = tierOf(s.combo), nx = DYES[tr];
-      h += `<div class="abs clay vs-score"><b>${s.score.toLocaleString()}</b><span class="mul${tr ? " on" : ""}" style="${tr ? `--d:${DYES[tr - 1].c}` : ""}">×${1 + tr}</span></div>`;
-      h += `<div class="abs clay vs-dyes">${DYES.map((d, i) => `<i class="${i < s.colors ? "got" : ""}" style="--d:${d.c}"></i>`).join("")}<span>${s.endT ? "" : nx ? `${nx.name} at ${nx.at} in a row` : "Every color! Keep it going"}</span></div>`;
+      h += "\x01" + `<div class="abs clay vs-score"><b>${s.score.toLocaleString()}</b><span class="mul${tr ? " on" : ""}" style="${tr ? `--d:${DYES[tr - 1].c}` : ""}">×${1 + tr}</span></div>`;
+      h += "\x01" + `<div class="abs clay vs-dyes">${DYES.map((d, i) => `<i class="${i < s.colors ? "got" : ""}" style="--d:${d.c}"></i>`).join("")}<span>${s.endT ? "" : nx ? `${nx.name} at ${nx.at} in a row` : "Every color! Keep it going"}</span></div>`;
       if (s.endT) return h;
     }
     if (s.endT) {
@@ -480,7 +486,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     const P0 = [W + 40, hy - 150], P1 = [hx + 6, hy - 4];
     const path = (u) => { const a = 1 - u, cx = P1[0] + 260, cy = P0[1]; return [a * a * P0[0] + 2 * a * u * cx + u * u * P1[0], a * a * P0[1] + 2 * a * u * cy + u * u * P1[1]]; };
     let d = ""; for (let i = 0; i <= 30; i++) { const [x, y] = path(i / 30); d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }
-    h += `<svg class="abs" style="left:0;top:0;overflow:visible" width="${W}" height="${H}"><path d="${d}" stroke="#8a5e36" stroke-width="52" fill="none" stroke-linecap="round" transform="translate(0,4)"/><path d="${d}" stroke="#ecdcb8" stroke-width="48" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#d8c29a" stroke-width="3" stroke-dasharray="2 9" fill="none"/>`;
+    h += "\x01" + `<svg class="abs" style="left:0;top:0;overflow:visible" width="${W}" height="${H}"><path d="${d}" stroke="#8a5e36" stroke-width="52" fill="none" stroke-linecap="round" transform="translate(0,4)"/><path d="${d}" stroke="#ecdcb8" stroke-width="48" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#d8c29a" stroke-width="3" stroke-dasharray="2 9" fill="none"/></svg>\x01<svg class="abs" style="left:0;top:0;overflow:visible" width="${W}" height="${H}">`;
     for (let k = Math.ceil((ct - SONG.first) / b); SONG.first + k * b < ct + LEAD; k++) { const tk = SONG.first + k * b; if (tk < 0) continue; const [x, y] = path(1 - (tk - ct) / LEAD); h += `<circle cx="${x}" cy="${y}" r="${k % 4 === 0 ? 5 : 3}" fill="#c9a777"/>`; }
     for (const n of s.notes) {
       if (!n.hold || !n.hit && n.judged) continue;
@@ -490,16 +496,16 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     }
     h += `</svg>`;
     const beatK = ct > SONG.first ? 1 - (((ct - SONG.first) / b) % 1) : 0;
-    h += `<div class="vs-ring" style="left:${P1[0]}px;top:${P1[1]}px"><div style="width:62px;height:62px;border-radius:50%;border:7px solid #fff4d0;box-shadow:0 0 0 3px #8a5e36,0 0 ${12 + beatK * 18}px rgba(255,214,120,${0.4 + beatK * 0.5});background:rgba(255,240,200,.18);transform:scale(${1 + beatK * 0.08})"></div></div>`;
+    h += "\x01" + `<div class="vs-ring" style="left:${P1[0]}px;top:${P1[1]}px"><div style="width:62px;height:62px;border-radius:50%;border:7px solid #fff4d0;box-shadow:0 0 0 3px #8a5e36,0 0 ${12 + beatK * 18}px rgba(255,214,120,${0.4 + beatK * 0.5});background:rgba(255,240,200,.18);transform:scale(${1 + beatK * 0.08})"></div></div>`;
     for (const n of s.notes) {
       const tt = n.t - ct; if (tt > LEAD || n.judged || tt < -0.25) continue;
       const [x, y] = path(Math.min(1, 1 - tt / LEAD));
-      h += `<div class="vs-ring" style="left:${x}px;top:${y}px">${gl(n.btn, n.btn === "run")}</div>`;
+      h += "\x01" + `<div class="vs-ring" style="left:${x}px;top:${y}px">${gl(n.btn, n.btn === "run")}</div>`;
     }
     const vs = SONG.verses[Math.min(2, s.vi)][0];
-    if (!s.wait && ct > -1 && ct < vs && vs - ct < 4.2 * b) h += at(W / 2 + 200, 250, "vs-pop", ct < vs - 4 * b ? "Get ready" : `${Math.min(4, Math.ceil((vs - ct) / b))}…`);
-    if (!s.started) h += at(W / 2 + 200, 250, "vs-pop", "Get ready");
-    if (!touch) h += `<div class="abs clay vs-help"><span>${gl("run")} flick on the drum</span><span>${gl("hop")} draft (hold the long ones)</span><span>${gl("act")} wind on</span></div><div class="abs clay vs-x">${gl("pause")} stop</div>`;
+    if (!s.wait && ct > -1 && ct < vs && vs - ct < 4.2 * b) h += "\x01" + at(W / 2 + 200, 250, "vs-pop", ct < vs - 4 * b ? "Get ready" : `${Math.min(4, Math.ceil((vs - ct) / b))}…`);
+    if (!s.started) h += "\x01" + at(W / 2 + 200, 250, "vs-pop", "Get ready");
+    if (!touch) h += "\x01" + `<div class="abs clay vs-help"><span>${gl("run")} flick on the drum</span><span>${gl("hop")} draft (hold the long ones)</span><span>${gl("act")} wind on</span></div><div class="abs clay vs-x">${gl("pause")} stop</div>`;
     return h;
   }
   function songStars(s) { const acc = s.total ? s.hits / s.total : 0; return Math.max(1, 3 - (acc < 0.8 ? 1 : 0) - (acc < 0.55 ? 1 : 0) - (s.time <= 0 ? 1 : 0)); }

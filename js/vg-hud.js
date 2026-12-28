@@ -41,7 +41,7 @@ const VGHud = (() => {
   }
   function toggle() { if (build()) setOpen(!open); }
   // Notes (Bobby's pick, idea 2, 2026-12-19): every hint that floated over Mary's head, newest first, to read again
-  let tab = "tasks";
+  let tab = "tasks", listKey = null;
   function setTab(t) {
     tab = t; for (const b of root.querySelectorAll(".vh-tab")) b.classList.toggle("on", b.dataset.tab === t);
     Sound.sfx("select"); renderList();
@@ -59,7 +59,12 @@ const VGHud = (() => {
     }
   }
   function renderList() {
-    const f = followed(); list.innerHTML = "";
+    const f = followed();
+    // only when something in it changed: rebuilding it four times a second took the row away under a finger
+    const ns = tab === "notes" ? (api().notes && api().notes()) || [] : [];
+    const key = JSON.stringify([tab, Input.device(), f && f.id, tab === "notes" ? ns.map((n) => [n.msg, n.area, ago(n.at)]) : api().quests().map((q) => [q.id, q.title, q.done, q.hideTrack, seen.has(q.id), f && q.id === f.id ? [q.step, api().questSteps(q).map((o) => [o.ok, o.name])] : 0])]);
+    if (key === listKey) return; listKey = key;
+    list.innerHTML = "";
     if (tab === "notes") { renderNotes(); return; }
     $(".vh-hint", root).textContent = Input.device() === "pad" ? "RB: notes" : "tap a task to follow it";
     const ts = tasks().slice().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
@@ -102,6 +107,7 @@ const VGHud = (() => {
     const a1 = popEl.animate(drop, { duration: 450, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "forwards" });
     bar.animate([{ width: "0%" }, { width: "100%" }], { duration: 2100, delay: 450, fill: "forwards" });
     setTimeout(() => {
+      try {
       // measured now, after the drop has landed (measuring before it, 140 px higher, sent it past the button)
       const r = popEl.getBoundingClientRect(), b = btn.getBoundingClientRect(), stage = document.getElementById("stage").getBoundingClientRect();
       const k = stage.width / document.getElementById("stage").offsetWidth;                                   // screen px per stage px
@@ -116,6 +122,7 @@ const VGHud = (() => {
         btn.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); sparkle(); Sound.sfx("chime");
         refresh(); setTimeout(nextPop, 250);
       };
+      } catch (e) { console.warn("task card", e); popEl.hidden = true; a1.cancel(); popping = false; }          // the next task card can still come
     }, 2550);
   }
   function sparkle() {
@@ -127,7 +134,7 @@ const VGHud = (() => {
   }
   function refresh() {
     if (!badge) return;
-    const n = tasks().length; badge.textContent = n; badge.hidden = n === 0;
+    const n = tasks().length; if (badge.textContent !== String(n)) badge.textContent = n; badge.hidden = n === 0;
     if (open) renderList();
   }
 

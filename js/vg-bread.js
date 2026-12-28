@@ -259,16 +259,16 @@ const J_GRIND = {
   },
   hud() {
     const s = this.s, d = D(); let h = titleH(this.icon, this.title, this.sub);
-    h += stepsH(["Grind", "Mix", "Fire", "Bake"], 0);
-    h += `<div class="abs clay pips"><span>🥣 flour</span>${meterH(s.flour, [1, 1], "#fff", 150)}</div>`;
+    h += "\x01" + stepsH(["Grind", "Mix", "Fire", "Bake"], 0);
+    h += "\x01" + `<div class="abs clay pips"><span>🥣 flour</span>${meterH(s.flour, [1, 1], "#fff", 150)}</div>`;
     const [gx, gy] = scr(quern.upper.getWorldPosition(new THREE.Vector3()).setY(0.3));
     // the beat: a ring around the stone that fills and flashes on the beat
     const ph = s.beatT / d.beat, hit = Math.min(s.beatT, d.beat - s.beatT) < d.beatWin;
-    h += `<div class="ring" style="left:${gx}px;top:${gy}px"><div class="beat${hit ? " hot" : ""}" style="--k:${(1 - ph).toFixed(3)}"></div></div>`;
-    if (s.end) return h + endCard(s, this);
-    if (s.hopper <= 0.12) h += at(gx + 170, gy - 70, "chip clay warn", `${gl("X", "🌾", 1)} The mill is empty: add grain`, `transform:translate(0,-50%) scale(${pulse()})`);
-    else h += at(gx + 170, gy - 70, "chip clay", `${gl("A", "🔄", 1)} ${hit ? "Push now!" : "Push on the glow"}`, `transform:translate(0,-50%) scale(${hit ? 1.08 : 1})`);
-    h += helpH([`${gl("A", "🔄")} push the stone round`, `${gl("X", "🌾")} add a handful of barley`, `<em>pushing on the glow grinds faster</em>`]);
+    h += "\x01" + `<div class="ring" style="left:${gx}px;top:${gy}px"><div class="beat${hit ? " hot" : ""}" style="--k:${(1 - ph).toFixed(3)}"></div></div>`;
+    if (s.end) return h + "\x01" + endCard(s, this);
+    if (s.hopper <= 0.12) h += "\x01" + at(gx + 170, gy - 70, "chip clay warn", `${gl("X", "🌾", 1)} The mill is empty: add grain`, `transform:translate(0,-50%) scale(${pulse()})`);
+    else h += "\x01" + at(gx + 170, gy - 70, "chip clay", `${gl("A", "🔄", 1)} ${hit ? "Push now!" : "Push on the glow"}`, `transform:translate(0,-50%) scale(${hit ? 1.08 : 1})`);
+    h += "\x01" + helpH([`${gl("A", "🔄")} push the stone round`, `${gl("X", "🌾")} add a handful of barley`, `<em>pushing on the glow grinds faster</em>`]);
     return h;
   },
 };
@@ -359,23 +359,23 @@ const J_MIX = {
   },
   hud() {
     const s = this.s, d = D(); let h = titleH(this.icon, this.title, this.sub);
-    h += stepsH(["Grind", "Mix", "Fire", "Bake"], 1);
-    h += `<div class="abs substeps">${this.steps.map((n, i) => `<span class="${i === s.phase ? "on" : i < s.phase ? "done" : ""}">${i < s.phase || s.end ? "✓ " : ""}${n}</span>`).join("")}</div>`;
-    if (s.end) return h + endCard(s, this);
+    h += "\x01" + stepsH(["Grind", "Mix", "Fire", "Bake"], 1);
+    h += "\x01" + `<div class="abs substeps">${this.steps.map((n, i) => `<span class="${i === s.phase ? "on" : i < s.phase ? "done" : ""}">${i < s.phase || s.end ? "✓ " : ""}${n}</span>`).join("")}</div>`;
+    if (s.end) return h + "\x01" + endCard(s, this);
     const [tx, ty] = scr(trough.g.position.clone().setY(0.25));
     if (s.phase === 0) {
-      h += at(tx + 190, ty - 40, "clay gauge", `<div class="glab">water</div><div class="vbar"><div class="vband" style="bottom:${d.band[0] * 100}%;height:${(d.band[1] - d.band[0]) * 100}%"></div><div class="vfill" style="height:${s.level * 100}%"></div></div>`);
-      h += at(tx + 250, ty - 120, "chip clay" + (s.level > d.band[1] ? " warn" : ""), `${gl("A", "💧", 1)} ${s.level <= 0 ? "Hold to pour water" : s.level < d.band[0] ? "Keep pouring…" : s.level <= d.band[1] ? "Let go now!" : "Too much! Let go"}`, `transform:translate(0,-50%) scale(${s.level >= d.band[0] && s.level <= d.band[1] ? pulse() : 1})`);
-      h += helpH([`${gl("A", "💧")} hold to pour, let go in the green`, `<em>too much water? Mary adds meal, no harm done</em>`]);
+      h += "\x01" + at(tx + 190, ty - 40, "clay gauge", `<div class="glab">water</div><div class="vbar"><div class="vband" style="bottom:${d.band[0] * 100}%;height:${(d.band[1] - d.band[0]) * 100}%"></div><div class="vfill" style="height:${s.level * 100}%"></div></div>`);
+      h += "\x01" + at(tx + 250, ty - 120, "chip clay" + (s.level > d.band[1] ? " warn" : ""), `${gl("A", "💧", 1)} ${s.level <= 0 ? "Hold to pour water" : s.level < d.band[0] ? "Keep pouring…" : s.level <= d.band[1] ? "Let go now!" : "Too much! Let go"}`, `transform:translate(0,-50%) scale(${s.level >= d.band[0] && s.level <= d.band[1] ? pulse() : 1})`);
+      h += "\x01" + helpH([`${gl("A", "💧")} hold to pour, let go in the green`, `<em>too much water? Mary adds meal, no harm done</em>`]);
     } else if (s.phase === 1) {
       const [lx, ly] = scr(trough.leaven.getWorldPosition(new THREE.Vector3()));
-      h += at(lx + 40, ly - 70, "chip clay", `${gl("X", "🫳", 1)} Hide the leaven in the meal`, `transform:translate(0,-50%) scale(${pulse()})`);
-      h += helpH([`${gl("X", "🫳")} work in a lump of yesterday's dough`]);
+      h += "\x01" + at(lx + 40, ly - 70, "chip clay", `${gl("X", "🫳", 1)} Hide the leaven in the meal`, `transform:translate(0,-50%) scale(${pulse()})`);
+      h += "\x01" + helpH([`${gl("X", "🫳")} work in a lump of yesterday's dough`]);
     } else if (s.phase === 2) {
-      h += at(tx + 200, ty - 70, "chip clay big", `${gl(s.want, s.want === "A" ? "👐" : "🔃", 1)} ${s.want === "A" ? "Push" : "Fold"}`, `transform:translate(0,-50%) scale(${pulse()})`);
-      h += at(tx, ty + 95, "clay dotsrow", `${Array.from({ length: d.kneads }, (_, i) => `<span class="dot${i < s.kn ? " on" : ""}"></span>`).join("")}`, "transform:translate(-50%,0)");
-      h += helpH([`${gl("A", "👐")} push the dough away`, `${gl("X", "🔃")} fold it back`, `<em>take turns, no hurry</em>`]);
-    } else h += at(tx, ty - 130, "chip clay", "☀️ Covered with a cloth to rise", "transform:translate(-50%,-50%)");
+      h += "\x01" + at(tx + 200, ty - 70, "chip clay big", `${gl(s.want, s.want === "A" ? "👐" : "🔃", 1)} ${s.want === "A" ? "Push" : "Fold"}`, `transform:translate(0,-50%) scale(${pulse()})`);
+      h += "\x01" + at(tx, ty + 95, "clay dotsrow", `${Array.from({ length: d.kneads }, (_, i) => `<span class="dot${i < s.kn ? " on" : ""}"></span>`).join("")}`, "transform:translate(-50%,0)");
+      h += "\x01" + helpH([`${gl("A", "👐")} push the dough away`, `${gl("X", "🔃")} fold it back`, `<em>take turns, no hurry</em>`]);
+    } else h += "\x01" + at(tx, ty - 130, "chip clay", "☀️ Covered with a cloth to rise", "transform:translate(-50%,-50%)");
     return h;
   },
 };
@@ -404,15 +404,15 @@ const J_FIRE = {
   scene(dt) { fireScene(this.s, dt, this.s.heat, this.s.ready / D().fireNeed); maryAtOven(this.s, dt, this.s.tossT < 1 ? this.s.tossT : -1); tossScene(this.s); },
   hud() {
     const s = this.s, d = D(); let h = titleH(this.icon, this.title, this.sub);
-    h += stepsH(["Grind", "Mix", "Fire", "Bake"], 2);
-    h += `<div class="abs clay pips"><span>🔥 ready</span>${meterH(s.ready / d.fireNeed, [1, 1], "#fff", 150)}</div>`;
-    if (s.end) return h + endCard(s, this);
+    h += "\x01" + stepsH(["Grind", "Mix", "Fire", "Bake"], 2);
+    h += "\x01" + `<div class="abs clay pips"><span>🔥 ready</span>${meterH(s.ready / d.fireNeed, [1, 1], "#fff", 150)}</div>`;
+    if (s.end) return h + "\x01" + endCard(s, this);
     const [ox, oy] = scr(oven.g.position.clone().setY(OV.Hh * 0.55));
     const inBand = s.heat >= d.heatBand[0] && s.heat <= d.heatBand[1];
-    h += at(ox + 230, oy - 20, "clay gauge", `<div class="glab">heat</div><div class="vbar heat"><div class="vband" style="bottom:${d.heatBand[0] / 1.15 * 100}%;height:${(d.heatBand[1] - d.heatBand[0]) / 1.15 * 100}%"></div><div class="vfill" style="height:${s.heat / 1.15 * 100}%"></div></div>`);
+    h += "\x01" + at(ox + 230, oy - 20, "clay gauge", `<div class="glab">heat</div><div class="vbar heat"><div class="vband" style="bottom:${d.heatBand[0] / 1.15 * 100}%;height:${(d.heatBand[1] - d.heatBand[0]) / 1.15 * 100}%"></div><div class="vfill" style="height:${s.heat / 1.15 * 100}%"></div></div>`);
     const msg = s.heat < d.heatBand[0] ? [gl("A", "🌿", 1) + " Feed the fire", " warn"] : s.heat > d.heatBand[1] ? ["🔥 Roaring! Let it settle", " warn"] : [gl("X", "🟤", 1) + " Nice and hot. Keep it there", ""];
-    h += at(ox + 300, oy - 120, "chip clay" + msg[1], msg[0], `transform:translate(0,-50%) scale(${inBand ? 1 : pulse()})`);
-    h += helpH([`${gl("A", "🌿")} brushwood: quick, big heat`, `${gl("X", "🟤")} dung cake: slow, steady heat`, `<em>keep the flame in the green</em>`]);
+    h += "\x01" + at(ox + 300, oy - 120, "chip clay" + msg[1], msg[0], `transform:translate(0,-50%) scale(${inBand ? 1 : pulse()})`);
+    h += "\x01" + helpH([`${gl("A", "🌿")} brushwood: quick, big heat`, `${gl("X", "🟤")} dung cake: slow, steady heat`, `<em>keep the flame in the green</em>`]);
     return h;
   },
 };
@@ -509,23 +509,23 @@ const J_BAKE = {
   },
   hud() {
     const s = this.s, d = D(); let h = titleH(this.icon, this.title, this.sub);
-    h += stepsH(["Grind", "Mix", "Fire", "Bake"], 3);
-    h += `<div class="abs clay pips"><span>🫓 loaves</span>${[0, 1, 2].map((i) => `<span class="loaf ${s.loaves[i] || ""}"></span>`).join("")}</div>`;
-    if (s.end) return h + endCard(s, this);
+    h += "\x01" + stepsH(["Grind", "Mix", "Fire", "Bake"], 3);
+    h += "\x01" + `<div class="abs clay pips"><span>🫓 loaves</span>${[0, 1, 2].map((i) => `<span class="loaf ${s.loaves[i] || ""}"></span>`).join("")}</div>`;
+    if (s.end) return h + "\x01" + endCard(s, this);
     const [ox, oy] = scr(oven.g.position.clone().setY(OV.Hh));
     if (s.phase === "pat") {
       const [px, py] = oven.pat && oven.pat.visible ? scr(oven.pat.position) : [ox - 200, oy];
-      h += at(px - 40, py - 90, "chip clay", `${gl("A", "👏", 1)} Pat it flat (${s.pats} of 3)`, `transform:translate(-100%,-50%) scale(${pulse()})`);
-      h += helpH([`${gl("A", "👏")} pat the dough into a flat round`]);
+      h += "\x01" + at(px - 40, py - 90, "chip clay", `${gl("A", "👏", 1)} Pat it flat (${s.pats} of 3)`, `transform:translate(-100%,-50%) scale(${pulse()})`);
+      h += "\x01" + helpH([`${gl("A", "👏")} pat the dough into a flat round`]);
     } else if (s.phase === "stick") {
       const on = s.hot.some((x) => Math.abs(x.a - (BACK + s.aim)) < d.patch);
-      h += at(ox + 260, oy - 60, "chip clay", `${gl("A", "🫓", 1)} ${on ? "Slap it on now!" : "Slap it on a glowing spot"}`, `transform:translate(0,-50%) scale(${on ? pulse() * 1.04 : 1})`);
-      h += helpH([`${gl("A", "🫓")} press the round onto the hot wall`, `<em>missed? It just comes back to your hand</em>`]);
+      h += "\x01" + at(ox + 260, oy - 60, "chip clay", `${gl("A", "🫓", 1)} ${on ? "Slap it on now!" : "Slap it on a glowing spot"}`, `transform:translate(0,-50%) scale(${on ? pulse() * 1.04 : 1})`);
+      h += "\x01" + helpH([`${gl("A", "🫓")} press the round onto the hot wall`, `<em>missed? It just comes back to your hand</em>`]);
     } else {
       const g0 = d.golden[0] / 1.1, g1 = d.golden[1] / 1.1;
-      h += at(ox + 260, oy - 60, "chip clay" + (s.cook > d.golden[1] ? " warn" : ""), `${gl("X", "🤲", 1)} ${s.cook < d.golden[0] ? "Baking… wait for golden" : s.cook <= d.golden[1] ? "Golden! Peel it off" : "Quick, peel it off!"}`, `transform:translate(0,-50%) scale(${s.cook >= d.golden[0] ? pulse() : 1})`);
-      h += at(ox + 260, oy + 0, "clay pips static", `<div class="meter brown" style="width:220px"><div class="band" style="left:${g0 * 100}%;width:${(g1 - g0) * 100}%"></div><div class="needle" style="left:${clamp(s.cook / 1.1, 0, 1) * 100}%"></div><span>golden</span></div>`);
-      h += helpH([`${gl("X", "🤲")} peel the loaf off when it's golden`]);
+      h += "\x01" + at(ox + 260, oy - 60, "chip clay" + (s.cook > d.golden[1] ? " warn" : ""), `${gl("X", "🤲", 1)} ${s.cook < d.golden[0] ? "Baking… wait for golden" : s.cook <= d.golden[1] ? "Golden! Peel it off" : "Quick, peel it off!"}`, `transform:translate(0,-50%) scale(${s.cook >= d.golden[0] ? pulse() : 1})`);
+      h += "\x01" + at(ox + 260, oy + 0, "clay pips static", `<div class="meter brown" style="width:220px"><div class="band" style="left:${g0 * 100}%;width:${(g1 - g0) * 100}%"></div><div class="needle" style="left:${clamp(s.cook / 1.1, 0, 1) * 100}%"></div><span>golden</span></div>`);
+      h += "\x01" + helpH([`${gl("X", "🤲")} peel the loaf off when it's golden`]);
     }
     return h;
   },
@@ -630,6 +630,7 @@ body.vg-baking #village-screen canvas.vg-gl.painted{filter:none}
     for (const k in I.JOBS) I.JOBS[k].reset();
     const out = { stars: [], loaves: null };
     let quit = false, tbKey = null, quitTap = 0;
+    I.PREV.A = I.PREV.X = I.PREV.wasA = I.IN.A = I.IN.X = I.touchHeld.A = I.touchHeld.X = 0;          // nothing held over from last time
     dbg = { auto: window.__vbAuto || (dbg ? dbg.auto : 0), job: null, s: null };          // __vbAuto: test autoplay
     try {
       for (let ji = 0; ji < list.length && !quit; ji++) {
@@ -643,7 +644,7 @@ body.vg-baking #village-screen canvas.vg-gl.painted{filter:none}
           // touch buttons follow the job's current actions
           const acts = dev() === "touch" ? (J.touch() || []) : [], key = dev() + JSON.stringify(acts);
           if (key !== tbKey) {
-            tbKey = key; tb.innerHTML = "";
+            tbKey = key; tb.innerHTML = ""; I.touchHeld.A = I.touchHeld.X = 0;          // a button taken away under the finger is let go
             acts.forEach(([b, icon, label], i) => {
               const el = document.createElement("div"); el.className = "tb"; el.style.right = (36 + (acts.length - 1 - i) * 140) + "px"; el.style.bottom = (i % 2 ? 96 : 34) + "px";
               el.innerHTML = `<div><b>${icon}</b>${label}</div>`;
@@ -668,7 +669,7 @@ body.vg-baking #village-screen canvas.vg-gl.painted{filter:none}
           if (name !== "fire" && name !== "bake") I.fireScene({}, dt, 0.25, 0);
           if (!wasEnd && J.s.end) { Sound.sfx("chime"); }
           if (I.PRESS.A || I.PRESS.X) Sound.sfx("step");
-          hud.innerHTML = J.hud(dt) + I.drawPops(dt);
+          VG.paint(hud, J.hud(dt) + "\x01" + I.drawPops(dt));
           if (I.done()) { out.stars.push(J.s.stars || 2); if (name === "bake") out.loaves = J.s.loaves.slice(); break; }
         }
       }

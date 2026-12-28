@@ -176,8 +176,10 @@ const VGSound = (() => {
     },
   };
 
+  // with the sound asleep (a call, the lock screen) its clock stands still: anything started then would all play at once on waking
+  const awake = () => on && ready() && ac.state === "running";
   function play(kind, x, z, r = 14, base = 1, extra) {
-    if (!on || !ready() || !V[kind]) return;
+    if (!awake() || !V[kind]) return;
     const sp = spatial(x, z, r); if (sp.g < 0.02) return;
     V[kind](ac.currentTime + 0.02, out(sp.g * base, sp.pan), extra);
   }
@@ -189,8 +191,10 @@ const VGSound = (() => {
     for (const l of loops) if (l.built) { try { l.out.gain.setTargetAtTime(0, ac.currentTime, 0.3); } catch (e) { /* closed */ } }
   }
   function start() { on = true; }
+  let wait = 0;
   function update(dt, api) {
-    if (!on || !ready()) return;
+    if (!awake()) return;
+    wait += dt; if (wait < 0.1) return; dt = wait; wait = 0;          // ten times a second is plenty: every change glides
     const p = api.player, outside = api.cur.id === "out";
     const at = api.cur.interior && api.cur.outside ? api.cur.outside : p;
     L.x = at.x; L.z = at.z;
@@ -212,8 +216,8 @@ const VGSound = (() => {
   }
   // a person says something: a hum from where they stand (o: { pitch, n, ask })
   // a child's giggle, "hee-hee-hee", from where the child is (hide and seek, js/vg-hide.js)
-  function giggle(e, r = 16) { if (!on || !ready()) return; const sp = spatial(e.x, e.z, r); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), { pitch: pitchFor(e) * 1.35, n: 3 + ((rnd() * 2) | 0), short: true, ask: false, level: 0.075 }); }
-  function say(e, o, near) { if (!on || !ready()) return; const sp = near ? { g: 1, pan: 0 } : spatial(e.x, e.z, 14); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), o); }
+  function giggle(e, r = 16) { if (!awake()) return; const sp = spatial(e.x, e.z, r); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), { pitch: pitchFor(e) * 1.35, n: 3 + ((rnd() * 2) | 0), short: true, ask: false, level: 0.075 }); }
+  function say(e, o, near) { if (!awake()) return; const sp = near ? { g: 1, pan: 0 } : spatial(e.x, e.z, 14); if (sp.g < 0.03) return; hum(ac.currentTime + 0.02, out(sp.g, sp.pan), o); }
   // pitch from how someone looks: men low, women higher, children highest
   function pitchFor(e) {
     if (e.voiceP) return e.voiceP;

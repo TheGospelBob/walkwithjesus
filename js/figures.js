@@ -212,7 +212,7 @@ const Figures = (() => {
     c.mixer.update(dt);
   }
   // rotate a bone about the figure's own axes (x: left, y: up, z: forward), on top of the animated pose
-  const _pq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Quaternion();
+  const _pq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Quaternion(), _gi = new THREE.Quaternion();
   // The mixer only writes a bone when its animated value changed since the last frame, so a pose added on
   // top would pile up frame after frame (arms and legs spinning). Each turned bone remembers its clean
   // animated rotation, and gets it back before the next mixer update.
@@ -224,7 +224,7 @@ const Figures = (() => {
     _e.set(rx, ry, rz, "ZXY"); _r.setFromEuler(_e);
     // world rotation = G * R * G^-1, applied to the bone's world orientation
     _w.copy(_pq).multiply(bone.quaternion);
-    const gi = _gq.clone().invert();
+    const gi = _gi.copy(_gq).invert();
     _w.premultiply(gi).premultiply(_r).premultiply(_gq);
     bone.quaternion.copy(_pq.invert().multiply(_w));
     bone.updateMatrixWorld(true);

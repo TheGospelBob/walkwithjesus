@@ -74,7 +74,8 @@ const VGCave = (() => {
       leave: () => back(),
       error: (e, where) => { try { if (window.Report) Report.error(e, { where: "cave " + (where || "") }); } catch (x) { /* */ } },
     };
-    f.addEventListener("load", () => { let ok = false; try { ok = !!f.contentDocument.getElementById("front"); if (ok) f.contentWindow.focus(); } catch (e) { /* */ } if (!ok) back("The way in is blocked just now. Check your connection and try again."); });
+    const late = setTimeout(() => { let ok = false; try { ok = !!f.contentDocument.getElementById("front"); } catch (e) { /* */ } if (!ok) back("The way in is blocked just now. Check your connection and try again."); }, 25000);          // never stuck in the dark on a lost connection
+    f.addEventListener("load", () => { clearTimeout(late); let ok = false; try { ok = !!f.contentDocument.getElementById("front"); if (ok) f.contentWindow.focus(); } catch (e) { /* */ } if (!ok) back("The way in is blocked just now. Check your connection and try again."); });
     f.src = "cave.html?v=" + (window.WWJ_BUILD || ""); S.frame = f; document.body.appendChild(f);
     api.hold(true); try { Sound.rest(true); } catch (e) { /* */ }
   }
@@ -99,12 +100,13 @@ const VGCave = (() => {
     api.faceTo(p, B0.x, B0.z);
     try { Sound.sfx("haul"); } catch (e) { /* */ }
     await api.wait(350);
+    try {
     try { Sound.sfx("rumble"); } catch (e) { /* */ }
     const r0 = bo.rotation.z;
     await api.tween(1500, (u) => { bo.position.x = B0.x + (B1.x - B0.x) * u; bo.position.z = B0.z + (B1.z - B0.z) * u; bo.rotation.z = r0 - u * 2.1; bo.position.y = 0.68 + Math.sin(u * Math.PI) * 0.05; });
     try { Sound.sfx("thud"); } catch (e) { /* */ }
     S.moved = true; save((c) => (c.moved = true));
-    api.lock(false); S.busy = false;
+    } finally { api.lock(false); if (S) S.busy = false; }
     api.flash("The boulder rolls aside. There's a cave behind it!", 3.2);
   }
   // ---------------------------------------------------------------- install / update

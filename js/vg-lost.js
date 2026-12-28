@@ -139,8 +139,11 @@ const VGLost = (() => {
   // 2026-12-19: point at the trader or the one who gets the item, not at the market). Reads live each frame; if the
   // person can't be found it falls back to the fixed spot.
   function who(name, fb) {
+    let had = null, t = -1;          // map, x and z are read one after the other: one look a frame is enough
     const find = () => {
-      const api = S && S.api; if (!api) return null;
+      const api = S && S.api; if (!api) return null; if (t === api.t) return had; t = api.t; return (had = look(api));
+    };
+    const look = (api) => {
       const all = api.ents.filter((e) => e.name === name && e.mesh && e.mesh.visible !== false); if (!all.length) return null;
       const p = api.player; all.sort((a, b) => (a.map !== p.map) - (b.map !== p.map) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       return all[0];
@@ -189,6 +192,8 @@ const VGLost = (() => {
   }
 
   // ---------------------------------------------------------------- the finds
+  // Mary stands still while fn plays out; whatever happens in it, she can walk again afterwards
+  async function held(api, fn) { S.busy = true; api.lock(true); try { await fn(); } finally { api.lock(false); if (S) S.busy = false; } }
   function sweep(api, i) {
     if (S.busy || (V().coins || [])[i]) return;
     if (!hasTool("broom")) { api.flash("A drift of dust in the corner. Is that something shiny? A broom would help.", 3.2); return; }
@@ -217,13 +222,14 @@ const VGLost = (() => {
       const n = coinsGot(); api.addCoins(1, n < 3 ? `A coin in the dust (${n} of 3)` : "The last coin in the dust!");
       if (n >= 3) setTimeout(() => api.flash("Every corner swept! That's all three coins.", 3), 900);
       refresh();
-    });
+    }).catch((e) => { console.error("sweep", e); if (br) br.off(); p.carryPose = prevPose; if (S && S.busy) { S.busy = false; api.lock(false); } });
   }
   async function cistern(api) {
     if (S.busy) return; const st = state("ring");
     if (st > 0) { api.flash("Just dark, still water, far below.", 2.4); return; }
     if (!hasTool("rope")) { know("ring"); api.flash("Something glints far down in the dark water. It's too deep to reach. A long rope would do it.", 3.6); return; }
-    S.busy = true; api.lock(true); api.faceTo(api.player, CIST.x, CIST.z);
+    await held(api, async () => {
+    api.faceTo(api.player, CIST.x, CIST.z);
     const rope = S.cist.userData.rope; rope.visible = true;
     try { Sound.sfx("haul"); } catch (e) { /* */ }
     await api.tween(1400, (u) => { rope.scale.y = 0.2 + u * 2.4; rope.position.y = 1.12 - rope.scale.y / 2; });
@@ -232,7 +238,7 @@ const VGLost = (() => {
     await api.tween(1200, (u) => { rope.scale.y = 2.6 - u * 2.4; rope.position.y = 1.12 - rope.scale.y / 2; });
     rope.visible = false; S.cist.userData.glint.visible = false;
     save((l) => { l.ring = 1; l.known = l.known || {}; l.known.ring = true; });
-    api.lock(false); S.busy = false;
+    });
     api.itemGet("💍", "The farmer's wife's ring", "A bronze ring on the end of your rope! Take it back to the farmer's wife.");
     refresh();
   }
@@ -240,11 +246,12 @@ const VGLost = (() => {
     if (S.busy) return;
     if (S.cut) { if (state("whorl") === 0) pickWhorl(api); return; }
     if (!hasTool("hook")) { know("whorl"); S.seenBram = true; api.flash("Thorny brambles. Something pale is caught deep inside. A pruning hook would cut through.", 3.6); refresh(); return; }
-    S.busy = true; api.lock(true); api.faceTo(api.player, BRAM.x, BRAM.z);
+    await held(api, async () => {
+    api.faceTo(api.player, BRAM.x, BRAM.z);
     for (let i = 0; i < 3; i++) { try { Sound.sfx("haul"); VGSound.play("rustle", BRAM.x, BRAM.z, 8, 1.5); } catch (e) { /* */ } await api.wait(260); }
     const b = S.bram; await api.tween(700, (u) => { b.scale.set(1 - u * 0.75, 1 - u * 0.8, 1 - u * 0.75); b.position.x = BRAM.x - 0.8 * u; });
     S.cut = true; save((l) => (l.cut = true));
-    api.lock(false); S.busy = false;
+    });
     api.flash("The brambles are cut back. There's the spindle whorl!", 2.8);
   }
   function pickWhorl(api) {
@@ -254,7 +261,8 @@ const VGLost = (() => {
   async function tree(api) {
     if (S.busy || state("bird") > 0) return;
     if (!hasTool("staff")) { know("bird"); S.seenTree = true; api.flash("A little clay bird is caught high in the olive branches. Too high to reach... A shepherd's staff might do it.", 3.8); refresh(); return; }
-    S.busy = true; api.lock(true); api.faceTo(api.player, TREE.x, TREE.z);
+    await held(api, async () => {
+    api.faceTo(api.player, TREE.x, TREE.z);
     try { Sound.sfx("haul"); VGSound.play("rustle", TREE.x, TREE.z, 8, 1.6); } catch (e) { /* */ }
     await api.wait(350);
     const b = S.bird, y0 = b.position.y, p = api.player, tx = (b.position.x + p.x) / 2, tz = (b.position.z + p.z) / 2, x0 = b.position.x, z0 = b.position.z, gy = Math.max(0, api.maps.out.grid.at(tx, tz)) + 0.06;
@@ -262,7 +270,7 @@ const VGLost = (() => {
     try { Sound.sfx("thud"); } catch (e) { /* */ }
     await api.wait(300); b.visible = false;
     save((l) => { l.bird = 1; l.known = l.known || {}; l.known.bird = true; });
-    api.lock(false); S.busy = false;
+    });
     api.itemGet("🐦", "A clay bird whistle", "The little boy's clay bird! Take it back to him."); refresh();
   }
 

@@ -106,7 +106,7 @@ const VGRun = (() => {
         if (Math.hypot(p.x - rx, p.z - rz) < rr && (G.next < RINGS.length - 1 || p.y > 0.8)) { G.next++; Sound.sfx("catch"); Input.rumble && Input.rumble("tick"); }
         G.recT -= dt; while (G.recT <= 0) { G.recT += 0.1; G.rec.push(Math.round(p.x * 20), Math.round(p.y * 20), Math.round(p.z * 20), Math.round(p.turn * 20)); }
         if (G.ghost) ghostStep(G.ghost, G.t);
-        G.track.rings.forEach((m, i) => { m.visible = i >= G.next && i < G.next + 3; m.material.opacity = i === G.next ? 0.95 : 0.4; }); for (const d of G.track.dots) d.m.visible = d.leg >= G.next && d.leg < G.next + 3;
+        if (G.next !== G.seen) { G.seen = G.next; G.track.rings.forEach((m, i) => { m.visible = i >= G.next && i < G.next + 3; m.material.opacity = i === G.next ? 0.95 : 0.4; }); for (const d of G.track.dots) d.m.visible = d.leg >= G.next && d.leg < G.next + 3; }
         const w = J.pct(), txt = `<span>💧 <b class="${w < 40 ? "low" : ""}">${w}%</b></span><span>⏱ <b>${G.t.toFixed(1)}</b></span><small>${Math.min(G.next, RINGS.length)} of ${RINGS.length} rings</small>${G.ghost ? `<small>Best ${saved.t.toFixed(1)}s</small>` : ""}`;
         if (txt !== last) { box.innerHTML = txt; last = txt; }
         const dry = w < 4, home = G.next >= RINGS.length;
@@ -125,7 +125,7 @@ const VGRun = (() => {
   }
   function clean(api) {
     const g = G; G = null; if (!g) return;
-    if (g.jar) g.jar.end(); if (g.pill) g.pill.remove(); if (g.track) g.track.g.parent && g.track.g.parent.remove(g.track.g);
+    if (g.jar) g.jar.end(); if (g.pill) g.pill.remove(); if (g.track) { g.track.g.parent && g.track.g.parent.remove(g.track.g); g.track.g.traverse((m) => { if (m.isMesh) { if (m.geometry !== track.geo) m.geometry.dispose(); m.material.dispose(); } }); }
     if (g.ghost) api.removeEnt(g.ghost.e);
     for (const { e, saved } of g.crossers) { if (e.mine) { api.removeEnt(e); continue; } api.place(e, "out", saved.x, saved.z, saved.face || 0); e.update = saved.update; e.route = saved.route; e.greet = saved.greet; e.ri = saved.ri || 0; e.wait = 0.5; e.home = saved.home; e.nav = null; e.curAct = saved.act; }
     api.noFocus = false; api.onPause = null; document.body.classList.remove("ng-play");

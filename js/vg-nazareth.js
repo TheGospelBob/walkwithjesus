@@ -779,17 +779,18 @@ const Nazareth = (() => {
   async function robeMoment(api) {
     const p = api.player; if (p.name !== "Mary") return;
     api.lock(true);
+    try {
     await api.fade(true, 700);
-    try { if (typeof Figures !== "undefined") await Figures.load("mary_golden"); } catch (e) { console.warn("golden robe", e); }
+    try { if (typeof Figures !== "undefined") await Promise.race([Figures.load("mary_golden"), api.wait(8000)]); } catch (e) { console.warn("golden robe", e); }
     wearId(api, "festival");
     p.face = p.turn = 0; if (p.mesh) p.mesh.rotation.y = 0; if (p.c) p.c.turn = 0;          // facing the camera
     await api.wait(250);
     await api.fade(false, 800);
     Sound.sfx("chime");
     const c = p.c, shown = c && c.glb && typeof Figures !== "undefined" ? Figures.play(c, "Admire", 0.5) : Promise.resolve(false);
-    await shown;
+    await Promise.race([shown, api.wait(12000)]);
     api.toast("✨", "Festival robe", "Kept for feast days");          // after her look, so it doesn't cover her
-    api.lock(false);
+    } finally { api.ui.fade.classList.remove("on"); api.lock(false); }          // a slow line or a lost picture never leaves her standing in the dark
   }
   function gritBreak(api, pr) {
     const st = api.state; st.broken = (st.broken || 0) + 1; if (st.broken >= 5) api.badge("oops");
@@ -1150,7 +1151,7 @@ const Nazareth = (() => {
       if (st.kid !== "done") api.quest("kid", { title: "The lost kid", step: "Carry the kid back into the pasture.", at: { map: "out", x: 80, z: 37 } });
       return null;
     };
-    st.kidDone = () => { if (st.kid === "done") return; st.kid = "done"; api.questDone("kid"); api.badge("found"); setTimeout(() => api.addCoins(2, "The shepherd boy's thanks"), 1200); api.say([{ who: "Shepherd boy", text: "You found her!" }], null, { speakers: { "Shepherd boy": boy } }); Sound.sfx("chime"); };
+    st.kidDone = () => { if (st.kid === "done") return; st.kid = "done"; bang.visible = false; api.questDone("kid"); api.badge("found"); setTimeout(() => api.addCoins(2, "The shepherd boy's thanks"), 1200); api.say([{ who: "Shepherd boy", text: "You found her!" }], null, { speakers: { "Shepherd boy": boy } }); Sound.sfx("chime"); };
     st.kidCheck = () => {
       const h = api.held, p = api.player;
       if (!h || h.kind !== "kid" || p.map !== "out") return;
@@ -1851,7 +1852,7 @@ const Nazareth = (() => {
       { const w = jar.userData.water, k = Math.max(0, Math.min(1, slosh.level / slosh.FULL)); w.visible = slosh.level > 0.05; w.position.y = (2.9 + 1.3 * k) * Blocky.V; }
       const sp = api.toScreen(p.x, api.headY(p) + 1.05, p.z);
       api.ui.jar.style.left = sp.x + "px"; api.ui.jar.style.top = sp.y + "px";
-      const pct = slosh.pct(); api.ui.jar.querySelector("b").textContent = api.state.empty ? "Empty" : pct + "%";
+      const pct = slosh.pct(), says = api.state.empty ? "Empty" : pct + "%", lb = api.ui.jar.querySelector("b"); if (lb.textContent !== says) lb.textContent = says;
       api.ui.jar.classList.toggle("low", pct < 35);
       if (pouring > 0) pouring -= dt;
       drawJar(hudCv, slosh, pouring, hudDrops, dt);
@@ -1859,7 +1860,9 @@ const Nazareth = (() => {
     async function drawWater(api) {
       const st = api.state, p = api.player, parts = api.maps.out.wellParts;
       if (carrying && slosh.pct() >= 97) { api.flash("Deep and cool. Your jar is already full."); return; }
+      let fresh = false;
       api.lock(true); refilling = true;
+      try {
       api.faceTo(p, 48, 38); p.face = p.turn;
       // the neighbour may have the bucket partway: she lets go, and it comes back to its place first
       wellMary = true;
@@ -1873,16 +1876,18 @@ const Nazareth = (() => {
       await api.tween(900, (u) => { parts.bucket.position.y = 0.0 + u * 1.0; parts.rope.scale.y = 2 - u * 1.0; parts.rope.position.y = 0.9 + u * 0.5; });
       Sound.sfx("splash");
       if (!carrying) { carrying = true; api.ui.jar.hidden = false; slosh.reset(0); }
-      const from = slosh.level; slosh.h.fill(0); slosh.v.fill(0); pouring = 1.2;
-      await pourFromBucket(api, parts, from);
-      wellMary = false;
-      slosh.reset(); refilling = false; st.empty = false; jv.x = jv.z = lastV.x = lastV.z = 0;
-      api.lock(false);
+      fresh = slosh.level < 0.01; slosh.h.fill(0); slosh.v.fill(0); pouring = 1.2;
+      await pourFromBucket(api, parts, slosh.level);
+      } finally {          // whatever happens at the well, the jar is full and Mary can walk on
+        wellMary = false; if (!carrying) { carrying = true; api.ui.jar.hidden = false; }
+        slosh.reset(); refilling = false; st.empty = false; jv.x = jv.z = lastV.x = lastV.z = 0;
+        api.lock(false);
+      }
       if (st.stage === "fetch") {
         st.stage = "carry"; Sound.sfx("chime");
         api.goal("Carry the water home to the big jar");
         api.flash("Walk smoothly: quick turns, hops and drops throw water out.", 4);
-      } else if (st.extra && from < 0.01) { api.goal("Carry the water home to the big jar"); api.flash("Another jar for the house. Carry it home smoothly: 90% or more earns Steady hands.", 4); }
+      } else if (st.extra && fresh) { api.goal("Carry the water home to the big jar"); api.flash("Another jar for the house. Carry it home smoothly: 90% or more earns Steady hands.", 4); }
       else { api.goal("Carry the water home to the big jar"); api.flash("The jar is full again. Gently now!"); }
     }
     // Filling the jar you can see (Bobby, 2026-12-19): the bucket comes up full, Mary sets her jar on the well's rim,
@@ -2060,6 +2065,9 @@ const Nazareth = (() => {
       const st = api.state; dayT -= dt; if (dayT > 0) return; dayT = 0.5;
       if (!["dusk", "angel", "done", "road", "leaving"].includes(st.stage)) dayCheck(api, false);          // Bobby: chores in any order
       daySave(api); rhythm(api);
+      // already indoors when the last chore is done (the water, or a saved day opened at home): "go home" had nowhere to lead,
+      // and she had to walk out and in again. Gabriel comes once she has had a moment.
+      if (st.stage === "dusk" && api.cur.id === "mary" && !api.locked()) { st.homeT = (st.homeT || 0) + 0.5; if (st.homeT >= 3) { st.stage = "angel"; annunciation(api).catch((e) => { console.error(e); if (window.Report) Report.error(e, { where: "annunciation" }); }); } } else st.homeT = 0;
       if (st.stage === "road") {
         const on = api.cur.id === "out" && !st.left; st.roadMark.visible = st.roadGlow.visible = on;
         st.roadMark.position.set(48, 2.0 + Math.sin(api.t * 4) * 0.12, 64.6); st.roadGlow.position.set(48, 0.8, 64.6);
@@ -2093,6 +2101,8 @@ const Nazareth = (() => {
       Sound.track(null);          // the village song fades for Gabriel
       const p = api.player, st = api.state;
       st.stage = "angel";
+      api.lock(true);          // she stays in the room until he speaks (she could walk out while he was still coming in)
+      try {
       // the room fills with light, and the angel comes in unto her (Luke 1:28)
       const room = api.maps.mary;
       // he stands clear of the loom (his wings span about 1.6 m)
@@ -2102,6 +2112,7 @@ const Nazareth = (() => {
       gab.mesh.visible = true; gab.hy = 3.2; gab.y = 3.2; Sound.sfx("heal"); api.camZoom(0.88);
       await api.tween(1800, (u) => { gab.hy = 3.2 - u * 2.7; gab.y = gab.hy; gab.glow.material.opacity = u * 0.85; });
       api.faceTo(gab, p.x, p.z);
+      } finally { api.lock(false); }          // the talk holds her from here
       const kneel = (on) => () => { p.pose = on; P.kneel(p.c, on); };
       api.say([
         { who: "Gabriel", ref: "Luke 1:28" },
@@ -2111,25 +2122,31 @@ const Nazareth = (() => {
         { who: "Gabriel", ref: "Luke 1:35" }, { who: "Gabriel", ref: "Luke 1:36" }, { who: "Gabriel", ref: "Luke 1:37" },
         { who: "Mary", ref: "Luke 1:38", do: kneel(false) },
       ], async () => {
+        api.lock(true); let next = null;
+        try {
         Sound.sfx("unlock");
         await api.tween(1600, (u) => { gab.hy = 0.5 + u * 3; gab.glow.material.opacity = 0.85 * (1 - u); });
         gab.mesh.visible = false; room.lamp.color.set("#ffb860"); api.camZoom(1);
         st.stage = "done"; api.questDone("main");
         saveV("d", (v) => { v.done = [...new Set([...(v.done || []), "mary"])]; v.day = { ...(v.day || {}), v: 1, road: true, water: true, stage: "home", kid: "done", pos: null }; });          // Continue picks up the next morning (New Game starts a fresh one)
         await api.wait(1400);
-        nextMorning(api);
+        next = nextMorning(api);
+        } finally { api.lock(false); }
+        await next;
       }, { speakers: { Gabriel: gab, Mary: p } });
     }
     // Luke 1:39: "And Mary arose in those days, and went into the hill country with haste"
     async function nextMorning(api) {
       const st = api.state; api.lock(true);
+      try {
       await api.fade(true, 1100);
       st.stage = "road"; setHour("morning", true);
       api.gotoMap("out", HOME.x, HOME.z + 1.0, 0); api.applyLight("morning");
       roadGreets(api);
       await api.wait(400); await api.fade(false, 1100);
+      } finally { st.stage = "road"; api.ui.fade.classList.remove("on"); api.lock(false); }
       // the next chapter opens by reading Luke 1:39 aloud, so here it's only a hint
-      api.lock(false); Sound.track(MORNING);
+      Sound.track(MORNING);
       api.areaBanner("Morning", "Mary sets out in haste (Luke 1:39)");
       api.quest("road", { title: "With haste", main: true, step: "Take the south road out of Nazareth, toward the hill country of Judaea.", at: { map: "out", x: 48, z: 64.6 } });
       api.goal("Set out on the south road to the hill country");
@@ -2151,17 +2168,17 @@ const Nazareth = (() => {
       api.lock(true);
       const t0 = performance.now();
       const x = p.x;
-      while (p.z > 62.4 && performance.now() - t0 < 2000) { const dt = await api.frame(); api.autoWalk(p, x, 62.0, 2.0, dt); }
-      p.pose = null; api.lock(false); st.asking = false;
+      try { while (p.z > 62.4 && performance.now() - t0 < 2000) { const dt = await api.frame(); api.autoWalk(p, x, 62.0, 2.0, dt); } }
+      finally { p.pose = null; api.lock(false); st.asking = false; }
     }
     async function leaveNazareth(api) {
       const st = api.state, p = api.player; st.stage = "leaving"; api.lock(true);
       api.questDone("road"); markPrologue(1);
       if (st.roadMark) st.roadMark.visible = st.roadGlow.visible = false;
       st.left = true; saveV("left", (v) => { if (v.day) v.day.left = true; });          // Return to Nazareth is free roam from now on
-      const t0 = performance.now(); const f = api.fade(true, 1400);
-      while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); }
-      await f;
+      const t0 = performance.now(), f = api.fade(true, 1400);
+      try { while (performance.now() - t0 < 1400) { const dt = await api.frame(); api.autoWalk(p, 48, 72, 2.0, dt); } await f; }
+      catch (e) { console.warn("leaving", e); }          // whatever happens on the road, the chapter ends
       // Bobby 2026-12-28: no credits here (they wait for the last chapter, js/credits.js). The chapter is done, so the
       // player goes back to the chapter select. Continue on Mary's title still reads "Return to Nazareth".
       api.stop("done");

@@ -105,7 +105,7 @@ const VGCheer = (() => {
       if (okEl) okEl.addEventListener("click", fin);
       api.ui.screen.addEventListener("pointerdown", tap);
       const step = () => {
-        if (done) return;
+        if (done || (typeof VG !== "undefined" && !VG.isRunning())) return;          // left for the menu: stop listening for buttons
         const hit = Input.pressed("act") | Input.pressed("hop") | Input.pressed("jump");
         if (extra) extra();
         if (hit && performance.now() - t0 > 500) fin(); else requestAnimationFrame(step);
@@ -120,7 +120,7 @@ const VGCheer = (() => {
     const ac = Sound.ctx && Sound.ctx(); if (!ac) return;
     musicStop();
     const out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
-    const vol = Math.max(0.05, Math.min(1, (Sound.musicVol && Sound.musicVol()) || 0.6)) * 0.55;
+    const mv = Sound.musicVol ? Sound.musicVol() : 0.6, vol = Math.min(1, mv) * 0.55;          // the Music slider's own level: 0 is silent
     out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.2);
     let len = 1.2; const nb = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
     const beat = 60 / bpm;
@@ -241,7 +241,7 @@ const VGCheer = (() => {
     H.saveV("cel", (v) => { v.cel100 = Date.now(); v.owned = [...new Set([...(v.owned || []), "goldjar"])]; });
     if (window.Journals && Journals.refresh) try { Journals.refresh(); } catch (e) { /* */ }
     api.lock(true);
-    let crowd = [], petals = null, rib = null, dv = null, lamps = [];
+    let crowd = [], petals = null, rib = null, dv = null, lamps = [], evOn = false, was = null;
     try {
       await api.wait(500);
       await api.fade(true, 700);
@@ -271,7 +271,7 @@ const VGCheer = (() => {
       await api.fade(true, 800);
       party.on = false; rib.remove(); rib = null; petals.remove(); petals = null;
       for (const c of crowd) if (c.e.c && c.e.c.arms) for (const a of c.e.c.arms) a.rotation.set(0, 0, 0);
-      const was = H.lightName();
+      was = H.lightName();
       api.applyLight("dusk");
       lamps = H.houseLamps(api) || []; for (const s of lamps) s.material.opacity = 0;
       const cam = { x: cx, y: p.y + 0.9, z: cz, ox: 0, oy: 9.5, oz: 11 };
@@ -297,7 +297,7 @@ const VGCheer = (() => {
         if ((now - start) / 1000 > 4.5 && !bot.classList.contains("on")) bot.classList.add("on");
         if ((now - start) / 1000 > 5.5 && !ok.classList.contains("on")) ok.classList.add("on");
       };
-      let evOn = true; const evLoop = () => { if (!evOn) return; evening(); requestAnimationFrame(evLoop); }; evLoop();
+      evOn = true; const evLoop = () => { if (!evOn) return; evening(); requestAnimationFrame(evLoop); }; evLoop();
       await api.wait(5600);
       await waitPress(api, ok);
       // beat 3: the trophy screen, over the evening village
@@ -319,6 +319,8 @@ const VGCheer = (() => {
     } catch (e) {
       console.warn("celebration", e);
       if (typeof Report !== "undefined" && Report.error) try { Report.error(e, { where: "100% celebration" }); } catch (_) { /* */ }
+      evOn = false; busy = false;
+      try { if (was) api.applyLight(was); } catch (_) { /* */ }
       try { release(crowd); api.cine(null); scr.classList.remove("vg-cine", "vc-bars"); api.fade(false, 300); musicStop(0.5); if (rib) rib.remove(); if (petals) petals.remove(); if (dv) dv.remove(); scr.querySelectorAll(".vc-cap,.vc-ok,.vc-trophy,.vc-dusk").forEach((n) => n.remove()); } catch (_) { /* */ }
     }
     api.lock(false);
@@ -429,6 +431,7 @@ const VGCheer = (() => {
     css();
     const p = api.player;
     api.lock(true);
+    try {
     await api.fade(true, 600);
     const list = people(api, 5);
     const crowd = gather(api, DANCE.x, DANCE.z, list, DANCE.r);
@@ -449,6 +452,11 @@ const VGCheer = (() => {
     d.beat0 = m ? m.t : null; d.ac = m ? m.ac : null; d.spb = 60 / BPM; d.p0 = performance.now() + 600;
     d.tap = () => judge(api);
     ui.addEventListener("pointerdown", d.tap); api.ui.screen.addEventListener("pointerdown", d.tap);
+    } catch (e) {
+      console.warn("dance", e); if (typeof Report !== "undefined" && Report.error) try { Report.error(e, { where: "circle dance" }); } catch (_) { /* */ }
+      if (dance) { release(dance.crowd); if (dance.ui) dance.ui.remove(); dance = null; }
+      musicStop(0.3); api.mgInput = false; api.ui.fade.classList.remove("on"); api.lock(false);
+    }
   }
   function placeRing(api) {
     const d = dance; if (!d) return;
@@ -460,7 +468,14 @@ const VGCheer = (() => {
     });
   }
   // the beat follows the music's own clock; with the sound off it follows the page clock
-  function nowBeat(d) { if (d.ac && d.beat0 != null) return (d.ac.currentTime - d.beat0) / d.spb; return (performance.now() - d.p0) / 1000 / d.spb; }
+  // (and if the sound falls asleep mid-dance, so the dance can always finish)
+  function nowBeat(d) {
+    if (d.ac) {
+      const c = d.ac.currentTime, n = performance.now();
+      if (c !== d.seen) { d.seen = c; d.seenAt = n; } else if (n - d.seenAt > 1500) { const b = (c - d.beat0) / d.spb; d.ac = null; d.p0 = n - b * d.spb * 1000; }
+    }
+    if (d.ac && d.beat0 != null) return (d.ac.currentTime - d.beat0) / d.spb; return (performance.now() - d.p0) / 1000 / d.spb;
+  }
   function judge(api) {
     const d = dance; if (!d) return;
     const b = nowBeat(d); if (!isFinite(b) || b < -0.4) return;

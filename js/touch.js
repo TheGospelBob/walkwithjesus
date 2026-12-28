@@ -67,7 +67,8 @@
   function restStick() { stick.classList.remove("live"); stick.style.left = ""; stick.style.top = ""; knob.style.transform = ""; }
   $(".tc-left").addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    sId = e.pointerId;               // a new thumb always takes the stick over (a lost lift can never freeze it) sT = performance.now(); sMoved = 0;
+    sId = e.pointerId;               // a new thumb always takes the stick over (a lost lift can never freeze it)
+    sT = performance.now(); sMoved = 0;
     try { e.target.setPointerCapture(sId); } catch (_) { /* */ }
     // the base appears under the thumb, kept fully on screen
     sx = Math.max(R + 8, Math.min(window.innerWidth / 2 - R, e.clientX));
@@ -148,6 +149,7 @@
   // ---- which controls show, every frame
   let mode = "", label = "";
   function frame() {
+    requestAnimationFrame(frame);          // asked for first: one bad frame can never stop the controls
     const touch = Input.device() === "touch";
     const mapUp = !!document.querySelector("#vg-map:not([hidden])");
     const m = !touch || !landscape() ? "" : mapUp && Input.inGame() ? "map" : Input.playing() ? "play" : "";
@@ -161,7 +163,6 @@
     if (l !== label) { label = l; $(".tc-hop small").textContent = l; }
     root.classList.toggle("no-map", !village);
     if (m === "play") actionLabel();
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 

@@ -72,13 +72,16 @@
   })();
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", () => { setTimeout(fit, 200); setTimeout(fit, 700); });
-  new MutationObserver(fit).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
-  fit();
+  // in play many small things are hidden and shown every second: only a change of screen needs a new fit
+  let fitted = null;
+  new MutationObserver(() => { const m = fullMode(); if (m !== fitted) { fitted = m; fit(); } }).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  fit(); fitted = fullMode();
   // Safety net for older browsers without overflow:clip: never let the stage or page sit scrolled
   const unscroll = () => {
     for (const el of [stage, document.scrollingElement, document.body, ...stage.querySelectorAll(".screen")]) if (el && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; }
   };
-  document.addEventListener("scroll", unscroll, true); document.addEventListener("focusin", () => requestAnimationFrame(unscroll)); setInterval(unscroll, 1000);
+  document.addEventListener("scroll", unscroll, true); document.addEventListener("focusin", () => requestAnimationFrame(unscroll));
+  if (!(window.CSS && CSS.supports && CSS.supports("overflow", "clip"))) setInterval(unscroll, 1000);          // reading scroll positions makes the page lay itself out, so only where it's needed
   // The painted title art replaced the drawn Galilee scene (2026-12-10); TitleScene stays for its verse picker.
   (function titleArt() {
     const rnd = (a, b) => a + Math.random() * (b - a);

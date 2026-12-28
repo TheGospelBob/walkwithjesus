@@ -61,7 +61,11 @@ const VGProps = (() => {
   function pick(x, z, root) {
     const k = REACH();
     for (const s of sets) {
-      if (s.root !== root) continue; let h = 0, l = 0, c = 0;
+      if (s.root !== root) continue; let h = 0, l = 0, c = 0, same = true;
+      // which copy each one shows: most steps change nothing, and then nothing is sent to the graphics chip
+      const was = s.was || (s.was = new Uint8Array(s.items.length).fill(255));
+      s.items.forEach((o, i) => { const d = Math.hypot(o.x - x, o.z - z), w = d > s.K.far ? 0 : (d < s.K.near * k || !s.lo ? 1 : 2) + (s.sh && d < SHADE ? 4 : 0); if (was[i] !== w) { was[i] = w; same = false; } });
+      if (same) continue;
       for (const o of s.items) {
         const d = Math.hypot(o.x - x, o.z - z); if (d > s.K.far) continue; if (s.sh && d < SHADE) s.sh.setMatrixAt(c++, o.M);
         const im = d < s.K.near * k || !s.lo ? s.hi : s.lo, i = im === s.hi ? h++ : l++; im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col);

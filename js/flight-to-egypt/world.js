@@ -151,5 +151,5 @@ const FlightWorld = (() => {
     else if (arch.visible) { const far = archAt - dist, near = Math.min(far, 150); arch.position.z = -near; archMat.emissiveIntensity = .9 * Math.max(0, Math.min(1, (near - 30) / 100)); arch.scale.setScalar(1 - .45 * Math.min(1, (far - near) / 900)); for (const c of arch.children) if (c.isSprite) c.scale.setScalar(7 + 5 * Math.max(0, Math.min(1, (near - 40) / 110))); }
     archFlames.scale.y = 1 + .06 * Math.sin(t * 11) + .04 * Math.sin(t * 17.3); for (let i = 0; i < scouts.children.length; i++) scouts.children[i].material.opacity = .7 + .3 * Math.sin(t * (5 + i) + i * 2);
   }
-  return { init, update, gateway, weather, shorten(on) { near = on; }, setDawn, lift, glowSprite, get dir() { return dir; }, get dawn() { return dawn; }, LEN, COUNT };
+  return { init, update, gateway, weather, shorten(on) { near = on; }, setDawn, lift, glowSprite, get dir() { return dir; }, shapes() { const all = new Set(); for (const k in looks) for (const v of looks[k]) for (const g of [v.ground, v.clay, v.glow]) if (g) all.add(g); return [...all]; }, get dawn() { return dawn; }, LEN, COUNT };
 })();

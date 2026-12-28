@@ -197,6 +197,18 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); A.sleep(document.hidden); }); addEventListener("resize", size); addEventListener("orientationchange", () => setTimeout(size, 120));
   $("#b-pause").onclick = () => pause(); $("#b-mute").onclick = () => { A.wake(); mute(!A.muted); }; $("#intro").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; A.wake(); A.tap(); b.dataset.go === "home" ? home() : b.dataset.go === "cart" ? shop() : start(b.dataset.go); });
 
+  // The canyon, the desert and the sights along the way are sent to the graphics chip the first time they are drawn, up to
+  // 12 MB at once, which was a small stop just after setting off and again at each new land. So everything is drawn once
+  // into a corner of the picture while the loading screen is still up. A hidden lamp stays hidden: lamps are part of every shader.
+  function warmUp() {
+    const put = [], lands = new THREE.Group(), lit = (o) => { let l = false; o.traverse((n) => { if (n.isLight) l = true; }); return l; };
+    try {
+      scene.traverse((o) => { for (const [k, v, on] of [["visible", true, !o.visible && !lit(o)], ["frustumCulled", false, o.frustumCulled]]) if (on) { put.push([o, k]); o[k] = v; } });
+      for (const g of W.shapes()) { const m = mm(g); m.frustumCulled = false; lands.add(m); } scene.add(lands);          // every kind of land, not only the first stretch's
+      renderer.setScissorTest(true); renderer.setScissor(0, 0, 32, 32); renderer.render(scene, cam);
+    } catch (e) { console.warn("warm-up", e); }
+    finally { renderer.setScissorTest(false); scene.remove(lands); for (const [o, k] of put) o[k] = k !== "visible"; }
+  }
   async function boot() {
     size(); stage.classList.toggle("muted", A.muted); if (window.WWJ_SOLO) $("[data-go=home]").hidden = true;   // a copy played on its own has no chapter list
     try {
@@ -205,7 +217,7 @@
       const S1 = P("pickup_guiding_light", null).glow; icons.magnet = picture([mm(S1, GL())], [0, 0, 1], .8); const A1 = P("env_egypt_border_arch", "arch").clay; icons.arch = picture([mm(A1)], [-.25, .12, 1], .82);
       for (const k of ["blue", "red"]) icons[k] = picture([mm(P("cart_extras", "blanket_" + k).clay)], [.25, .3, 1], .8); { const st = P("cart_extras", "lantern_star"); icons.star = picture([mm(st.clay), mm(st.glow, GL())], [.2, .1, 1], .8); }
       W.init(scene); R.init(scene); I.init(scene); road = new THREE.Group(); scene.add(road); T.init(road); for (const l of road.children.filter((c) => c.isLight)) scene.add(l); X.init(scene); { const r = R.root, par = r.parent; R.update(.016, 0, 0, true); const bl = r.children[0]; icons.cart = picture([r], [1, .22, .3], .5); par.add(r); }
-      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); road.visible = true; W.dir.castShadow = false; renderer.compile(scene, cam); W.dir.castShadow = true; renderer.compile(scene, cam); road.visible = false; meltAway(); renderer.compile(melt.quad, melt.view); draw(); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); A.load(); requestAnimationFrame(loop);
+      $("#i-power").src = icons.magnet; $("#i-arch").src = icons.arch; $("#i-cart").src = icons.cart; size(); menu(); step(.016); road.visible = true; W.dir.castShadow = false; renderer.compile(scene, cam); W.dir.castShadow = true; renderer.compile(scene, cam); warmUp(); road.visible = false; meltAway(); renderer.compile(melt.quad, melt.view); draw(); $("#lfill").style.transform = "scaleX(1)"; setTimeout(() => $("#loading").classList.add("off"), 250); A.load(); requestAnimationFrame(loop);
     } catch (e) { $("#lmsg").hidden = false; $("#lmsg").innerHTML = 'The road could not be loaded. Check your connection. <button class="clay sand">Try again</button>'; $("#lmsg button").onclick = () => location.reload(); console.error(e); }
   }
   window.FlightGame = { G, shop, onward, step, act, start, pause, resume, menu, draw, get glide() { return glide; }, info: () => renderer.info.render, get cam() { return cam; }, setCalm(v) { calm = v; }, get quality() { return quality; } };

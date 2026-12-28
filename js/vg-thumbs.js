@@ -105,5 +105,5 @@ const VGThumbs = (() => {
     if (moved > 0.012) { turnT = performance.now(); tipped = true; } tc.classList.toggle("turning", b && performance.now() - turnT < 260);
     tip.classList.toggle("on", b && touch && !tipped && Input.playing() && !VG.api.locked());
   }, 90);
-  return { on, tap, todo };
+  return { on, tap, todo, now, say: (k, night) => (k === "clear" && night ? "Clear" : SAY[k] || SAY.clear) };
 })();

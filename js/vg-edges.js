@@ -44,7 +44,8 @@ vec2 fw = vec2(vEdW.x, -vEdW.z);
 vec3 flatT = mix(texture2D(uDirt, fw / 2.6).rgb / 0.55, texture2D(uTurf, fw / 5.5).rgb / 0.42, vGreen);
 vec3 sideT = texture2D(uHillT, vec2(vEdW.x + vEdW.z, vEdW.y) / 6.0).rgb / 0.62;
 vec3 grain = mix(flatT, sideT, steep);
-diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
+diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);` + (typeof VGProps !== "undefined" && VGProps.enabled ? `
+float el = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(el), diffuseColor.rgb, 0.6) * vec3(1.16, 1.14, 1.10), 1.0 - vGreen);` : ""));
     };
     MATS[two ? 2 : 1] = MAT; return MAT;
   }

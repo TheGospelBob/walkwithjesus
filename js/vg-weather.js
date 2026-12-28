@@ -79,11 +79,11 @@ const VGWeather = (() => {
   }
 
   // ---------------------------------------------------------------- the sky
-  const SKYF = `varying vec3 d; uniform vec3 top, hor, sun, glow; uniform vec4 wx; uniform vec4 wy;
+  const SKYF = `varying vec3 d; uniform vec3 top, hor, sun, glow; uniform vec4 wx; uniform vec4 wy; uniform float rich;
     ${NOISE}
     void main(){ vec3 r = normalize(d); float y = max(r.y, 0.0); vec3 S = normalize(sun);
       float dark = wx.y, bow = wx.w, stars = wy.x, red = wy.y, time = wy.z;
-      vec3 s = mix(hor, top, pow(smoothstep(0.0, 0.62, y), 0.75));
+      vec3 s = mix(hor, top, rich > 0.5 ? pow(smoothstep(0.02, 0.44, y), 0.7) : pow(smoothstep(0.0, 0.62, y), 0.75));
       float k = max(dot(r, S), 0.0), open = 1.0 - dark;
       // a red evening: bands of rose and gold that gather round the sun
       float az = 0.5 + 0.5 * dot(normalize(r.xz + 1e-4), normalize(S.xz + 1e-4));
@@ -108,7 +108,7 @@ const VGWeather = (() => {
   function makeSky(sc) {
     const V = (x) => ({ value: new THREE.Color(x || "#fff") });
     dome = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
-      uniforms: { top: V(), hor: V(), glow: V(), sun: { value: new THREE.Vector3(0, 1, 0) }, wx: { value: new THREE.Vector4() }, wy: { value: new THREE.Vector4() } },
+      uniforms: { rich: { value: /[?&]rich=0/.test(location.search) ? 0 : 1 }, top: V(), hor: V(), glow: V(), sun: { value: new THREE.Vector3(0, 1, 0) }, wx: { value: new THREE.Vector4() }, wy: { value: new THREE.Vector4() } },
       vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: SKYF }));
     dome.renderOrder = -10; dome.frustumCulled = false; dome.castShadow = false; sc.add(dome); makeClouds(sc);
     col.top = new THREE.Color("#4f9be0"); col.hor = new THREE.Color("#f3dcb8"); col.glow = new THREE.Color("#fff1c8"); col.a = new THREE.Color(); col.b = new THREE.Color(); S.tint = new THREE.Color("#ffffff");

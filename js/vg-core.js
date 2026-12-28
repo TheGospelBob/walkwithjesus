@@ -233,6 +233,7 @@ const VG = (() => {
           .replace("if (pm > 0.0) diffuseColor", "rStone = max(rStone, pm); if (pm > 0.0) diffuseColor").replace("if (lm > 0.0) diffuseColor", "rStone = max(rStone, lm); if (lm > 0.0) diffuseColor")
           .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           if (uLite < 0.5) {
+              float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, 0.7) * vec3(1.14, 1.13, 1.12), 1.0 - rGreen);          // sun-bleached earth and limestone, less orange
             float far = 1.0 - smoothstep(14.0, 34.0, length(vViewPosition)); vec2 w = vec2(vGdW.x, -vGdW.z), gn = vec2(0.0);
             if (far > 0.0) {
               if (rStone < 1.0) {
@@ -269,14 +270,14 @@ const VG = (() => {
       plaster: () => std({ map: T.plaster, color: "#fff8ec" }), plasterW: () => std({ map: T.plaster, color: "#fff0dc" }),
       plasterR: () => std({ map: T.plaster, color: "#f4c9a4" }),
       stone: () => std({ map: T.stone }), rock: () => std({ map: T.rock }), hill: () => std({ map: T.rock }), cobble: () => std({ map: T.cobble }),
-      wood: () => std({ map: T.wood }), woodD: () => std({ map: T.wood, color: "#a08070" }),
+      wood: () => std({ map: T.wood, ...(RICH && { color: new THREE.Color(1.3, 1.24, 1.16) }) }), woodD: () => std({ map: T.wood, color: RICH ? new THREE.Color(0.86, 0.72, 0.62) : "#a08070" }),
       roof: () => std({ map: T.roof }), floor: () => std({ map: T.floor }), flags: () => std({ map: T.flags }),
       thatch: () => std({ map: T.thatch }),
       // cloth: awnings, market cloth, rugs, bedding and looms in Bobby's textiles (yellow, red, blue and white kept as their colours)
       dark: () => std({ color: "#2a1c16" }), cloth: () => std({ map: clayTex("shawl_ochresand", 1.6) }), clothR: () => std({ map: clayTex("shawl_terracottastripes", 1.6) }),
       clothB: () => std({ map: clayTex("shawl_slatestriped", 1.6) }), clothW: () => std({ map: clayTex("textile_unbleachedlinen", 1.6) }),
       iron: () => std({ map: clayTex("iron"), metalness: 0.55, roughness: 0.5 }), bronze: () => std({ map: clayTex("bronze"), metalness: 0.6, roughness: 0.4 }),
-      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
+      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: RICH ? "#b2764e" : "#b8693e" }), clayL: () => std({ color: RICH ? "#c8936a" : "#cf8a58" }),
       leaf: () => std({ color: "#7d9a52" }), leafO: () => std({ color: "#8fa070" }), leafD: () => std({ color: "#5f7e3e" }), leafF: () => std({ color: "#6c9446" }),
       bark: () => std({ color: "#6a5040" }), wool: () => std({ map: clayTex("textile_coarsewool", 1.6) }), black: () => std({ color: "#1c1a1a" }),
       straw: () => std({ color: "#d8b86a" }), soil: () => std({ color: "#7a5a3c" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
@@ -368,10 +369,11 @@ const VG = (() => {
     function cbox(k, x, y, z, w, h, d, o) { box(k, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, o); }
     // model props (Figures.prop: pots, jars), drawn as one instanced mesh per part at build time
     const props = new Map();
-    function prop(name, x, y, z, h, ry = 0) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry]); }
+    function prop(name, x, y, z, h, ry = 0, o) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry, o]); }
     function buildProps(parent, out) {
       const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sc = new THREE.Vector3();
       for (const [name, list] of props) {
+        if (name.startsWith("rich:")) { VGProps.add(parent, name.slice(5), list); continue; }
         const P = typeof Figures !== "undefined" && Figures.prop(name); if (!P) continue;
         for (const p of P) {
           const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
@@ -926,7 +928,7 @@ body.vg-asking #tc .tc-right{display:none}
     interiorNight: { env: 0.24, sky: "#7a80c0", ground: "#241c2c", hemi: 0.5, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
   // shade that still has colour in it: more light from the sky (a little bluer) and from the warm ground
-  if (RICH) for (const k in LIGHT) { const L = LIGHT[k], inn = /^interior/.test(k), n = /ight$/.test(k); L.hemi *= inn ? 1.15 : n ? 1.2 : 1.75; if (!inn && !n) { L.sky = "#" + new THREE.Color(L.sky).lerp(new THREE.Color(k === "dusk" ? "#c0a0e0" : "#b8d4ff"), 0.45).getHexString(); L.ground = "#" + new THREE.Color(L.ground).lerp(new THREE.Color("#c89a68"), 0.5).getHexString(); L.sunI *= 1.08; } }
+  if (RICH) for (const k in LIGHT) { const L = LIGHT[k], inn = /^interior/.test(k), n = /ight$/.test(k); L.hemi *= inn ? 1.15 : n ? 1.2 : 1.75; if (k === "night") L.ground = "#574f80"; if (!inn && !n) { L.sky = "#" + new THREE.Color(L.sky).lerp(new THREE.Color(k === "dusk" ? "#c0a0e0" : "#b8d4ff"), 0.45).getHexString(); L.ground = "#" + new THREE.Color(L.ground).lerp(new THREE.Color("#c89a68"), 0.5).getHexString(); L.sunI *= 1.08; } }
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
   // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
@@ -1894,7 +1896,7 @@ body.vg-asking #tc .tc-right{display:none}
     cur = maps[id]; cur.group.visible = cur.group.matrixWorldAutoUpdate = true;
     place(player, id, x, z, face);
     for (const e of ents) if (e.mesh && e.map !== id && e.mesh.parent === cur.group) e.mesh.parent.remove(e.mesh);
-    ui.vig.classList.toggle("in", !!cur.interior);
+    ui.vig.classList.toggle("in", !!cur.interior); if (RICH) ui.vig.style.opacity = cur.interior ? 0.55 : 0.2;
     applyLight(cur.interior ? (cur.lightName ? cur.lightName() : (isNight() ? "interiorNight" : "interior")) : (chapter.light ? chapter.light() : "morning"));
     snapCam();
     if (cur.title) areaBanner(cur.title, cur.sub);
@@ -1959,6 +1961,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {
+    if (typeof VGProps !== "undefined") VGProps.tick(player, cur.group);
     const walkIn = !!FP();
     for (const f of cur.fades) {
       const hide = !walkIn && player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
@@ -2579,7 +2582,7 @@ body.vg-asking #tc .tc-right{display:none}
       POST.bright = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
         // four taps of the full picture per glow pixel, keeping only what is brighter than sunlit plaster
         fragmentShader: `uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
-          vec3 b(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; float l = dot(c, vec3(.3,.59,.11)); return c * smoothstep(1.05, 2.2, l); }
+          vec3 b(vec2 o){ vec3 c = min(max(texture2D(t, vUv + o * px).rgb, 0.), 60.); float l = dot(c, vec3(.3,.59,.11)); return c * smoothstep(1.05, 2.2, l); }
           void main(){ gl_FragColor = vec4((b(vec2(-1.,-1.)) + b(vec2(1.,-1.)) + b(vec2(-1.,1.)) + b(vec2(1.,1.))) * .25, 1.); }` });
       POST.blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
         fragmentShader: `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
@@ -2587,14 +2590,15 @@ body.vg-asking #tc .tc-right{display:none}
             c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
             c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
             gl_FragColor = vec4(c, 1.); }` });
-      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) }, gV: { value: RICH ? 0.08 : 0.16 } }, vertexShader: vs, depthTest: false, depthWrite: false,
-        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; uniform float gV; varying vec2 vUv;
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) }, gV: { value: RICH ? 0.08 : 0.16 }, gT: { value: RICH ? 1.1 : 0 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; uniform float gV, gT; varying vec2 vUv;
           void main(){
-            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * gA.z;
+            vec3 c = min(max(texture2D(t, vUv).rgb, 0.), 60.) + texture2D(glow, vUv).rgb * gA.z;
             gl_FragColor = vec4(c, 1.);
             #include <tonemapping_fragment>
             vec3 g = gl_FragColor.rgb;
             float l = dot(g, vec3(.2126,.7152,.0722));
+            g *= 1. + gT * exp(-l * 16.);                                // deep shade opens up, so dark wood keeps its grain
             g = mix(vec3(l), g, gA.x);                                   // a little more colour
             g *= mix(gS, gL, smoothstep(.08, .7, l)); g = mix(vec3(.42), g, gA.y);    // the hour's own colours (js/vg-glow.js); 1 = as before
             vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - gV * smoothstep(.5, 1.1, length(v));    // soft corners
@@ -3452,7 +3456,7 @@ body.vg-asking #tc .tc-right{display:none}
       const ld = window.LogoLoader ? LogoLoader.open({ text: "Loading the village", label: "Loading the village" }) : null;
       let got = 0; const total = ch.figures.length;
       const tick = () => { got++; if (ld) ld.progress(got / total); };
-      const pics = villagePics();          // the ground, wall and cloth pictures load alongside
+      const pics = Promise.all([villagePics(), typeof VGProps !== "undefined" && VGProps.ready]);          // the ground, wall and cloth pictures load alongside
       Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); return pics; }).then(() => {
         // the game starts under the white screen, which then fades away
         run(ch, cb); if (ld) ld.close(); });

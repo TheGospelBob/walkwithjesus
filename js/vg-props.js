@@ -1,0 +1,79 @@
+// Finer props for the Behind Mary view (MOCKUP): plank doors, stone windows with lattice, woven baskets, grain sacks,
+// firewood, herbs, a cart, a grape vine and an old olive, made in Tripo and cleaned up in Blender (project files
+// living-nazareth/rich). All of them share one colour picture and one depth picture, so each kind is one draw. Each has a
+// light copy that stands in farther off. The village asks for them through Builder.prop("rich:name", ...).
+const VGProps = (() => {
+  const DIR = "data/tex/rich/";
+  const enabled = typeof VGFirst !== "undefined" && VGFirst.enabled && !/[?&]rich=0/.test(location.search);
+  // near: full detail within this many metres; far: not drawn beyond this; cast: throws a shadow while near
+  const KIND = {
+    window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },
+    firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, ball: { near: 26, far: 26 },
+  };
+  const GEO = {}, P = { have: false, enabled, ready: Promise.resolve(), geo: (n) => GEO[n], KIND };
+  let mat = null, ballMat = null, wait = [], sets = [], lx = 1e9, lz = 1e9, lm = null;
+  function unpack(g) {
+    const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, p = new Int16Array(raw(g.p)), q = new Float32Array(p.length); for (let i = 0; i < p.length; i++) q[i] = p[i] * g.s;
+    const o = new THREE.BufferGeometry();
+    o.setAttribute("position", new THREE.BufferAttribute(q, 3)); o.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(raw(g.n)), 3, true));
+    o.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(raw(g.u)), 2, true)); o.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(g.i)), 1)); o.userData.dim = g.d; o.computeBoundingBox(); o.computeBoundingSphere(); return o;
+  }
+  async function load() {
+    const v = "?v=2", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+    const [g, map, normalMap] = await Promise.all([fetch(DIR + "props.json" + v).then((r) => r.json()), pic("props.webp", true), pic("props-n.webp")]);
+    for (const n in g) GEO[n] = unpack(g[n]);
+    GEO.ball = new THREE.IcosahedronGeometry(1, 1);
+    mat = P.mat = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.88, metalness: 0 }); ballMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
+    P.have = true;
+  }
+  if (enabled) P.ready = load().catch((e) => console.warn("finer props", e));
+  // the size of one prop as it comes: [width, height, depth] in metres
+  P.dim = (n) => GEO[n].userData.dim;
+  // Builder.build hands its list over: [x, y, z, size, turn, { sx, sy, sz, col }]
+  P.add = (parent, name, list) => wait.push([parent, name, list]);
+  function flush() {
+    const by = new Map();
+    for (const [parent, name, list] of wait) {
+      let root = parent; while (root.parent && root.parent.type !== "Scene") root = root.parent;
+      root.updateWorldMatrix(true, false); parent.updateWorldMatrix(true, false);
+      const rel = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(parent.matrixWorld);
+      if (!by.has(root)) by.set(root, new Map()); const m = by.get(root); if (!m.has(name)) m.set(name, []);
+      for (const [x, y, z, s, ry, o = {}] of list) {
+        const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1))).premultiply(rel);
+        m.get(name).push({ M, x: M.elements[12], z: M.elements[14], col: o.col ? new THREE.Color(o.col) : null });
+      }
+    }
+    wait = [];
+    for (const [root, m] of by) for (const [name, items] of m) {
+      const K = KIND[name], make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, name === "ball" ? ballMat : mat, items.length); im.castShadow = !!cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (items[0].col) for (let i = 0; i < items.length; i++) im.setColorAt(i, items[i].col); root.add(im); return im; };
+      sets.push({ root, items, K, hi: make(GEO[name], K.cast), lo: name === "ball" ? null : make(GEO[name + "-lo"], false) });
+    }
+    lx = 1e9;
+  }
+  function pick(x, z, root) {
+    for (const s of sets) {
+      if (s.root !== root) continue; let h = 0, l = 0;
+      for (const o of s.items) {
+        const d = Math.hypot(o.x - x, o.z - z); if (d > s.K.far) continue;
+        const im = d < s.K.near || !s.lo ? s.hi : s.lo, i = im === s.hi ? h++ : l++; im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col);
+      }
+      for (const [im, n] of [[s.hi, h], [s.lo, l]]) if (im) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    }
+  }
+  // each frame: new props are placed, and which stand near is worked out again when she has gone a couple of metres
+  P.tick = (p, root) => {
+    if (!P.have || !p) return; if (wait.length) flush();
+    if (root === lm && Math.hypot(p.x - lx, p.z - lz) < 1.5) return; lx = p.x; lz = p.z; lm = root; pick(lx, lz, root);
+  };
+  // what lies in a basket: a heap of figs, olives or loaves
+  const HEAP = { fruitR: ["#7a3b52", "#8a4660", "#63304a", 0.072], fruitG: ["#7d8a3c", "#93a04a", "#5f6b30", 0.058], bread: ["#c98f4e", "#d6a262", "#b97e40", 0.115] };
+  P.heap = (b, x, y, z, kind) => {
+    const H = HEAP[kind]; if (!H) return false; const r = H[3], loaf = kind === "bread", n = loaf ? 4 : r > 0.065 ? 7 : 9, h = (k) => { const v = Math.sin(x * 12.9 + z * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
+    const put = (dx, dy, dz, i) => b.prop("rich:ball", x + dx, y + dy, z + dz, r * (0.92 + h(i) * 0.16), h(i + 9) * 6, { sy: loaf ? 0.62 : 0.92, sx: loaf ? 1.15 : 1, col: H[(h(i + 20) * 3) | 0] });
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + h(99), q = loaf ? 0.12 : 0.21 - r * 0.5; put(Math.cos(a) * q, 0.3, Math.sin(a) * q, i); }
+    for (let i = 0; i < (loaf ? 1 : 4); i++) { const a = i / 4 * 6.283 + 0.5; put(loaf ? 0 : Math.cos(a) * r * 1.3, 0.3 + r * (loaf ? 0.7 : 1), loaf ? 0 : Math.sin(a) * r * 1.3, 30 + i); }
+    if (!loaf) put(0, 0.3 + r * 1.9, 0, 50);
+    return true;
+  };
+  return P;
+})();

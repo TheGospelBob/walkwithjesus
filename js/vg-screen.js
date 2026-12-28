@@ -1,16 +1,15 @@
 // A lighter game screen (mockup, Bobby 2026-12-27: "more transparent, less distracting, blended into the screen"; the pause,
-// map and settings buttons were "bulky" and the top "too busy"). Three designs to choose from:
+// map and settings buttons were "bulky" and the top "too busy"). Bobby picked "corner" (2026-12-27); the other two stay reachable by VGScreen.set() until this goes into the game:
 //
 //   glass   thin white drawings straight on the picture, no boxes: pause and map left, the hour, the counts and tasks right
 //   corner  two small things only: a menu button that opens into pause, map, tasks and settings, and one glass pill with the hour
 //   clear   nothing while Mary walks but the sun on a hair-thin path; stand still or touch the top and the rest fades in
 //
 // It replaces the clay sign, the counter pill, the round 📜 and the three round buttons, and reads the same numbers they show.
-// Like the view itself, this does nothing without ?view=. The little "Design 1 2 3" switch is for the mockup only.
+// Like the view itself, this does nothing without ?view=. It shows indoors too.
 const VGScreen = (() => {
   if (typeof VGFirst === "undefined" || !VGFirst.enabled) return {};
-  const KIND = ["glass", "corner", "clear"]; let kind = "glass", root = null, open = false, stillT = 0, seenT = 0, last = {}, px = 0, pz = 0, py = 0, drawer = false, countT = -1e9;   // drawer: the task list was open a moment ago (a press anywhere else already folds it)
-  try { const k = localStorage.getItem("wwj.first.screen"); if (KIND.includes(k)) kind = k; } catch (e) { /* */ }
+  const KIND = ["glass", "corner", "clear"]; let kind = "corner", root = null, open = false, stillT = 0, seenT = 0, last = {}, px = 0, pz = 0, py = 0, drawer = false, countT = -1e9;   // drawer: the task list was open a moment ago (a press anywhere else already folds it)
 
   const S = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
   const cloud = '<path d="M7 18a4 4 0 0 1 .3-8A5.500 5.500 0 0 1 18 9.500a4.300 4.300 0 0 1 0 8.500z"/>', small = '<path d="M6.500 15a3.600 3.600 0 0 1 .3-7.200A5 5 0 0 1 16.500 7.300a3.900 3.900 0 0 1 .5 7.700z"/>';
@@ -26,7 +25,7 @@ const VGScreen = (() => {
 
   const st = document.createElement("style");
   st.textContent = `
-    body.sc-on .sky-sign, body.sc-on #village-screen .vg-count, body.sc-on #tc .tc-pause, body.sc-on #tc .tc-map, body.sc-on #tc .tc-gear, body.sc-on .vf-open { display: none !important; }
+    body.sc-on .sky-sign, body.sc-on #village-screen .vg-count, body.sc-on #tc .tc-pause, body.sc-on #tc .tc-map, body.sc-on #tc .tc-gear, body.sc-on #tc .tc-view, body.sc-on .vf-open { display: none !important; }
     body.sc-on #village-screen .vh-btn { opacity: 0; pointer-events: none; }
     .sc { position: fixed; z-index: 62; pointer-events: none; color: #fffaf0; font: 800 13px/1 Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px rgba(34,20,10,.75), 0 0 9px rgba(34,20,10,.4); transition: opacity .3s; -webkit-user-select: none; user-select: none; }
     .sc[hidden] { display: none; } .sc svg { display: block; filter: drop-shadow(0 1px 1.500px rgba(34,20,10,.7)); }
@@ -37,9 +36,11 @@ const VGScreen = (() => {
     .sc-n { display: flex; gap: 11px; opacity: .88; } .sc-n span { display: flex; gap: 4px; align-items: center; } .sc-n i { font-style: normal; color: #ffdf8c; font-size: 12px; }
     .sc-task { position: relative; } .sc-task em { position: absolute; right: 4px; top: 5px; min-width: 15px; height: 15px; box-sizing: border-box; border-radius: 8px; background: #f3d07a; color: #3a2414; font: 900 10px/15px Nunito, sans-serif; text-align: center; text-shadow: none; } .sc-task em[hidden] { display: none; }
     .sc .sc-path { position: absolute; left: 50%; top: 3px; width: 168px; height: 24px; margin-left: -84px; display: none; opacity: .8; } .sc .sc-menu, .sc-tray { display: none; }
+    body.sc-on #village-screen .vg-area { top: 13px !important; left: 70px !important; } body.sc-on #village-screen:has(.vg-hour) .vg-area { opacity: 0 !important; }
+    @media (max-height: 460px) { .vf-card { padding-top: 10px !important; padding-bottom: 12px !important; } .vf-card .vf-row { padding-top: 3px !important; padding-bottom: 3px !important; } }
     /* the thumb controls follow suit */
     body.sc-on #tc .tc-stick { background: none; border-width: 1.500px; border-color: rgba(255,250,240,.38); box-shadow: none; } body.sc-on #tc .tc-knob { background: rgba(255,250,240,.34); box-shadow: 0 1px 5px rgba(34,20,10,.25); } body.sc-on #tc .tc-stick:not(.live) { opacity: .5; }
-    body.sc-on #tc.bh .tc-btn { background: rgba(40,26,18,.2); border: 1.500px solid rgba(255,250,240,.55); box-shadow: none; } body.sc-on #tc.bh .tc-btn.on { background: rgba(255,240,205,.4); }
+    body.sc-on #tc .tc-btn { background: rgba(40,26,18,.2); border: 1.500px solid rgba(255,250,240,.55); box-shadow: none; } body.sc-on #tc .tc-btn.on { background: rgba(255,240,205,.4); }
     .sc-n { transition: opacity .35s; } .sc[data-k=glass]:not(.count) .sc-n { opacity: 0; } .sc[data-k=glass] .sc-r { gap: 10px; } .sc[data-k=glass] .sc-n { order: -1; margin-right: 8px; } .sc[data-k=glass] .w { display: none; } .sc[data-k=corner].count .sc-n { display: flex; order: -1; }
     /* corner */
     .sc[data-k=corner] button.sc-one, .sc[data-k=corner] .sc-n, .sc[data-k=corner] .sc-r > button.sc-task { display: none; }
@@ -49,24 +50,22 @@ const VGScreen = (() => {
     .sc .sc-tray button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; font: 800 15px Nunito, sans-serif; } .sc-tray button svg { width: 21px; height: 21px; } .sc-tray button b { margin-left: auto; color: #f3d07a; } .sc-tray .sc-n2 { display: flex; justify-content: space-between; margin: 5px 12px 0; padding-top: 10px; border-top: 1px solid rgba(255,250,240,.2); } .sc-n2 i { font-style: normal; color: #ffdf8c; margin-right: 4px; }
     /* clear */
     .sc[data-k=clear] .sc-path { display: block; transition: opacity .45s; } .sc[data-k=clear].show .sc-path { opacity: 0; } .sc[data-k=clear] .sc-l, .sc[data-k=clear] .sc-r { opacity: 0; } .sc[data-k=clear].show .sc-l, .sc[data-k=clear].show .sc-r { opacity: 1; } .sc[data-k=clear]:not(.show) :is(button, .sc-sky) { pointer-events: none; }
-    .sc-top { display: none; position: absolute; left: 0; right: 0; top: 0; height: 46px; } .sc[data-k=clear]:not(.show) .sc-top { display: block; pointer-events: auto; } body.sc-clear.sc-walk #tc.bh .tc-hop { opacity: .4; }
-    .sc-try { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; align-items: center; opacity: .8; font-size: 12px; } .sc .sc-try button { width: 40px; height: 40px; font: 900 14px Nunito, sans-serif; opacity: .65; } .sc .sc-try button.on { opacity: 1; color: #f3d07a; } .sc .sc-try button.v { width: auto; padding: 0 10px; font-size: 12px; }`;
+    .sc-top { display: none; position: absolute; left: 0; right: 0; top: 0; height: 46px; } .sc[data-k=clear]:not(.show) .sc-top { display: block; pointer-events: auto; } body.sc-clear.sc-walk #tc.bh .tc-hop { opacity: .4; }`;
   document.head.append(st);
 
   const press = (n) => { Input.touchButton(n, true); setTimeout(() => Input.touchButton(n, false), 70); };
-  const DO = { pause: () => press("pause"), map: () => press("map"), task: () => { const b = document.querySelector(".vh-btn"); if (b && !drawer) b.click(); drawer = false; }, gear: () => VGFirst.openPanel(), menu: () => { open = !open; root.classList.toggle("open", open); root.querySelector(".sc-menu span").firstElementChild.outerHTML = open ? I.close : I.menu; }, sky: () => VGWeather.pick() };
-  function set(k) { kind = k; try { localStorage.setItem("wwj.first.screen", k); } catch (e) { /* */ } if (open) DO.menu(); seenT = performance.now(); last = {}; root.dataset.k = k; root.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === k)); document.body.classList.toggle("sc-clear", k === "clear"); }
+  const DO = { pause: () => press("pause"), map: () => press("map"), task: () => { const b = document.querySelector(".vh-btn"); if (b && !drawer) b.click(); drawer = false; }, gear: () => { press("pause"); let n = 0; const t = setInterval(() => { const b = document.getElementById("vg-p-set"), p = document.getElementById("vg-pause"); if (!p.hidden) { b.click(); clearInterval(t); } else if (++n > 40) clearInterval(t); }, 50); }, menu: () => { open = !open; root.classList.toggle("open", open); root.querySelector(".sc-menu span").firstElementChild.outerHTML = open ? I.close : I.menu; }, sky: () => VGWeather.pick() };
+  function set(k) { kind = k; if (open) DO.menu(); seenT = performance.now(); last = {}; root.dataset.k = k; document.body.classList.toggle("sc-clear", k === "clear"); }
   function build() {
     root = Object.assign(document.createElement("div"), { className: "sc" });
     root.innerHTML = `<svg class="sc-path" viewBox="0 0 168 24"></svg><div class="sc-top"></div>
       <div class="sc-l"><button type="button" class="sc-menu" data-a="menu" aria-label="Menu"><span>${I.menu}<em hidden></em></span></button><button type="button" class="sc-one" data-a="pause" aria-label="Pause">${I.pause}</button><button type="button" class="sc-one" data-a="map" aria-label="Map">${I.map}</button></div>
       <div class="sc-r"><div class="sc-sky" data-a="sky" role="status"></div><div class="sc-n"></div><button type="button" class="sc-task" data-a="task" aria-label="Tasks">${I.task}<em></em></button></div>
-      <div class="sc-tray"><button type="button" data-a="pause">${I.pause}Pause</button><button type="button" data-a="map">${I.map}Map</button><button type="button" data-a="task">${I.task}Tasks<b></b></button><button type="button" data-a="gear">${I.gear}View</button><div class="sc-n2"></div></div>
-      <div class="sc-try">Design ${KIND.map((k, i) => `<button type="button" data-d="${k}">${i + 1}</button>`).join("")}<button type="button" class="v" data-a="gear">View</button></div>`;
+      <div class="sc-tray"><button type="button" data-a="pause">${I.pause}Pause</button><button type="button" data-a="map">${I.map}Map</button><button type="button" data-a="task">${I.task}Tasks<b></b></button><button type="button" data-a="gear">${I.gear}Settings</button><div class="sc-n2"></div></div>`;
     document.body.append(root);
     root.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (e.target.classList.contains("sc-top")) { seenT = performance.now() + 2500; return; }
-      const d = e.target.closest("[data-d]"), a = e.target.closest("[data-a]"); if (d) set(d.dataset.d); else if (a) { if (open && a.dataset.a !== "menu") DO.menu(); DO[a.dataset.a](); } });
-    root.addEventListener("click", (e) => { const a = e.detail === 0 && e.target.closest("button"); if (a) { if (a.dataset.d) set(a.dataset.d); else DO[a.dataset.a](); } });
+      const a = e.target.closest("[data-a]"); if (a) { if (open && a.dataset.a !== "menu") DO.menu(); DO[a.dataset.a](); } });
+    root.addEventListener("click", (e) => { const a = e.detail === 0 && e.target.closest("button"); if (a) DO[a.dataset.a](); });
     document.addEventListener("pointerdown", (e) => { if (open && !e.target.closest(".sc")) DO.menu(); }, true);
     set(kind);
   }
@@ -79,9 +78,11 @@ const VGScreen = (() => {
     const b = document.querySelector(".vh-badge"), q = b && !b.hidden ? b.textContent : ""; if (last.q !== q) { last.q = q; for (const e of root.querySelectorAll(".sc-task em, .sc-menu em")) e.hidden = !q; root.querySelector(".sc-task em").textContent = q; root.querySelector(".sc-tray b").textContent = q; }
     if (kind === "clear") { const u = (((T.hour - 6) % 12) + 12) % 12 / 12, x = 10 + u * 148, y = 20 - Math.sin((x - 4) / 160 * Math.PI) * 14; put("path", ".sc-path", `<path d="M4 20Q84 -8 164 20" fill="none" stroke="#fffaf0" stroke-width="1.200" opacity=".65"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.500" fill="${night ? "#e9e4cf" : "#ffd879"}"/>`); }
   }
+  // the view's own choices (turning, dark edges, classic view) move from the top of the screen into Settings > Graphics
+  function entry() { const g = document.getElementById("vg-s-gx"); if (!g || document.getElementById("sc-view")) return; const r = document.createElement("div"); r.className = "vp-row"; r.innerHTML = `<div><b>View & comfort</b><i>Turning, soft edges, classic view</i></div><div class="vp-seg"><button type="button" class="vp-clay" id="sc-view">Open</button></div>`; r.querySelector("button").addEventListener("click", () => VGFirst.openPanel()); g.parentElement.append(r); }
   setInterval(() => {
-    const A = VG.isRunning() && VG.api.cur && VG.api.player, host = document.querySelector(".vh"), on = !!(A && host && VGFirst.on(VG.api.cur)); document.body.classList.toggle("sc-on", on);
-    if (!on) { if (root) root.hidden = true; return; } if (!root) build();
+    const A = VG.isRunning() && VG.api.cur && VG.api.player, host = document.querySelector(".vh"), on = !!(A && host); document.body.classList.toggle("sc-on", on);
+    if (!on) { if (root) root.hidden = true; return; } if (!root) { build(); entry(); }
     const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!document.querySelector("#village-screen.vg-cine"); root.hidden = busy; if (busy) { if (open) DO.menu(); return; }
     const r = document.getElementById("stage").getBoundingClientRect(), box = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; Object.assign(root.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
     const p = VG.api.player, moved = Math.hypot(p.x - px, p.z - pz) > 0.02 || Math.abs(VGFirst.S.yaw - py) > 0.01, t = performance.now(); px = p.x; pz = p.z; py = VGFirst.S.yaw; if (moved) stillT = t;

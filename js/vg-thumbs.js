@@ -14,7 +14,7 @@ const VGThumbs = (() => {
   const on = () => VG.isRunning() && !!VG.api.cur && VGFirst.S.mode !== "classic" && VGFirst.on(VG.api.cur);
   const tapOnly = () => VGFirst.O.buttons === "tap";
   // something to do: a prompt over what Mary faces, words to move on, or a job on screen
-  const todo = () => { const p = document.getElementById("vg-prompt"); return !!(p && !p.hidden) || !!document.querySelector("#vg-bubble:not([hidden]), #vg-narr:not([hidden]), #vg-note:not([hidden]), #st-dialog:not([hidden]), .vg-mg"); };
+  const todo = () => { const p = document.getElementById("vg-prompt"); return !!(p && !p.hidden) || !!document.querySelector("#vg-bubble:not([hidden]), #vg-narr:not([hidden]), #vg-note:not([hidden]), #st-dialog:not([hidden]), .vg-hour, .vg-mg"); };
 
   const st = document.createElement("style");
   st.textContent = `

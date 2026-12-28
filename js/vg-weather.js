@@ -1,5 +1,4 @@
-// Living Nazareth (mockup, Bobby 2026-12-27): a real sky, weather that comes and goes, and scenery that moves.
-// Only runs with the walk-in views (js/vg-first.js), so the live game is unchanged.
+// Living Nazareth (Bobby, 2026-12-27): a real sky, weather that comes and goes, and scenery that moves.
 //
 //   VGWeather.set("rain")        stay on one kind of weather (see KINDS); set(k, true) = at once
 //   VGWeather.auto(true)         back to real weather (the default): each day draws its own, see "a day's weather" below
@@ -49,6 +48,7 @@ const VGWeather = (() => {
   function newDay() { const first = !DAYS.p; DAYS.p = draw(first, DAYS.dry); DAYS.dry = DAYS.p.includes("rain") ? 0 : DAYS.dry + 1; }
   // once a frame: has the hour moved on? The weather follows a little later, so sky and clock never turn over together
   function days(dt) {
+    if (clock() && !clock().running) { if (S.auto && S.kind !== "clear") change("clear", true); return; }          // Joseph's evening is one still evening
     const h = hourNow(), i = HRS.indexOf(h);
     if (h !== DAYS.ph) {
       if (!DAYS.ph) { try { const k = JSON.parse(localStorage.getItem("wwj.first.sky")); if (k && k.p && k.p.length === 6 && k.p.every((x) => KINDS[x]) && i >= HRS.indexOf(k.ph)) { DAYS.p = k.p; DAYS.dry = k.dry || 0; } } catch (e) { /* */ } if (!DAYS.p) newDay(); DAYS.jump = true; }

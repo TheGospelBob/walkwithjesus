@@ -1,8 +1,8 @@
-// Richer light (mockup, Bobby 2026-12-27: "can any of this make the game look better?"): colour grading by the hour, sunbeams
+// Richer light (Bobby, 2026-12-27: "can any of this make the game look better?"): colour grading by the hour, sunbeams
 // and a night glow. All of it is cheap on purpose: the grade is three numbers in the finish the game already draws, a beam is a
 // soft see-through ribbon, and a lamp is a picture of its glow and not a real light. Nothing flickers fast or moves the camera.
 //
-// VGGlow.set(false) gives today's look, so before and after can be compared. Like the view, it needs ?view= to do anything.
+// VGGlow.set(false) turns it off, so before and after can be compared.
 const VGGlow = (() => {
   const enabled = typeof VGFirst !== "undefined" && VGFirst.enabled, S = { on: true, beam: 0, map: null, built: null, t: 0 };
   // shadow tint, light tint, [colour, contrast, glow] for each hour

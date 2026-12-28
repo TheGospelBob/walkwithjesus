@@ -189,7 +189,7 @@ const NazWorld = (() => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
-      if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.sway(sh, H);          // the crowns move in the wind (mockup)
+      if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.sway(sh, H);          // the crowns move in the wind
       sh.uniforms.uTreeGround = { value: TREE_GROUND }; sh.uniforms.uTreeH = { value: H };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTreeL = position;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;\nuniform vec3 uTreeGround;\nuniform float uTreeH;").replace("#include <color_fragment>", `#include <color_fragment>
@@ -269,7 +269,7 @@ const NazWorld = (() => {
     if (hasPot()) { b.prop("pot", x, y, z, 0.68 * s, ((x * 12.9898 + z * 78.233) * 43758.5453) % 6.283); return; }
     b.cbox(k, x, y, z, 0.42 * s, 0.5 * s, 0.42 * s); b.cbox(k, x, y + 0.5 * s, z, 0.24 * s, 0.14 * s, 0.24 * s); b.cbox("clayL", x, y + 0.62 * s, z, 0.3 * s, 0.05 * s, 0.3 * s);
   }
-  const fine = () => typeof VGProps !== "undefined" && VGProps.have;          // the finer props (mockup, js/vg-props.js)
+  const fine = () => typeof VGProps !== "undefined" && VGProps.have;          // the finer props (js/vg-props.js)
   function basket(b, x, y, z, goods) {
     if (fine()) { b.prop("rich:basket", x, y, z, 1.08, (x * 7.3 + z * 3.1) % 6.283); if (goods && !VGProps.heap(b, x, y, z, goods)) b.cbox(goods, x, y + 0.24, z, 0.36, 0.14, 0.36); return; }
     b.cbox("straw", x, y, z, 0.6, 0.32, 0.6);
@@ -841,7 +841,7 @@ const NazWorld = (() => {
     const tuft = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), VG.mat("grassTuft"), 1400); let n = 0; const M = new THREE.Matrix4();
     for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); if (!green(x, z) || paved(x, z)) continue; M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
     tuft.count = n; tuft.receiveShadow = true; tuft.name = "tufts"; out.group.add(tuft);
-    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { out.greenAt = green; out.pavedAt = paved; }          // where the mockup's meadow may grow
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { out.greenAt = green; out.pavedAt = paved; }          // where the meadow may grow
     return out;
   }
 

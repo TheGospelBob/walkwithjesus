@@ -1,10 +1,10 @@
-// Walk-in views for the village (mockup, Bobby 2026-12-28): stand inside Nazareth instead of looking down on it.
+// The view behind Mary (Bobby, 2026-12-28): walk through Nazareth instead of looking down on it. Settings > Graphics > View.
 //
-//   eyes    through Mary's eyes
+//   eyes    through Mary's eyes (tried, not picked: only with ?view=eyes)
 //   behind  a camera behind Mary that you turn yourself
 //   classic the still view from above, the one the game opens with (Bobby, 2026-12-28: Behind Mary is an option in Settings)
 //
-// It opens with ?view=eyes (or behind / classic); without that this file does nothing at all, so the live game is unchanged.
+// The choice is remembered. Village games always play in the classic view. ?view=behind opens that view, for tests.
 //
 // Comfort rules (Bobby gets motion sick from bounce, wobble, overshoot and head bob):
 //   - no head bob, no lean, no zoom, no shake, no change of lens while running
@@ -14,11 +14,10 @@
 //   - a small dot in the middle gives the eyes something still to rest on
 //   - options: slower turning, turning in steps, and soft dark edges while turning
 const VGFirst = (() => {
-  const q = window.WWJ_VIEW || new URLSearchParams(location.search).get("view");
-  const enabled = /^(eyes|behind|classic)$/.test(q || "");
+  const asked = new URLSearchParams(location.search).get("view"), q = /^(eyes|behind)$/.test(asked || "") ? asked : "classic", enabled = true;
   const MODES = ["eyes", "behind", "classic"], NAMES = { eyes: "Mary's eyes", behind: "Behind Mary", classic: "Classic" };
   const store = (k, d) => { try { return localStorage.getItem("wwj.first." + k) || d; } catch (e) { return d; } };
-  const S = { mode: q === "classic" ? (store("view") === "behind" ? "behind" : "classic") : enabled ? q : "classic", yaw: Math.PI, pitch: -0.04, eyeY: null, turnTo: null, edge: 0, moved: 0, snapHeld: false, dist: 4 };
+  const S = { mode: q === "classic" ? (store("view") === "behind" ? "behind" : "classic") : q, yaw: Math.PI, pitch: -0.04, eyeY: null, turnTo: null, edge: 0, moved: 0, snapHeld: false, dist: 4 };
   const O = { turn: store("turn", "medium"), step: store("step", "off"), edges: store("edges", "on"), buttons: store("buttons", "corner") };
   const setOpt = (k, v) => { O[k] = v; try { localStorage.setItem("wwj.first." + k, v); } catch (e) { /* */ } panelMarks(); };
   const EYE = 1.52, LENS = { eyes: 56, behind: 46 };
@@ -28,7 +27,8 @@ const VGFirst = (() => {
   // rooms whose walls we can close (the potter's, the weaver's...); the cave and the tower room keep the classic view
   const roomOK = (cur) => !cur || !cur.interior || cur.w != null;
   // Bobby picked Behind Mary and not her eyes (2026-12-27): indoors, where there is no room behind her for a camera, today's view stays
-  const on = (cur) => enabled && S.mode !== "classic" && roomOK(cur) && !(S.mode === "behind" && cur && cur.interior);
+  const inGame = () => document.body.classList.contains("ng-play");
+  const on = (cur) => S.mode !== "classic" && !inGame() && roomOK(cur) && !(S.mode === "behind" && cur && cur.interior);
   const eyes = (cur) => on(cur) && S.mode === "eyes";
 
   // ---------------------------------------------------------------- moving: "up" on the stick is the way you look
@@ -201,11 +201,8 @@ const VGFirst = (() => {
     st.textContent = `
       .vf-dot { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #fff6e0; box-shadow: 0 0 0 1.5px rgba(40,24,14,.55); opacity: .85; pointer-events: none; z-index: 3; }
       .vf-edge { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2; background: radial-gradient(ellipse at center, transparent 42%, rgba(18,11,8,.92) 88%); }
-      #tc .tc-view { right: calc(env(safe-area-inset-right, 0px) + 298px); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
-      #tc .tc-view svg { width: 26px; height: 26px; } #tc[data-mode=map] .tc-view { display: none; }
       .vf-chip { position: fixed; left: 50%; top: calc(env(safe-area-inset-top,0px) + 12px); transform: translateX(-50%); z-index: 70; padding: 7px 16px; border-radius: 99px; background: rgba(38,24,18,.82); color: #ffeccb; font: 800 15px Nunito, system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity .25s; } .vf-chip.on { opacity: 1; }
-      .vf-open { position: fixed; left: calc(env(safe-area-inset-left,0px) + 14px); top: calc(env(safe-area-inset-top,0px) + 52px); z-index: 71; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid rgba(240,199,94,.65); background: rgba(38,24,18,.72); color: #ffeccb; font: 800 14px Nunito, system-ui, sans-serif; }
-      .vf-panel { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(18,11,8,.5); } .vf-panel[hidden], .vf-open[hidden] { display: none; }
+      .vf-panel { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(18,11,8,.5); } .vf-panel[hidden] { display: none; }
       .vf-card { width: min(560px, 92vw); max-height: 94vh; overflow: auto; box-sizing: border-box; padding: 14px 20px 16px; border-radius: 20px; border: 3px solid #b8884e; background: #fbf0d6; color: #4a2f1c; font: 700 14px Nunito, system-ui, sans-serif; }
       .vf-card h3 { margin: 0 0 6px; font: 900 19px Nunito, system-ui, sans-serif; } .vf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid #e4cfa2; }
       .vf-row div { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .vf-row button { min-height: 44px; padding: 0 13px; border-radius: 12px; border: 2px solid #cda56a; background: #fff8e8; color: #4a2f1c; font: 800 14px Nunito, system-ui, sans-serif; } .vf-row button.on { background: #8a4b26; border-color: #8a4b26; color: #fff4dc; }
@@ -215,21 +212,13 @@ const VGFirst = (() => {
     ui.edge = Object.assign(document.createElement("div"), { className: "vf-edge" }); ui.dot = Object.assign(document.createElement("div"), { className: "vf-dot" });
     VG.api.ui.gl.after(ui.edge, ui.dot);
     ui.chip = Object.assign(document.createElement("div"), { className: "vf-chip" }); document.body.append(ui.chip);
-    // the eye button beside map and pause
     const tc = document.getElementById("tc");
-    if (tc) {
-      const b = document.createElement("div"); b.className = "tc-sm tc-view"; b.setAttribute("aria-label", "Change view");
-      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff3d6" stroke-width="2.2"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="#fff3d6"/></svg>';
-      b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); cycle(); }); tc.append(b);
-    }
-    ui.open = Object.assign(document.createElement("button"), { type: "button", className: "vf-open", textContent: "View & comfort" });
     ui.panel = document.createElement("div"); ui.panel.className = "vf-panel"; ui.panel.hidden = true;
     const row = (t, k, list) => `<div class="vf-row"><span>${t}</span><div data-k="${k}">${list.map(([id, n]) => `<button type="button" data-v="${id}">${n}</button>`).join("")}</div></div>`;
     ui.panel.innerHTML = `<div class="vf-card"><h3>View &amp; comfort</h3>${row("View", "mode", MODES.filter((m) => m !== "eyes" || q === "eyes").map((m) => [m, NAMES[m]]))}${row("Buttons on a phone", "buttons", [["corner", "In the corner"], ["tap", "Just tap"]])}${row("Turning speed", "turn", [["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]])}${row("Stick turns in steps", "step", [["off", "Off"], ["on", "On"]])}${row("Soft dark edges while turning", "edges", [["off", "Off"], ["on", "On"]])}<button type="button" class="vf-done">Done</button></div>`;
-    ui.open.onclick = () => { ui.panel.hidden = false; panelMarks(); };
-    ui.panel.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { const k = b.parentElement.dataset.k; if (k === "mode") setMode(b.dataset.v); else setOpt(k, b.dataset.v); } else if (e.target === ui.panel || e.target.closest(".vf-done")) { ui.panel.hidden = true; ui.open.blur(); } });
-    for (const n of ["pointerdown", "touchstart"]) for (const el of [ui.panel, ui.open]) el.addEventListener(n, (e) => e.stopPropagation());
-    document.body.append(ui.open, ui.panel);
+    ui.panel.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { const k = b.parentElement.dataset.k; if (k === "mode") setMode(b.dataset.v); else setOpt(k, b.dataset.v); } else if (e.target === ui.panel || e.target.closest(".vf-done")) { ui.panel.hidden = true; } });
+    for (const n of ["pointerdown", "touchstart"]) ui.panel.addEventListener(n, (e) => e.stopPropagation());
+    document.body.append(ui.panel);
     listen(tc);
   }
   const openPanel = () => { build(); ui.panel.hidden = false; panelMarks(); };
@@ -265,8 +254,8 @@ const VGFirst = (() => {
     addEventListener("pointerup", () => { drag = false; });
     addEventListener("pointermove", (e) => { if (drag && e.pointerType === "mouse" && live()) look(e.movementX, e.movementY, false); });
     addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && VG.isRunning() && Input.playing()) cycle(); });
-    let r3 = false;
-    setInterval(() => { const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((p) => p && p.connected), b = !!(g && g.buttons[11] && g.buttons[11].pressed); if (b && !r3 && VG.isRunning() && Input.playing()) cycle(); r3 = b; if (ui.open) ui.open.hidden = !(VG.isRunning() && Input.playing()) || VG.api.locked() || !VG.api.ui.map.hidden || !VG.api.ui.bubble.hidden; }, 60);
+    let r3 = false, was = false;
+    setInterval(() => { const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((p) => p && p.connected), b = !!(g && g.buttons[11] && g.buttons[11].pressed); if (b && !r3 && VG.isRunning() && Input.playing()) cycle(); r3 = b; const n = inGame(); if (n !== was) { was = n; if (S.mode !== "classic" && VG.recam) VG.recam(); } }, 60);
   }
   return { enabled, on, eyes, axis, speed, snap, cam, off, look, cycle, setMode, openPanel, S, O };
 })();

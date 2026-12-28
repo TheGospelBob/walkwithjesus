@@ -145,9 +145,9 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
-  // Richer surfaces (mockup, Bobby 2026-12-27: "more defined, more detail, better textures, better PBR materials"): sharper
+  // Richer surfaces (Bobby 2026-12-27: "more defined, more detail, better textures, better PBR materials"): sharper
   // pictures of his clay textures with depth maps (data/tex/rich), rounded box edges, shade where walls meet the ground.
-  // Only with ?view=; ?rich=0 shows today's surfaces.
+  // ?rich=0 shows the plainer surfaces from before.
   const RICH = typeof VGFirst !== "undefined" && VGFirst.enabled && !/[?&]rich=0/.test(location.search);
   const RICH_N = { plaster: 0.9, stone: 1.1, wood: 0.8, roof: 0.8, floor: 0.9 };          // how deep each one looks
   const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
@@ -190,7 +190,7 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
-  // the walk-in views (js/vg-first.js, a mockup behind ?view=...): null unless one is on and no cut scene or mini game has the camera
+  // the walk-in views (js/vg-first.js, the view behind Mary): null unless one is on and no cut scene or mini game has the camera
   const FP = () => (typeof VGFirst !== "undefined" && VGFirst.enabled && cur && !cine && !api.stageScene && !mapOpen && VGFirst.on(cur) ? VGFirst : null);
   const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
   function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
@@ -3534,8 +3534,8 @@ body.vg-asking #tc .tc-right{display:none}
     return `<h4>Controls</h4><table>
 <tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump (hold for higher)</td></tr><tr><td>Hold ${K("Shift")}</td><td>Run</td></tr>
 <tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
-<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
-<tr><td>Mouse</td><td>Click the 📜 tasks and menu buttons</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
+<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("V")}</td><td>View from above, or behind Mary</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
+<tr><td>Mouse</td><td>Click the map and the menu in the top corners</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
   }
   function showKeys(secs) {
     if (!ui || !ui.keys || Input.device() === "touch") return;

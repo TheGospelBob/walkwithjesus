@@ -905,7 +905,7 @@ const Nazareth = (() => {
     st.smoke = [];
     for (const [x, z] of OVENS) {
       const gy = out.grid.at(x, z), y = gy > 50 ? 0 : gy, o = new THREE.Group(); o.position.set(x, y, z); lifeGroup.add(o);
-      const fine = typeof VGProps !== "undefined" && VGProps.have;          // the modeled oven (mockup, js/vg-props.js)
+      const fine = typeof VGProps !== "undefined" && VGProps.have;          // the modeled oven (js/vg-props.js)
       if (fine) { const k = new THREE.Mesh(VGProps.geo("oven"), VGProps.mat); k.scale.setScalar(0.86); k.castShadow = k.receiveShadow = true; o.add(k); }
       else { bx(o, 0.95, 0.42, 0.95, 0, 0.21, 0, clay); bx(o, 0.78, 0.24, 0.78, 0, 0.54, 0, clayL); bx(o, 0.46, 0.12, 0.46, 0, 0.72, 0, clay);
       bx(o, 0.3, 0.26, 0.04, 0, 0.2, 0.48, dark, false); }

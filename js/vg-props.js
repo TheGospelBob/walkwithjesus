@@ -1,4 +1,4 @@
-// Finer props for the Behind Mary view (MOCKUP): plank doors, stone windows with lattice, woven baskets, grain sacks,
+// Finer props for the village (Bobby, 2026-12-27): plank doors, stone windows with lattice, woven baskets, grain sacks,
 // firewood, herbs, a cart, a grape vine, clay ovens, hand mills and folded cloth, made in Tripo and cleaned up in Blender (project files
 // living-nazareth/rich). All of them share one colour picture and one depth picture, so each kind is one draw. Each has a
 // light copy that stands in farther off. The village asks for them through Builder.prop("rich:name", ...).

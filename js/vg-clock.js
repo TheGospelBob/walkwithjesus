@@ -12,9 +12,9 @@ const VGClock = (() => {
   // The Gospels count the hours from sunrise: the third hour is mid-morning, the sixth is noon, the ninth mid-afternoon.
   const DAY = {
     morning: { from: 6, to: 8.5, at: 7, secs: 140, name: "Morning", sub: "A new day in Nazareth" },
-    day: { from: 8.5, to: 11.5, at: 9, secs: 140, name: "The third hour", sub: "The sun climbs over Nazareth" },
-    noon: { from: 11.5, to: 14, at: 12, secs: 120, name: "The sixth hour", sub: "Midday. The sun stands high" },
-    afternoon: { from: 14, to: 17.5, at: 15, secs: 150, name: "The ninth hour", sub: "Long shadows slant across the hills" },
+    day: { from: 8.5, to: 11.5, at: 9, secs: 140, name: "Third hour", sub: "The sun climbs over Nazareth" },
+    noon: { from: 11.5, to: 14, at: 12, secs: 120, name: "Sixth hour", sub: "Midday. The sun stands high" },
+    afternoon: { from: 14, to: 17.5, at: 15, secs: 150, name: "Ninth hour", sub: "Long shadows slant across the hills" },
     dusk: { from: 17.5, to: 19.5, at: 18, secs: 110, name: "Evening", sub: "The sun is setting over the hills" },
     night: { from: 19.5, to: 30, at: 22, secs: 180, name: "Night", sub: "The market is shut and the village sleeps" },
   };

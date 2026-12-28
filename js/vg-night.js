@@ -64,7 +64,7 @@ const VGNight = (() => {
     NazWorld.L.stalls.forEach((s, i) => {
       const h = tall[s.goods] || 0.36, g = new THREE.Group(); g.position.set(s.x, 0, s.z);
       const top = drape(2.5, 1.0, 0.34, s.goods === "cloth" ? [[-0.6, 0.55, h], [0.25, 0.5, h], [0.88, 0.4, h]] : [[-0.72, 0.42, h], [0, 0.44, h], [0.72, 0.42, h]], lin[i % 2]); top.position.y = 0.87; g.add(top);
-      const back = drape(2.6, 0.62, 0.16, [[-0.8, 0.4, h * 0.8], [0, 0.4, h * 0.8], [0.8, 0.4, h * 0.8]], lin[i % 2]); back.position.set(0, 1.07, -1.67); g.add(back);
+      const back = drape(2.6, 0.62, 0.16, [[-0.8, 0.4, h * 1.05], [0, 0.4, h * 1.05], [0.8, 0.4, h * 1.05]], lin[i % 2]); back.position.set(0, 1.07, -1.67); g.add(back);
       g.visible = false; out.group.add(g); S.covers.push(g);
       out.spots.push({ chapter: true, x: s.x, z: s.z + 0.3, r: 1.9, label: "Stall closed", when: () => asleep(), act: () => S.api.flash("The goods are covered for the night. The market opens again in the morning.") });
     });
@@ -103,7 +103,7 @@ const VGNight = (() => {
   const FEET = (z, k) => z - 0.94 + 1.56 * k;
   function lay(mesh, x, y, z, k = 1) { mesh.rotation.order = "YXZ"; mesh.rotation.set(-Math.PI / 2, 0, 0); mesh.position.set(x, y + 0.1 * k, FEET(z, k)); }
   // the blanket reaches from the chin to past the feet
-  function tuck(cloth, x, y, z, k) { const top = z - 0.94 + 0.55 * k, end = FEET(z, k) + 0.08; cloth.position.set(x, y - 0.02, (top + end) / 2); cloth.scale.set(Math.min(1, k + 0.12), k, end - top); return cloth; }
+  function tuck(cloth, x, y, z, k) { const top = z - 0.94 + 0.62 * k, end = FEET(z, k) + 0.08; cloth.position.set(x, y - 0.02, (top + end) / 2); cloth.scale.set(Math.min(1, k + 0.12), k, end - top); return cloth; }
 
   // arms down and still, whatever they were doing when they lay down
   function limp(e, side = 1) {

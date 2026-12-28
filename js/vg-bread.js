@@ -191,7 +191,7 @@ function handOf(side, out = _hp) { const b = mary.bones[side ? "hand.R" : "hand.
   const touchHeld = {}, tPress = { A: 0, X: 0 };
   // ---------------------------------------------------------------- HUD helpers
 const V = new THREE.Vector3();
-function scr(v) { V.copy(v).project(camera); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; }
+function scr(v) { VG.api.fitLens(camera); VG.api.toFrame(V.copy(v).project(camera)); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; }
 const at = (x, y, cls, html, extra = "") => `<div class="abs ${cls}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;${extra}">${html}</div>`;
 const pops = [];
 function pop(text, v, bad, dy = -60) { const [x, y] = Array.isArray(v) ? v : scr(v); pops.push({ text, x, y: y + dy, t: 0, bad }); }
@@ -546,7 +546,7 @@ const J_BAKE = {
 body.vg-baking #village-screen > :not(canvas.vg-gl):not(.vb-root){visibility:hidden!important}
 body.vg-baking #tc{display:none!important}
 body.vg-baking #village-screen canvas.vg-gl.painted{filter:none}
-.vb-root{position:absolute;left:0;top:0;width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;pointer-events:none;z-index:40;color:#4a2e1a;font:700 15px Nunito,sans-serif;--gold:#b07a1e;--edge:#b0814e;--edgeD:#8a5e36}
+.vb-root{position:absolute;left:calc(50% - 480px);top:calc(50% - 270px);width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;pointer-events:none;z-index:40;color:#4a2e1a;font:700 15px Nunito,sans-serif;--gold:#b07a1e;--edge:#b0814e;--edgeD:#8a5e36}
 .vb-root .clay{background:linear-gradient(#f7ecd4,#e9d6ae);border:2px solid #b0814e;box-shadow:0 3px 0 #8a5e36,0 6px 14px rgba(0,0,0,.3);color:#4a2e1a}
 .vb-root .abs{position:absolute}
 .vb-root .title{left:22px;top:18px;padding:8px 18px 8px 14px;border-radius:18px;display:flex;gap:12px;align-items:center}

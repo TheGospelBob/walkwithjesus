@@ -1,15 +1,15 @@
 /* Village HUD (js/vg-hud.js), Bobby's pick 2026-12-10: no minimap or task cards, a 📜 task button and drawer,
    a pop-up that flies into the button, and the counters in one clay pill. Stage pixels (960 x 540). */
 body.vh-on #village-screen .vg-mini, body.vh-on #village-screen .vg-track, body.vh-on #village-screen .vg-goal { display: none !important; }
-body.vh-on #village-screen .vg-area { left: 26px; }
+body.vh-on #village-screen .vg-area { left: calc(26px + var(--sl)); }
 body.vh-on #village-screen .vg-count {
-  right: 86px; top: 17px; gap: 14px; padding: 6px 16px; border-radius: 999px; text-shadow: none; color: #4a2e1a; font-weight: 900;
+  right: calc(86px + var(--sr)); top: 17px; gap: 14px; padding: 6px 16px; border-radius: 999px; text-shadow: none; color: #4a2e1a; font-weight: 900;
   background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .3);
 }
 body.vh-on #village-screen .vg-count i { color: #b07a1e; }
 .vh[hidden] { display: none; }
 .vh-btn {
-  position: absolute; right: 18px; top: 10px; width: 56px; height: 56px; border-radius: 50%; padding: 0; cursor: pointer; z-index: 12;
+  position: absolute; right: calc(18px + var(--sr)); top: 10px; width: 56px; height: 56px; border-radius: 50%; padding: 0; cursor: pointer; z-index: 12;
   display: grid; place-items: center; font-size: 27px; touch-action: none;
   background: radial-gradient(circle at 40% 30%, #fbf1dc, #e6cf9e); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .35);
 }
@@ -21,7 +21,7 @@ body.vh-on #village-screen .vg-count i { color: #b07a1e; }
 .vh-badge[hidden] { display: none; }
 .vh-spark { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: #ffe9a0; box-shadow: 0 0 8px #ffd060; pointer-events: none; }
 .vh-drawer {
-  position: absolute; right: 18px; top: 76px; width: 330px; max-height: 330px; overflow: auto; padding: 10px 12px 8px; z-index: 12; transform-origin: 92% 0;
+  position: absolute; right: calc(18px + var(--sr)); top: 76px; width: 330px; max-height: 330px; overflow: auto; padding: 10px 12px 8px; z-index: 12; transform-origin: 92% 0;
   background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; border-radius: 16px; box-shadow: 0 3px 0 #8a5e36, 0 8px 20px rgba(0, 0, 0, .4);
   color: #4a2e1a; animation: vhOpen .22s ease-out;
 }
@@ -58,7 +58,7 @@ body.vh-on #village-screen .vg-count i { color: #b07a1e; }
 body.vh-open #tc .tc-right { display: none; }
 
 /* "Now guiding" chip: which task the ground chevrons lead to, shown for a few seconds when it changes (2026-12-12) */
-.vh-now { position: absolute; right: 18px; top: 74px; z-index: 12; max-width: 300px; padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; text-align: right;
+.vh-now { position: absolute; right: calc(18px + var(--sr)); top: 74px; z-index: 12; max-width: 300px; padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; text-align: right;
   background: linear-gradient(#f7ecd4, #e9d6ae); border: 2px solid #b0814e; box-shadow: 0 3px 0 #8a5e36, 0 6px 14px rgba(0, 0, 0, .3); color: #4a2e1a; animation: vhNow .35s ease-out; }
 .vh-now[hidden] { display: none; }
 .vh-now small { display: block; font: 900 10px Nunito, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #a0661e; }

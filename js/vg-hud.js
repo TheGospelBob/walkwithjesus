@@ -104,7 +104,7 @@ const VGHud = (() => {
     setTimeout(() => {
       // measured now, after the drop has landed (measuring before it, 140 px higher, sent it past the button)
       const r = popEl.getBoundingClientRect(), b = btn.getBoundingClientRect(), stage = document.getElementById("stage").getBoundingClientRect();
-      const k = stage.width / 960;                                   // screen px per stage px
+      const k = stage.width / document.getElementById("stage").offsetWidth;                                   // screen px per stage px
       const dx = (b.left + b.width / 2 - (r.left + r.width / 2)) / k, dy = (b.top + b.height / 2 - (r.top + r.height / 2)) / k;
       // new and finished tasks both fly into the 📜 task button (Bobby, 2026-12-10)
       const fly = [{ transform: "translate(-50%, 0) scale(1)", opacity: 1 },
@@ -172,11 +172,10 @@ const VGHud = (() => {
     }
     guide.userData.k = (guide.userData.k || 0) + (show - (guide.userData.k || 0)) * Math.min(1, dt * 4);
     phase = (phase + dt * 0.75) % 1;
-    const walkIn = typeof VGFirst !== "undefined" && VGFirst.eyes(A.cur) ? 2.6 : 0;          // through her eyes: a few steps ahead, where you can see it
-    guide.position.set(p.x, p.y + 0.04, p.z); guide.scale.setScalar(walkIn ? 1.5 : 1);
+    guide.position.set(p.x, p.y + 0.04, p.z);
     guide.userData.kids.forEach((m, i) => {
       const ph = (phase + i * 0.5) % 1;
-      m.position.set(0, 0, 0.75 + walkIn + ph * 0.55);
+      m.position.set(0, 0, 0.75 + ph * 0.55);
       m.material.opacity = Math.sin(ph * Math.PI) * 0.42 * guide.userData.k;
     });
     guide.visible = guide.userData.k > 0.01;

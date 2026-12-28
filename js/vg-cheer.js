@@ -41,7 +41,7 @@ const VGCheer = (() => {
 .vc-dusk.on{opacity:1}
 .vc-bars::before,.vc-bars::after{content:"";position:absolute;left:0;right:0;height:46px;background:#0d0806;z-index:6;pointer-events:none}
 .vc-bars::before{top:0}.vc-bars::after{bottom:0}
-.vc-ok{position:absolute;right:16px;bottom:12px;z-index:8;display:flex;align-items:center;gap:6px;font:800 13px Nunito,sans-serif;color:#ffe9c0;opacity:0;transition:opacity .5s;cursor:pointer;pointer-events:auto;text-shadow:0 1px 3px #000}
+.vc-ok{position:absolute;right:calc(16px + var(--sr));bottom:12px;z-index:8;display:flex;align-items:center;gap:6px;font:800 13px Nunito,sans-serif;color:#ffe9c0;opacity:0;transition:opacity .5s;cursor:pointer;pointer-events:auto;text-shadow:0 1px 3px #000}
 .vc-ok.on{opacity:1}
 .vc-ok i{width:22px;height:22px;border-radius:50%;background:#5fae3c;color:#fff;font:900 12px/22px Nunito,sans-serif;text-align:center;font-style:normal;text-shadow:none}
 .vc-trophy{position:absolute;inset:0;z-index:30;overflow:hidden;background:rgba(30,16,8,.55);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);opacity:0;transition:opacity .6s;font-family:Nunito,sans-serif;color:#3b2a1c}

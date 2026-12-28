@@ -13,7 +13,7 @@ const VGScreen = (() => {
   st.textContent = `
     body.sc-on #village-screen .vg-count, body.sc-on #tc .tc-pause, body.sc-on #tc .tc-map { display: none !important; }
     body.sc-on #village-screen .vh-btn { opacity: 0; pointer-events: none; }
-    body.sc-on #village-screen .vg-area { top: 26px; left: 118px; } body.sc-on #village-screen .vg-fps { left: 26px !important; top: 92px !important; }
+    body.sc-on #village-screen .vg-area { top: 26px; left: calc(118px + var(--sl)); } body.sc-on #village-screen .vg-fps { left: 26px !important; top: 92px !important; }
     /* the thumb controls stay light */
     body.sc-on #tc .tc-stick { background: none; border-width: 1.500px; border-color: rgba(255,250,240,.38); box-shadow: none; } body.sc-on #tc .tc-knob { background: rgba(255,250,240,.34); box-shadow: 0 1px 5px rgba(34,20,10,.25); }
     body.sc-on #tc .tc-btn { background: rgba(40,26,18,.2); border: 1.500px solid rgba(255,250,240,.55); box-shadow: none; } body.sc-on #tc .tc-btn.on { background: rgba(255,240,205,.4); }
@@ -48,21 +48,12 @@ const VGScreen = (() => {
     document.addEventListener("pointerdown", (e) => { if (open && !e.target.closest(".sc")) show(false); }, true);
     for (const n of ["closel", "sun", "moon", "evening", "cloud", "cloudn", "wind", "gather", "rain", "after", "mist"]) new Image().src = pic(n);
   }
-  // Settings > Graphics: which view the village is seen from (the still one from above, as the game opens, or behind Mary), and its comforts
-  const mode = () => document.querySelectorAll("#sc-mode .vp-clay").forEach((b) => b.classList.toggle("on", b.dataset.v === VGFirst.S.mode));
-  function rows() {
-    const g = document.getElementById("vg-s-gx"); if (!g || typeof VGFirst === "undefined" || document.getElementById("sc-mode")) return;
-    const row = (name, small, seg) => Object.assign(document.createElement("div"), { className: "vp-row", innerHTML: `<div><b>${name}</b><i>${small}</i></div>${seg}` });
-    const w = row("View", "From above, or walk behind Mary", '<div class="vp-seg" id="sc-mode"><button type="button" class="vp-clay" data-v="classic">Classic</button><button type="button" class="vp-clay" data-v="behind">Behind Mary</button></div>');
-    w.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { Sound.sfx("move"); VGFirst.setMode(b.dataset.v); mode(); } }); g.after(w);
-    const r = row("View & comfort", "Turning speed, buttons on a phone", '<div class="vp-seg"><button type="button" class="vp-clay" id="sc-view">Open</button></div>'); r.querySelector("button").addEventListener("click", () => VGFirst.openPanel()); g.parentElement.append(r); mode();
-  }
   const put = (k, sel, html) => { if (last[k] !== html) { last[k] = html; $(sel).innerHTML = html; } };
   // the hour as people say it today, beside the hour as the Gospels count it
   const plain = (h) => { const n = Math.round(h) % 24, t = n % 12 || 12; return n === 12 ? "About noon" : n === 0 ? "About midnight" : `About ${t} ${n < 12 ? "in the morning" : n < 17 ? "in the afternoon" : n < 21 ? "in the evening" : "at night"}`; };
   const SAY = { clear: "Sunny", wind: "Windy", cloud: "Some clouds", gather: "Rain clouds coming", rain: "Rain", after: "The rain has passed", mist: "Morning mist" };
   function sky() {
-    const T = VGClock.now(), W = typeof VGWeather !== "undefined" && VGWeather.enabled ? VGWeather.S.kind : null, w = !SAY[W] || (T.night && W === "after") ? "clear" : W, dusk = T.phase === "dusk";
+    const T = VGClock.now(), W = typeof VGWeather !== "undefined" ? VGWeather.S.kind : null, w = !SAY[W] || (T.night && W === "after") ? "clear" : W, dusk = T.phase === "dusk";
     const p = w !== "clear" ? (T.night && (w === "cloud" || w === "mist") ? "cloudn" : w) : T.night ? "moon" : dusk ? "evening" : "sun";
     return `${img(p)}<div><b>${T.name}</b><span>${plain(T.hour)}</span>${W ? `<strong>${w === "clear" && T.night ? "Clear and starry" : w === "clear" && dusk ? "Clear sunset" : SAY[w]}</strong>` : ""}</div>`;
   }
@@ -74,10 +65,10 @@ const VGScreen = (() => {
   }
   setInterval(() => {
     const host = VG.isRunning() && VG.api.cur && VG.api.player && document.querySelector("#village-screen .vh"), scr = document.getElementById("village-screen"), on = !!host && getComputedStyle(host).visibility !== "hidden" && getComputedStyle(scr).display !== "none";
-    document.body.classList.toggle("sc-on", on); if (!on) { if (root) { root.hidden = true; if (open) show(false); } return; } if (!root) { build(); rows(); }
+    document.body.classList.toggle("sc-on", on); if (!on) { if (root) { root.hidden = true; if (open) show(false); } return; } if (!root) build();
     const busy = VG.api.locked() || !VG.api.ui.bubble.hidden || !VG.api.ui.map.hidden || !document.getElementById("vg-pause").hidden || document.body.classList.contains("vg-moment") || !!scr.querySelector(".vg-end:not([hidden]), .vg-hour");
-    root.hidden = busy; if (busy) { if (open) show(false); mode(); return; }
-    const r = document.getElementById("stage").getBoundingClientRect(), box = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; root.style.setProperty("--u", Math.max(0.9, Math.min(1.6, r.height / 430)).toFixed(3)); Object.assign(root.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+    root.hidden = busy; if (busy) { if (open) show(false); return; }
+    const st = document.getElementById("stage"), r = st.getBoundingClientRect(), k = r.width / st.offsetWidth, sl = parseFloat(st.style.getPropertyValue("--sl")) * k || 0, sr = parseFloat(st.style.getPropertyValue("--sr")) * k || 0, box = [r.left + sl, r.top, r.width - sl - sr, r.height].map(Math.round).join(); if (last.box !== box) { last.box = box; root.style.setProperty("--u", Math.max(0.9, Math.min(1.6, r.height / 430)).toFixed(3)); Object.assign(root.style, { left: r.left + sl + "px", top: r.top + "px", width: r.width - sl - sr + "px", height: r.height + "px" }); }
     draw(); drawer = document.body.classList.contains("vh-open"); root.classList.toggle("count", drawer || performance.now() < countT + 4000);
   }, 100);
   return { get open() { return open; } };

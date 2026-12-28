@@ -153,7 +153,7 @@ const VGSpin = (() => {
 body.vg-spinning #village-screen > :not(canvas.vg-gl):not(.vs-root){visibility:hidden!important}
 body.vg-spinning #tc{display:none!important}
 body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
-.vs-root{position:absolute;left:0;top:0;width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;pointer-events:none;z-index:40;color:#4a2e1a;font:700 15px Nunito,sans-serif}
+.vs-root{position:absolute;left:calc(50% - 480px);top:calc(50% - 270px);width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;pointer-events:none;z-index:40;color:#4a2e1a;font:700 15px Nunito,sans-serif}
 .vs-root .clay{background:linear-gradient(#f7ecd4,#e9d6ae);border:2px solid #b0814e;box-shadow:0 3px 0 #8a5e36,0 6px 14px rgba(0,0,0,.3);color:#4a2e1a}
 .vs-root .abs{position:absolute}
 .vs-title{left:22px;top:18px;padding:8px 18px 8px 14px;border-radius:18px;display:flex;gap:12px;align-items:center}
@@ -176,7 +176,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
 .vs-g.big{min-width:46px;height:46px;border-radius:23px;font-size:24px}.vs-g.trig{border-radius:10px 10px 14px 14px;min-width:44px;font-size:15px}
 .vs-g.key{border-radius:8px;color:#4a2e1a;text-shadow:none;--c:#f4ead8;border:2px solid #b8a080;font-size:15px;min-width:38px}
 .vs-g.touch{--c:#c58a4c;border:3px solid #fff3d6}.vs-g.stick{border-radius:50%}
-.vs-tap{position:absolute;inset:0;pointer-events:auto}
+.vs-tap{position:absolute;inset:-180px -320px;pointer-events:auto}
 .vs-ring{position:absolute;transform:translate(-50%,-50%)}
 .vs-ring .vs-g.key{--c:#6a4428;color:#fff6dc;border-color:#3a2414}
 .vs-tb{position:absolute;width:118px;height:118px;border-radius:50%;pointer-events:auto;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 38% 30%,#fbf1dc,#e2c592);border:3px solid #b0814e;box-shadow:0 4px 0 #8a5e36,0 8px 16px rgba(0,0,0,.35);font:900 15px Nunito,sans-serif;color:#4a2e1a;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -304,7 +304,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
       if (s.part === 1) {
         // on a phone the hand follows your finger: tap a burr to pluck it
         const el = document.createElement("div"); el.className = "vs-tap"; tb.appendChild(el);
-        el.addEventListener("pointerdown", (e) => { const r = el.getBoundingClientRect(); tap = { x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }; });
+        el.addEventListener("pointerdown", (e) => { const r = api.ui.screen.getBoundingClientRect(); tap = { x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }; });
       } else {
         [["run", "🌀", "Flick", 352, 560], ["hop", "✋", "Draft", 206, 498], ["act", "🧶", "Wind on", 60, 560]].forEach(([n, ic, lb, r, y]) => {
           const el = document.createElement("div"); el.className = "vs-tb"; el.style.right = r + "px"; el.style.top = y - 60 + "px";
@@ -326,7 +326,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
     api.stageScene = { scene: B.scene, camera: master ? B.camera : B.camT };
     if (master) { s.part = 2; s.got = 8; Sound.holdMusic && Sound.holdMusic(true); }          // the wool is already clean: straight to the song
     const pops = [];
-    const scr = (v, cam) => { _v.copy(v).project(cam); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; };
+    const scr = (v, cam) => { api.fitLens(cam); api.toFrame(_v.copy(v).project(cam)); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; };
     const pop = (text, xy, dx, dy, bad) => { pops.push({ text, x: xy[0] + dx, y: xy[1] + dy, t: 0, bad }); };
     const near = () => { let best = null, bd = 0.05; for (const b of T.burrs) { if (b.got || (b.hidden && b.m.position.y < 0.54)) continue; const d = Math.hypot(b.x - s.hx, b.z - s.hz); if (d < bd) { bd = d; best = b; } } return best; };
     const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.565), hit = new THREE.Vector3();
@@ -476,7 +476,7 @@ body.vg-spinning #village-screen canvas.vg-gl.painted{filter:none}
       const st = songStars(s);
       return h + at(W / 2, H / 2 - 40, "clay vs-say", `<b style="font:400 30px 'Lilita One',Nunito">A skein of even yarn!</b><br><span style="font-size:30px;color:#c8901e">${"★".repeat(st)}${"☆".repeat(3 - st)}</span><br><small>${s.hits} of ${s.total} in time · best run ${s.best}</small>`);
     }
-    const [hx, hy] = (() => { _v.copy(handPos).project(built.camera); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; })();
+    const [hx, hy] = (() => { VG.api.toFrame(_v.copy(handPos).project(built.camera)); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; })();
     const P0 = [W + 40, hy - 150], P1 = [hx + 6, hy - 4];
     const path = (u) => { const a = 1 - u, cx = P1[0] + 260, cy = P0[1]; return [a * a * P0[0] + 2 * a * u * cx + u * u * P1[0], a * a * P0[1] + 2 * a * u * cy + u * u * P1[1]]; };
     let d = ""; for (let i = 0; i <= 30; i++) { const [x, y] = path(i / 30); d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }

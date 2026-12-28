@@ -9,7 +9,8 @@
   const stage = $("#stage");
   // The title and Options (opened from the title) fill the whole window: the stage grows to the
   // window's shape (still 540 units tall on a wide phone) and the painting covers it.
-  // Everything else keeps the fixed 16:9 frame.
+  // The village fills it too (Bobby, 2026-12-28: no dark bars beside it on a phone), between 4:3 and 2.4:1; past that,
+  // and everywhere else, the frame has edges.
   const ART_RATIO = 1672 / 941;
   const probe = document.createElement("div");
   probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
@@ -17,18 +18,20 @@
   document.body.appendChild(probe);
   function fullMode() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("scene") && (vis("title-screen") || vis("options-screen"));
+    return vis("scene") && (vis("title-screen") || vis("options-screen")) ? "title" : vis("village-screen") ? "village" : "";
   }
   function fit() {
     const vw = window.innerWidth, vh = window.innerHeight;
     const s = Math.min(vw / 960, vh / 540);
-    const full = fullMode();
-    const W = full ? Math.max(960, vw / s) : 960, H = full ? Math.max(540, vh / s) : 540;
+    const mode = fullMode(), full = !!mode, most = mode === "village" ? [1296, 720] : [1e9, 1e9];
+    const W = full ? Math.min(most[0], Math.max(960, vw / s)) : 960, H = full ? Math.min(most[1], Math.max(540, vh / s)) : 540;
     stage.style.width = W + "px"; stage.style.height = H + "px";
     stage.style.margin = `${-H / 2}px 0 0 ${-W / 2}px`;
     stage.style.transform = `scale(${s})`;
-    stage.classList.toggle("full", full);
-    const cs = getComputedStyle(probe), px = (k) => (parseFloat(cs[k]) || 0) / s + "px";
+    stage.classList.toggle("full", mode === "title");
+    // the phone's safe areas, less whatever lies outside the stage
+    const cs = getComputedStyle(probe), gapX = (vw - W * s) / 2, gapY = (vh - H * s) / 2;
+    const px = (k) => Math.max(0, (parseFloat(cs[k]) || 0) - (/Top|Bottom/.test(k) ? gapY : gapX)) / s + "px";
     stage.style.setProperty("--st", full ? px("paddingTop") : "0px");
     stage.style.setProperty("--sr", full ? px("paddingRight") : "0px");
     stage.style.setProperty("--sb", full ? px("paddingBottom") : "0px");

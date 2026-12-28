@@ -99,9 +99,9 @@ const VGGames = (() => {
     st.textContent = `
 body.ng-open #tc{display:none!important}
 body.ng-open #village-screen .vh,body.ng-play #village-screen .vh,body.ng-play #village-screen .vg-keys,body.ng-open #village-screen .vg-keys,body.ng-play #village-screen .vg-mini,body.ng-play #village-screen .vg-area{visibility:hidden!important}
-.ng-root{position:absolute;left:0;top:0;width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;z-index:45;pointer-events:none;color:#4a2e1a;font:700 17px Nunito,sans-serif;visibility:visible!important}
+.ng-root{position:absolute;left:calc(50% - 480px);top:calc(50% - 270px);width:1280px;height:720px;transform:scale(.75);transform-origin:0 0;z-index:45;pointer-events:none;color:#4a2e1a;font:700 17px Nunito,sans-serif;visibility:visible!important}
 .ng-root *{box-sizing:border-box}
-.ng-root.modal{pointer-events:auto;background:radial-gradient(ellipse at 50% 45%,rgba(40,24,12,.55),rgba(20,12,6,.86));touch-action:none}
+.ng-root.modal{pointer-events:auto;touch-action:none}.ng-root.modal::before{content:"";position:absolute;z-index:-1;inset:-180px -320px;background:radial-gradient(ellipse at 50% 45%,rgba(40,24,12,.55),rgba(20,12,6,.86))}
 .ng-abs{position:absolute}
 .ng-clay{background:linear-gradient(#f9efd9,#ecdab4);border:2px solid #b0814e;box-shadow:0 4px 0 #8a5e36,0 10px 22px rgba(0,0,0,.35);border-radius:22px}
 .ng-h{font:400 34px/1 'Lilita One',Nunito,sans-serif;color:#fff4d6;background:linear-gradient(#c8683a,#a84a26);border:3px solid #7a3218;border-radius:26px;box-shadow:0 5px 0 #6a2a14,0 10px 20px rgba(0,0,0,.35);padding:12px 34px 14px;text-shadow:0 2px 0 rgba(80,30,10,.6);white-space:nowrap}

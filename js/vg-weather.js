@@ -26,6 +26,10 @@ const VGWeather = (() => {
     night: { name: "Starry night", cover: 0.3, wind: 0.2, light: "night", mote: 0, shade: 0, sun: 1.25, hemi: 1.15 },
   };
   const ORDER = ["clear", "wind", "gather", "rain", "after", "evening", "night", "mist"];
+  // with the village clock there (js/vg-clock.js) the hour is its business: evening and night are no longer kinds of weather
+  const clock = () => (typeof VGClock !== "undefined" ? VGClock : null);
+  const order = () => (clock() ? ORDER.filter((k) => !KINDS[k].light && (k !== "mist" || VG.lightNow() === "morning")) : ORDER);
+  const next = () => { const o = order(); return o[(o.indexOf(S.kind) + 1) % o.length]; };
   const HOLD = 32;
   const NUM = ["cover", "dark", "west", "sun", "hemi", "wind", "rain", "wet", "near", "far", "leaf", "mote", "bow", "shade"];
   const full = (k) => Object.assign({}, BASE, KINDS[k]);
@@ -282,13 +286,14 @@ return g;
   // ---------------------------------------------------------------- choosing the weather
   let lastHour = null;
   function set(k, now) {
-    if (!KINDS[k]) return; const from = S.kind; S.kind = k; S.hold = 0; if (now) { S.snap = true; }
+    if (!KINDS[k]) return; if (KINDS[k].light && clock()) { if (clock().go) clock().go(KINDS[k].light); return; }
+    const from = S.kind; S.kind = k; S.hold = 0; if (now) { S.snap = true; }
     const A = VG.api, L = KINDS[k].light; void from;
-    if (A.cur && !A.cur.interior) {
+    if (A.cur && !A.cur.interior && !clock()) {
       const own = A.chapterLight ? A.chapterLight() : "morning";
       if (L) { if (!lastHour) lastHour = own; (now ? A.applyLight : A.fadeLight)(L, 7); } else if (lastHour) { (now ? A.applyLight : A.fadeLight)(lastHour, 7); lastHour = null; }
     }
-    marks(); chip(KINDS[k].name);
+    marks();
   }
   const auto = (on) => { S.auto = on; S.hold = 0; marks(); };
 
@@ -299,7 +304,7 @@ return g;
     const sc = VG.api.scene(), out = VG.api.maps.out;
     if (!dome) { makeSky(sc); sc.traverse((n) => { if (n.isDirectionalLight) S.sun = n; if (n.isHemisphereLight) S.hemi = n; }); air = [cloudOf(2600, "rain"), cloudOf(70, "leaf"), cloudOf(150, "mote")]; makeSplash(); sc.add(...air, splash); ui(); }
     if (out && !S.meadow) { S.meadow = meadow(out); }
-    S.inside = !!cur.interior; S.t += dt; if (S.auto && !VG.api.locked()) { S.hold += dt; if (S.hold > HOLD) set(ORDER[(ORDER.indexOf(S.kind) + 1) % ORDER.length]); }
+    S.inside = !!cur.interior; S.t += dt; if (S.auto && !VG.api.locked()) { S.hold += dt; if (S.hold > HOLD) set(next()); }
     const T = full(S.kind), N = S.now, snap = S.snap;
     for (const k of NUM) { const sp = k === "wet" ? (T.wet < N.wet ? 0.12 : 0.35) : k === "rain" ? 0.5 : 0.32; N[k] = snap ? T[k] : N[k] + (T[k] - N[k]) * (1 - Math.exp(-dt * sp * 1.6)); }
     N.tk = snap ? T.tint[1] : (N.tk || 0) + (T.tint[1] - (N.tk || 0)) * (1 - Math.exp(-dt * 0.5)); if (T.tint[1] > 0) S.tint.lerp(col.a.set(T.tint[0]), snap ? 1 : 1 - Math.exp(-dt * 0.8));
@@ -334,19 +339,17 @@ return g;
   let el = null, chipT = 0;
   function ui() {
     if (el) return; const st = document.createElement("style");
-    st.textContent = `.wx-open { position: fixed; left: calc(env(safe-area-inset-left,0px) + 14px); top: calc(env(safe-area-inset-top,0px) + 102px); z-index: 71; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid rgba(240,199,94,.65); background: rgba(38,24,18,.82); color: #ffeccb; font: 800 15px Nunito, system-ui, sans-serif; }
-      .wx-list { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 90; width: min(520px, 90vw); box-sizing: border-box; padding: 14px; border-radius: 20px; border: 3px solid #b8884e; background: #fbf0d6; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    st.textContent = `.wx-list { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 90; width: min(520px, 90vw); box-sizing: border-box; padding: 14px; border-radius: 20px; border: 3px solid #b8884e; background: #fbf0d6; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
       .wx-list[hidden] { display: none; } .wx-list button { min-height: 48px; border-radius: 12px; border: 2px solid #cda56a; background: #fff8e8; color: #4a2f1c; font: 800 14px Nunito, system-ui, sans-serif; } .wx-list .on { background: #d99a35; border-color: #a8691c; }`;
-    document.head.append(st); el = { open: Object.assign(document.createElement("button"), { type: "button", className: "wx-open", textContent: "Weather" }), list: Object.assign(document.createElement("div"), { className: "wx-list", hidden: true }) };
+    document.head.append(st); el = { list: Object.assign(document.createElement("div"), { className: "wx-list", hidden: true }) };
     el.list.innerHTML = [...ORDER.map((k) => [k, KINDS[k].name]), ["auto", "Let it change"]].map(([k, n]) => `<button type="button" data-w="${k}">${n}</button>`).join("");
-    el.open.onclick = () => { el.list.hidden = !el.list.hidden; marks(); };
     el.list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; el.list.hidden = true; if (b.dataset.w === "auto") { auto(true); chip("The weather will change by itself"); } else { auto(false); set(b.dataset.w); } };
-    for (const n of ["pointerdown", "touchstart"]) for (const x of [el.open, el.list]) x.addEventListener(n, (e) => e.stopPropagation());
-    document.body.append(el.open, el.list); setInterval(() => { el.open.hidden = !VG.isRunning() || VG.api.locked(); el.open.style.display = el.open.hidden ? "none" : ""; if (el.open.hidden) el.list.hidden = true; }, 300);
+    for (const n of ["pointerdown", "touchstart"]) for (const x of [el.list]) x.addEventListener(n, (e) => e.stopPropagation());
+    document.body.append(el.list); setInterval(() => { if (!VG.isRunning() || VG.api.locked()) el.list.hidden = true; }, 300);
   }
   const marks = () => { if (el) el.list.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.w === "auto" ? S.auto : !S.auto && b.dataset.w === S.kind)); };
   function chip(t) { const c = document.querySelector(".vf-chip"); if (!c) return; c.textContent = t; c.classList.add("on"); clearTimeout(chipT); chipT = setTimeout(() => c.classList.remove("on"), 1800); }
 
   if (enabled) patch();
-  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS };
+  return { enabled, set, auto, sway, update, off, S, KINDS, ORDER, SLOTS, next, pick: () => { ui(); el.list.hidden = !el.list.hidden; marks(); } };
 })();

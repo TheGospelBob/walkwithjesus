@@ -19,7 +19,7 @@ const VGFirst = (() => {
   const MODES = ["eyes", "behind", "classic"], NAMES = { eyes: "Mary's eyes", behind: "Behind Mary", classic: "Classic" };
   const S = { mode: enabled ? q : "classic", yaw: Math.PI, pitch: -0.04, eyeY: null, turnTo: null, edge: 0, moved: 0, snapHeld: false, dist: 4 };
   const store = (k, d) => { try { return localStorage.getItem("wwj.first." + k) || d; } catch (e) { return d; } };
-  const O = { turn: store("turn", "medium"), step: store("step", "off"), edges: store("edges", "on") };
+  const O = { turn: store("turn", "medium"), step: store("step", "off"), edges: store("edges", "on"), buttons: store("buttons", "corner") };
   const setOpt = (k, v) => { O[k] = v; try { localStorage.setItem("wwj.first." + k, v); } catch (e) { /* */ } panelMarks(); };
   const EYE = 1.52, LENS = { eyes: 56, behind: 46 };
   const TURN = { slow: 60, medium: 95, fast: 140 };          // degrees a second with the stick held over
@@ -224,13 +224,14 @@ const VGFirst = (() => {
     ui.open = Object.assign(document.createElement("button"), { type: "button", className: "vf-open", textContent: "View & comfort" });
     ui.panel = document.createElement("div"); ui.panel.className = "vf-panel"; ui.panel.hidden = true;
     const row = (t, k, list) => `<div class="vf-row"><span>${t}</span><div data-k="${k}">${list.map(([id, n]) => `<button type="button" data-v="${id}">${n}</button>`).join("")}</div></div>`;
-    ui.panel.innerHTML = `<div class="vf-card"><h3>View &amp; comfort</h3>${row("View", "mode", MODES.filter((m) => m !== "eyes" || q === "eyes").map((m) => [m, NAMES[m]]))}${row("Turning speed", "turn", [["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]])}${row("Stick turns in steps", "step", [["off", "Off"], ["on", "On"]])}${row("Soft dark edges while turning", "edges", [["off", "Off"], ["on", "On"]])}<button type="button" class="vf-done">Done</button></div>`;
+    ui.panel.innerHTML = `<div class="vf-card"><h3>View &amp; comfort</h3>${row("View", "mode", MODES.filter((m) => m !== "eyes" || q === "eyes").map((m) => [m, NAMES[m]]))}${row("Buttons on a phone", "buttons", [["corner", "In the corner"], ["tap", "Just tap"]])}${row("Turning speed", "turn", [["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]])}${row("Stick turns in steps", "step", [["off", "Off"], ["on", "On"]])}${row("Soft dark edges while turning", "edges", [["off", "Off"], ["on", "On"]])}<button type="button" class="vf-done">Done</button></div>`;
     ui.open.onclick = () => { ui.panel.hidden = false; panelMarks(); };
     ui.panel.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { const k = b.parentElement.dataset.k; if (k === "mode") setMode(b.dataset.v); else setOpt(k, b.dataset.v); } else if (e.target === ui.panel || e.target.closest(".vf-done")) { ui.panel.hidden = true; ui.open.blur(); } });
     for (const n of ["pointerdown", "touchstart"]) for (const el of [ui.panel, ui.open]) el.addEventListener(n, (e) => e.stopPropagation());
     document.body.append(ui.open, ui.panel);
     listen(tc);
   }
+  const openPanel = () => { build(); ui.panel.hidden = false; panelMarks(); };
   const panelMarks = () => { if (ui.panel) ui.panel.querySelectorAll("[data-v]").forEach((b) => { const k = b.parentElement.dataset.k; b.classList.toggle("on", b.dataset.v === (k === "mode" ? S.mode : O[k])); }); };
   function hud(first) {
     build(); if (!ui.dot) return;
@@ -254,7 +255,7 @@ const VGFirst = (() => {
       let id = null, x = 0, y = 0, far = 0, t0 = 0;
       zone.addEventListener("pointerdown", (e) => { if (!live()) return; e.preventDefault(); e.stopImmediatePropagation(); id = e.pointerId; x = e.clientX; y = e.clientY; far = 0; t0 = performance.now(); try { zone.setPointerCapture(id); } catch (_) { /* */ } }, true);
       zone.addEventListener("pointermove", (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; far += Math.hypot(dx, dy); if (far > 6) look(dx, dy, true); });
-      zone.addEventListener("pointerup", (e) => { if (e.pointerId !== id) return; e.stopImmediatePropagation(); id = null; if (far < 10 && performance.now() - t0 < 300) { Input.touchButton("act", true); setTimeout(() => Input.touchButton("act", false), 60); } }, true);
+      zone.addEventListener("pointerup", (e) => { if (e.pointerId !== id) return; e.stopImmediatePropagation(); id = null; if (far < 10 && performance.now() - t0 < 300) { const b = typeof VGThumbs !== "undefined" ? VGThumbs.tap() : "act"; Input.touchButton(b, true); setTimeout(() => Input.touchButton(b, false), 60); } }, true);
       zone.addEventListener("pointercancel", () => { id = null; });
     }
     let drag = false;
@@ -266,5 +267,5 @@ const VGFirst = (() => {
     let r3 = false;
     setInterval(() => { const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((p) => p && p.connected), b = !!(g && g.buttons[11] && g.buttons[11].pressed); if (b && !r3 && VG.isRunning() && Input.playing()) cycle(); r3 = b; if (ui.open) ui.open.hidden = !(VG.isRunning() && Input.playing()) || VG.api.locked() || !VG.api.ui.map.hidden || !VG.api.ui.bubble.hidden; }, 60);
   }
-  return { enabled, on, eyes, axis, speed, snap, cam, off, look, cycle, setMode, S, O };
+  return { enabled, on, eyes, axis, speed, snap, cam, off, look, cycle, setMode, openPanel, S, O };
 })();

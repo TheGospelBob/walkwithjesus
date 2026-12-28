@@ -12,9 +12,11 @@ const VGProps = (() => {
   const KIND = {
     window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },
     firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, oven: { near: 10, far: 90, cast: 1 }, mill: { near: 7, far: 40, cast: 1 }, cloth: { near: 6, far: 40, cast: 1 }, ball: { near: 26, far: 26 },
+    // dry-stone walls (Tripo, 2026-12-28; project files rock-wall): their own picture, drawn all over the village
+    wall: { near: 6, far: 200, cast: 1, stone: 1 }, bank: { near: 6, far: 200, stone: 1 }, pier: { near: 6, far: 200, cast: 1, stone: 1 },
   };
   const GEO = {}, P = { have: false, enabled, ready: Promise.resolve(), geo: (n) => GEO[n], KIND };
-  let mat = null, ballMat = null, wait = [], sets = [], lx = 1e9, lz = 1e9, lm = null;
+  let stoneMat = null, mat = null, ballMat = null, wait = [], sets = [], lx = 1e9, lz = 1e9, lm = null;
   function unpack(g) {
     const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, p = new Int16Array(raw(g.p)), q = new Float32Array(p.length); for (let i = 0; i < p.length; i++) q[i] = p[i] * g.s;
     const o = new THREE.BufferGeometry();
@@ -23,10 +25,12 @@ const VGProps = (() => {
   }
   async function load() {
     const v = "?v=3", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
-    const [g, map, normalMap] = await Promise.all([fetch(DIR + "props.json" + v).then((r) => r.json()), pic("props.webp", true), pic("props-n.webp")]);
+    const [g, map, normalMap, g2, map2, normal2] = await Promise.all([fetch(DIR + "props.json" + v).then((r) => r.json()), pic("props.webp", true), pic("props-n.webp"), fetch(DIR + "drywall.json" + v).then((r) => r.json()), pic("drywall.webp", true), pic("drywall-n.webp")]);
+    Object.assign(g, g2);
     for (const n in g) GEO[n] = unpack(g[n]);
     GEO.ball = new THREE.IcosahedronGeometry(1, 1);
     mat = P.mat = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.88, metalness: 0 }); ballMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
+    stoneMat = P.stone = new THREE.MeshStandardMaterial({ map: map2, normalMap: normal2, roughness: 0.95, metalness: 0 }); VG.seeThrough(stoneMat);
     P.have = true;
   }
   if (enabled) P.ready = load().catch((e) => console.warn("finer props", e));
@@ -48,7 +52,7 @@ const VGProps = (() => {
     }
     wait = [];
     for (const [root, m] of by) for (const [name, items] of m) {
-      const K = KIND[name], make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, name === "ball" ? ballMat : mat, items.length); im.castShadow = !!cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (items[0].col) for (let i = 0; i < items.length; i++) im.setColorAt(i, items[i].col); root.add(im); return im; };
+      const K = KIND[name], make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, name === "ball" ? ballMat : K.stone ? stoneMat : mat, items.length); im.castShadow = !!cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (items[0].col) for (let i = 0; i < items.length; i++) im.setColorAt(i, items[i].col); root.add(im); return im; };
       sets.push({ root, items, K, hi: make(GEO[name], false), lo: name === "ball" ? null : make(GEO[name + "-lo"], false), sh: K.cast ? make(GEO[name + "-lo"], true) : null });
       const sh = sets[sets.length - 1].sh; if (sh) sh.layers.set(VG.api.SHADOW_LAYER);
     }

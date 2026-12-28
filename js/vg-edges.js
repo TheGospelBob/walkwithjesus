@@ -242,7 +242,12 @@ float el = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(
       // a taller terrace stands right in front of the face
       const mx = (S.a[0] + S.b[0]) / 2 + nx * 0.6, mz = (S.a[1] + S.b[1]) / 2 + nz * 0.6;
       const hidden = nz < 0 || (all || []).some((o) => o !== t && o.h >= h && mx > o.x0 && mx < o.x1 && mz > o.z0 && mz < o.z1);
-      if (kind === "2" && !hidden) {
+      if (kind === "2" && !hidden && typeof VGProps !== "undefined" && VGProps.have) {
+        // a dry-stone retaining wall: the clay wall piece without its capstones, its face just inside the terrace edge, its top under the lip
+        const n = Math.max(1, Math.round(len / 1.5)), top = h - R + 0.1, rows = Math.max(1, Math.round((top - base) / 0.9)), rh = (top - base) / rows, o = -0.04 - 0.2, list = [], T = ["#ffffff", "#f1ece4", "#fff6e6", "#e9e2d8"];
+        for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const m = (i + 0.5) * len / n; list.push([S.a[0] + ux * m + nx * o, base + r * rh, S.a[1] + uz * m + nz * o, 1, Math.atan2(nx, nz) + ((i + r) % 2 ? Math.PI : 0), { sx: len / n / 1.5 * 1.015, sy: rh / 0.8, sz: 0.4 / 0.45, col: T[(i * 7 + r * 5 + Math.round(mx)) & 3] }]); }
+        VGProps.add(grp, "bank", list);
+      } else if (kind === "2" && !hidden) {
         // fieldstones set in the bank face, rows that follow the bank (rounded clay lumps, one instanced mesh per terrace)
         const rows = Math.max(2, Math.round((h - R) / 0.24));
         grp.userData.stones = grp.userData.stones || [];

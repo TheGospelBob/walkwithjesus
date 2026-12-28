@@ -160,7 +160,7 @@ const VG = (() => {
   // pictures of his clay textures with depth maps (data/tex/rich), rounded box edges, shade where walls meet the ground.
   // ?rich=0 shows the plainer surfaces from before.
   const RICH = !/[?&]rich=0/.test(location.search);
-  const RICH_N = { plaster: 0.9, stone: 1.1, wood: 0.8, roof: 0.8, floor: 0.9 };          // how deep each one looks
+  const RICH_N = { plaster: 0.9, stone: 0.6, wood: 0.8, roof: 0.8, floor: 0.9 };          // how deep each one looks
   const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)

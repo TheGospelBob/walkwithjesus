@@ -281,7 +281,21 @@ const NazWorld = (() => {
     const pts = Math.ceil(len / 0.4);
     for (let i = 0; i <= pts; i++) { const u = i / pts, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; if (gap && gap(x, z)) continue; grid.rect(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0.98); }   // the top rail, as high as it looks
   }
+  // A run of dry-stone wall from the clay wall piece (1.5 m long): each piece stretched a little to fit, every other one turned
+  // round and each a touch lighter or darker, so the run doesn't repeat. False when the pieces aren't there: then boxes stand in.
+  const PIECE = 1.5, SHADES = ["#ffffff", "#f1ece4", "#fff6e6", "#e9e2d8"];
+  function stoneRun(b, x0, z0, x1, z1, y, top) {
+    if (typeof VGProps === "undefined" || !VGProps.have) return false;
+    if (x0 > x1) [x0, x1] = [x1, x0]; if (z0 > z1) [z0, z1] = [z1, z0];
+    const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0, t = along ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(len / PIECE)), q = Math.round(x0 * 3 + z0 * 5);
+    for (let i = 0; i < n; i++) {
+      const m = (i + 0.5) * len / n, flip = (i * 5 + q) % 2 ? Math.PI : 0;
+      b.prop("rich:wall", along ? x0 + m : (x0 + x1) / 2, y, along ? (z0 + z1) / 2 : z0 + m, 1, (along ? 0 : Math.PI / 2) + flip, { sx: len / n / PIECE * 1.015, sy: top / 0.95, sz: (t + 0.1) / 0.5, col: SHADES[Math.abs(i * 7 + q) % 4] });
+    }
+    return true;
+  }
   function lowWall(b, grid, x0, z0, x1, z1, h = 0.7) {
+    if (stoneRun(b, x0, z0, x1, z1, 0, h + 0.12)) { grid.rect(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), h + 0.12); return; }
     b.box("stone", x0, 0, z0, x1, h, z1, { s: 1.2 }); b.box("stone", x0 - 0.05, h, z0 - 0.05, x1 + 0.05, h + 0.12, z1 + 0.05, { s: 1.2 });
     grid.rect(x0, z0, x1, z1, h + 0.12);
   }
@@ -303,6 +317,9 @@ const NazWorld = (() => {
     const h = M.h || 0.8, y = M.y0 || 0;
     for (const [x0, z0, x1, z1] of wallSegs(M)) {
       // lumpy stones: the top steps up and down a little along the wall, so it reads as dry-stone, not a kerb
+      // (the side walls stop where the front and back walls begin, so two pieces never stand in one another at a corner)
+      const c = (M.t || 0.5) * 0.92, sideways = z1 - z0 > x1 - x0, sk = M.skip || "";
+      if (stoneRun(b, x0, sideways && z0 === M.z0 && !sk.includes("n") ? z0 + c : z0, x1, sideways && z1 === M.z1 && !sk.includes("s") ? z1 - c : z1, y, h + 0.1)) { g.rect(x0, z0, x1, z1, y + h + 0.1); continue; }
       const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 0.9));
       for (let i = 0; i < n; i++) {
         const a = (along ? x0 : z0) + len * i / n, c = (along ? x0 : z0) + len * (i + 1) / n, hh = h + (((i * 7 + Math.round(x0 * 3 + z0 * 5)) % 3) - 1) * 0.06;
@@ -314,7 +331,8 @@ const NazWorld = (() => {
       g.rect(x0, z0, x1, z1, y + h + 0.1);
     }
     // gate piers
-    const P = (x, z) => { b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, y + h + 0.45); };
+    const P = (x, z) => { if (typeof VGProps !== "undefined" && VGProps.have) { b.prop("rich:pier", x, y, z, 1, Math.round(x + z) % 4 * Math.PI / 2, { sx: 1.03, sy: (h + 0.45) / 1.3, sz: 1.03, col: "#ffffff" }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, y + h + 0.45); return; }
+      b.cbox("stone", x, y, z, 0.72, h + 0.35, 0.72, { s: 1.2 }); b.cbox("stone", x, y + h + 0.35, z, 0.82, 0.1, 0.82, { s: 1.2 }); g.rect(x - 0.36, z - 0.36, x + 0.36, z + 0.36, y + h + 0.45); };
     const G = M.gates || {}, t2 = (M.t || 0.5) / 2;
     const inX = (x) => x > M.x0 + 0.3 && x < M.x1 - 0.3, inZ = (z) => z > M.z0 + 0.3 && z < M.z1 - 0.3;      // no pier where a gateway runs to a corner
     for (const x of G.n || []) if (inX(x)) P(x, M.z0 + t2); for (const x of G.s || []) if (inX(x)) P(x, M.z1 - t2); for (const z of G.w || []) if (inZ(z)) P(M.x0 + t2, z); for (const z of G.e || []) if (inZ(z)) P(M.x1 - t2, z);

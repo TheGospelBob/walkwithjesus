@@ -122,3 +122,27 @@ body .vg-count i .cl-i { width: 24px; height: 24px; margin: -4px 0; }
 body .hs-count { font-family: "Lilita One", Nunito, sans-serif; } body .hs-count .n { font-weight: 400; } body .hs-count :is(.k, .s) { font-family: Nunito, sans-serif; font-weight: 900; }
 /* these two dim the picture behind them */
 #wwj-report, body .vg-confirm { box-shadow: var(--clay-drop), 0 0 0 100vmax rgba(20, 12, 6, .4) !important; }
+
+/* the Nazareth title: Continue, New Game, Load Game and Options as clay buttons, gold for the one you are on (Bobby, 2026-12-28) */
+#stage #title-screen .menu-item {
+  background: linear-gradient(var(--clay-fill, #f8ebca), var(--clay-fill, #f8ebca)) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 20px / 1px stretch !important;
+  border-radius: 17px !important; box-shadow: var(--clay-drop) !important; color: var(--clay-ink) !important; text-shadow: none !important; filter: none !important; }
+#stage.vidtitle #title-screen .menu-item { padding: 0 1% .4% 0 !important; }
+#stage #title-screen .menu-item:is(.selected, :not(:disabled):hover) { border-image-source: url(../data/clay/btngold.webp?v=1) !important; --clay-fill: #f3b840; }
+#stage #title-screen .menu-item:not(:disabled):is(:active, .pressed) { filter: brightness(.93) !important; box-shadow: var(--clay-drop-s) !important; }
+#stage #title-screen .menu-item:disabled { filter: saturate(.6) brightness(.9) !important; color: rgba(74, 44, 24, .55) !important; }
+/* rolled clay pictures in place of the carved ones */
+#stage #title-screen .menu-item .pk-ico { opacity: 1 !important; filter: none !important; background: center / contain no-repeat; } #stage #title-screen .menu-item .pk-ico > * { visibility: hidden; }
+#stage #title-screen .menu-item:disabled .pk-ico { opacity: .5 !important; }
+#title-screen [data-action="continue"] .pk-ico { background-image: url(../data/clay/play.webp?v=1) !important; } #title-screen [data-action="continue"]:is(.selected, :hover) .pk-ico { background-image: url(../data/clay/playl.webp?v=1) !important; }
+#title-screen [data-action="start"] .pk-ico { background-image: url(../data/clay/plus.webp?v=1) !important; } #title-screen [data-action="load"] .pk-ico { background-image: url(../data/clay/book.webp?v=1) !important; }
+#title-screen [data-action="options"] .pk-ico { background-image: url(../data/clay/gear.webp?v=1) !important; }
+#stage #title-screen .ti-chapters svg { opacity: 1; filter: none; background: url(../data/clay/back.webp?v=1) center / contain no-repeat; } #stage #title-screen .ti-chapters svg > * { visibility: hidden; }
+
+/* the upright chapter screen: Play is a gold clay button, Settings a round one, and the chapter tags are brown clay (Bobby, 2026-12-28) */
+#wwj-chapters .sh-go { box-sizing: border-box; height: calc(var(--p) * 158) !important; padding: 0 0 calc(var(--p) * 4) !important; background: linear-gradient(#f3b840, #f3b840) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/btngold.webp?v=1) 66 fill / 20px / 1px stretch !important;
+  border-radius: 17px !important; box-shadow: var(--clay-drop) !important; color: var(--clay-ink) !important; text-shadow: none !important; }
+#wwj-chapters .sh-go svg { background: url(../data/clay/playl.webp?v=1) center / contain no-repeat; } #wwj-chapters .sh-go svg > *, #wwj-chapters .sh-gear svg > * { visibility: hidden; }
+#wwj-chapters .sh-gear { width: calc(var(--p) * 158) !important; height: calc(var(--p) * 158) !important; background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat !important; box-shadow: var(--clay-drop) !important; }
+#wwj-chapters .sh-gear svg { width: 62%; height: 62%; background: url(../data/clay/gear.webp?v=1) center / contain no-repeat; }
+#wwj-chapters .sh-tag { background: linear-gradient(#4e3323, #4e3323) center / calc(100% - 10px) calc(100% - 10px) no-repeat; box-sizing: border-box; border: 1px solid transparent; border-image: url(../data/clay/note.webp?v=1) 62 fill / 13px / 1px stretch; border-radius: 12px; box-shadow: var(--clay-drop-s); }

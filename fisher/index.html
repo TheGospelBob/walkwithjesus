@@ -166,10 +166,12 @@ input[switch]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:
 #srBar{display:block;height:100%;transform-origin:0 50%;background:linear-gradient(#ffd36b,#f09a2a);border-radius:6px}.low #srBar{background:linear-gradient(#ff9d6b,#d9502a)}
 #srCount{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-weight:900;font-size:23px;font-variant-numeric:tabular-nums;color:#fff6e0;text-shadow:0 1px 3px #2b1404,0 0 9px rgba(43,20,4,.85);pointer-events:none}#srCount img{height:34px}
 #srHint{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:max-content;max-width:min(460px,60vw);padding:6px 18px;border:2px solid #f0b53c;border-radius:16px;background:rgba(56,30,14,.84);color:#fff6e0;font-weight:900;font-size:18px;line-height:1.25;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}#srHint.on{opacity:1}.bigt #srHint{font-size:calc(18px*var(--k))}
-.half{position:fixed;top:0;bottom:0;width:50%;cursor:pointer;touch-action:none}#srL{left:0}#srR{right:0}.half>span{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:104px;height:104px;border-radius:50%;display:grid;place-items:center;border:2.5px solid rgba(255,246,224,.85);background:rgba(56,30,14,.42);transition:background .12s}.half.on>span{background:rgba(56,30,14,.72)}
-#srL>span{left:calc(env(safe-area-inset-left,0px) + 22px)}#srR>span{right:calc(env(safe-area-inset-right,0px) + 22px)}.half img{width:76px}.half b{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;background:rgba(56,30,14,.94);color:#fff6e0;border:2px solid #f0b53c;border-radius:14px;padding:3px 12px;font-weight:900;font-size:16px;line-height:1.2}.half kbd{padding:1px 6px;font-size:14px;color:var(--ink)}.touch .half kbd,.xb .half kbd{display:none}.bigpad .half>span{width:128px;height:128px}
+#srPad{position:fixed;inset:0;touch-action:none;cursor:grab}#srPad:active{cursor:grabbing}#srCount small{margin-left:4px;font-size:15px;font-weight:900;opacity:.92}
+.tag{position:fixed;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;padding:3px 13px;border:2px solid #f0b53c;border-radius:14px;background:rgba(56,30,14,.90);color:#fff6e0;font-weight:900;font-size:16px;line-height:1.25;pointer-events:none}.tag kbd{padding:1px 6px;font-size:14px;color:var(--ink)}.touch .tag kbd,.xb .tag kbd{display:none}.bigt .tag{font-size:calc(16px*var(--k))}
+#srShow{display:none;position:fixed;pointer-events:none}#srShow.on{display:block}.xb #srShow.on{display:none}#srShow i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;border:4px solid #fff6e0;background:rgba(255,211,107,.55);box-shadow:0 2px 8px rgba(43,20,4,.5);opacity:0;animation:srflick 1.7s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes srflick{0%{transform:scale(1.35);opacity:0}16%{transform:scale(1);opacity:1}30%{transform:none;opacity:1}62%{transform:translate(calc(var(--dx)*.92),calc(var(--dy)*.92));opacity:.9}78%,100%{transform:translate(var(--dx),var(--dy)) scale(.8);opacity:0}}
 #found,#missed{z-index:4;background:none}#found{place-items:center end;padding-right:max(20px,2.4vw)}#found>div{max-width:min(470px,54vw)}#found p{text-wrap:balance}#srRef{margin-top:8px;font-weight:900;font-size:15px;color:#a8492a}#srWon{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:12px 0 14px;font-weight:900;font-size:16px}#srWon span{display:flex;align-items:center;gap:6px}#srWon img{height:30px}.free #srLit{display:none!important}
-body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.half,#srLamp,#srCount){visibility:hidden}#missed .row{margin-top:16px}.sorting #pause :is(.tp,.keys){display:none}
+body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srCount){visibility:hidden}#missed .row{margin-top:16px}.sorting #pause :is(.tp,.keys){display:none}
 @media(max-height:480px){#found>div{padding:4px 14px 6px}#found h2{font-size:26px}#found p{font-size:15.5px;line-height:1.3;margin-top:5px}#srWon{margin:8px 0 9px}#found button{min-height:44px}}
 #res .sec{border-radius:14px;padding:0 10px;background:rgba(243,185,60,.38);color:#7a4a10}
 </style>
@@ -193,8 +195,8 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.half,#srLamp,#srCount){v
 <div id="beat" aria-hidden="true"><h3>Pull together!</h3><div class="t"><i></i></div><div class="p"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
 <div id="fade"></div>
 <div id="pad" aria-label="Touch controls"><div id="zoneL"></div><div id="zoneR"></div><div id="stick"><i id="knob"></i></div><div id="pJ"><svg viewBox="0 0 40 40"><path d="M20 33V9M9 19 20 8l11 11"/></svg></div></div>
-<div id="sort"><div id="srL" class="half" role="button" aria-label="Keep this fish"><span><img alt="" src="art/sr_tilapia.webp"><b><kbd>←</kbd>Keep</b></span></div><div id="srR" class="half" role="button" aria-label="Cast this fish away"><span><img alt="" src="art/sr_catfish.webp"><b>Cast away<kbd>→</kbd></b></span></div>
-<div id="srLamp" role="img" aria-label="How much oil the lamp has left"><img alt="" src="art/s_lantern.webp"><div><i id="srBar"></i></div></div><div id="srCount"><img alt="Fish sorted" src="art/s_basket.webp"><span id="srN">0 of 15</span></div><div id="srHint" role="status"></div></div>
+<div id="sort"><div id="srPad"></div><div id="srShow" aria-hidden="true"><i></i></div><b id="srL" class="tag"><kbd>←</kbd>Keep</b><b id="srR" class="tag">Cast away<kbd>→</kbd></b>
+<div id="srLamp" role="img" aria-label="How much oil the lamp has left"><img alt="" src="art/s_lantern.webp"><div><i id="srBar"></i></div></div><div id="srCount"><img alt="Fish sorted" src="art/s_basket.webp"><span id="srN">0 of 12</span><small id="srNet">Net 1 of 3</small></div><div id="srHint" role="status"></div></div>
 <div id="act" role="button"><i id="beatR"></i><kbd class="e" data-key="kAct">E</kbd><kbd class="x">B</kbd><span id="actT">Push together</span><input type="checkbox" switch tabindex="-1" aria-hidden="true"></div>
 <section id="intro" aria-label="A Fisher of Men"><button id="home" class="clay" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Chapters</button>
 <img id="logo" src="art/logo-fisher.webp?v=2026-12-27za" alt="A Fisher of Men" width="1000" height="1005">
@@ -269,10 +271,10 @@ body:has(:is(#found,#missed):not([hidden])) :is(#menuB,.half,#srLamp,#srCount){v
 <script src="fishing.js?v=2026-12-28k"></script>
 <script src="sound.js?v=2026-12-27za"></script>
 <script src="brothers.js?v=2026-12-28zc"></script>
-<script src="secret.js?v=2026-12-28sr"></script>
+<script src="secret.js?v=2026-12-28ss"></script>
 <script src="life.js?v=2026-12-27za"></script>
 <script src="storm.js?v=2026-12-27za"></script>
 <script src="../js/credits.js?v=2026-12-28k"></script>
-<script src="game.js?v=2026-12-28sr"></script>
+<script src="game.js?v=2026-12-28ss"></script>
 </body>
 </html>

@@ -172,10 +172,11 @@ const VGHud = (() => {
     }
     guide.userData.k = (guide.userData.k || 0) + (show - (guide.userData.k || 0)) * Math.min(1, dt * 4);
     phase = (phase + dt * 0.75) % 1;
-    guide.position.set(p.x, p.y + 0.04, p.z);
+    const walkIn = typeof VGFirst !== "undefined" && VGFirst.eyes(A.cur) ? 2.6 : 0;          // through her eyes: a few steps ahead, where you can see it
+    guide.position.set(p.x, p.y + 0.04, p.z); guide.scale.setScalar(walkIn ? 1.5 : 1);
     guide.userData.kids.forEach((m, i) => {
       const ph = (phase + i * 0.5) % 1;
-      m.position.set(0, 0, 0.75 + ph * 0.55);
+      m.position.set(0, 0, 0.75 + walkIn + ph * 0.55);
       m.material.opacity = Math.sin(ph * Math.PI) * 0.42 * guide.userData.k;
     });
     guide.visible = guide.userData.k > 0.01;

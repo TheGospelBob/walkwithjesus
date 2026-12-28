@@ -226,7 +226,10 @@ const NazWorld = (() => {
         const mtx = new THREE.Matrix4().compose(new THREE.Vector3(t.x, y - 0.028 * h, t.z), q, new THREE.Vector3(kw * (0.94 + r3 * 0.14), k, kw * (0.94 + r4 * 0.14)));
         const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c) };
       });
-      im.count = sh.count = 0; out.group.add(im, sh); sets.push({ im, sh, mats });
+      im.count = sh.count = 0; out.group.add(im, sh);
+      // the walk-in views (js/vg-first.js) see to the horizon: every tree farther off stands there as its light copy
+      let fr = null; if (typeof VGFirst !== "undefined" && VGFirst.enabled) { fr = new THREE.InstancedMesh(lo.geo, m, list.length); fr.receiveShadow = true; fr.frustumCulled = false; fr.count = 0; out.group.add(fr); }
+      sets.push({ im, sh, mats, fr });
     }
     // only the grid cell under the trunk (paths steer round it); the trunk itself blocks as a round solid added each
     // run in vg-nazareth. A 0.7 m box rounded out to 0.5 m cells stopped Mary up to a metre short of a trunk, an
@@ -234,12 +237,15 @@ const NazWorld = (() => {
     for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.01, t.z - 0.01, t.x + 0.01, t.z + 0.01);
     // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
     // re-picked when she has moved a few steps or the quality level changes
-    let lx = 1e9, lz = 1e9, lq = -1;
-    const pick = (px, pz, low) => {
+    let lx = 1e9, lz = 1e9, lq = -1, lw = false;
+    const wide = (dx, dz) => Math.hypot(dx, dz) < 17;
+    const pick = (px, pz, low, walkIn) => {
       lx = px; lz = pz;
       for (const s of sets) {
         let n = 0;
-        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
+        let nf = 0;
+        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (walkIn && s.fr && !wide(dx, dz)) { s.fr.setMatrixAt(nf, o.mtx); s.fr.setColorAt(nf++, o.col); } if (walkIn ? wide(dx, dz) : dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
+        if (s.fr) { s.fr.count = nf; s.fr.instanceMatrix.needsUpdate = true; if (s.fr.instanceColor) s.fr.instanceColor.needsUpdate = true; }
         for (const m of [s.im, s.sh]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
         s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
       }
@@ -249,7 +255,8 @@ const NazWorld = (() => {
     out.update = (dt, A) => {
       if (prev) prev(dt, A);
       const p = A.player, q = VG.perf ? VG.perf.level : 0;
-      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 4); }
+      const w = typeof VGFirst !== "undefined" && VGFirst.on(A.cur);
+      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq || w !== lw)) { lq = q; lw = w; pick(p.x, p.z, q >= 4, w); }
     };
     out.treeSets = sets;
     out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks

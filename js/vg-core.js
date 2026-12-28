@@ -167,6 +167,8 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
+  // the walk-in views (js/vg-first.js, a mockup behind ?view=...): null unless one is on and no cut scene or mini game has the camera
+  const FP = () => (typeof VGFirst !== "undefined" && VGFirst.enabled && cur && !cine && !api.stageScene && !mapOpen && VGFirst.on(cur) ? VGFirst : null);
   const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
   function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
   function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
@@ -1290,6 +1292,7 @@ body.vg-asking #tc .tc-right{display:none}
   function toScreen(x, y, z) {
     v3.set(x, y, z).project(camera);
     const { W, H } = stageSize();
+    if (v3.z > 1 && FP()) return { x: v3.x > 0 ? -400 : W + 400, y: H * 0.4, behind: true };          // behind you: off to the side it is nearer to
     return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
@@ -1297,7 +1300,7 @@ body.vg-asking #tc .tc-right{display:none}
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
     const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
     const { W: SW, H: SH } = stageSize();
-    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
+    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h + (FP() ? 46 : 0), SH - m);          // (in a walk-in view heads are high on the screen: stay under the counters)
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
@@ -1311,7 +1314,8 @@ body.vg-asking #tc .tc-right{display:none}
   }
   function popsUpdate(dt) {
     for (const p of pops) { p.t -= dt; if (talkQ && p.t > 0.25) p.t = 0.25;          // a greeting gets out of the way once a conversation starts
-      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
+      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3);
+      if (FP()) p.el.style.visibility = toScreen(p.e.x, headY(p.e), p.e.z).behind || Math.hypot(p.e.x - player.x, p.e.z - player.z) > 12 ? "hidden" : ""; }
     for (const p of pops.filter((q) => q.dead)) { p.el.remove(); pops.splice(pops.indexOf(p), 1); }
   }
 
@@ -1594,6 +1598,7 @@ body.vg-asking #tc .tc-right{display:none}
       if (held.map !== cur.id) { held.map = cur.id; cur.group.add(held.mesh); }
       held.x = player.x; held.z = player.z; held.y = headY(player) + 0.05;
       held.mesh.position.set(held.x, held.y, held.z); held.mesh.rotation.y = player.mesh.rotation.y;
+      if (FP() && VGFirst.eyes(cur)) { const y = VGFirst.S.yaw; held.mesh.position.set(player.x + Math.sin(y) * 0.85, player.y + 0.72, player.z + Math.cos(y) * 0.85); }          // carried low in front, in sight
       if (player.c && !player.pose) { player.c.arms[0].rotation.x = player.c.arms[1].rotation.x = -2.9; player.c.arms[0].rotation.z = 0.25; player.c.arms[1].rotation.z = -0.25; }
     }
     for (const pr of props) {
@@ -1704,6 +1709,7 @@ body.vg-asking #tc .tc-right{display:none}
     const SPEED = 2.4;
     let opened = !d.door, s = 0, fading = null;
     p.ghost = true;                                                             // the door frame is solid on the grid
+    if (FP() && VGFirst.eyes(cur)) { s = 1e9; Sound.sfx("door"); }          // through her eyes: a plain fade, no camera ride through the doorway
     while (s < len + 0.3) {
       const dt = Math.min(await frame(), 0.05);
       s += SPEED * dt;
@@ -1800,12 +1806,16 @@ body.vg-asking #tc .tc-right{display:none}
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
-  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  function snapCam() { if (FP()) VGFirst.snap(player.face, cur); snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
   let cine = null;
+  // who the player is talking with (the view comes round to them)
+  function speakerNow() { let b = null, d = 4; for (const e of ents) if (e !== player && e.map === cur.id && e.talking) { const k = Math.hypot(e.x - player.x, e.z - player.z); if (k < d) { d = k; b = e; } } return b; }
   function camUpdate(dt) {
+    if (typeof VGFirst !== "undefined" && !FP()) VGFirst.off(camera, player, cur);
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
-    if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
+    if (FP()) VGFirst.cam(camera, camT, player, cur, dt, talkQ && speakerNow());
+    else if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
     else {
     // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
     const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
@@ -1830,8 +1840,9 @@ body.vg-asking #tc .tc-right{display:none}
   }
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {
+    const walkIn = !!FP();
     for (const f of cur.fades) {
-      const hide = player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
+      const hide = !walkIn && player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
       f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
       if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) showFade(f);
     }
@@ -2176,7 +2187,7 @@ body.vg-asking #tc .tc-right{display:none}
     const p = player, g = maps[p.map].grid.fine;
     let ax = 0, az = 0;
     const free = !lock && !paused && !p.move;
-    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
+    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; const F = FP(); if (F) [ax, az] = F.axis(ax, az, cur); }
     const mag = Math.min(1, Math.hypot(ax, az));
     // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed (nearly) all the way.
     // The touch run latches: it starts at 0.85 and keeps going until the stick comes back under 0.5. With one
@@ -2186,7 +2197,7 @@ body.vg-asking #tc .tc-right{display:none}
     p.touchRun = touchRun;
     p.running = !lock && mag > 0.3 && (Input.held("run") || touchRun);
     const runMul = p.ground ? (p.running ? MOVE.run : 1) : (p.airRun ? MOVE.run : 1);
-    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul;
+    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul * (FP() ? VGFirst.speed(cur) : 1);
     const sm = p.running && touchRun ? 1 : mag;          // a latched touch run keeps full speed while the thumb relaxes a little
     const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * sm * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * sm * max : 0;
     // a sharp turn at a run: she digs her heels in and skids round
@@ -2194,6 +2205,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (p.skidT > 0) p.skidT -= dt;
     const acc = p.skidT > 0 ? 14 : mag > 0.05 ? (p.running ? 20 : 16) : (p.speed > 5 ? 10 : 22);     // a short slide when stopping from a run
     if (mag > 0.15 && !(p.skidT > 0.1) && !p.move) { p.face = Math.atan2(ax, az); p.turn = p.face; }
+    if (!lock && !paused && !p.move && FP() && VGFirst.eyes(cur)) p.face = p.turn = VGFirst.S.yaw;          // through her eyes she faces where you look
     // in the air against a ledge in reach: grab it and pull up (checked before moving, so she never pops up through the edge)
     if (!lock && !paused && !p.move && !p.ground && tryClimb(p, g, mag)) { Input.pressed("hop"); Input.pressed("jump"); p.jumpBuf = 0; playerPose(p, dt, mag); return; }
     if (!p.move) {
@@ -2498,8 +2510,8 @@ body.vg-asking #tc .tc-right{display:none}
     try { drawScene(); } finally { if (pp) postFinish(); }
   }
   function drawScene() {
-    if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
-    const o = chapter && chapter.hole && !dio ? chapter.hole(api) : null;
+    if (player && !dio && !FP()) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole && !dio && !FP() ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
     renderer.render(scene, camera);
     if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
@@ -2578,7 +2590,7 @@ body.vg-asking #tc .tc-right{display:none}
     for (const e of ents) {
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
       const ref = cine || player;          // under a scripted camera, people near the shot are drawn
-      const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
+      const far = FP() ? Math.hypot(e.x - ref.x, e.z - ref.z) > 42 : Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
       if (far && e.mesh.visible) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = false; e._culled = true; if (e.blob) e.blob.visible = false; }
       else if (!far && e._culled) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = true; e._culled = false; }
     }
@@ -3122,6 +3134,7 @@ body.vg-asking #tc .tc-right{display:none}
   function openMap() {
     if (!chapter.drawMap || mapOpen || paused || lock || noteOpen) return;      // never under the pause menu or over a scene
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
+    if (typeof VGFirst !== "undefined") VGFirst.off(camera, player, cur);
     if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; mapMouse(); }
     if (chapter.drawDiorama) dioBegin();
     mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = VW / 2; mapView.cz = mapView.tz = VD / 2;
@@ -3458,6 +3471,7 @@ body.vg-asking #tc .tc-right{display:none}
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, fuse, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    lightNow: () => lightNow, sunDir: () => sun.userData.dir, recam: () => { if (running && cur) snapCam(); },
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, vload, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

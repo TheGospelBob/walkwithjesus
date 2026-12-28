@@ -24,7 +24,7 @@ const VGProps = (() => {
     o.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(raw(g.u)), 2, true)); o.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(g.i)), 1)); o.userData.dim = g.d; o.computeBoundingBox(); o.computeBoundingSphere(); return o;
   }
   async function load() {
-    const v = "?v=3", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+    const v = "?v=4", pic = (f, srgb) => new THREE.TextureLoader().loadAsync(DIR + f + v).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
     const [g, map, normalMap, g2, map2, normal2] = await Promise.all([fetch(DIR + "props.json" + v).then((r) => r.json()), pic("props.webp", true), pic("props-n.webp"), fetch(DIR + "drywall.json" + v).then((r) => r.json()), pic("drywall.webp", true), pic("drywall-n.webp")]);
     Object.assign(g, g2);
     for (const n in g) GEO[n] = unpack(g[n]);

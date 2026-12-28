@@ -933,6 +933,7 @@ body.vg-asking #tc .tc-right{display:none}
   };
   // shade that still has colour in it: more light from the sky (a little bluer) and from the warm ground
   if (RICH) for (const k in LIGHT) { const L = LIGHT[k], inn = /^interior/.test(k), n = /ight$/.test(k); L.hemi *= inn ? 1.15 : n ? 1.2 : 1.75; if (k === "night") L.ground = "#574f80"; if (!inn && !n) { L.sky = "#" + new THREE.Color(L.sky).lerp(new THREE.Color(k === "dusk" ? "#c0a0e0" : "#b8d4ff"), 0.45).getHexString(); L.ground = "#" + new THREE.Color(L.ground).lerp(new THREE.Color("#c89a68"), 0.5).getHexString(); L.sunI *= 1.08; } }
+  if (RICH) VGColor.light(LIGHT);          // warm clay (js/vg-color.js)
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
   // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
@@ -994,7 +995,7 @@ body.vg-asking #tc .tc-right{display:none}
     a.finished.then(done, done); setTimeout(done, 700);
   }
   function applyLight(name) {
-    const L = LIGHT[name] || LIGHT.morning; lightNow = name; blend = null;
+    const L = LIGHT[name] || LIGHT.morning; lightNow = name; blend = null; VGColor.jump();
     hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
     sun.color.set(L.sun); sun.intensity = L.sunI; sun.userData.dir = L.dir;
     scene.background = new THREE.Color(L.bg);
@@ -2654,6 +2655,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (viewShape !== aspect()) applyQuality();
     if (api.stageScene) { fitLens(api.stageScene.camera); renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
     const pp = postOn() && (postSize(), POST.rt);
+    if (RICH) VGColor.tick(lightNow, !!pp);
     if (pp) renderer.setRenderTarget(POST.rt);
     try { drawScene(); } finally { if (pp) postFinish(); }
   }

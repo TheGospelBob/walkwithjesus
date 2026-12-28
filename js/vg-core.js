@@ -632,6 +632,8 @@ body.vg-asking #tc .tc-right{display:none}
 .vg-confirm .row-btns button{height:61px;min-width:150px;padding:0 22px 3px;border:0;border-radius:12px;cursor:pointer;color:#3b2a1c;font:900 20px Nunito,sans-serif;
  background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .vg-confirm .row-btns #vg-c-yes{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
+.vg-confirm.many{width:470px}.vg-confirm.many .row-btns{flex-wrap:wrap;gap:12px}.vg-confirm.many .row-btns button{min-width:196px}.vg-confirm .row-btns button[hidden]{display:none}
+.vg-confirm.many .row-btns .pill{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
 .vg-confirm .row-btns button:active{transform:translateY(3px) scale(.97)}
 .vg-confirm .row-btns button:focus{outline:none}body.nav-pad .vg-confirm .row-btns button:focus,.vg-confirm .row-btns button:focus-visible{outline:4px solid #fff3cc;outline-offset:3px}
 .vg-chooser{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;padding:18px;display:flex;flex-direction:column;gap:6px}
@@ -836,9 +838,9 @@ body.vg-asking #tc .tc-right{display:none}
     afternoon: { sky: "#ffe8c4", ground: "#7a6448", hemi: 0.9, sun: "#ffd29a", sunI: 2.8, dir: [16, 19, 10], bg: "#c4a684", fog: "#ead0aa", exp: 1.04 },
     dusk: { sky: "#ffd2b0", ground: "#6a5070", hemi: 1.0, sun: "#ffa86a", sunI: 2.3, dir: [22, 13, 6], bg: "#5a3a4a", fog: "#9a6a6a", exp: 1.12 },
     noon: { sky: "#fffaf0", ground: "#8a7a5a", hemi: 0.95, sun: "#fff6e6", sunI: 3.1, dir: [-2, 28, 9], bg: "#cbb89c", fog: "#ece0ca", exp: 1.06 },
-    night: { env: 0.3, sky: "#5a6aa8", ground: "#2a2034", hemi: 0.55, sun: "#9ab0ff", sunI: 0.55, dir: [10, 24, -6], bg: "#0c0c1c", fog: "#141830", exp: 1.15 },
+    night: { env: 0.35, sky: "#6f80c0", ground: "#38304a", hemi: 1.0, sun: "#a8baff", sunI: 1.25, dir: [-12, 20, 9], bg: "#0c0c1c", fog: "#1a2040", exp: 1.25 },
     interior: { env: 0.35, sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
-    interiorNight: { env: 0.2, sky: "#6a70b0", ground: "#1a1420", hemi: 0.3, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
+    interiorNight: { env: 0.24, sky: "#7a80c0", ground: "#241c2c", hemi: 0.5, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
@@ -1200,6 +1202,8 @@ body.vg-asking #tc .tc-right{display:none}
     e.pace = (e.pace == null ? 1 : e.pace) + (pace - (e.pace == null ? 1 : e.pace)) * Math.min(1, dt * 5); speed *= e.pace;
     const s = Math.min(d0, speed * dt);
     let ok = moveEnt(e, ux * s, uz * s);
+    // nudged a few centimetres into a corner by passers-by: every step would count as blocked, so ease back out first
+    if (!ok && e.stuck > 0.4 && freeCorner(e, dt)) { e.nav = null; return false; }
     if (!ok) {
       e.stuck = (e.stuck || 0) + dt;
       const side = e.side || (e.side = 1);
@@ -1208,6 +1212,15 @@ body.vg-asking #tc .tc-right{display:none}
     } else e.stuck = Math.max(0, (e.stuck || 0) - dt * 2);
     if (ok) e.turn = Math.atan2(ux, uz);
     e.speed = ok ? speed : 0;
+    return false;
+  }
+  function freeCorner(e, dt) {
+    const g = gridFor(e); if (g.maxAt(e.x, e.z, e.r) <= e.y + STEP) return false;
+    for (let R = 0.05; R <= 0.35; R += 0.05) for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, x = e.x + Math.cos(a) * R, z = e.z + Math.sin(a) * R, top = g.maxAt(x, z, e.r);
+      if (top > e.y + STEP || top < e.y - STEP) continue;
+      const s = Math.min(R, dt * 0.8); e.x += Math.cos(a) * s; e.z += Math.sin(a) * s; return true;
+    }
     return false;
   }
   function faceTo(e, x, z) { e.turn = Math.atan2(x - e.x, z - e.z); }
@@ -1681,7 +1694,7 @@ body.vg-asking #tc .tc-right{display:none}
       if (Math.abs(e.y - player.y) > 1) continue;
       consider(e, e.x, e.z, e.talkR || 1.9, (typeof e.talkLabel === "function" ? e.talkLabel() : e.talkLabel) || "Talk", () => talkTo(e));
     }
-    for (const d of cur.doors) if (!d.hidden && (!d.when || d.when()) && Math.abs(player.y - (d.y || 0)) < 1.5) consider(d, d.x, d.z, d.r || 1.5, d.label || "Enter", () => enterDoor(d), 0.4);
+    for (const d of cur.doors) if (!d.hidden && (!d.when || d.when()) && Math.abs(player.y - (d.y || 0)) < 1.5) consider(d, d.x, d.z, d.r || 1.5, (typeof d.label === "function" ? d.label() : d.label) || "Enter", () => enterDoor(d), 0.4);
     if (!held) { for (const pr of props) if (pr.map === cur.id && pr.state === "rest" && Math.abs(pr.y - player.y) < 1) consider(pr, pr.x, pr.z, pr.r + 0.95, "Pick up" + (pr.name ? " " + pr.name : ""), () => pickUp(pr), -0.2); }
     else {
       // while carrying: X throws (talking still works if someone is right there)
@@ -1689,7 +1702,7 @@ body.vg-asking #tc .tc-right{display:none}
       if (!best && held.noDrop) best = null;
       else if (!best) { const still = player.speed < 0.6; best = { o: { y: player.y, py: 2.6 }, x: player.x, z: player.z, label: still ? "Set down" : "Throw", fn: () => throwHeld(still) }; }
     }
-    for (const s of cur.spots) if (!s.gone && (!s.when || s.when()) && Math.abs((s.y || 0) - player.y) < 1.2) consider(s, s.x, s.z, s.r || 1.4, typeof s.label === "function" ? s.label() : s.label, () => s.act(s), s.prio || 0);
+    for (const s of cur.spots) if (!s.gone && (!s.when || s.when()) && (!chapter.spotOK || chapter.spotOK(s)) && Math.abs((s.y || 0) - player.y) < 1.2) consider(s, s.x, s.z, s.r || 1.4, typeof s.label === "function" ? s.label() : s.label, () => s.act(s), s.prio || 0);
     return best;
   }
   function talkTo(e) {
@@ -3059,11 +3072,15 @@ body.vg-asking #tc .tc-right{display:none}
     const yesB = $("#vg-c-yes"), noB = $("#vg-c-no");
     ui.confirm.querySelector("#vg-c-h").textContent = h; ui.confirm.querySelector("#vg-c-p").textContent = p;
     yesB.textContent = o.yes || "Leave"; noB.textContent = o.no || "Stay";
-    lock++; Input.clear(); ui.confirm.hidden = false; setTimeout(() => noB.focus(), 30);
+    // choices: [{ label, fn }] in place of the one "yes" button (Mary's bed asks how long to sleep)
+    const row = yesB.parentNode, extra = (o.choices || []).map((c) => { const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.textContent = c.label; b.onclick = () => done(c.fn); row.insertBefore(b, noB); return b; });
+    yesB.hidden = extra.length > 0; ui.confirm.classList.toggle("many", extra.length > 0);
+    lock++; Input.clear(); ui.confirm.hidden = false; setTimeout(() => (extra[0] || noB).focus(), 30);
     let open = true;
     const done = (fn) => {
       if (!open) return; open = false; Sound.sfx("select");
       ui.confirm.hidden = true; yesB.textContent = "Leave"; noB.textContent = "Stay";
+      for (const b of extra) b.remove(); yesB.hidden = false; ui.confirm.classList.remove("many");
       document.removeEventListener("keydown", onKey, true); lock = Math.max(0, lock - 1); Input.clear();
       if (fn) fn();
     };

@@ -330,6 +330,7 @@ body.ng-open #village-screen .vh,body.ng-play #village-screen .vh,body.ng-play #
     out.spots = out.spots.filter((s) => !s.games);
     out.spots.push({ games: true, x: AT.x, z: AT.z + 0.35, r: 2.0, prio: 0.9, label: "Play the village games", act: () => {
       if (H.handsFull()) { api.flash("Set down what you're carrying first. Then come and play!"); return; }
+      if (typeof VGNight !== "undefined" && VGNight.asleep()) { api.flash("The village games. Everyone is asleep: come back in the morning."); return; }
       if (H.busy()) { api.flash("The village games. Come back when your errand is done."); return; }
       if (typeof VGHide !== "undefined" && VGHide.game) { api.flash("The children are still hiding! Find them first."); return; }
       open(api);

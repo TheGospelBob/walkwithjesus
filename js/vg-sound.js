@@ -181,7 +181,7 @@ const VGSound = (() => {
     const sp = spatial(x, z, r); if (sp.g < 0.02) return;
     V[kind](ac.currentTime + 0.02, out(sp.g * base, sp.pan), extra);
   }
-  function addLoop(kind, x, z, r, base = 1) { loops.push({ kind, x, z, r, base, built: null }); }
+  function addLoop(kind, x, z, r, base = 1, when) { loops.push({ kind, x, z, r, base, when, built: null }); }
   function addEmitter(kind, x, z, r, every, base = 1, when) { emitters.push({ kind, x, z, r, every, base, when, t: every[0] * rnd() }); }
   function clear() { stop(); loops.length = 0; emitters.length = 0; }
   function stop() {
@@ -196,7 +196,7 @@ const VGSound = (() => {
     L.x = at.x; L.z = at.z;
     const now = ac.currentTime, muffle = outside ? 1 : 0.25;          // indoors the street is heard faintly
     for (const l of loops) {
-      const sp = spatial(l.x, l.z, l.r), g = sp.g * l.base * muffle;
+      const sp = spatial(l.x, l.z, l.r), g = l.when && !l.when() ? 0 : sp.g * l.base * muffle;
       if (!l.built && g > 0.01) { l.out = out(0, sp.pan); l.built = BEDS[l.kind](l.out); }
       if (!l.built) continue;
       l.out.gain.setTargetAtTime(g, now, 0.25);

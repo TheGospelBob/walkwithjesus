@@ -186,17 +186,16 @@ const VGWeather = (() => {
   }
 
   // ---------------------------------------------------------------- swallows overhead, butterflies over the flowers (flapped on the graphics chip)
-  function flock(n, o) {
-    const g = new THREE.InstancedBufferGeometry(), P = [0, 0, -0.5, 0, 0, 0.35, -1, 0, -0.1, 0, 0, -0.5, 1, 0, -0.1, 0, 0, 0.35, -0.09, 0, -0.35, 0.09, 0, -0.35, 0, 0, 0.6, -0.09, 0, 0.45, 0.09, 0, 0.45, 0, 0, 0.95].map((v) => v);
-    g.setAttribute("position", new THREE.Float32BufferAttribute(o.fly ? [0, 0, -0.5, 0, 0, 0.5, -0.8, 0, -0.55, 0, 0, 0.5, -0.65, 0, 0.6, -0.8, 0, -0.55, 0, 0, -0.5, 0.8, 0, -0.55, 0, 0, 0.5, 0, 0, 0.5, 0.8, 0, -0.55, 0.65, 0, 0.6] : P, 3));
+  function flock(n, o, d) {          // d: the clay model, wings 2 wide, head toward -z
+    const g = new THREE.InstancedBufferGeometry(), src = clayGeo(d); g.setAttribute("position", src.attributes.position); g.setAttribute("color", src.attributes.color); g.setAttribute("normal", src.attributes.normal);
     const a = new Float32Array(n * 4), c = new Float32Array(n * 4), C = new THREE.Color();
     for (let i = 0; i < n; i++) { const at = o.at(i); a.set([at[0], at[1], at[2], rnd()], i * 4); C.set(o.col[i % o.col.length]); c.set([C.r, C.g, C.b, at[3]], i * 4); }
     g.setAttribute("a", new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute("c", new THREE.InstancedBufferAttribute(c, 4)); g.instanceCount = n;
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: { value: 0 }, lum: { value: 1 } }, vertexShader: `attribute vec4 a, c; uniform float time; varying vec3 k; void main(){ k = c.rgb;
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: { value: 0 }, lum: { value: 1 } }, vertexShader: `attribute vec4 a, c; attribute vec3 color; uniform float time; varying vec3 k; void main(){ k = color * c.rgb * (0.78 + 0.22 * abs(normal.y));
         float sp = ${o.fly ? "0.5 + a.w * 0.5" : "0.30 + a.w * 0.10"}, t = time * sp + a.w * 60.0, R = c.w; vec3 at = a.xyz + vec3(cos(t) * R + sin(t * 2.3) * R * 0.35, ${o.fly ? "sin(time * 2.0 + a.w * 9.0) * 0.16 + sin(t * 3.0) * 0.2" : "sin(t * 1.7) * 1.4"}, sin(t) * R * 0.8 + cos(t * 1.9) * R * 0.3);
         vec2 v = normalize(vec2(-sin(t) * R + cos(t * 2.3) * R * 0.8, cos(t) * R * 0.8 - sin(t * 1.9) * R * 0.57)); vec3 f = vec3(v.x, 0.0, v.y), s = vec3(-v.y, 0.0, v.x);
         float fl = ${o.fly ? "sin(time * 17.0 + a.w * 50.0) * 1.0 + 0.3" : "sin(time * 9.0 + a.w * 50.0) * 0.55 * smoothstep(-0.2, 0.5, sin(time * 0.8 + a.w * 30.0)) + 0.12"}; float L = ${o.size.toFixed(3)};
-        vec3 w = at + (s * position.x * cos(fl) + vec3(0.0, abs(position.x) * sin(fl), 0.0) - f * position.z) * L; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+        vec3 w = at + (s * position.x * cos(fl) + vec3(0.0, abs(position.x) * sin(fl) + position.y, 0.0) - f * position.z) * L; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
       fragmentShader: "uniform float lum; varying vec3 k; void main(){ gl_FragColor = vec4(k * lum, 1.0);\n#include <colorspace_fragment>\n}" });
     const k = new THREE.Mesh(g, m); k.frustumCulled = false; return k;
   }
@@ -204,47 +203,47 @@ const VGWeather = (() => {
   // ---------------------------------------------------------------- the meadow, wheat, flowers and washing lines
   const cloths = []; let ground = null;
   const swayMat = (o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 1, vertexColors: true, side: THREE.DoubleSide }, o));
-    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWAY).replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);").replace("#include <begin_vertex>", `#include <begin_vertex>
+    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SWAY).replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.5));").replace("#include <begin_vertex>", `#include <begin_vertex>
       { vec2 wa = instanceMatrix[3].xz; float far = distance(wa, cameraPosition.xz); transformed *= 1.0 - smoothstep(26.0, 38.0, far); vec2 s = wxSway(wa, position.y * position.y * 0.85); transformed.x += s.x; transformed.z += s.y; }`);
       sh.uniforms.uWxC = U.uWxC; sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); };
     m.customProgramCacheKey = () => "wxgrass"; return m; };
-  function blades(list, w = 0.05) {          // list of [x, z, height, lean x, lean z, foot colour, tip colour, width]
-    const p = [], c = [], F = new THREE.Color(), T = new THREE.Color();
-    for (const [x, z, h, lx, lz, a, b, k = 1] of list) { const an = Math.atan2(lz, lx) + 1.57, dx = Math.cos(an) * w * k, dz = Math.sin(an) * w * k; F.set(a); T.set(b); const M = F.clone().lerp(T, 0.55), mx = x + lx * 0.4, mz = z + lz * 0.4, my = h * 0.6;
-      const quad = (P, Q) => { for (let i = 0; i < P.length; i++) { p.push(...P[i]); c.push(Q[i].r, Q[i].g, Q[i].b); } };
-      quad([[x - dx, 0, z - dz], [x + dx, 0, z + dz], [mx + dx * 0.8, my, mz + dz * 0.8], [x - dx, 0, z - dz], [mx + dx * 0.8, my, mz + dz * 0.8], [mx - dx * 0.8, my, mz - dz * 0.8], [mx - dx * 0.8, my, mz - dz * 0.8], [mx + dx * 0.8, my, mz + dz * 0.8], [x + lx, h, z + lz]], [F, F, M, F, M, M, M, M, T]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+  // the clay plants, bushes and small creatures: made in Tripo, cut down in Blender, one colour a face (project files living-nazareth/plants/)
+  let plants = null; const models = () => (plants ||= fetch("data/sky/plants.json?v=1").then((r) => r.json()));
+  function clayGeo(d, tint = [1, 1, 1]) {
+    const g = new THREE.BufferGeometry(), c = [], C = new THREE.Color();
+    for (let i = 0; i < d.c.length; i += 3) { C.setRGB(d.c[i] / 255, d.c[i + 1] / 255, d.c[i + 2] / 255, THREE.SRGBColorSpace); for (let k = 0; k < 3; k++) c.push(C.r * tint[0], C.g * tint[1], C.b * tint[2]); }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(d.p.map((v) => v / 1000), 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
   }
+  const patches = [];          // each square is skipped once all its plants have shrunk away (38 m)
   function scatter(group, geo, mat, spots, scale) {          // cut into squares, so the ones behind you aren't drawn
     const cells = {}, M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     for (const s of spots) (cells[(s[0] / 16 | 0) + "," + (s[2] / 16 | 0)] ||= []).push(s);
-    for (const l of Object.values(cells)) { const im = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([x, y, z], i) => { const k = scale[0] + rnd() * (scale[1] - scale[0]); im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(Y, rnd() * 6.283), new THREE.Vector3(k, k * (0.8 + rnd() * 0.4), k))); }); im.computeBoundingSphere(); im.receiveShadow = true; group.add(im); }
+    for (const l of Object.values(cells)) { const im = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([x, y, z], i) => { const k = scale[0] + rnd() * (scale[1] - scale[0]); im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(Y, rnd() * 6.283), new THREE.Vector3(k, k * (0.8 + rnd() * 0.4), k))); }); im.computeBoundingSphere(); im.receiveShadow = true; group.add(im); patches.push(im); }
   }
   function meadow(out) {
     const g = new THREE.Group(), L = out.L || {}, G = out.grid, W = 96, D = 72, green = out.greenAt || (() => false), paved = out.pavedAt || (() => true); out.group.add(g);
     out.group.traverse((n) => { if (n.name === "tufts") n.visible = false; });
-    const tuft = blades(Array.from({ length: 6 }, () => { const a = rnd() * 6.283, r = rnd() * 0.12, h = 0.13 + rnd() * 0.13; return [Math.cos(a) * r, Math.sin(a) * r, h, Math.cos(a) * h * 0.5, Math.sin(a) * h * 0.5, "#5f7030", rnd() < 0.25 ? "#a89a4a" : "#87994a"]; }), 0.034);
     const spots = [], fl = [];
-    for (let i = 0; i < 26000 && spots.length < 5600; i++) { const x = rnd() * W, z = rnd() * D, y = G.at(x, z); if (y > (x > 76 ? 0.3 : 1.4) || !green(x, z) || paved(x, z)) continue; if (Math.abs(G.at(x + 0.25, z) - y) > 0.1 || Math.abs(G.at(x, z + 0.25) - y) > 0.1) continue; spots.push([x, y, z]); if (rnd() < 0.09) fl.push([x + 0.1, y, z + 0.1]); }
-    const gm = swayMat({}); scatter(g, tuft, gm, spots, [0.8, 1.5]);
-    // small white, yellow and purple flowers (never red: the red anemones are a find)
-    ["#fbf6e6", "#f4cf4e", "#a982c8"].forEach((c, k) => { 
-      const p = [], cc = [], F = new THREE.Color(c), Y = new THREE.Color("#e8b030"), St = new THREE.Color("#75863a");
-      for (const [x, z, h] of [[0, 0, 0.24], [0.13, 0.06, 0.17], [-0.08, 0.12, 0.2]]) { p.push(x - 0.008, 0, z, x + 0.008, 0, z, x, h, z); for (let i = 0; i < 3; i++) cc.push(St.r, St.g, St.b);
-        for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, b = a + 1.0; p.push(x, h, z, x + Math.cos(b) * 0.05, h + 0.025, z + Math.sin(b) * 0.05, x + Math.cos(a) * 0.05, h + 0.025, z + Math.sin(a) * 0.05); cc.push(Y.r, Y.g, Y.b, F.r, F.g, F.b, F.r, F.g, F.b); } }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(cc, 3)); geo.computeVertexNormals();
-      scatter(g, geo, gm, fl.filter((_, i) => i % 3 === k), [0.9, 1.5]); });
-    S.flowers = fl;
-    // standing wheat, waving in the field
-    const f = { x0: 74, z0: 52, x1: 93, z1: 68 }, wh = [], ear = blades(Array.from({ length: 10 }, () => { const x = (rnd() - 0.5) * 0.36, z = (rnd() - 0.5) * 0.36, h = 0.62 + rnd() * 0.22; return [x, z, h, (rnd() - 0.5) * 0.16, (rnd() - 0.5) * 0.16, "#94762f", "#cfa448", 1.0]; }), 0.034);
-    for (let x = f.x0 + 0.4; x < f.x1; x += 0.42) for (let z = f.z0 + 0.4; z < f.z1; z += 0.42) { const X = x + (rnd() - 0.5) * 0.3, Z = z + (rnd() - 0.5) * 0.3; if (paved(X, Z) || G.at(X, Z) > 0.3 || rnd() < 0.12) continue; wh.push([X, Math.max(0, G.at(X, Z)), Z]); }
-    scatter(g, ear, gm, wh, [0.75, 1.0]);
+    for (let i = 0; i < 26000 && spots.length < 4200; i++) { const x = rnd() * W, z = rnd() * D, y = G.at(x, z); if (y > (x > 76 ? 0.3 : 1.4) || !green(x, z) || paved(x, z)) continue; if (Math.abs(G.at(x + 0.25, z) - y) > 0.1 || Math.abs(G.at(x, z + 0.25) - y) > 0.1) continue; spots.push([x, y, z]); if (rnd() < 0.12) fl.push([x + 0.1, y, z + 0.1]); }
+    // small white, yellow and purple flowers (never red: the red anemones are a find), and standing wheat waving in the field
+    S.flowers = fl; const gm = swayMat({}), f = { x0: 74, z0: 52, x1: 93, z1: 68 }, wh = [];
+    for (let x = f.x0 + 0.4; x < f.x1; x += 0.56) for (let z = f.z0 + 0.4; z < f.z1; z += 0.56) { const X = x + (rnd() - 0.5) * 0.4, Z = z + (rnd() - 0.5) * 0.4; if (paved(X, Z) || G.at(X, Z) > 0.3 || rnd() < 0.08) continue; wh.push([X, Math.max(0, G.at(X, Z)), Z]); }
+    models().then((D) => {
+      scatter(g, clayGeo(D["grass-short"], [0.95, 0.72, 0.9]), gm, spots.filter((_, i) => i % 7), [0.8, 1.35]); scatter(g, clayGeo(D["grass-tall"]), gm, spots.filter((_, i) => i % 7 === 0), [0.75, 1.15]);
+      ["white", "yellow", "purple"].forEach((n, k) => scatter(g, clayGeo(D["flower-" + n]), gm, fl.filter((_, i) => i % 3 === k), [0.85, 1.3]));
+      scatter(g, clayGeo(D.wheat, [0.80, 0.84, 1.1]), gm, wh, [0.95, 1.25]);
+      // the low scrub out on the slopes becomes real little bushes
+      out.group.traverse((n) => { if (n.name !== "scrub") return; n.visible = false; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+        ["bush-round", "bush-thorn"].forEach((name, k) => { const l = n.userData.at.filter((s) => (s[4] < 0.3) === !!k), im = new THREE.InstancedMesh(clayGeo(D[name]), bm, l.length);
+          l.forEach(([x, y, z, r, a], i) => { const s = r * (k ? 3.0 : 2.5); im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y - 0.04, z), q.setFromAxisAngle(Y, a * 40), new THREE.Vector3(s, s * (0.75 + a * 0.3), s))); }); im.receiveShadow = true; im.computeBoundingSphere(); n.parent.add(im); }); });
+      // life: butterflies over the flowers, swallows over the roofs
+      const some = fl.length ? fl : [[48, 0, 38]];
+      S.bfly = flock(26, { fly: true, size: 0.085, col: ["#ffffff", "#ffe08a", "#ffd0a0", "#c4dcff"], at: (i) => { const s = some[(i * 37) % some.length]; return [s[0], s[1] + 0.7, s[2], 0.8]; } }, D.butterfly);
+      S.birds = flock(34, { size: 0.3, col: ["#5a6488", "#6a7090"], at: (i) => { const c = [[46, 9.5, 27], [62, 11, 40], [22, 10, 40]][i % 3]; return [c[0] + rnd() * 6, c[1] + rnd() * 3, c[2] + rnd() * 6, 9 + rnd() * 7]; } }, D.swallow);
+      g.add(S.bfly, S.birds);
+    }).catch(() => {});
     lines(g, G);
-    // life: butterflies over the flowers, swallows over the roofs
-    const some = fl.length ? fl : [[48, 0, 38]];
-    S.bfly = flock(26, { fly: true, size: 0.075, col: ["#fbf3dc", "#f2b03c", "#e8d25a", "#8fb4dc"], at: (i) => { const s = some[(i * 37) % some.length]; return [s[0], s[1] + 0.7, s[2], 0.8]; } });
-    S.birds = flock(34, { size: 0.3, col: ["#2c2a34", "#3a3440"], at: (i) => { const c = [[46, 9.5, 27], [62, 11, 40], [22, 10, 40]][i % 3]; return [c[0] + rnd() * 6, c[1] + rnd() * 3, c[2] + rnd() * 6, 9 + rnd() * 7]; } });
-    g.add(S.bfly, S.birds); return g;
+return g;
   }
   // washing lines between posts: pinned at the rope, the hem lifts with the wind
   const LINES = [[[39.6, 29.4], [43.6, 28.6]], [[52.6, 47.2], [52.6, 51.0]], [[24.6, 35.0], [28.6, 35.0]], [[50.4, 27.0], [50.4, 23.2]], [[33.0, 41.4], [36.8, 42.4]], [[62.0, 34.4], [65.8, 34.4]]];
@@ -325,6 +324,7 @@ const VGWeather = (() => {
     col.a.copy(D.top.value).lerp(D.hor.value, 0.45).multiplyScalar(1 - N.dark * 0.15); B.x = col.a.r; B.y = col.a.g; B.z = col.a.b;
     for (const a of air) { const q = a.material.uniforms; q.time.value = S.t; q.blow.value = S.blow; q.wind.value = N.wind; q.amt.value = N[a.userData.kind]; q.lum.value = Math.max(0.25, lum); }
     if (splash.visible) { const G = cur.grid, p = VG.api.player, M = splash.matrixWorld.clone().identity(); for (let i = 0; i < SPL; i++) { const s = spl[i]; s.t += dt * 2.6; if (s.t >= 1) { s.t = rnd() * 0.3; const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11; s.x = p.x + Math.cos(a) * r; s.z = p.z + Math.sin(a) * r; const y = G.maxAt(s.x, s.z, 0.05); s.y = y > 40 || y < -1 ? -9 : y + 0.03; } const z = i < SPL * N.rain ? 0.04 + s.t * 0.15 : 0.0001; M.makeScale(z, 1, z); M.setPosition(s.x, s.y, s.z); splash.setMatrixAt(i, M); } splash.instanceMatrix.needsUpdate = true; }
+    for (const im of patches) im.visible = im.boundingSphere.center.distanceTo(camera.position) < 38 + im.boundingSphere.radius;
     if (S.bfly) { const day = 1 - S.hour.stars; S.bfly.visible = N.rain < 0.2 && day > 0.5 && N.wind < 1; S.birds.visible = day > 0.3 && N.rain < 0.5; for (const f of [S.bfly, S.birds]) { f.material.uniforms.time.value = S.t; f.material.uniforms.lum.value = lum; } }
     S.snap = false;
   }

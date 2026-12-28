@@ -26,7 +26,7 @@ const VGLost = (() => {
     { id: "ring", icon: "💍", name: "The farmer's wife's ring", owner: "Farmer's wife", tool: "rope", where: "It slipped down the old cistern by the threshing floor.", reward: "4 prutah" },
     { id: "whorl", icon: "⚪", name: "The weaver's daughter's spindle whorl", owner: "Weaver's daughter", tool: "hook", where: "It rolled into the brambles (a thorny bush) at the far west edge, south of the old cistern. Look for the twinkle.", reward: "3 prutah" },
     { id: "bird", icon: "🐦", name: "The little boy's clay bird whistle", owner: "Little boy", tool: "staff", where: "Stuck high in the olive tree by the family house.", reward: "2 prutah" },
-    { id: "cave", icon: "🗣️", name: "A voice in the hills", owner: "Someone…", tool: "lamp", where: "Listen near the hill behind Mary's house.", reward: "A friend", secret: true },
+    { id: "cave", icon: "🗣️", name: "A voice in the hills", owner: "Someone…", tool: null, where: "Listen near the hill behind Mary's house.", reward: "A friend", secret: true },
   ];
   const TRADE = [
     { icon: "🟤", name: "Dried figs", to: "Potter's apprentice", hint: "Buy a handful at the fig stall, then find someone hungry.", line: "The potter's apprentice has worked since dawn without a bite." },
@@ -416,7 +416,7 @@ const VGLost = (() => {
       const hide = it.secret && s < 2;
       return { icon: hide ? "❔" : it.icon, name: hide ? "A secret" : it.name, have: s === 2, found: s === 1, status: s === 2 ? "Returned" : s === 1 ? "Found: give it back" : "Missing",
         desc: hide ? "Something in Nazareth is waiting to be found. " + it.where : `${it.where} Belongs to: ${it.owner}. Reward: ${it.reward}.`,
-        need: `${tool.icon} ${tool.name}: ${hasTool(tool.id) ? "you have it" : "not yet"}`, verse: it.id === "ring" ? { ref: "Deuteronomy 22:3", text: "…with all lost thing of thy brother's, which he hath lost, and thou hast found, shalt thou do likewise…" } : null };
+        need: tool ? `${tool.icon} ${tool.name}: ${hasTool(tool.id) ? "you have it" : "not yet"}` : "", verse: it.id === "ring" ? { ref: "Deuteronomy 22:3", text: "…with all lost thing of thy brother's, which he hath lost, and thou hast found, shalt thou do likewise…" } : null };
     });
     const tools = TOOLS.map((t) => ({ icon: t.icon, name: t.name, have: hasTool(t.id), status: hasTool(t.id) ? "In your bag" : "Not yet", desc: hasTool(t.id) ? t.desc : "Where to get it: " + t.hint, verse: t.verse }));
     const n = tradeStep();

@@ -2,13 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+  // Laid over the village by js/vg-cave.js. Opened by itself, it follows the same front door as the other chapters.
+  (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
+    if (window.parent === window && !(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("./"); })();
+  window.WWJ_BUILD = "2026-12-28j";
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1a120b">
 <title>The Cistern Below Nazareth</title>
-<meta name="claude:search" content="A playable test of a small top-down puzzle dungeon in a clay-toy look: six rooms of an underground limestone cistern and quarry. Push stone blocks, pull sluice levers that move bridges, light braziers with an oil lamp, vault water with a shepherd's staff, and free Gospel Bob. Works with touch, keyboard and controller.">
-<link rel="stylesheet" href="css/cave.css">
+<meta name="claude:search" content="A small top-down puzzle dungeon in a clay-toy look: six rooms of an underground limestone cistern and quarry. Push stone blocks, pull sluice levers that move bridges, light braziers with an oil lamp, vault water with a shepherd's staff, and free Gospel Bob. Works with touch, keyboard and controller.">
+<link rel="stylesheet" href="css/cave.css?v=2026-12-28j">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -28,15 +34,15 @@
 <div id="turn"><b>Turn your phone sideways</b><span>The cistern is wide.</span></div>
 <script>
 // Safari has its own window.Report, and a private window may refuse storage: neither may stop the game.
-window.onerror = (m) => { const p = document.getElementById("load"); if (p && !window.CAVE_READY) p.textContent = "It didn't open: " + m; };
+window.onerror = (m, f, l, c, e) => { try { parent.WWJ_CAVE.error(e || new Error(m), "page"); } catch (x) { /* on its own */ } const p = document.getElementById("load"); if (p && !window.CAVE_READY) p.textContent = "It didn't open: " + m; };
 </script>
-<script src="js/vendor/three.min.js"></script>
-<script src="js/vendor/GLTFLoader.js"></script>
-<script src="js/vendor/SkeletonUtils.js"></script>
-<script src="js/figures.js"></script>
-<script src="js/cave/rules.js"></script>
-<script src="js/cave/scene.js"></script>
-<script src="js/cave/sound.js"></script>
-<script src="js/cave/game.js"></script>
+<script src="js/vendor/three.min.js?v=2026-12-20m"></script>
+<script src="js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
+<script src="js/vendor/SkeletonUtils.js?v=2026-12-20m"></script>
+<script src="js/figures.js?v=2026-12-28f"></script>
+<script src="js/cave/rules.js?v=2026-12-28j"></script>
+<script src="js/cave/scene.js?v=2026-12-28j"></script>
+<script src="js/cave/sound.js?v=2026-12-28j"></script>
+<script src="js/cave/game.js?v=2026-12-28j"></script>
 </body>
 </html>

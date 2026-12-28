@@ -4,7 +4,7 @@
 // light copy that stands in farther off. The village asks for them through Builder.prop("rich:name", ...).
 const VGProps = (() => {
   const DIR = "data/tex/rich/";
-  const enabled = typeof VGFirst !== "undefined" && VGFirst.enabled && !/[?&]rich=0/.test(location.search);
+  const enabled = !/[?&]rich=0/.test(location.search);
   // near: full detail within this many metres; far: not drawn beyond this; cast: throws a shadow while near
   const KIND = {
     window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },

@@ -185,7 +185,15 @@
   const back = document.getElementById("ti-chapters");
   if (back) back.addEventListener("click", () => { if (open) return; show(false); });
   // a controller's buttons: input.js treats this like a menu (A clicks the focused card, B sends Escape)
-  window.WWJChapters = { show, isOpen: () => open };
+  // A chapter was just finished: back here to choose another, with the next one lit (Bobby, 2026-12-28). The chapters that
+  // are pages of their own do the same by leaving the next chapter's id in the notes before they come back.
+  function finished(id) {
+    const next = CHAPTERS[CHAPTERS.findIndex((c) => c.id === id) + 1];
+    if (next) { ss(LAST, next.id); ls(PLAYED, next.id); }
+    try { Sound.holdMusic(true); Sound.ambience(false); } catch (_) { /* */ }     // this screen has only its song
+    show(false);
+  }
+  window.WWJChapters = { show, finished, isOpen: () => open };
   show(true);
   document.addEventListener("logoloaderdone", () => { if (open && fx() && !upright.matches) fx().replay(); if (open) { const c = lit(); if (c) c.focus({ preventScroll: true }); } });
 })();

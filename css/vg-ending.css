@@ -4,7 +4,7 @@
 #village-screen.vg-cine .vg-menu-btn,#village-screen.vg-cine .vg-mapbtn,#village-screen.vg-cine .vg-log,#village-screen.vg-cine .vh{visibility:hidden!important}
 body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
 
-.vg-close{position:absolute;inset:0;z-index:30;display:flex;gap:26px;padding:22px 32px 26px;color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15;animation:vcIn .6s ease-out}
+.vg-close{position:absolute;inset:0;z-index:30;display:flex;gap:26px;padding:22px max(32px,calc(var(--sr) + 14px)) 26px max(32px,calc(var(--sl) + 14px));color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15;animation:vcIn .6s ease-out}
 .vg-close[hidden]{display:none}
 @keyframes vcIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .vg-close .vp-dim{background:rgba(30,18,8,.22);-webkit-backdrop-filter:blur(2px) brightness(.85);backdrop-filter:blur(2px) brightness(.85)}
@@ -52,10 +52,10 @@ body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
 .vg-credits{position:absolute;inset:0;z-index:30;overflow:hidden;font-family:Nunito,sans-serif}
 .cr-bar{position:absolute;left:0;right:0;height:34px;background:#120a04;z-index:3}.cr-bar.t{top:0}.cr-bar.b{bottom:0}
 .cr-black{position:absolute;inset:0;background:#120a04;opacity:1;z-index:2;pointer-events:none}
-.cr-side{position:absolute;top:34px;bottom:34px;right:0;width:380px;overflow:hidden;z-index:1;transition:opacity 1.2s;
+.cr-side{position:absolute;top:34px;bottom:34px;right:0;width:calc(380px + var(--sr));overflow:hidden;z-index:1;transition:opacity 1.2s;
  background:linear-gradient(90deg,rgba(24,14,6,0),rgba(24,14,6,.5) 30%,rgba(24,14,6,.62));
  -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent)}
-.cr-roll{position:absolute;left:70px;right:22px;top:0;text-align:center;color:#fff3d6;will-change:transform}
+.cr-roll{position:absolute;left:70px;right:calc(22px + var(--sr));top:0;text-align:center;color:#fff3d6;will-change:transform}
 .cr-blk{margin:0 0 34px}
 .cr-blk h5{margin:0 0 7px;font:900 12.5px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#f0c75e;text-shadow:0 2px 3px rgba(0,0,0,.6)}
 .cr-blk p{margin:0 0 3px;font:800 18px/1.3 Nunito,sans-serif;text-shadow:0 2px 4px rgba(0,0,0,.7)}
@@ -65,12 +65,12 @@ body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
 .cr-logo b{display:block;margin-top:2px;font:400 64px/1 "Lilita One",Nunito,sans-serif;color:#ffcf4a;-webkit-text-stroke:2px #6a3a12;paint-order:stroke fill;text-shadow:0 4px 0 #8a4c0c,0 8px 16px rgba(0,0,0,.5)}
 .cr-verse{margin:20px 0 0;padding:0 6px}.cr-verse p{margin:0;font:italic 500 18px/1.5 Georgia,serif;color:#fff3d6;text-shadow:0 2px 4px rgba(0,0,0,.7)}
 .cr-verse cite{display:block;margin-top:6px;font:900 13px Nunito,sans-serif;font-style:normal;color:#f0c75e}
-.cr-cap{position:absolute;left:34px;bottom:56px;z-index:1;opacity:0}
+.cr-cap{position:absolute;left:calc(34px + var(--sl));bottom:56px;z-index:1;opacity:0}
 .cr-cap span{display:inline-block;padding:8px 18px 11px;border-radius:12px;font:400 24px/1 "Lilita One",Nunito,sans-serif;color:#fff2d0;letter-spacing:.5px;text-shadow:0 2px 0 #5a3418;
  background:repeating-linear-gradient(90deg,transparent 0 16%,rgba(0,0,0,.07) 16% 16.5%),linear-gradient(180deg,#b77a45,#8d5730);box-shadow:inset 0 3px 0 rgba(255,220,170,.35),inset 0 -4px 0 rgba(0,0,0,.3),0 4px 9px rgba(0,0,0,.35);border:3px solid #7b7166}
 .cr-cap.on{animation:crCap 9.5s ease-in-out forwards}
 @keyframes crCap{0%,6%{opacity:0;transform:translateX(-14px)}14%,82%{opacity:1;transform:none}92%,100%{opacity:0}}
-.vp-clay.cr-skip{position:absolute;right:22px;bottom:46px;z-index:4;height:40px;padding:0 16px 3px;font-size:16px;opacity:.75}.cr-skip:hover,.cr-skip:focus{opacity:1}.cr-skip[hidden]{display:none}
+.vp-clay.cr-skip{position:absolute;right:calc(22px + var(--sr));bottom:46px;z-index:4;height:40px;padding:0 16px 3px;font-size:16px;opacity:.75}.cr-skip:hover,.cr-skip:focus{opacity:1}.cr-skip[hidden]{display:none}
 .cr-end{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);width:560px;padding:26px 28px 24px;text-align:center;border-radius:18px;color:#3b2a1c;
  background:linear-gradient(180deg,rgba(251,242,222,.97),rgba(236,220,188,.97));box-shadow:inset 0 -6px 0 rgba(120,80,40,.25),0 10px 28px rgba(0,0,0,.5);animation:vcIn .8s ease-out}
 .cr-end[hidden]{display:none}
@@ -80,20 +80,12 @@ body:has(#vg-close) #tc,body:has(#vg-credits) #tc{display:none!important}
 /* Gospel Bob's prayer at the end card: he stands on the left, the card moves right */
 .cr-psalm{margin:10px 18px 0;padding:8px 12px;border-left:4px solid #f0a828;border-radius:0 9px 9px 0;background:rgba(255,255,255,.5);text-align:left;font:italic 600 15.5px/1.4 Georgia,serif;color:#3b2a1c}
 .cr-psalm cite{display:block;margin-top:3px;font:900 12px Nunito,sans-serif;font-style:normal;color:#9a5a18}
-.vg-credits.with-bob .cr-end{left:auto;right:36px;transform:translateY(-50%);width:430px;padding:20px 22px 20px}
+.vg-credits.with-bob .cr-end{left:auto;right:calc(50% - 444px);transform:translateY(-50%);width:430px;padding:20px 22px 20px}
 .vg-credits.with-bob .cr-end .cr-logo b{font-size:52px}.vg-credits.with-bob .cr-end .row{flex-direction:column;align-items:stretch;gap:9px}
 .vg-credits.with-bob .cr-end .row .vp-clay{height:52px}
-.cr-pray{position:absolute;left:40px;top:52px;z-index:4;width:340px;padding:12px 16px 14px;border-radius:16px;color:#3b2a1c;
+.cr-pray{position:absolute;left:calc(50% - 440px);top:calc(50% - 218px);z-index:4;width:340px;padding:12px 16px 14px;border-radius:16px;color:#3b2a1c;
  background:linear-gradient(180deg,#fffaf0,#f3e6c8);box-shadow:inset 0 -5px 0 rgba(120,80,40,.2),0 8px 20px rgba(0,0,0,.4);animation:vcIn .8s ease-out .6s both}
 .cr-pray[hidden]{display:none}
 .cr-pray::after{content:"";position:absolute;left:var(--tail,235px);bottom:-14px;border:14px solid transparent;border-bottom:0;border-top-color:#f3e6c8}
 .cr-pray b{display:block;margin-bottom:4px;font:900 12px Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#b0701c}
 .cr-pray p{margin:0;font:700 16.5px/1.4 Nunito,sans-serif}
-
-/* the credits film (js/vg-ending.js film) */
-.vg-film{position:absolute;inset:0;z-index:60;background:#000;animation:vgfilmin .9s ease both}
-.vg-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-.vg-film.out{opacity:0;transition:opacity .8s ease}
-@keyframes vgfilmin{from{opacity:0}}
-.vg-film .vp-clay.cr-skip-film{position:absolute;left:auto;top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));bottom:auto;height:48px;padding:0 18px 3px;font-size:18px;font-weight:900;opacity:.95;display:flex;align-items:center;gap:6px;background:linear-gradient(180deg,#ffdd7a,#f0a828);color:#3b2a1c}
-.vg-film .cr-skip-film kbd{font:800 13px Nunito,sans-serif;padding:2px 7px;border-radius:6px;background:rgba(60,36,12,.18);color:#4a2c10}

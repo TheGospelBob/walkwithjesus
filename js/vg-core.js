@@ -148,7 +148,7 @@ const VG = (() => {
   // Richer surfaces (Bobby 2026-12-27: "more defined, more detail, better textures, better PBR materials"): sharper
   // pictures of his clay textures with depth maps (data/tex/rich), rounded box edges, shade where walls meet the ground.
   // ?rich=0 shows the plainer surfaces from before.
-  const RICH = typeof VGFirst !== "undefined" && VGFirst.enabled && !/[?&]rich=0/.test(location.search);
+  const RICH = !/[?&]rich=0/.test(location.search);
   const RICH_N = { plaster: 0.9, stone: 1.1, wood: 0.8, roof: 0.8, floor: 0.9 };          // how deep each one looks
   const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
@@ -190,8 +190,6 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
-  // the walk-in views (js/vg-first.js, the view behind Mary): null unless one is on and no cut scene or mini game has the camera
-  const FP = () => (typeof VGFirst !== "undefined" && VGFirst.enabled && cur && !cine && !api.stageScene && !mapOpen && VGFirst.on(cur) ? VGFirst : null);
   const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
   function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
   function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
@@ -603,7 +601,7 @@ body.vg-asking #tc .tc-right{display:none}
 .vg-shop #vg-shop-list{display:flex;flex-direction:column;gap:5px}.vg-shop #vg-shop-list button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;cursor:pointer}
 .vg-shop #vg-shop-list button:focus,.vg-shop #vg-shop-list button:hover{border-color:#f0c75e}.vg-shop #vg-shop-list button i{font-style:normal;font-size:22px;width:28px;text-align:center}.vg-shop #vg-shop-list button b{flex:1}.vg-shop #vg-shop-list button em{font-style:normal;color:#f0c75e}
 .vg-shop #vg-shop-list button.own{opacity:.55}.vg-shop #vg-shop-list button.own em{color:#7ad07a}.vg-shop .info{min-height:38px;margin:9px 0 6px;font:600 12.5px/1.35 Nunito,sans-serif;color:#e8d8b8}.vg-shop .row-btns{display:flex;justify-content:center}
-.vg-pause{position:absolute;inset:0;z-index:20;display:flex;gap:26px;padding:22px 32px 26px;color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15}
+.vg-pause{position:absolute;inset:0;z-index:20;display:flex;gap:26px;padding:22px max(32px,calc(var(--sr) + 14px)) 26px max(32px,calc(var(--sl) + 14px));color:#3b2a1c;font-family:Nunito,sans-serif;line-height:1.15}
 .vp-dim{position:absolute;inset:0;background:rgba(30,18,8,.34);-webkit-backdrop-filter:blur(4px) brightness(.8);backdrop-filter:blur(4px) brightness(.8)}
 .vp-rail,.vp-main{position:relative}.vp-main[hidden]{display:none!important}
 .vp-clay{position:relative;border:0;cursor:pointer;color:#3b2a1c;font:900 20px/1 Nunito,sans-serif;border-radius:12px;background:linear-gradient(180deg,#fbf2de,#ead6b0);box-shadow:inset 0 -6px 0 rgba(120,80,40,.3),inset 0 3px 0 rgba(255,255,255,.85),0 5px 11px rgba(40,20,5,.4);transition:transform .08s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -1412,14 +1410,25 @@ body.vg-asking #tc .tc-right{display:none}
   const stage = { W: 0, H: 0, ro: null };
   function stageSize() {
     if (!ui) return { W: 960, H: 540 };
-    if (!stage.ro && window.ResizeObserver) { stage.ro = new ResizeObserver(() => { stage.W = ui.screen.offsetWidth; stage.H = ui.screen.offsetHeight; }); stage.ro.observe(ui.screen); }
+    if (!stage.ro && window.ResizeObserver) { stage.ro = new ResizeObserver(() => { if (ui.screen.offsetWidth) { stage.W = ui.screen.offsetWidth; stage.H = ui.screen.offsetHeight; } }); stage.ro.observe(ui.screen); }
     if (!stage.W || !stage.H || !stage.ro) { stage.W = ui.screen.offsetWidth || 960; stage.H = ui.screen.offsetHeight || 540; }
     return stage;
   }
+  // The stage takes the screen's own shape (title.js), from 4:3 to 2.4:1. Every view was framed for 16:9: on a wider screen
+  // it keeps its height and shows more at the sides, on a squarer one it keeps its width and shows more above and below.
+  const WIDE = 16 / 9, aspect = () => { const { W, H } = stageSize(); return W / H; };
+  // how much more of the ground lies beside the 16:9 view (1 = none)
+  const spread = () => Math.max(1, aspect() / WIDE);
+  function fitLens(cam) {
+    const a = aspect(), u = cam.userData; if (u.aspect === a) return;
+    if (!u.fov) u.fov = cam.fov;
+    u.aspect = cam.aspect = a; cam.fov = Math.atan(Math.tan(u.fov * Math.PI / 360) * Math.max(1, WIDE / a)) * 360 / Math.PI; cam.updateProjectionMatrix();
+  }
+  // a mini game lays its HUD out in a 16:9 frame in the middle of the stage: a fitted lens's picture (-1..1) to that frame's (-1..1)
+  function toFrame(v) { const { W, H } = stageSize(); v.x *= W / 960; v.y *= H / 540; return v; }
   function toScreen(x, y, z) {
     v3.set(x, y, z).project(camera);
     const { W, H } = stageSize();
-    if (v3.z > 1 && FP()) return { x: v3.x > 0 ? -400 : W + 400, y: H * 0.4, behind: true };          // behind you: off to the side it is nearer to
     return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
@@ -1427,7 +1436,7 @@ body.vg-asking #tc .tc-right{display:none}
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
     const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
     const { W: SW, H: SH } = stageSize();
-    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h + (FP() ? 46 : 0), SH - m);          // (in a walk-in view heads are high on the screen: stay under the counters)
+    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
@@ -1441,8 +1450,7 @@ body.vg-asking #tc .tc-right{display:none}
   }
   function popsUpdate(dt) {
     for (const p of pops) { p.t -= dt; if (talkQ && p.t > 0.25) p.t = 0.25;          // a greeting gets out of the way once a conversation starts
-      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3);
-      if (FP()) p.el.style.visibility = toScreen(p.e.x, headY(p.e), p.e.z).behind || Math.hypot(p.e.x - player.x, p.e.z - player.z) > 12 ? "hidden" : ""; }
+      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
     for (const p of pops.filter((q) => q.dead)) { p.el.remove(); pops.splice(pops.indexOf(p), 1); }
   }
 
@@ -1725,7 +1733,7 @@ body.vg-asking #tc .tc-right{display:none}
       if (held.map !== cur.id) { held.map = cur.id; cur.group.add(held.mesh); }
       held.x = player.x; held.z = player.z; held.y = headY(player) + 0.05;
       held.mesh.position.set(held.x, held.y, held.z); held.mesh.rotation.y = player.mesh.rotation.y;
-      if (FP() && VGFirst.eyes(cur)) { const y = VGFirst.S.yaw; held.mesh.position.set(player.x + Math.sin(y) * 0.85, player.y + 0.72, player.z + Math.cos(y) * 0.85); }          // carried low in front, in sight
+
       if (player.c && !player.pose) { player.c.arms[0].rotation.x = player.c.arms[1].rotation.x = -2.9; player.c.arms[0].rotation.z = 0.25; player.c.arms[1].rotation.z = -0.25; }
     }
     for (const pr of props) {
@@ -1836,7 +1844,7 @@ body.vg-asking #tc .tc-right{display:none}
     const SPEED = 2.4;
     let opened = !d.door, s = 0, fading = null;
     p.ghost = true;                                                             // the door frame is solid on the grid
-    if (FP() && VGFirst.eyes(cur)) { s = 1e9; Sound.sfx("door"); }          // through her eyes: a plain fade, no camera ride through the doorway
+
     while (s < len + 0.3) {
       const dt = Math.min(await frame(), 0.05);
       s += SPEED * dt;
@@ -1927,22 +1935,22 @@ body.vg-asking #tc .tc-right{display:none}
     const b = cur.camBounds || cur.bounds;
     // the closer views see less ground, so they may go nearer the edges or Mary walks off screen (Bobby, 2026-12-12)
     const m = cur.interior ? 0 : VIEW.k === "low" ? 4.5 : VIEW.k === "medium" ? 2 : 0;
-    if (b) { tx = clamp(tx, b.x0 - m, b.x1 + m); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
+    // a wide screen sees farther to the sides, so out of doors the view stops that much sooner: the village's edge looks the same
+    const wide = cur.interior ? 0 : (aspect() - WIDE) * Math.tan(Math.PI / 12) * Math.hypot(off.y, off.z);
+    if (b) { const in_ = Math.max(0, wide) - m; tx = clamp(tx, b.x0 + in_, b.x1 - in_); tz = clamp(tz, b.z0, b.z1 + m * 0.6); }
     if (c.fixed) { tx = c.fixed[0]; tz = c.fixed[1]; }
     return { tx, ty: (cur.interior ? 0.4 : (player.camY != null ? player.camY : player.y) * 0.6) + (V.lift || 0), tz, oy: off.y * camZoom, oz: off.z * camZoom };
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
-  function snapCam() { if (FP()) VGFirst.snap(player.face, cur); snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
   let cine = null;
-  // who the player is talking with (the view comes round to them)
-  function speakerNow() { let b = null, d = 4; for (const e of ents) if (e !== player && e.map === cur.id && e.talking) { const k = Math.hypot(e.x - player.x, e.z - player.z); if (k < d) { d = k; b = e; } } return b; }
   function camUpdate(dt) {
-    if (typeof VGFirst !== "undefined" && !FP()) VGFirst.off(camera, player, cur, cine || api.stageScene ? null : dt);
+    if (typeof VGWeather !== "undefined") { if (cine || api.stageScene) VGWeather.off(); else VGWeather.update(camera, cur, dt); }
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
-    if (FP()) VGFirst.cam(camera, camT, player, cur, dt, talkQ && speakerNow());
-    else if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
+    fitLens(camera);
+    if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
     else {
     // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
     const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
@@ -1952,7 +1960,7 @@ body.vg-asking #tc .tc-right{display:none}
     // the sun follows the view so shadows stay sharp where you are
     // snapped to whole shadow-map texels in light space, so shadow edges don't shimmer as you walk
     if (!renderer.shadowMap.needsUpdate) return;      // a stale shadow map under a moved sun makes shadows slide, then jump
-    { const sc = sun.shadow.camera, B = cur.interior ? [36, 32] : VIEW.k === "low" ? [24, 22] : VIEW.k === "medium" ? [30, 27] : [36, 32];
+    { const sc = sun.shadow.camera, B = cur.interior ? [36, 32] : VIEW.k === "low" ? [24, 22] : VIEW.k === "medium" ? [30, 27] : [36, 32]; B[0] *= spread();
       if ((sc.right !== B[0] || sc.top !== B[1])) { sc.left = -B[0]; sc.right = B[0]; sc.top = B[1]; sc.bottom = -B[1]; sc.updateProjectionMatrix(); } }
     const d = sun.userData.dir || [-14, 22, 10];
     const fwd = SV.f.set(-d[0], -d[1], -d[2]).normalize(), right = SV.r.crossVectors(fwd, SV.up).normalize(), up = SV.u.crossVectors(right, fwd);
@@ -1968,9 +1976,8 @@ body.vg-asking #tc .tc-right{display:none}
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {
     if (typeof VGProps !== "undefined") VGProps.tick(player, cur.group);
-    const walkIn = !!FP();
     for (const f of cur.fades) {
-      const hide = !walkIn && player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
+      const hide = player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
       f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
       if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) showFade(f);
     }
@@ -2315,7 +2322,7 @@ body.vg-asking #tc .tc-right{display:none}
     const p = player, g = maps[p.map].grid.fine;
     let ax = 0, az = 0;
     const free = !lock && !paused && !p.move;
-    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; const F = FP(); if (F) [ax, az] = F.axis(ax, az, cur); }
+    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
     const mag = Math.min(1, Math.hypot(ax, az));
     // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed (nearly) all the way.
     // The touch run latches: it starts at 0.85 and keeps going until the stick comes back under 0.5. With one
@@ -2325,7 +2332,7 @@ body.vg-asking #tc .tc-right{display:none}
     p.touchRun = touchRun;
     p.running = !lock && mag > 0.3 && (Input.held("run") || touchRun);
     const runMul = p.ground ? (p.running ? MOVE.run : 1) : (p.airRun ? MOVE.run : 1);
-    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul * (FP() ? VGFirst.speed(cur) : 1);
+    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul;
     const sm = p.running && touchRun ? 1 : mag;          // a latched touch run keeps full speed while the thumb relaxes a little
     const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * sm * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * sm * max : 0;
     // a sharp turn at a run: she digs her heels in and skids round
@@ -2333,7 +2340,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (p.skidT > 0) p.skidT -= dt;
     const acc = p.skidT > 0 ? 14 : mag > 0.05 ? (p.running ? 20 : 16) : (p.speed > 5 ? 10 : 22);     // a short slide when stopping from a run
     if (mag > 0.15 && !(p.skidT > 0.1) && !p.move) { p.face = Math.atan2(ax, az); p.turn = p.face; }
-    if (!lock && !paused && !p.move && FP() && VGFirst.eyes(cur)) p.face = p.turn = VGFirst.S.yaw;          // through her eyes she faces where you look
+
     // in the air against a ledge in reach: grab it and pull up (checked before moving, so she never pops up through the edge)
     if (!lock && !paused && !p.move && !p.ground && tryClimb(p, g, mag)) { Input.pressed("hop"); Input.pressed("jump"); p.jumpBuf = 0; playerPose(p, dt, mag); return; }
     if (!p.move) {
@@ -2453,15 +2460,20 @@ body.vg-asking #tc .tc-right{display:none}
   const AUTO_TOP = 1;          // Auto never climbs above High
   const gset = (k) => (typeof Settings !== "undefined" && Settings.get(k)) || "auto";
   const touchy = () => matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 600;
-  let BASE_W = 1280, BASE_H = 720;
+  let BASE_W = 1280, BASE_H = 720, viewShape = 0;          // viewShape: the stage's width over its height when the picture was last sized
   function perfLite() { return gset("graphics") === "performance"; }
   function baseSize() {
+    // sized for 16:9, then given the stage's own shape: a wide phone gets more columns, a squarer screen more rows
+    size169(); viewShape = aspect();
+    if (viewShape > WIDE) BASE_W = Math.round(BASE_H * viewShape); else BASE_H = Math.round(BASE_W / viewShape);
+  }
+  function size169() {
     if (QUALITY[perf.level].base720) { BASE_W = 1280; BASE_H = 720; return; }
     let r = gset("resolution");
     if (r === "auto") r = QUALITY[perf.level].native ? "screen" : touchy() ? "720" : "1080";
     if (r === "screen") {
       const c = ui.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.min(3200, Math.max(1280, Math.round((c.clientWidth || 1280) * dpr)));
+      const w = Math.min(3200, Math.max(1280, Math.round((c.clientWidth || 1280) / spread() * dpr)));
       BASE_W = w; BASE_H = Math.round(w * 9 / 16);
     } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
     else { BASE_W = 1280; BASE_H = 720; }
@@ -2632,21 +2644,22 @@ body.vg-asking #tc .tc-right{display:none}
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
     POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
-    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined" && VGGlow.enabled) VGGlow.grade(POST.out.uniforms); if (RICH) POST.out.uniforms.gT.value = VGColor.lift(); postPass(POST.out, null);
+    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined") VGGlow.grade(POST.out.uniforms); if (RICH) POST.out.uniforms.gT.value = VGColor.lift(); postPass(POST.out, null);
     renderer.shadowMap.autoUpdate = sa;
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
   let ghostMat = null;
   function renderFrame() {
     // a mini-game with its own little 3D room (js/vg-spin.js) is drawn instead of the village while it runs
-    if (api.stageScene) { renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
+    if (viewShape !== aspect()) applyQuality();
+    if (api.stageScene) { fitLens(api.stageScene.camera); renderer.render(api.stageScene.scene, api.stageScene.camera); return; }
     const pp = postOn() && (postSize(), POST.rt);
     if (pp) renderer.setRenderTarget(POST.rt);
     try { drawScene(); } finally { if (pp) postFinish(); }
   }
   function drawScene() {
-    if (player && !dio && !FP()) setHole(0, player.x, player.y, player.z); else setHole(0);
-    const o = chapter && chapter.hole && !dio && !FP() ? chapter.hole(api) : null;
+    if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole && !dio ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
     renderer.render(scene, camera);
     if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
@@ -2726,7 +2739,7 @@ body.vg-asking #tc .tc-right{display:none}
     for (const e of ents) {
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
       const ref = cine || player;          // under a scripted camera, people near the shot are drawn
-      const far = FP() ? Math.hypot(e.x - ref.x, e.z - ref.z) > 42 : Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
+      const far = Math.abs(e.x - ref.x) > 30 * spread() || e.z - ref.z > 22 || ref.z - e.z > 30;
       if (far && e.mesh.visible) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = false; e._culled = true; if (e.blob) e.blob.visible = false; }
       else if (!far && e._culled) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = true; e._culled = false; }
     }
@@ -3275,7 +3288,7 @@ body.vg-asking #tc .tc-right{display:none}
   function openMap() {
     if (!chapter.drawMap || mapOpen || paused || lock || noteOpen) return;      // never under the pause menu or over a scene
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
-    if (typeof VGFirst !== "undefined") VGFirst.off(camera, player, cur);
+    if (typeof VGWeather !== "undefined") VGWeather.off();
     if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; mapMouse(); }
     if (chapter.drawDiorama) dioBegin();
     mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = VW / 2; mapView.cz = mapView.tz = VD / 2;
@@ -3375,7 +3388,8 @@ body.vg-asking #tc .tc-right{display:none}
     if (dio) {
       mapCamFor(mapView.cx, mapView.cz, mapView.zoom);
       const cvw = cv.width, cvh = cv.height, corners = [[0, 0], [cvw, 0], [cvw, cvh], [0, cvh]].map(([x, y]) => groundAt(x, y));
-      chapter.drawDiorama(g, cvw, cvh, { ...info, proj: mapProj, view: corners, maxZoom: ZMAX });     // first, as it may take the overview still
+      const st = document.getElementById("stage").style, safe = ["--sl", "--sr"].map((k) => Math.max(0, (parseFloat(st.getPropertyValue(k)) || 0) * cvh / stageSize().H - 24));          // clear of a phone's camera
+      chapter.drawDiorama(g, cvw, cvh, { ...info, safe, proj: mapProj, view: corners, maxZoom: ZMAX });     // first, as it may take the overview still
       dioRender();
       return;
     }
@@ -3424,7 +3438,7 @@ body.vg-asking #tc .tc-right{display:none}
   const api = {
     get t() { return t; }, get player() { return player; }, get cur() { return cur; }, get ui() { return ui; }, maps, ents, state,
     say, flash, goal, areaBanner, titleCard, result, fade, wait, frame, tween, pop, showNote, makeEnt, place, removeEnt, moveEnt, steer, findPath, faceTo, gotoMap,
-    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, enterDoor, rnd, clamp, lerp,
+    autoWalk, walkTo, applyLight, fadeLight, hourCard, toScreen, headY, bubbleAt, fitLens, toFrame, spread, enterDoor, rnd, clamp, lerp,
     lock: (on) => { lock = Math.max(0, lock + (on ? 1 : -1)); },
     locked: () => lock > 0,
     hold: (on) => { onHold = !!on; Input.clear(); },
@@ -3543,7 +3557,7 @@ body.vg-asking #tc .tc-right{display:none}
     return `<h4>Controls</h4><table>
 <tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump (hold for higher)</td></tr><tr><td>Hold ${K("Shift")}</td><td>Run</td></tr>
 <tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
-<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("V")}</td><td>View from above, or behind Mary</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
+<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
 <tr><td>Mouse</td><td>Click the map and the menu in the top corners</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
   }
   function showKeys(secs) {

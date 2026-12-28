@@ -1,4 +1,5 @@
 // Chapter close and credits for the village chapters (Bobby, 2026-12-12).
+// Not shown since 2026-12-28: a finished chapter returns to the chapter select, and the credits are js/credits.js.
 //
 //   VGEnding.close(api, o)    the clay "Chapter complete" screen over the live village:
 //                             the chapter's Scripture (read aloud by the chosen narrator),
@@ -306,65 +307,5 @@ const VGEnding = (() => {
     })();
   }
 
-  // ---------------------------------------------------------------- the credits film (Bobby locked it in, 2026-12-12)
-  // The v3 mockup: Gospel Bob walks into the painted plaza, prays for the player (his own voice), waves, walks off,
-  // and the credits roll over the plaza. A muted video kept in step with its soundtrack, which plays on the shared
-  // audio element that iOS already unlocked. Ends (or Skip) -> o.onDone; if the video can't play -> o.onError.
-  const FILM = { video: "data/credits/credits-v3.mp4?v=1", audio: "data/credits/credits-v3.m4a?v=1", poster: "data/credits/credits-v3-poster.jpg?v=1" };
-  let pre = null;
-  function prefetchFilm() { if (pre) return; try { pre = document.createElement("video"); pre.preload = "auto"; pre.muted = true; pre.playsInline = true; pre.src = FILM.video; pre.load(); } catch (e) { /* */ } }
-  function skipGlyph() {
-    try { const d = Input.device(); if (d === "pad") return ` <kbd>${Input.padGlyph("back")}</kbd>`; if (d === "touch") return ""; } catch (e) { /* */ }
-    return " <kbd>Esc</kbd>";
-  }
-  function film(api, o = {}) {
-    api.ui.screen.classList.add("vg-cine");
-    try { Sound.track(null); } catch (e) { /* */ }
-    const el = document.createElement("div"); el.className = "vg-film"; el.id = "vg-credits";
-    // Bobby 2026-12-19: a clear Skip, top right. Tap or click it, Ⓐ when it's focused, B / Start / Esc / Enter / Space any time.
-    el.innerHTML = `<video playsinline muted preload="auto" poster="${FILM.poster}"></video><button type="button" class="vp-clay vp-gold cr-skip cr-skip-film">Skip credits ⏭${skipGlyph()}</button>`;
-    api.ui.screen.appendChild(el);
-    const v = el.querySelector("video"); v.muted = true; v.playsInline = true; v.src = FILM.video;
-    let done = false, audio = null, started = false, lastSync = performance.now();
-    const close = (fn) => { if (done) return; done = true; try { Narration.stop(); } catch (e) { /* */ } document.removeEventListener("keydown", onKey, true); fn(); };
-    const finish = () => close(() => { el.classList.add("out"); setTimeout(() => { el.remove(); api.ui.screen.classList.remove("vg-cine"); if (o.onDone) o.onDone(); }, 800); });
-    const fail = () => close(() => { el.remove(); api.ui.screen.classList.remove("vg-cine"); (o.onError || o.onDone || (() => {}))(); });
-    v.onended = finish;
-    v.onerror = () => { if (!started) fail(); };
-    const onKey = (e) => {
-      const onBtn = document.activeElement && document.activeElement.tagName === "BUTTON" && el.contains(document.activeElement);
-      if (e.key === "Escape" || (!onBtn && (e.key === "Enter" || e.key === " "))) { e.stopPropagation(); e.preventDefault(); Sound.sfx("select"); finish(); }
-    };
-    document.addEventListener("keydown", onKey, true);
-    el.querySelector(".cr-skip").onclick = () => { Sound.sfx("select"); finish(); };
-    setTimeout(() => { const b = el.querySelector(".cr-skip"); if (b && !done) b.focus(); }, 60);
-    // Bobby 2026-12-15 (iPhone): the film never started. iOS often won't load a video before play() is called, and
-    // Low Power Mode blocks autoplay, so play() is tried at once, again when the video can play, and if it still
-    // won't start, a "Play the credits" button gives the tap iOS needs. Only a broken video falls back to the close screen.
-    const begin = () => {
-      if (started) return;
-      started = true; tap.hidden = true;
-      try { Narration.clip(FILM.audio); audio = Narration.el ? Narration.el() : null; } catch (e) { audio = null; }
-      // keep the picture on the song: if the video stalls or drifts, it jumps back in step
-      (function sync() {
-        if (done) return;
-        const now = performance.now();
-        if (audio && !audio.paused && !v.seeking && v.readyState >= 2 && now - lastSync > 2000 && audio.currentTime > 0.5 && Math.abs(v.currentTime - audio.currentTime) > 0.35) { lastSync = now; try { v.currentTime = audio.currentTime + 0.1; } catch (e) { /* */ } }
-        requestAnimationFrame(sync);
-      })();
-    };
-    const tap = document.createElement("button"); tap.type = "button"; tap.className = "vp-clay vp-gold cr-play"; tap.textContent = "▶ Play the credits"; tap.hidden = true;
-    tap.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;padding:12px 26px;z-index:3";
-    el.appendChild(tap);
-    const askTap = () => { if (started || done) return; tap.hidden = false; setTimeout(() => { if (!tap.hidden) tap.focus(); }, 30); };
-    tap.onclick = () => { Sound.sfx("select"); v.play().then(begin).catch(() => fail()); };
-    let tries = 0;
-    const go = () => { if (started || done) return; tries++; v.play().then(begin).catch(() => { if (tries >= 2) askTap(); }); };
-    go();
-    v.addEventListener("canplay", go, { once: true });
-    v.addEventListener("playing", begin);
-    setTimeout(askTap, 6000);
-  }
-
-  return { close, credits, film, prefetchFilm, CREDITS, SHOTS };
+  return { close, credits, CREDITS, SHOTS };
 })();

@@ -189,7 +189,7 @@ const NazWorld = (() => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
-      if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.sway(sh, H);          // the crowns move in the wind
+      if (typeof VGWeather !== "undefined") VGWeather.sway(sh, H);          // the crowns move in the wind
       sh.uniforms.uTreeGround = { value: TREE_GROUND }; sh.uniforms.uTreeH = { value: H };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTreeL = position;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;\nuniform vec3 uTreeGround;\nuniform float uTreeH;").replace("#include <color_fragment>", `#include <color_fragment>
@@ -228,9 +228,7 @@ const NazWorld = (() => {
         const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c) };
       });
       im.count = sh.count = 0; out.group.add(im, sh);
-      // the walk-in views (js/vg-first.js) see to the horizon: every tree farther off stands there as its light copy
-      let fr = null; if (typeof VGFirst !== "undefined" && VGFirst.enabled) { fr = new THREE.InstancedMesh(lo.geo, m, list.length); fr.receiveShadow = true; fr.frustumCulled = false; fr.count = 0; out.group.add(fr); }
-      sets.push({ im, sh, mats, fr });
+      sets.push({ im, sh, mats });
     }
     // only the grid cell under the trunk (paths steer round it); the trunk itself blocks as a round solid added each
     // run in vg-nazareth. A 0.7 m box rounded out to 0.5 m cells stopped Mary up to a metre short of a trunk, an
@@ -238,15 +236,12 @@ const NazWorld = (() => {
     for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.01, t.z - 0.01, t.x + 0.01, t.z + 0.01);
     // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
     // re-picked when she has moved a few steps or the quality level changes
-    let lx = 1e9, lz = 1e9, lq = -1, lw = false;
-    const wide = (dx, dz) => Math.hypot(dx, dz) < 17;
-    const pick = (px, pz, low, walkIn) => {
+    let lx = 1e9, lz = 1e9, lq = -1;
+    const pick = (px, pz, low) => {
       lx = px; lz = pz;
       for (const s of sets) {
-        let n = 0;
-        let nf = 0;
-        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (walkIn && s.fr && !wide(dx, dz)) { s.fr.setMatrixAt(nf, o.mtx); s.fr.setColorAt(nf++, o.col); } if (walkIn ? wide(dx, dz) : dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
-        if (s.fr) { s.fr.count = nf; s.fr.instanceMatrix.needsUpdate = true; if (s.fr.instanceColor) s.fr.instanceColor.needsUpdate = true; }
+        let n = 0; const side = 26 * VG.api.spread();
+        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -side && dx < side && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
         for (const m of [s.im, s.sh]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
         s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
       }
@@ -256,8 +251,7 @@ const NazWorld = (() => {
     out.update = (dt, A) => {
       if (prev) prev(dt, A);
       const p = A.player, q = VG.perf ? VG.perf.level : 0;
-      const w = typeof VGFirst !== "undefined" && VGFirst.on(A.cur);
-      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq || w !== lw)) { lq = q; lw = w; pick(p.x, p.z, q >= 4, w); }
+      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 4); }
     };
     out.treeSets = sets;
     out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks
@@ -841,7 +835,7 @@ const NazWorld = (() => {
     const tuft = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), VG.mat("grassTuft"), 1400); let n = 0; const M = new THREE.Matrix4();
     for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); if (!green(x, z) || paved(x, z)) continue; M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
     tuft.count = n; tuft.receiveShadow = true; tuft.name = "tufts"; out.group.add(tuft);
-    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { out.greenAt = green; out.pavedAt = paved; }          // where the meadow may grow
+    if (typeof VGWeather !== "undefined") { out.greenAt = green; out.pavedAt = paved; }          // where the meadow may grow
     return out;
   }
 
@@ -1222,17 +1216,18 @@ const NazWorld = (() => {
       g.restore();
     } else edgeArrow(g, Wc, Hc, you, extra.heroColor || "#3f6fae");
     // objective, top left
-    g.save(); g.textAlign = "left";
+    const [sl, sr] = info.safe || [0, 0];
+    g.save(); g.textAlign = "left"; g.translate(sl, 0);
     const ow = 420; clayBox(g, "slab", 40, 40, ow + 8, info.inside ? 158 : 132, 30);
     g.font = "900 17px Nunito, sans-serif"; g.fillStyle = "#a8562e"; g.fillText("NAZARETH  ·  " + (extra.hourName || "OBJECTIVE"), 66, 76);
     g.font = "400 24px Lilita One, Nunito, sans-serif"; g.fillStyle = "#4a2c18"; wrap(g, info.goal || "Explore the village", 66, 108, ow - 44, 28, 2);
     if (info.inside) { g.font = "800 17px Nunito, sans-serif"; g.fillStyle = "#7a5432"; g.fillText(`Now inside: ${info.inside}`, 66, 174); }
     g.restore();
     // compass (bottom left, clear of the sound button), and the overview inset top right once zoomed in
-    compass(g, 124, Hc - 156, 50);
+    compass(g, 124 + sl, Hc - 156, 50);
     const ins = fade(1.25, 1.6);
     if (ins > 0) {
-      const mw = 280, mh = mw * D / W, mx = Wc - mw - 44, my = 150;
+      const mw = 280, mh = mw * D / W, mx = Wc - mw - 44 - sr, my = 150;
       g.save(); g.globalAlpha = ins;
       clayBox(g, "slab", mx - 16, my - 16, mw + 32, mh + 32, 28);
       g.drawImage(mapArt(), mx, my, mw, mh);
@@ -1244,8 +1239,8 @@ const NazWorld = (() => {
     }
     // zoom level, bottom right
     g.save(); g.textAlign = "center"; g.font = "900 19px Nunito, sans-serif"; const zt = `Zoom ${zoom > 1.04 ? zoom.toFixed(1).replace(".0", "") : "1"}×`;
-    const zw = 150; clayBox(g, "btn", Wc - zw - 44, Hc - 154, zw, 48, 18);
-    g.fillStyle = "#4a2c18"; g.fillText(zt, Wc - zw / 2 - 44, Hc - 124); g.restore();
+    const zw = 150; clayBox(g, "btn", Wc - zw - 44 - sr, Hc - 154, zw, 48, 18);
+    g.fillStyle = "#4a2c18"; g.fillText(zt, Wc - zw / 2 - 44 - sr, Hc - 124); g.restore();
     controlBar(g, Wc, Hc, info);
   }
   // an arrow at the screen edge pointing to where she is, when she's out of view

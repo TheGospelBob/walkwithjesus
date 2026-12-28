@@ -3,7 +3,9 @@
 // What is sent, and only this: errors and crashes in the game's own code, the 3D view failing
 // (WebGL context lost), a long stretch below 25 fps at the lowest quality, and reports the player
 // sends from "Report a problem". Each carries the build, browser, screen size, input device,
-// graphics chip, fps and where in the game it happened. Never a name, email, IP address or save data.
+// graphics chip, fps, language, time zone, recent activity (buttons pressed, files loaded) and where in
+// the game it happened. Never a name, email or save data. No visit records: Sentry's own session pings and
+// "dropped report" counts are switched off, because they ignore the player's choice (Bobby, 2026-12-28).
 // Automatic reports are off when the browser asks not to be tracked (Do Not Track / Global Privacy
 // Control) or when the player turns them off in Options > Play. A report the player sends by hand
 // always goes, since they asked for it.
@@ -15,7 +17,7 @@ const Report = (() => {
   const build = window.WWJ_BUILD || "dev";
   const dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1" || navigator.globalPrivacyControl === true;
   const autoOn = () => !dnt && (typeof Settings === "undefined" || Settings.get("reports") !== "off");
-  let ready = false, sent = 0, manual = false;
+  let ready = false, sent = 0;
   const seen = new Set();                    // error messages already sent this page load
   const providers = [];
 
@@ -27,12 +29,14 @@ const Report = (() => {
       release: "walkwithjesus@" + build,
       environment: local ? "local" : "production",
       sendDefaultPii: false,
+      sendClientReports: false,
+      integrations: (list) => list.filter((i) => i.name !== "BrowserSession"),
       allowUrls: [location.origin],
       ignoreErrors: ["ResizeObserver loop", "Non-Error promise rejection captured", /^Script error\.?$/],
       maxBreadcrumbs: 40,
       beforeSend(event, hint) {
         const isFeedback = event.type === "feedback";
-        if (!isFeedback && !manual && !autoOn()) return null;
+        if (!isFeedback && !autoOn()) return null;
         if (++sent > MAX_EVENTS) return null;
         if (!isFeedback) {
           const ex = hint && hint.originalException, key = String((ex && ex.message) || ex || event.message || "");
@@ -202,7 +206,6 @@ const Report = (() => {
     ui.send.disabled = true;
     let ok = false;
     try {
-      manual = true;
       if (init()) {
         const hint = {};
         if (withShot && shot) hint.attachments = [{ filename: "screenshot.jpg", data: bytes(shot), contentType: "image/jpeg" }];
@@ -216,7 +219,6 @@ const Report = (() => {
         ok = await Sentry.flush(4000);
       }
     } catch (_) { ok = false; }
-    manual = false;
     ui.form.hidden = true; ui.done.hidden = false;
     ui.doneT.textContent = ok ? "Your report was sent." : "It couldn't be sent right now (no connection, or a blocker in the browser). Please try again later.";
     setTimeout(() => { const b = ui.d.querySelector("#wr-ok"); if (b) b.focus(); }, 30);

@@ -3129,7 +3129,7 @@ body.vg-asking #tc .tc-right{display:none}
       pl: [pills("textSpeed", "Text speed", "", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]),
         pills("voiceLines", "Speak Scripture in play", "", [["on", "On"], ["off", "Off"]]),
         pills("rumble", "Vibration", "Controller rumble", [["on", "On"], ["off", "Off"]]),
-        pills("reports", "Send crash reports", "Anonymous: version, device and the error", [["on", "On"], ["off", "Off"]])],
+        pills("reports", "Send crash reports", "The error, your device and recent button presses", [["on", "On"], ["off", "Off"]])],
       gx: [{ k: "graphics", label: "Detail", type: "step", opts: [["auto", "Auto", "adjusts as you play"], ["ultra", "Ultra", "strong computers"], ["high", "High"], ["medium", "Medium"], ["low", "Low"], ["performance", "Performance", "slower devices"]].map(([v, t, s]) => ({ v, t, s })), get: () => Settings.get("graphics"), set: (v) => Settings.set("graphics", v) },
         { k: "resolution", label: "Resolution", type: "step", opts: [["auto", "Auto", "HD on computers"], ["720", "Standard"], ["1080", "HD"], ["screen", "Sharpest", "costs the most"]].map(([v, t, s]) => ({ v, t, s })), get: () => Settings.get("resolution"), set: (v) => Settings.set("resolution", v) }],
     };

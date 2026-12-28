@@ -590,13 +590,25 @@ const NazWorld = (() => {
   // walks round behind. The awning is a lean-to: low at the back, lifted at the front (about 23 degrees), set back over
   // the seller, so even the steep High view looks under its front edge to the seller's face.
   const stallsNew = () => { try { const q = /[?&]stalls=(\w+)/.exec(location.search); if (q) localStorage.setItem("wwj.stalls", q[1]); return localStorage.getItem("wwj.stalls") !== "old"; } catch (_) { return true; } };
+  const GATE = 7;          // ground tag at the sellers' gates: Mary can't go through (her noTag), the sellers can
+  // the gates themselves, hinged at the front so each can swing on its own
+  function stallGates(out) {
+    out.stallGates = [];
+    if (stallsNew()) for (const s of L.stalls) {
+      const g = new THREE.Group(), b = new VG.Builder(); g.position.set(s.x + 1.3, 0, s.z - 0.47); g.userData.stall = s;
+      for (const y of [0.1, 0.32, 0.54]) b.box("wood", -0.04, y, -1.0, 0.04, y + 0.16, 0);
+      b.box("woodD", -0.06, 0.04, -0.12, 0.06, 0.74, 0); b.box("woodD", -0.06, 0.04, -1.0, 0.06, 0.74, -0.88);
+      b.build(g); out.group.add(g); out.stallGates.push(g);
+    }
+  }
   function stall2(b, g, s) {
     const { x, z } = s;
     const goods = { figs: "fruitR", bread: "bread", pots: "clay", olives: "fruitG", cloth: "clothB" }[s.goods];
     // the counter (front), with a darker top plank the goods sit on
     b.box("wood", x - 1.2, 0, z - 0.45, x + 1.2, 0.8, z + 0.45); b.box("woodD", x - 1.25, 0.8, z - 0.5, x + 1.25, 0.86, z + 0.5);
     // side boards and the back shelf of spare stock: the booth is closed except across the counter
-    for (const sx of [-1, 1]) b.box("wood", x + sx * 1.2 - (sx > 0 ? 0 : 0.2), 0, z - 1.5, x + sx * 1.2 + (sx > 0 ? 0.2 : 0), 0.7, z - 0.45);
+    // (the east side is a low gate on a hinge: the seller goes home through it at night, js/vg-night.js)
+    b.box("wood", x - 1.4, 0, z - 1.5, x - 1.2, 0.7, z - 0.45);
     b.box("woodD", x - 1.4, 0, z - 1.85, x + 1.4, 0.06, z - 1.5); b.box("woodD", x - 1.4, 1.0, z - 1.85, x + 1.4, 1.06, z - 1.5);
     for (const sx of [-1.35, 1.35]) b.box("woodD", x + sx - 0.05, 0, z - 1.85, x + sx + 0.05, 1.06, z - 1.5);
     // poles: short at the back, tall at the front, lashed with rope
@@ -616,11 +628,12 @@ const NazWorld = (() => {
       else if (s.goods === "cloth") b.box(i ? "clothR" : "clothW", x + i * 0.8 - 0.3, 1.06, z - 1.8, x + i * 0.8 + 0.3, 1.3, z - 1.55);
       else basket(b, x + i * 0.8, 1.06, z - 1.68, goods);
     }
-    basket(b, x + 1.75, 0, z + 0.15, goods); crate(b, x - 1.85, 0, z + 0.05);
+    // where the next stall stands close, the extra basket goes on the crate, so the way out of the gate stays free
+    const tight = s.goods === "figs" || s.goods === "bread"; crate(b, x - 1.85, 0, z + 0.05); if (tight) basket(b, x - 1.85, 0.55, z + 0.05, goods); else basket(b, x + 1.75, 0, z + 0.15, goods);
     // the walk grid: counter, shelf, side boards and front poles are solid; the seller's booth stays open floor
     g.rect(x - 1.2, z - 0.45, x + 1.2, z + 0.45, VG.SOLID); g.rect(x - 1.4, z - 1.85, x + 1.4, z - 1.5, VG.SOLID);
-    g.rect(x - 1.4, z - 1.5, x - 1.2, z - 0.45, VG.SOLID); g.rect(x + 1.2, z - 1.5, x + 1.4, z - 0.45, VG.SOLID);
-    g.rect(x + 1.4, z - 0.15, x + 2.1, z + 0.5, 0.45); g.rect(x - 2.25, z - 0.25, x - 1.45, z + 0.35, 0.6);
+    g.rect(x - 1.4, z - 1.5, x - 1.2, z - 0.45, VG.SOLID); g.rect(x + 1.1, z - 1.5, x + 1.65, z - 0.45, (a, c, o) => o, GATE);
+    if (!tight) g.rect(x + 1.4, z - 0.15, x + 2.1, z + 0.5, 0.45); g.rect(x - 2.25, z - 0.25, x - 1.45, z + 0.35, tight ? 1.0 : 0.6);
   }
 
   function stall(b, g, s) {
@@ -740,6 +753,7 @@ const NazWorld = (() => {
     shop(api, out);
     out.wellParts = well(api, out);
     for (const s of L.stalls) stall(b, g, s);
+    stallGates(out);
     if (typeof Figures !== "undefined" && Figures.ready("tree")) modelTrees(out, g); else for (const t of L.trees) if (!t.bg) tree(b, g, t);
     out.occluders = L.trees.filter((t) => !t.bg).map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)

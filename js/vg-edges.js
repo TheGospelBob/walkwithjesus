@@ -44,7 +44,8 @@ vec2 fw = vec2(vEdW.x, -vEdW.z);
 vec3 flatT = mix(texture2D(uDirt, fw / 2.6).rgb / 0.55, texture2D(uTurf, fw / 5.5).rgb / 0.42, vGreen);
 vec3 sideT = texture2D(uHillT, vec2(vEdW.x + vEdW.z, vEdW.y) / 6.0).rgb / 0.62;
 vec3 grain = mix(flatT, sideT, steep);
-diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
+diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);` + (typeof VGProps !== "undefined" && VGProps.enabled ? `
+float el = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(el), diffuseColor.rgb, 0.6) * vec3(1.16, 1.14, 1.10), 1.0 - vGreen);` : ""));
     };
     MATS[two ? 2 : 1] = MAT; return MAT;
   }
@@ -193,7 +194,7 @@ diffuseColor.rgb *= mix(vec3(1.0), clamp(grain, 0.4, 1.6), 0.9);`);
     grp.add(chunked(rg, rm, rock, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 6.28, (a - 0.5) * 0.4)); mt.compose(new THREE.Vector3(x, y - r * 0.15, z), q, new THREE.Vector3(r * (1 + a * 0.4), r * 0.75, r)); }, null, false));
     // scrub: three lumps per bush
     const sl = []; for (const [x, y, z, r, a] of scrub) for (let j = 0; j < 2; j++) sl.push([x + Math.cos(a * 9 + j * 2.1) * r * 0.6, y, z + Math.sin(a * 9 + j * 2.1) * r * 0.6, r * (0.75 + 0.25 * j), a + j]);
-    grp.add(chunked(sg, sm, sl, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 3, 0)); mt.compose(new THREE.Vector3(x, y + r * 0.25, z), q, new THREE.Vector3(r, r * 0.8, r)); }, (a, c) => c.setHSL(0.17 + (a[4] % 1) * 0.06, 0.42, 0.17 + (a[4] % 1) * 0.07), false));
+    const low = chunked(sg, sm, sl, ([x, y, z, r, a], mt, q, e) => { q.setFromEuler(e.set(0, a * 3, 0)); mt.compose(new THREE.Vector3(x, y + r * 0.25, z), q, new THREE.Vector3(r, r * 0.8, r)); }, (a, c) => c.setHSL(0.17 + (a[4] % 1) * 0.06, 0.42, 0.17 + (a[4] % 1) * 0.07), false); low.name = "scrub"; low.userData.at = scrub; grp.add(low);
     return { grp, trees, rock };
   }
 

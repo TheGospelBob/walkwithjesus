@@ -104,6 +104,17 @@ const VG = (() => {
     float topLit = (1.0 - abs(vBevNy)) * smoothstep(bw * 2.4, bw * 0.7, vBev.w - vBev.y) * eIn;
     diffuseColor.rgb += (vec3(1.0) - diffuseColor.rgb) * topLit * 0.22;
   }`;
+  // big flat faces: slow light and dark patches so a tile never reads as a tile, soft shade near the foot and under the top
+  // edge, and a paler worn line along the edges
+  const RICH_FRAG = `if (vBev.z > 0.0 && vBev.w > 0.0) {
+    float side = 1.0 - smoothstep(0.3, 0.7, abs(vBevNy)), big = smoothstep(0.5, 1.4, min(vBev.z, vBev.w)) * side;
+    if (big > 0.0) {
+      vec2 wq = vec2(vVgW.x + vVgW.z, vVgW.y); float n1 = texture2D(uRichN, wq / 7.3).r, n2 = texture2D(uRichN, wq / 2.9 + 0.37).r;
+      diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.80, 0.74), vec3(1.07, 1.06, 1.04), smoothstep(0.3, 0.7, n1)), big * 0.8);
+      float foot = 1.0 - smoothstep(0.0, 0.55 + n2 * 0.5, vBev.y), eave = 1.0 - smoothstep(0.0, 0.4, vBev.w - vBev.y);
+      diffuseColor.rgb *= 1.0 - big * (0.34 * foot * foot + 0.10 * eave);
+    }
+  }`;
   function seeThrough(m) {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uVgHole = HOLE.uVgHole; sh.uniforms.uVgY = HOLE.uVgY; sh.uniforms.uToy = TOYU.uToy;
@@ -118,7 +129,8 @@ const VG = (() => {
         }
       }`);
     };
-    m.customProgramCacheKey = () => "vgsee3";
+    if (RICH) { const base = m.onBeforeCompile; m.onBeforeCompile = (sh) => { base(sh); sh.uniforms.uRichN = DETAIL.uDetail2; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uRichN;").replace("#include <color_fragment>", "#include <color_fragment>\n" + RICH_FRAG); }; }
+    m.customProgramCacheKey = () => (RICH ? "vgsee3r" : "vgsee3");
   }
   const _hv = new THREE.Vector3(), _bs = new THREE.Vector2();
   function setHole(i, x, y, z) {
@@ -133,12 +145,17 @@ const VG = (() => {
   // The painted look (default since 2026-12-09): hand-painted, toy-like textures in data/tex/toy
   // (most made by tools/paint_textures.py; plaster, roof, wood, floor and stone are Bobby's clay pack textures), soft rounded edges on every box and a warmer grade.
   // "Classic" (the pause toggle) goes back to the first canvas textures.
+  // Richer surfaces (Bobby 2026-12-27: "more defined, more detail, better textures, better PBR materials"): sharper
+  // pictures of his clay textures with depth maps (data/tex/rich), rounded box edges, shade where walls meet the ground.
+  // ?rich=0 shows the plainer surfaces from before.
+  const RICH = typeof VGFirst !== "undefined" && VGFirst.enabled && !/[?&]rich=0/.test(location.search);
+  const RICH_N = { plaster: 0.9, stone: 1.1, wood: 0.8, roof: 0.8, floor: 0.9 };          // how deep each one looks
   const LOOKS = { classic: true };   // Painted was dropped (Bobby 2026-12-19); Classic now carries his textures   // Classic is the default (Bobby, 2026-12-12)
   const PH_KEYS = { plaster: "plaster", plasterW: "plaster", plasterR: "plaster", stone: "stone", rock: "rock", hill: "hill", cobble: "plaza", flags: "plaza", wood: "wood", woodD: "wood", roof: "roof", floor: "floor" };
   // plain-coloured materials get a grey painted multiplier (leaf clusters, bark strokes, cloth folds, clay rings)
   const MULT_KEYS = { leaf: "leaf", leafO: "leaf", leafD: "leaf", leafF: "leaf", grassTuft: "leaf", bark: "bark", clay: "clay", clayL: "clay", bread: "clay", straw: "bark" };
   const LINEAR = { ground: 1, grass: 1, leaf: 1, bark: 1, cloth: 1, clay: 1 };
-  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLite: { value: 0 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null } };
+  const DETAIL = { uDetail: { value: null }, uDetail2: { value: null }, uPave: { value: null }, uPlaza: { value: new THREE.Vector3(0, 0, -1) }, uDetailOn: { value: 1 }, uLite: { value: 0 }, uLanes: { value: null }, uLaneSize: { value: new THREE.Vector2(0, 0) }, uTurf: { value: null }, uDirt: { value: null }, uCobble: { value: null }, uGna: { value: null }, uGnb: { value: null } };
   const TOYU = { uToy: { value: LOOKS.classic ? 0 : 1 } };          // soft rounded box edges (shader, see seeThrough)
   // Bobby's village textures (2026-12-12, galilee_blocky_clay_pack/textures: limewash mudbrick, packed clay and straw roof,
   // rough timber, packed earth floor, fieldstone drystack): photo-scale tiles, so they repeat less often than the old painted ones
@@ -148,15 +165,21 @@ const VG = (() => {
   function phTex() {
     if (PHT) return PHT;
     const ld = new THREE.TextureLoader(); PHT = {};          // grain and multipliers are plain numbers, so they stay linear
+    if (RICH) {
+      const rt = (f, srgb, rep) => { const t = ld.load(`data/tex/rich/${f}.webp?v=${window.WWJ_BUILD || ""}`); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (rep) t.repeat.setScalar(rep); return t; };
+      for (const n in RICH_N) { PHT[n] = rt(n, true, PH_REP[n]); PHT[n + "-n"] = rt(n + "-n", false, PH_REP[n]); }
+      DETAIL.uGna.value = PHT["ground-a"] = rt("ground-a"); DETAIL.uGnb.value = PHT["ground-b"] = rt("ground-b");
+    }
     for (const n of ["plaster", "stone", "rock", "wood", "roof", "floor", "ground", "grass", "plaza", "leaf", "bark", "cloth", "clay", "turf", "dirt", "cobble", "hill"]) {
-      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = perfLite() ? 1 : 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
+      if (PHT[n]) continue;
+      const t = ld.load(`data/tex/toy/${n}.jpg?v=${window.WWJ_BUILD || ""}`); t.colorSpace = LINEAR[n] ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = perfLite() ? 1 : RICH ? 8 : 4; if (PH_REP[n]) t.repeat.setScalar(PH_REP[n]); PHT[n] = t;
     }
     DETAIL.uDetail.value = PHT.ground; DETAIL.uDetail2.value = PHT.grass; DETAIL.uPave.value = PHT.plaza; DETAIL.uTurf.value = PHT.turf; DETAIL.uDirt.value = PHT.dirt; DETAIL.uCobble.value = PHT.cobble;
     return PHT;
   }
   function paintMat(m) {
     const k = m.userData.key, P = phTex();          // one look (Bobby 2026-12-19): Classic shading with his clay pack textures
-    if (PH_KEYS[k] && m.userData.base) m.map = P ? P[PH_KEYS[k]] : m.userData.base;
+    if (PH_KEYS[k] && m.userData.base) { m.map = P ? P[PH_KEYS[k]] : m.userData.base; const d = RICH && RICH_N[PH_KEYS[k]]; if (d) { m.normalMap = P[PH_KEYS[k] + "-n"]; m.normalScale.set(d, d); } }
     if (MULT_KEYS[k]) { m.map = P ? P[MULT_KEYS[k]] : null; m.color.copy(m.userData.baseColor); if (P) m.color.multiplyScalar(1.12); }
     m.needsUpdate = true;
   }
@@ -167,6 +190,8 @@ const VG = (() => {
     medium: { label: "Medium", lift: 0.25, out: { y: 14.5, z: 16.5 }, in: { y: 10.5, z: 10.8 } },
     low: { label: "Low", lift: 0.5, out: { y: 8.6, z: 14.2 }, in: { y: 7.2, z: 10.4 } },
   };
+  // the walk-in views (js/vg-first.js, the view behind Mary): null unless one is on and no cut scene or mini game has the camera
+  const FP = () => (typeof VGFirst !== "undefined" && VGFirst.enabled && cur && !cine && !api.stageScene && !mapOpen && VGFirst.on(cur) ? VGFirst : null);
   const VIEW = { k: (() => { try { return localStorage.getItem("wwj.view2") || "low"; } catch (e) { return "low"; } })() };
   function setView(k) { if (!VIEWS[k]) return; VIEW.k = k; try { localStorage.setItem("wwj.view2", k); } catch (e) {} }
   function setLookMode(painted) { LOOKS.classic = !painted; try { localStorage.setItem("wwj.look2", painted ? "painted" : "classic"); } catch (e) {} applyLook(); }
@@ -196,7 +221,38 @@ const VG = (() => {
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGdW;\nuniform sampler2D uDetail;\nuniform sampler2D uDetail2;\nuniform sampler2D uPave;\nuniform vec3 uPlaza;\nuniform float uDetailOn;\nuniform float uLite;\nuniform sampler2D uLanes;\nuniform vec2 uLaneSize;\nuniform sampler2D uTurf;\nuniform sampler2D uDirt;\nuniform sampler2D uCobble;")
         .replace("#include <map_fragment>", "#include <map_fragment>\nif (uDetailOn > 0.5) { vec3 dc = max(diffuseColor.rgb, vec3(0.001));\n#ifdef USE_MAP\nvec3 dm = max(diffuse * texture2D(map, vMapUv, 2.5).rgb, vec3(0.001));\n#else\nvec3 dm = dc;\n#endif\nfloat green = smoothstep(0.52, 0.4, dm.b / dm.g) * smoothstep(0.7, 0.84, dm.g / dm.r); float dd = texture2D(uDetail, vGdW.xz / 3.0).r * 2.0; float gg = texture2D(uDetail2, vGdW.xz / 5.0).r * 2.0 * (0.85 + 0.3 * texture2D(uDetail2, vGdW.xz / 23.0).r); if (green < 1.0) { vec2 dw = vec2(vGdW.x, -vGdW.z); vec2 dq = dw / 2.6; vec2 dr = mat2(0.8, -0.6, 0.6, 0.8) * dw / 2.3 + vec2(0.53, 0.19); vec3 dcol; if (uLite > 0.5) dcol = texture2D(uDirt, dq).rgb; else { float db = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r); dcol = mix(texture2D(uDirt, dq).rgb, texture2D(uDirt, dr).rgb, db); } float dl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.55; diffuseColor.rgb = mix(diffuseColor.rgb, dcol * mix(1.0, dl, 0.45), 1.0 - green); } if (green > 0.0) { vec2 tq = vec2(vGdW.x, -vGdW.z) / 5.5; vec2 tr = vec2(vGdW.x, -vGdW.z) / 4.6 + vec2(0.37, 0.71); vec3 tc; if (uLite > 0.5) tc = texture2D(uTurf, tq).rgb; else { float tb = smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r); tc = mix(texture2D(uTurf, tq).rgb, texture2D(uTurf, tr).rgb, tb); } float pl = dot(dc, vec3(0.3, 0.59, 0.11)) / 0.42; diffuseColor.rgb = mix(diffuseColor.rgb, tc * mix(1.0, pl, 0.3), green); } vec2 cw = vec2(vGdW.x, -vGdW.z); vec3 cob; if (uLite > 0.5) cob = texture2D(uCobble, cw / 2.8).rgb * 0.94; else cob = mix(texture2D(uCobble, cw / 2.8).rgb, texture2D(uCobble, cw / 3.1 + vec2(0.41, 0.23)).rgb, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r)) * 0.94; if (uPlaza.z > 0.0) { float pd = length(vGdW.xz - uPlaza.xy) + (dd - 1.0) * 2.0; float pm = 1.0 - smoothstep(uPlaza.z - 1.4, uPlaza.z, pd); if (pm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, pm); } if (uLaneSize.x > 0.0) { float lm = smoothstep(0.32, 0.62, texture2D(uLanes, vGdW.xz / uLaneSize).r + (dd - 1.0) * 0.35); if (lm > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, cob, lm); } }");
     };
-    m.customProgramCacheKey = () => "vgground4";
+    if (RICH) {
+      const base = m.onBeforeCompile;
+      m.onBeforeCompile = (sh) => {
+        base(sh); sh.uniforms.uGna = DETAIL.uGna; sh.uniforms.uGnb = DETAIL.uGnb;
+        // the same tiles and the same mixing as the colour above, so every stone's light and shade sits on its own stone
+        const f = sh.fragmentShader; if (!/float green = /.test(f)) console.error("rich ground: the colour code changed");
+        sh.fragmentShader = f.replace("#include <common>", "#include <common>\nuniform sampler2D uGna;\nuniform sampler2D uGnb;\nfloat rGreen = 0.0, rStone = 0.0; vec2 rn2(vec2 t){ return t * 2.0 - 1.0; }")
+          .replace("float green = ", "float green = 0.0; green = ")
+          .replace("vec2 cw = vec2(vGdW.x", "rGreen = green; vec2 cw = vec2(vGdW.x")
+          .replace("if (pm > 0.0) diffuseColor", "rStone = max(rStone, pm); if (pm > 0.0) diffuseColor").replace("if (lm > 0.0) diffuseColor", "rStone = max(rStone, lm); if (lm > 0.0) diffuseColor")
+          .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+          if (uLite < 0.5) {
+              float gl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gl), diffuseColor.rgb, 0.7) * vec3(1.14, 1.13, 1.12), 1.0 - rGreen);          // sun-bleached earth and limestone, less orange
+            if (rStone < 1.0 && rGreen < 1.0) {          // small pebbles between the big soft shapes, so bare earth stays crisp up close
+              vec2 pq = mat2(0.28, 0.96, -0.96, 0.28) * vec2(vGdW.x, -vGdW.z) / 0.92; vec3 LU = vec3(0.3, 0.59, 0.11);
+              float pb = dot(texture2D(uDirt, pq).rgb, LU) / max(0.05, dot(texture2D(uDirt, pq, 7.0).rgb, LU)); diffuseColor.rgb *= mix(1.0, clamp(pb, 0.55, 1.5), 0.6 * (1.0 - rGreen) * (1.0 - smoothstep(9.0, 26.0, length(vViewPosition))));
+            }
+            float far = 1.0 - smoothstep(14.0, 34.0, length(vViewPosition)); vec2 w = vec2(vGdW.x, -vGdW.z), gn = vec2(0.0);
+            if (far > 0.0) {
+              if (rStone < 1.0) {
+                vec4 a = texture2D(uGna, w / 2.6); vec2 d1 = rn2(a.xy); mat2 R = mat2(0.8, -0.6, 0.6, 0.8); vec2 d2 = rn2(texture2D(uGna, R * w / 2.3 + vec2(0.53, 0.19)).xy) * R;
+                vec2 dn = mix(d1, d2, smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 27.0 + 0.5).r));
+                vec2 q1 = w / 5.5, q2 = w / 4.6 + vec2(0.37, 0.71); vec2 tn = rGreen > 0.0 ? mix(vec2(texture2D(uGna, q1).z, texture2D(uGnb, q1).z), vec2(texture2D(uGna, q2).z, texture2D(uGnb, q2).z), smoothstep(0.38, 0.62, texture2D(uDetail2, vGdW.xz / 31.0).r)) * 2.0 - 1.0 : vec2(0.0);
+                gn = mix(dn, tn, rGreen) * 0.8;
+              }
+              if (rStone > 0.0) { vec2 cn = rn2(mix(texture2D(uGnb, w / 2.8).xy, texture2D(uGnb, w / 3.1 + vec2(0.41, 0.23)).xy, smoothstep(0.4, 0.6, texture2D(uDetail2, vGdW.xz / 29.0 + 0.3).r))); gn = mix(gn, cn * 1.15, rStone); }
+              normal = normalize(normal + mat3(viewMatrix) * vec3(gn.x, 0.0, -gn.y) * far);
+            }
+          }`);
+      };
+    }
+    m.customProgramCacheKey = () => (RICH ? "vgground4r" : "vgground4");
     return m;
   }
   // Bobby's clay asset pack (galilee_blocky_clay_pack/textures): woven textiles, metals and rope, as 512 px tiles in data/tex/clay.
@@ -218,14 +274,14 @@ const VG = (() => {
       plaster: () => std({ map: T.plaster, color: "#fff8ec" }), plasterW: () => std({ map: T.plaster, color: "#fff0dc" }),
       plasterR: () => std({ map: T.plaster, color: "#f4c9a4" }),
       stone: () => std({ map: T.stone }), rock: () => std({ map: T.rock }), hill: () => std({ map: T.rock }), cobble: () => std({ map: T.cobble }),
-      wood: () => std({ map: T.wood }), woodD: () => std({ map: T.wood, color: "#a08070" }),
+      wood: () => std({ map: T.wood, ...(RICH && { color: new THREE.Color(1.3, 1.24, 1.16) }) }), woodD: () => std({ map: T.wood, color: RICH ? new THREE.Color(0.86, 0.72, 0.62) : "#a08070" }),
       roof: () => std({ map: T.roof }), floor: () => std({ map: T.floor }), flags: () => std({ map: T.flags }),
       thatch: () => std({ map: T.thatch }),
       // cloth: awnings, market cloth, rugs, bedding and looms in Bobby's textiles (yellow, red, blue and white kept as their colours)
       dark: () => std({ color: "#2a1c16" }), cloth: () => std({ map: clayTex("shawl_ochresand", 1.6) }), clothR: () => std({ map: clayTex("shawl_terracottastripes", 1.6) }),
       clothB: () => std({ map: clayTex("shawl_slatestriped", 1.6) }), clothW: () => std({ map: clayTex("textile_unbleachedlinen", 1.6) }),
       iron: () => std({ map: clayTex("iron"), metalness: 0.55, roughness: 0.5 }), bronze: () => std({ map: clayTex("bronze"), metalness: 0.6, roughness: 0.4 }),
-      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: "#b8693e" }), clayL: () => std({ color: "#cf8a58" }),
+      rope: () => std({ map: clayTex("rope", 2) }), ropeV: () => std({ map: clayTex("rope", 1, 14) }), clay: () => std({ color: RICH ? "#b2764e" : "#b8693e" }), clayL: () => std({ color: RICH ? "#c8936a" : "#cf8a58" }),
       leaf: () => std({ color: "#7d9a52" }), leafO: () => std({ color: "#8fa070" }), leafD: () => std({ color: "#5f7e3e" }), leafF: () => std({ color: "#6c9446" }),
       bark: () => std({ color: "#6a5040" }), wool: () => std({ map: clayTex("textile_coarsewool", 1.6) }), black: () => std({ color: "#1c1a1a" }),
       straw: () => std({ color: "#d8b86a" }), soil: () => std({ color: "#7a5a3c" }), fruitR: () => std({ color: "#b8343a" }), fruitG: () => std({ color: "#8aa84a" }), fruitY: () => std({ color: "#e0b040" }),
@@ -235,6 +291,7 @@ const VG = (() => {
     };
     MATS[key] = (defs[key] || (() => std({ color: key })))();
     MATS[key].userData.key = key;
+    if (RICH && /^cloth/.test(key)) { const m = MATS[key]; m.emissive = new THREE.Color("#ffffff"); m.emissiveMap = m.map; m.emissiveIntensity = 0.07; }          // daylight comes through woven cloth, so the underside of an awning is never black
     if (MATS[key].map) MATS[key].userData.base = MATS[key].map;
     if (MATS[key].color) MATS[key].userData.baseColor = MATS[key].color.clone();
     if (PH_KEYS[key] || MULT_KEYS[key]) paintMat(MATS[key]);
@@ -263,6 +320,37 @@ const VG = (() => {
       for (let i = 0; i < 4; i++) { st.pos.push(...p[i]); st.nrm.push(...n); st.uv.push(...uv[i]); st.bev.push(C[i][0], C[i][1], W, H); }
       st.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
+    // The same box with its edges cut back and shaded round, so it reads as pressed clay and not as a sharp cube. Edges are left
+    // square along the bottom (it stands on something) and beside a face that isn't drawn (something is pushed up against it).
+    const FACE = [["w", 0, -1], ["e", 0, 1], ["b", 1, -1], ["t", 1, 1], ["n", 2, -1], ["s", 2, 1]];
+    const UVF = { t: (p) => [p[0], -p[2]], b: (p) => [p[0], p[2]], s: (p) => [p[0], p[1]], n: (p) => [-p[0], p[1]], e: (p) => [-p[2], p[1]], w: (p) => [p[2], p[1]] };
+    const VERT = { t: [[0, 1], [1, 1], [1, 0], [0, 0]], b: [[0, 0], [1, 0], [1, 1], [0, 1]], s: [[0, 0], [1, 0], [1, 1], [0, 1]], n: [[1, 0], [0, 0], [0, 1], [1, 1]], e: [[1, 0], [0, 0], [0, 1], [1, 1]], w: [[0, 0], [1, 0], [1, 1], [0, 1]] };          // the two free axes, low or high, in the order the plain box uses
+    function soften(st, lo, hi, s, P, N, skip) {
+      const d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], m = Math.min(...d), big = Math.max(...d); if (m < 0.07 || big < 0.3) return false;
+      const r = Math.min(0.075, m * 0.2), has = (f) => !skip.includes(f[0]), cut = (f, g) => f[1] !== g[1] && has(f) && has(g) && f[0] !== "b" && g[0] !== "b";
+      const face = (a, sg) => FACE.find((f) => f[1] === a && f[2] === sg), nrm = (f) => { const v = [0, 0, 0]; v[f[1]] = f[2]; return N(...v); };
+      // where face f's corner ends up, for the corner on the signs c of all three axes
+      const at = (f, c) => { const p = [0, 0, 0]; for (let a = 0; a < 3; a++) p[a] = (c[a] > 0 ? hi[a] : lo[a]) - (a !== f[1] && cut(f, face(a, c[a])) ? r * c[a] : 0); return p; };
+      const put = (p, n, uv) => { st.pos.push(...P(...p)); st.nrm.push(...n); st.uv.push(uv[0] / s, uv[1] / s); st.bev.push(0, 0, 0, 0); return st.pos.length / 3 - 1; };
+      const tri = (a, b, c, out) => { const g = (i) => new THREE.Vector3(st.pos[i * 3], st.pos[i * 3 + 1], st.pos[i * 3 + 2]), A = g(a), x = g(b).sub(A).cross(g(c).sub(A)); if (x.x * out[0] + x.y * out[1] + x.z * out[2] > 0) st.idx.push(a, b, c); else st.idx.push(a, c, b); };
+      for (const f of FACE) {
+        if (!has(f)) continue;
+        const fr = [0, 1, 2].filter((a) => a !== f[1]), ax = f[0] === "e" || f[0] === "w" ? [2, 1] : f[1] === 1 ? [0, 2] : [0, 1], q = VERT[f[0]].map((v) => { const c = [0, 0, 0]; c[f[1]] = f[2]; c[ax[0]] = v[0] ? 1 : -1; c[ax[1]] = v[1] ? 1 : -1; return at(f, c); });
+        quad(st, q.map((p) => P(...p)), nrm(f), q.map((p) => UVF[f[0]](p).map((u) => u / s)));
+        for (const g of FACE) {          // the rounded strips, each made once, with this face's own picture carried over the edge
+          if (g[1] <= f[1] || !cut(f, g)) continue;
+          const e = 3 - f[1] - g[1], nf = nrm(f), ng = nrm(g), o = [nf[0] + ng[0], nf[1] + ng[1], nf[2] + ng[2]], id = [];
+          const own = f[1] === 1 && g[1] === 2 ? g : f;          // walls lend their picture to the top edge
+          for (const sg of [-1, 1]) { const c = [0, 0, 0]; c[f[1]] = f[2]; c[g[1]] = g[2]; c[e] = sg; const a = at(f, c), b = at(g, c); id.push(put(a, nf, UVF[own[0]](a)), put(b, ng, UVF[own[0]](b))); }
+          tri(id[0], id[1], id[3], o); tri(id[0], id[3], id[2], o);
+        }
+      }
+      for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        const c = [x, 1, z], F3 = [face(0, x), face(1, 1), face(2, z)]; if (!cut(F3[0], F3[1]) || !cut(F3[1], F3[2]) || !cut(F3[0], F3[2])) continue;
+        const id = F3.map((f) => { const p = at(f, c); return put(p, nrm(f), UVF[F3[2][0]](p)); }), n = F3.map(nrm); tri(...id, [0, 1, 2].map((i) => n[0][i] + n[1][i] + n[2][i]));
+      }
+      return true;
+    }
     // box from min to max corner; ry rotates around its own centre (radians, optional); skip: faces to leave out
     function box(k, x0, y0, z0, x1, y1, z1, o = {}) {
       const st = set(k), s = o.s || S, gt = o.ground;   // ground: [X0, Z0, W, H] maps the top face onto the big ground texture
@@ -273,6 +361,7 @@ const VG = (() => {
       const P = (x, y, z) => { [x, y, z] = TX(x, y, z, cy, cz); if (!ry) return [x, y, z]; const dx = x - cx, dz = z - cz; return [cx + dx * c + dz * sn, y, cz - dx * sn + dz * c]; };
       const N = (x, y, z) => { [x, y, z] = TX(x, y, z, 0, 0); return ry ? [x * c + z * sn, y, -x * sn + z * c] : [x, y, z]; };
       const skip = o.skip || "";
+      if (RICH && !gt && !o.flat && k !== "dark" && k !== "glow" && k !== "windowLit" && soften(st, [x0, y0, z0], [x1, y1, z1], s, P, N, skip)) return;
       const tu = (x, z) => (gt ? [(x - gt[0]) / gt[2], 1 - (z - gt[1]) / gt[3]] : [x / s, -z / s]);
       if (!skip.includes("t")) quad(st, [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], N(0, 1, 0), [tu(x0, z1), tu(x1, z1), tu(x1, z0), tu(x0, z0)], !!gt || o.flat);
       if (!skip.includes("b")) quad(st, [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], N(0, -1, 0), [[x0 / s, z0 / s], [x1 / s, z0 / s], [x1 / s, z1 / s], [x0 / s, z1 / s]]);
@@ -285,10 +374,11 @@ const VG = (() => {
     function cbox(k, x, y, z, w, h, d, o) { box(k, x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, o); }
     // model props (Figures.prop: pots, jars), drawn as one instanced mesh per part at build time
     const props = new Map();
-    function prop(name, x, y, z, h, ry = 0) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry]); }
+    function prop(name, x, y, z, h, ry = 0, o) { if (!props.has(name)) props.set(name, []); props.get(name).push([x, y, z, h, ry, o]); }
     function buildProps(parent, out) {
       const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sc = new THREE.Vector3();
       for (const [name, list] of props) {
+        if (name.startsWith("rich:")) { VGProps.add(parent, name.slice(5), list); continue; }
         const P = typeof Figures !== "undefined" && Figures.prop(name); if (!P) continue;
         for (const p of P) {
           const im = new THREE.InstancedMesh(p.geometry, p.material, list.length);
@@ -842,6 +932,8 @@ body.vg-asking #tc .tc-right{display:none}
     interior: { env: 0.35, sky: "#ffe8c8", ground: "#5a4030", hemi: 0.55, sun: "#ffd8a0", sunI: 1.2, dir: [-6, 14, 9], bg: "#06050a", fog: null, exp: 1.1 },
     interiorNight: { env: 0.24, sky: "#7a80c0", ground: "#241c2c", hemi: 0.5, sun: "#8a9ae0", sunI: 0.25, dir: [-6, 14, 9], bg: "#040308", fog: null, exp: 1.2 },
   };
+  // shade that still has colour in it: more light from the sky (a little bluer) and from the warm ground
+  if (RICH) for (const k in LIGHT) { const L = LIGHT[k], inn = /^interior/.test(k), n = /ight$/.test(k); L.hemi *= inn ? 1.15 : n ? 1.2 : 1.75; if (k === "night") L.ground = "#574f80"; if (!inn && !n) { L.sky = "#" + new THREE.Color(L.sky).lerp(new THREE.Color(k === "dusk" ? "#c0a0e0" : "#b8d4ff"), 0.45).getHexString(); L.ground = "#" + new THREE.Color(L.ground).lerp(new THREE.Color("#c89a68"), 0.5).getHexString(); L.sunI *= 1.08; } }
   let lightNow = "morning";
   // Bobby 2026-12-12: the day turns slowly instead of snapping. fadeLight eases every light value (colours,
   // strengths, the sun's direction, sky, fog, exposure) over a few seconds; lamps switch at the halfway point.
@@ -1326,6 +1418,7 @@ body.vg-asking #tc .tc-right{display:none}
   function toScreen(x, y, z) {
     v3.set(x, y, z).project(camera);
     const { W, H } = stageSize();
+    if (v3.z > 1 && FP()) return { x: v3.x > 0 ? -400 : W + 400, y: H * 0.4, behind: true };          // behind you: off to the side it is nearer to
     return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, behind: v3.z > 1 };
   }
   function headY(e) { return e.y + (e.mesh ? Blocky.HEAD_TOP * e.mesh.scale.y : 1.4); }
@@ -1333,7 +1426,7 @@ body.vg-asking #tc .tc-right{display:none}
     // the whole bubble stays on screen (960 x 540 stage), whatever its size; the tail still points at the speaker
     const p = toScreen(e.x, headY(e) + extra, e.z), w = el.offsetWidth || 200, h = el.offsetHeight || 60, m = 10;
     const { W: SW, H: SH } = stageSize();
-    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h, SH - m);
+    const x = clamp(p.x, m + w / 2, SW - m - w / 2), y = clamp(p.y, m + h + (FP() ? 46 : 0), SH - m);          // (in a walk-in view heads are high on the screen: stay under the counters)
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.setProperty("--tail", clamp(p.x - x, -w / 2 + 22, w / 2 - 22) + "px");
   }
@@ -1347,7 +1440,8 @@ body.vg-asking #tc .tc-right{display:none}
   }
   function popsUpdate(dt) {
     for (const p of pops) { p.t -= dt; if (talkQ && p.t > 0.25) p.t = 0.25;          // a greeting gets out of the way once a conversation starts
-      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3); }
+      if (p.e.map !== cur.id || p.t <= 0) p.dead = true; else bubbleAt(p.el, p.e, 0.2); p.el.style.opacity = Math.min(1, p.t * 3);
+      if (FP()) p.el.style.visibility = toScreen(p.e.x, headY(p.e), p.e.z).behind || Math.hypot(p.e.x - player.x, p.e.z - player.z) > 12 ? "hidden" : ""; }
     for (const p of pops.filter((q) => q.dead)) { p.el.remove(); pops.splice(pops.indexOf(p), 1); }
   }
 
@@ -1630,6 +1724,7 @@ body.vg-asking #tc .tc-right{display:none}
       if (held.map !== cur.id) { held.map = cur.id; cur.group.add(held.mesh); }
       held.x = player.x; held.z = player.z; held.y = headY(player) + 0.05;
       held.mesh.position.set(held.x, held.y, held.z); held.mesh.rotation.y = player.mesh.rotation.y;
+      if (FP() && VGFirst.eyes(cur)) { const y = VGFirst.S.yaw; held.mesh.position.set(player.x + Math.sin(y) * 0.85, player.y + 0.72, player.z + Math.cos(y) * 0.85); }          // carried low in front, in sight
       if (player.c && !player.pose) { player.c.arms[0].rotation.x = player.c.arms[1].rotation.x = -2.9; player.c.arms[0].rotation.z = 0.25; player.c.arms[1].rotation.z = -0.25; }
     }
     for (const pr of props) {
@@ -1740,6 +1835,7 @@ body.vg-asking #tc .tc-right{display:none}
     const SPEED = 2.4;
     let opened = !d.door, s = 0, fading = null;
     p.ghost = true;                                                             // the door frame is solid on the grid
+    if (FP() && VGFirst.eyes(cur)) { s = 1e9; Sound.sfx("door"); }          // through her eyes: a plain fade, no camera ride through the doorway
     while (s < len + 0.3) {
       const dt = Math.min(await frame(), 0.05);
       s += SPEED * dt;
@@ -1805,7 +1901,7 @@ body.vg-asking #tc .tc-right{display:none}
     cur = maps[id]; cur.group.visible = cur.group.matrixWorldAutoUpdate = true;
     place(player, id, x, z, face);
     for (const e of ents) if (e.mesh && e.map !== id && e.mesh.parent === cur.group) e.mesh.parent.remove(e.mesh);
-    ui.vig.classList.toggle("in", !!cur.interior);
+    ui.vig.classList.toggle("in", !!cur.interior); if (RICH) ui.vig.style.opacity = cur.interior ? 0.55 : 0.2;
     applyLight(cur.interior ? (cur.lightName ? cur.lightName() : (isNight() ? "interiorNight" : "interior")) : (chapter.light ? chapter.light() : "morning"));
     snapCam();
     if (cur.title) areaBanner(cur.title, cur.sub);
@@ -1836,12 +1932,16 @@ body.vg-asking #tc .tc-right{display:none}
   }
   const SV = { f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
   const camFocus = { x: 0, z: 0 }; let snapNext = false;
-  function snapCam() { snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
+  function snapCam() { if (FP()) VGFirst.snap(player.face, cur); snapNext = true; const g = camGoal(); snapNext = false; camT.set(g.tx, g.ty, g.tz); camPos.set(g.tx, g.ty + g.oy, g.tz + g.oz); camera.position.copy(camPos); camera.lookAt(camT); }
   // a scripted camera (chapter close, credits: js/vg-ending.js): { x, y, z } is what it looks at, ox/oy/oz the offset to the lens
   let cine = null;
+  // who the player is talking with (the view comes round to them)
+  function speakerNow() { let b = null, d = 4; for (const e of ents) if (e !== player && e.map === cur.id && e.talking) { const k = Math.hypot(e.x - player.x, e.z - player.z); if (k < d) { d = k; b = e; } } return b; }
   function camUpdate(dt) {
+    if (typeof VGFirst !== "undefined" && !FP()) VGFirst.off(camera, player, cur, cine || api.stageScene ? null : dt);
     camZoom = lerp(camZoom, camZoomTarget, Math.min(1, dt * 2.2));
-    if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
+    if (FP()) VGFirst.cam(camera, camT, player, cur, dt, talkQ && speakerNow());
+    else if (cine) { camT.set(cine.x, cine.y, cine.z); camera.position.set(cine.x + (cine.ox || 0), cine.y + cine.oy, cine.z + cine.oz); camera.lookAt(camT); }
     else {
     // frame-rate independent easing; height eases slower so stairs and hops don't bob the view
     const g = camGoal(), k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 2.5);
@@ -1866,8 +1966,10 @@ body.vg-asking #tc .tc-right{display:none}
   }
   // houses between the camera and the hero turn see-through
   function fadeUpdate(dt) {
+    if (typeof VGProps !== "undefined") VGProps.tick(player, cur.group);
+    const walkIn = !!FP();
     for (const f of cur.fades) {
-      const hide = player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
+      const hide = !walkIn && player.z < f.z0 - 0.1 && player.z > f.z0 - 6.5 && player.x > f.x0 - 0.3 && player.x < f.x1 + 0.3 && player.y < f.h - 0.2;
       f.k = lerp(f.k == null ? 1 : f.k, hide ? 0.28 : 1, Math.min(1, dt * 8));
       if (Math.abs(f.k - (f.shown == null ? 1 : f.shown)) > 0.01) showFade(f);
     }
@@ -2212,7 +2314,7 @@ body.vg-asking #tc .tc-right{display:none}
     const p = player, g = maps[p.map].grid.fine;
     let ax = 0, az = 0;
     const free = !lock && !paused && !p.move;
-    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; }
+    if (!lock && !paused) { const a = Input.axis(); ax = a.x; az = a.y; const F = FP(); if (F) [ax, az] = F.axis(ax, az, cur); }
     const mag = Math.min(1, Math.hypot(ax, az));
     // run: hold the run button (B / RT / Shift); on a touch screen, the stick pushed (nearly) all the way.
     // The touch run latches: it starts at 0.85 and keeps going until the stick comes back under 0.5. With one
@@ -2222,7 +2324,7 @@ body.vg-asking #tc .tc-right{display:none}
     p.touchRun = touchRun;
     p.running = !lock && mag > 0.3 && (Input.held("run") || touchRun);
     const runMul = p.ground ? (p.running ? MOVE.run : 1) : (p.airRun ? MOVE.run : 1);
-    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul;
+    const max = (p.baseSpeed || 4.4) * (p.speedMul || 1) * runMul * (FP() ? VGFirst.speed(cur) : 1);
     const sm = p.running && touchRun ? 1 : mag;          // a latched touch run keeps full speed while the thumb relaxes a little
     const tvx = mag > 0.05 ? ax / Math.max(mag, 1e-6) * sm * max : 0, tvz = mag > 0.05 ? az / Math.max(mag, 1e-6) * sm * max : 0;
     // a sharp turn at a run: she digs her heels in and skids round
@@ -2230,6 +2332,7 @@ body.vg-asking #tc .tc-right{display:none}
     if (p.skidT > 0) p.skidT -= dt;
     const acc = p.skidT > 0 ? 14 : mag > 0.05 ? (p.running ? 20 : 16) : (p.speed > 5 ? 10 : 22);     // a short slide when stopping from a run
     if (mag > 0.15 && !(p.skidT > 0.1) && !p.move) { p.face = Math.atan2(ax, az); p.turn = p.face; }
+    if (!lock && !paused && !p.move && FP() && VGFirst.eyes(cur)) p.face = p.turn = VGFirst.S.yaw;          // through her eyes she faces where you look
     // in the air against a ledge in reach: grab it and pull up (checked before moving, so she never pops up through the edge)
     if (!lock && !paused && !p.move && !p.ground && tryClimb(p, g, mag)) { Input.pressed("hop"); Input.pressed("jump"); p.jumpBuf = 0; playerPose(p, dt, mag); return; }
     if (!p.move) {
@@ -2447,7 +2550,7 @@ body.vg-asking #tc .tc-right{display:none}
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     if (!Q.cap) perf.cap = false;
     sun.castShadow = !Q.noShadow; DETAIL.uLite.value = Q.lite ? 1 : 0;
-    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : Q.aniso ? Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()) : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
+    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : Q.aniso ? Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()) : RICH ? 8 : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
     if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
@@ -2484,7 +2587,7 @@ body.vg-asking #tc .tc-right{display:none}
       POST.bright = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
         // four taps of the full picture per glow pixel, keeping only what is brighter than sunlit plaster
         fragmentShader: `uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
-          vec3 b(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; float l = dot(c, vec3(.3,.59,.11)); return c * smoothstep(1.05, 2.2, l); }
+          vec3 b(vec2 o){ vec3 c = min(max(texture2D(t, vUv + o * px).rgb, 0.), 60.); float l = dot(c, vec3(.3,.59,.11)); return c * smoothstep(1.05, 2.2, l); }
           void main(){ gl_FragColor = vec4((b(vec2(-1.,-1.)) + b(vec2(1.,-1.)) + b(vec2(-1.,1.)) + b(vec2(1.,1.))) * .25, 1.); }` });
       POST.blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
         fragmentShader: `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
@@ -2492,16 +2595,18 @@ body.vg-asking #tc .tc-right{display:none}
             c += (texture2D(t, vUv + dir * 1.3846).rgb + texture2D(t, vUv - dir * 1.3846).rgb) * .3162;
             c += (texture2D(t, vUv + dir * 3.2308).rgb + texture2D(t, vUv - dir * 3.2308).rgb) * .0703;
             gl_FragColor = vec4(c, 1.); }` });
-      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
-        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; varying vec2 vUv;
+      POST.out = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, glow: { value: null }, aspect: { value: 1 }, gS: { value: new THREE.Vector3(1, 1, 1) }, gL: { value: new THREE.Vector3(1, 1, 1) }, gA: { value: new THREE.Vector3(1.04, 1, 0.45) }, gV: { value: RICH ? 0.08 : 0.16 }, gT: { value: RICH ? 1.1 : 0 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+        fragmentShader: `uniform sampler2D t, glow; uniform float aspect; uniform vec3 gS, gL, gA; uniform float gV, gT; varying vec2 vUv;
           void main(){
-            vec3 c = texture2D(t, vUv).rgb + texture2D(glow, vUv).rgb * .45;
+            vec3 c = min(max(texture2D(t, vUv).rgb, 0.), 60.) + texture2D(glow, vUv).rgb * gA.z;
             gl_FragColor = vec4(c, 1.);
             #include <tonemapping_fragment>
             vec3 g = gl_FragColor.rgb;
             float l = dot(g, vec3(.2126,.7152,.0722));
-            g = mix(vec3(l), g, 1.04);                                   // a little more colour
-            vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - .16 * smoothstep(.5, 1.1, length(v));    // soft corners
+            g *= 1. + gT * exp(-l * 16.);                                // deep shade opens up, so dark wood keeps its grain
+            g = mix(vec3(l), g, gA.x);                                   // a little more colour
+            g *= mix(gS, gL, smoothstep(.08, .7, l)); g = mix(vec3(.42), g, gA.y);    // the hour's own colours (js/vg-glow.js); 1 = as before
+            vec2 v = (vUv - .5) * vec2(aspect, 1.); g *= 1. - gV * smoothstep(.5, 1.1, length(v));    // soft corners
             gl_FragColor.rgb = clamp(g, 0., 1.);
             #include <colorspace_fragment>
           }` });
@@ -2521,7 +2626,7 @@ body.vg-asking #tc .tc-right{display:none}
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 1 / qh); postPass(POST.blur, POST.a);
     POST.blur.uniforms.t.value = POST.a.texture; POST.blur.uniforms.dir.value.set(2 / qw, 0); postPass(POST.blur, POST.b);
     POST.blur.uniforms.t.value = POST.b.texture; POST.blur.uniforms.dir.value.set(0, 2 / qh); postPass(POST.blur, POST.a);
-    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; postPass(POST.out, null);
+    POST.out.uniforms.t.value = POST.rt.texture; POST.out.uniforms.glow.value = POST.a.texture; if (typeof VGGlow !== "undefined" && VGGlow.enabled) VGGlow.grade(POST.out.uniforms); postPass(POST.out, null);
     renderer.shadowMap.autoUpdate = sa;
   }
   // Draw the frame, then the player again as a soft silhouette wherever a tree or roof hides her
@@ -2534,8 +2639,8 @@ body.vg-asking #tc .tc-right{display:none}
     try { drawScene(); } finally { if (pp) postFinish(); }
   }
   function drawScene() {
-    if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
-    const o = chapter && chapter.hole && !dio ? chapter.hole(api) : null;
+    if (player && !dio && !FP()) setHole(0, player.x, player.y, player.z); else setHole(0);
+    const o = chapter && chapter.hole && !dio && !FP() ? chapter.hole(api) : null;
     if (o && o.map === cur.id) setHole(1, o.x, o.y, o.z); else setHole(1);
     renderer.render(scene, camera);
     if (!chapter || !chapter.ghost) return;          // the see-through circle replaced the silhouette pass
@@ -2614,7 +2719,7 @@ body.vg-asking #tc .tc-right{display:none}
     for (const e of ents) {
       if (e === player || e.map !== cur.id || !e.mesh || (e.kind !== "npc" && e.kind !== "animal")) continue;
       const ref = cine || player;          // under a scripted camera, people near the shot are drawn
-      const far = Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
+      const far = FP() ? Math.hypot(e.x - ref.x, e.z - ref.z) > 42 : Math.abs(e.x - ref.x) > 30 || e.z - ref.z > 22 || ref.z - e.z > 30;
       if (far && e.mesh.visible) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = false; e._culled = true; if (e.blob) e.blob.visible = false; }
       else if (!far && e._culled) { e.mesh.visible = e.mesh.matrixWorldAutoUpdate = true; e._culled = false; }
     }
@@ -3162,6 +3267,7 @@ body.vg-asking #tc .tc-right{display:none}
   function openMap() {
     if (!chapter.drawMap || mapOpen || paused || lock || noteOpen) return;      // never under the pause menu or over a scene
     mapOpen = true; ui.map.hidden = false; Sound.sfx("select"); Input.clear();
+    if (typeof VGFirst !== "undefined") VGFirst.off(camera, player, cur);
     if (!ui.map.dataset.wheel) { ui.map.dataset.wheel = 1; mapMouse(); }
     if (chapter.drawDiorama) dioBegin();
     mapView.zoom = mapView.zt = 1; mapView.cx = mapView.tx = VW / 2; mapView.cz = mapView.tz = VD / 2;
@@ -3355,7 +3461,7 @@ body.vg-asking #tc .tc-right{display:none}
       const ld = window.LogoLoader ? LogoLoader.open({ text: "Loading the village", label: "Loading the village" }) : null;
       let got = 0; const total = ch.figures.length;
       const tick = () => { got++; if (ld) ld.progress(got / total); };
-      const pics = villagePics();          // the ground, wall and cloth pictures load alongside
+      const pics = Promise.all([villagePics(), typeof VGProps !== "undefined" && VGProps.ready]);          // the ground, wall and cloth pictures load alongside
       Promise.allSettled(ch.figures.map((n) => Promise.resolve(Figures.load(n)).finally(tick))).then((r) => { r.forEach((x) => { if (x.status === "rejected") console.warn("figure failed to load", x.reason); }); return pics; }).then(() => {
         // the game starts under the white screen, which then fades away
         run(ch, cb); if (ld) ld.close(); });
@@ -3428,8 +3534,8 @@ body.vg-asking #tc .tc-right{display:none}
     return `<h4>Controls</h4><table>
 <tr><td>${K("W", "A", "S", "D")}${or}${K("←", "↑", "↓", "→")}</td><td>Walk</td></tr><tr><td>${K("Space")}</td><td>Jump (hold for higher)</td></tr><tr><td>Hold ${K("Shift")}</td><td>Run</td></tr>
 <tr><td>${K("E")}${or}${K("Enter")}</td><td>Talk, pick up, open doors</td></tr><tr><td>${K("T")}</td><td>Tasks</td></tr>
-<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
-<tr><td>Mouse</td><td>Click the 📜 tasks and menu buttons</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
+<tr><td>${K("M")}</td><td>Village map</td></tr><tr><td>${K("V")}</td><td>View from above, or behind Mary</td></tr><tr><td>${K("Esc")}</td><td>Pause menu</td></tr>
+<tr><td>Mouse</td><td>Click the map and the menu in the top corners</td></tr></table><div class="ft">${K("H")} shows or hides this card</div>`;
   }
   function showKeys(secs) {
     if (!ui || !ui.keys || Input.device() === "touch") return;
@@ -3498,6 +3604,7 @@ body.vg-asking #tc .tc-right{display:none}
   return {
     run, stop, chooser, isRunning: () => running || (ui && !ui.screen.hidden), api,
     Builder, fuse, Grid, SOLID, mat, solidMat, clayTex, snapTop, textures, groundDetail, hillDetail, seeThrough, setLookMode, setView, canvasTex, roundRect, speckle, addMap, maps, LIGHT, rnd, clamp, lerp,
+    lightNow: () => lightNow, sunDir: () => sun.userData.dir, recam: () => { if (running && cur) snapCam(); },
     get scene() { initGL(); return scene; },
     get renderer() { return renderer; }, perf, vload, get chapter() { return chapter; }, reachCount,
     // touch: drag pans the open map (dx, dy in screen pixels over a map rect w wide), pinch zooms it

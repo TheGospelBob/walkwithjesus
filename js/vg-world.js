@@ -189,6 +189,7 @@ const NazWorld = (() => {
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
     m.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
+      if (typeof VGWeather !== "undefined" && VGWeather.enabled) VGWeather.sway(sh, H);          // the crowns move in the wind
       sh.uniforms.uTreeGround = { value: TREE_GROUND }; sh.uniforms.uTreeH = { value: H };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTreeL = position;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vTreeL;\nuniform vec3 uTreeGround;\nuniform float uTreeH;").replace("#include <color_fragment>", `#include <color_fragment>
@@ -226,7 +227,10 @@ const NazWorld = (() => {
         const mtx = new THREE.Matrix4().compose(new THREE.Vector3(t.x, y - 0.028 * h, t.z), q, new THREE.Vector3(kw * (0.94 + r3 * 0.14), k, kw * (0.94 + r4 * 0.14)));
         const c = 0.94 + r1 * 0.08; return { t, mtx, col: new THREE.Color(c, c, c) };
       });
-      im.count = sh.count = 0; out.group.add(im, sh); sets.push({ im, sh, mats });
+      im.count = sh.count = 0; out.group.add(im, sh);
+      // the walk-in views (js/vg-first.js) see to the horizon: every tree farther off stands there as its light copy
+      let fr = null; if (typeof VGFirst !== "undefined" && VGFirst.enabled) { fr = new THREE.InstancedMesh(lo.geo, m, list.length); fr.receiveShadow = true; fr.frustumCulled = false; fr.count = 0; out.group.add(fr); }
+      sets.push({ im, sh, mats, fr });
     }
     // only the grid cell under the trunk (paths steer round it); the trunk itself blocks as a round solid added each
     // run in vg-nazareth. A 0.7 m box rounded out to 0.5 m cells stopped Mary up to a metre short of a trunk, an
@@ -234,12 +238,15 @@ const NazWorld = (() => {
     for (const t of L.trees) if (!t.bg) g.solid(t.x - 0.01, t.z - 0.01, t.x + 0.01, t.z + 0.01);
     // only the trees around Mary go to the GPU (a little past the edges of the view, for shadows and the camera's lag);
     // re-picked when she has moved a few steps or the quality level changes
-    let lx = 1e9, lz = 1e9, lq = -1;
-    const pick = (px, pz, low) => {
+    let lx = 1e9, lz = 1e9, lq = -1, lw = false;
+    const wide = (dx, dz) => Math.hypot(dx, dz) < 17;
+    const pick = (px, pz, low, walkIn) => {
       lx = px; lz = pz;
       for (const s of sets) {
         let n = 0;
-        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
+        let nf = 0;
+        for (const o of s.mats) { const dx = o.t.x - px, dz = o.t.z - pz; if (walkIn && s.fr && !wide(dx, dz)) { s.fr.setMatrixAt(nf, o.mtx); s.fr.setColorAt(nf++, o.col); } if (walkIn ? wide(dx, dz) : dx > -26 && dx < 26 && dz > -30 && dz < 16) { s.im.setMatrixAt(n, o.mtx); s.im.setColorAt(n, o.col); s.sh.setMatrixAt(n, o.mtx); s.sh.setColorAt(n, o.col); n++; } }
+        if (s.fr) { s.fr.count = nf; s.fr.instanceMatrix.needsUpdate = true; if (s.fr.instanceColor) s.fr.instanceColor.needsUpdate = true; }
         for (const m of [s.im, s.sh]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
         s.im.visible = !low; s.sh.layers.mask = low ? 5 : 4;              // low quality: the light copy is drawn as well (layers 0 + 2)
       }
@@ -249,7 +256,8 @@ const NazWorld = (() => {
     out.update = (dt, A) => {
       if (prev) prev(dt, A);
       const p = A.player, q = VG.perf ? VG.perf.level : 0;
-      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq)) { lq = q; pick(p.x, p.z, q >= 4); }
+      const w = typeof VGFirst !== "undefined" && VGFirst.on(A.cur);
+      if (p && (Math.hypot(p.x - lx, p.z - lz) > 3 || q !== lq || w !== lw)) { lq = q; lw = w; pick(p.x, p.z, q >= 4, w); }
     };
     out.treeSets = sets;
     out.allTrees = () => { for (const s of sets) { s.mats.forEach((o, i) => { s.im.setMatrixAt(i, o.mtx); s.im.setColorAt(i, o.col); }); s.im.count = s.mats.length; s.im.visible = true; s.im.instanceMatrix.needsUpdate = true; if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true; } lx = 1e9; };   // for the map still; the next update re-picks
@@ -261,11 +269,13 @@ const NazWorld = (() => {
     if (hasPot()) { b.prop("pot", x, y, z, 0.68 * s, ((x * 12.9898 + z * 78.233) * 43758.5453) % 6.283); return; }
     b.cbox(k, x, y, z, 0.42 * s, 0.5 * s, 0.42 * s); b.cbox(k, x, y + 0.5 * s, z, 0.24 * s, 0.14 * s, 0.24 * s); b.cbox("clayL", x, y + 0.62 * s, z, 0.3 * s, 0.05 * s, 0.3 * s);
   }
+  const fine = () => typeof VGProps !== "undefined" && VGProps.have;          // the finer props (js/vg-props.js)
   function basket(b, x, y, z, goods) {
+    if (fine()) { b.prop("rich:basket", x, y, z, 1.08, (x * 7.3 + z * 3.1) % 6.283); if (goods && !VGProps.heap(b, x, y, z, goods)) b.cbox(goods, x, y + 0.24, z, 0.36, 0.14, 0.36); return; }
     b.cbox("straw", x, y, z, 0.6, 0.32, 0.6);
     if (goods) b.cbox(goods, x, y + 0.32, z, 0.48, 0.08, 0.48);
   }
-  function crate(b, x, y, z, s = 1) { b.cbox("wood", x, y, z, 0.7 * s, 0.55 * s, 0.6 * s); }
+  function crate(b, x, y, z, s = 1) { if (fine()) { b.prop("rich:crate", x, y, z, s, 0, { sx: 0.88, sz: 0.76 }); return; } b.cbox("wood", x, y, z, 0.7 * s, 0.55 * s, 0.6 * s); }
   function fence(b, grid, x0, z0, x1, z1, gap) {
     const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 1.2);
     for (let i = 0; i <= n; i++) {
@@ -315,6 +325,23 @@ const NazWorld = (() => {
     const inX = (x) => x > M.x0 + 0.3 && x < M.x1 - 0.3, inZ = (z) => z > M.z0 + 0.3 && z < M.z1 - 0.3;      // no pier where a gateway runs to a corner
     for (const x of G.n || []) if (inX(x)) P(x, M.z0 + t2); for (const x of G.s || []) if (inX(x)) P(x, M.z1 - t2); for (const z of G.w || []) if (inZ(z)) P(M.x0 + t2, z); for (const z of G.e || []) if (inZ(z)) P(M.x1 - t2, z);
   }
+  // Things families keep by the front wall (invented set dressing): sacks of grain, cut wood, a tub of herbs, and a cart by the
+  // market. Each only stands where the ground is still free, and nobody walks through it.
+  function trimmings(b, g) {
+    const put = (kind, x, z, s, ry, o, hw, hd, y = 0) => {
+      for (let a = -hw; a <= hw + 0.01; a += hw / 2) for (let c = -hd; c <= hd + 0.01; c += hd / 2) if (Math.abs(g.fine.at(x + a, z + c) - y) > 0.12) return console.debug("no room for", kind, x, z);
+      b.prop("rich:" + kind, x, y, z, s, ry, o); g.solid(x - hw, z - hd, x + hw, z + hd);
+    };
+    const H = (id) => L.houses.find((h) => h.id === id), wall = (id, side, kind) => {
+      const h = H(id), x = side < 0 ? h.x0 + 0.75 : h.x1 - 0.75, z = h.z1, y = h.base || 0;
+      if (kind === "sacks") put(kind, x, z + 0.42, 0.95, 0.1 * side, {}, 0.5, 0.26, y);
+      if (kind === "firewood") put(kind, x, z + 0.42, 1.45, 0, { sz: 0.85 }, 0.42, 0.28, y);
+      if (kind === "herbs") put(kind, x, z + 0.36, 0.85, Math.PI / 2, { sx: 0.7 }, 0.5, 0.22, y);
+    };
+    wall("farm", -1, "sacks"); wall("farm", 1, "firewood"); wall("potter", 1, "firewood"); wall("hA", 1, "herbs"); wall("weaver", -1, "herbs"); wall("family", -1, "sacks"); wall("joseph", 1, "firewood");
+    wall("hC", -1, "herbs"); wall("hE", -1, "firewood"); wall("hF", -1, "sacks"); wall("hG", -1, "herbs"); wall("nbr", -1, "herbs"); wall("syn", 1, "herbs");
+    for (const [x, z, ry] of L.carts || [[62.4, 44.6, 0.25], [23.6, 47.6, -0.2]]) put("cart", x, z, 1, ry, {}, 1.0, 0.5);
+  }
   const marketWalls = (b, g) => dryWalls(b, g, L.marketWall);
 
   // A flat-roofed house with a parapet, beam ends, a wooden door that swings and (maybe) outside stairs to the roof.
@@ -348,10 +375,11 @@ const NazWorld = (() => {
     for (let z = z0 + 0.6; z < z1 - 0.2; z += 1.1) { b.cbox("wood", x0 - 0.12, top - 0.55, z, 0.26, 0.17, 0.17); b.cbox("wood", x1 + 0.12, top - 0.55, z, 0.26, 0.17, 0.17); }
     // windows: small dark openings with a sill
     const win = (x, z, side) => {
+      if (fine()) { const o = { sz: 0.42 }, y = y0 + 1.22, s = 1.02; if (side === "s") b.prop("rich:window", x, y, z1 - 0.04, s, 0, o); else b.prop("rich:window", side === "e" ? x1 - 0.04 : x0 + 0.04, y, z, s, side === "e" ? Math.PI / 2 : -Math.PI / 2, o); return; }
       if (side === "s") { b.box("dark", x - 0.3, y0 + 1.45, z1, x + 0.3, y0 + 1.95, z1 + 0.03); b.box("wood", x - 0.4, y0 + 1.38, z1, x + 0.4, y0 + 1.46, z1 + 0.12); }
       else { const xx = side === "e" ? x1 : x0 - 0.03; b.box("dark", xx, y0 + 1.45, z - 0.3, xx + 0.03, y0 + 1.95, z + 0.3); }
     };
-    if (x1 - x0 > 5) win(h.door > (x0 + x1) / 2 ? x0 + 1.4 : x1 - 1.4, 0, "s");
+    if (x1 - x0 > 5) win(h.vine && fine() ? h.door + 1.75 : h.door > (x0 + x1) / 2 ? x0 + 1.4 : x1 - 1.4, 0, "s");
     if (!h.stairs || h.stairs !== "e") win(0, (z0 + z1) / 2, "e");
     // door: frame, dark opening and a separate swinging panel
     const dx = h.door;
@@ -364,6 +392,7 @@ const NazWorld = (() => {
     panel.position.set(0.56, 0.99, 0); panel.castShadow = true; pivot.add(panel);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.03), VG.mat("woodD")); bar.position.set(0.56, 1.4, 0.05); pivot.add(bar);
     const bar2 = bar.clone(); bar2.position.y = 0.5; pivot.add(bar2);
+    if (fine()) { const d = VGProps.dim("door"), k = [1.12 / d[0], 1.98 / d[1], 0.2 / d[2]]; panel.geometry = VGProps.geo("door").clone().scale(...k); panel.material = VGProps.mat.clone(); panel.position.set(0.56, 0, 0.02); panel.receiveShadow = true; pivot.remove(bar, bar2); }
     pivot.userData.openSign = 1;
     // outside stairs along the side, rising toward the back, up to the roof
     if (h.stairs) {
@@ -399,7 +428,8 @@ const NazWorld = (() => {
     if (h.court) court(b, grid, h, y0);
     if (!h.noDoorJars) jar(b, dx + 1.15, y0, z1 + 0.5, 1.1), out.grid.rect(dx + 0.85, z1 + 0.2, dx + 1.45, z1 + 0.8, VG.SOLID);
     if (!h.noDoorJars && rnd() < 0.6) { jar(b, dx - 1.2, y0, z1 + 0.45, 0.8, "clayL"); out.grid.rect(dx - 1.35, z1 + 0.25, dx - 1.05, z1 + 0.65, VG.SOLID); }
-    if (h.vine) { for (let i = 0; i < 7; i++) b.cbox(i % 2 ? "leafF" : "leaf", x1 - 0.4 - i * 0.35, y0 + 1.6 + Math.sin(i) * 0.5 + i * 0.12, z1 + 0.06, 0.5, 0.45, 0.12); }
+    if (h.vine && fine()) b.prop("rich:vine", x1 - 1.2, y0, z1 + 0.1, 0.84, 0, { sx: 0.8, sz: 0.3, sy: 1.12 });
+    else if (h.vine) { for (let i = 0; i < 7; i++) b.cbox(i % 2 ? "leafF" : "leaf", x1 - 0.4 - i * 0.35, y0 + 1.6 + Math.sin(i) * 0.5 + i * 0.12, z1 + 0.06, 0.5, 0.45, 0.12); }
     if (h.porch) {
       for (let x = x0 + 1; x <= x1 - 1; x += 2) { b.cbox("plasterW", x, y0, z1 + 1.1, 0.4, 2.6, 0.4); grid.solid(x - 0.25, z1 + 0.85, x + 0.25, z1 + 1.35); }
       b.box("roof", x0 + 0.5, y0 + 2.6, z1, x1 - 0.5, y0 + 2.8, z1 + 1.5);
@@ -418,11 +448,12 @@ const NazWorld = (() => {
   // and flax drying on the roof. (Mary's own water jar by the door is the chapter's, so the house puts none there.)
   function court(b, grid, h, y0) {
     const S = (ax, az, bx, bz) => grid.rect(ax, az, bx, bz, VG.SOLID), top = y0 + h.h;
-    b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
-    b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.8 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 16.18 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
+    if (fine()) b.prop("rich:oven", 16.3, y0, 17.25, 0.98, 0); else b.cbox("clay", 16.3, y0, 17.3, 1.1, 0.7, 1.1); if (!fine()) b.cbox("clayL", 16.3, y0 + 0.7, 17.3, 0.8, 0.22, 0.8); if (!fine()) b.cbox("dark", 16.3, y0 + 0.92, 17.3, 0.36, 0.03, 0.36);
+    if (!fine()) b.cbox("dark", 16.3, y0 + 0.12, 17.86, 0.4, 0.34, 0.03); S(15.7, 16.7, 16.9, 17.9);
+    if (fine()) b.prop("rich:firewood", 16.42, y0, 19.3, 1.5, Math.PI / 2, { sx: 1.05 });
+    else for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) b.box(j % 2 ? "bark" : "woodD", 15.8 + j * 0.42 + i * 0.21, y0 + i * 0.2, 18.75, 16.18 + j * 0.42 + i * 0.21, y0 + 0.2 + i * 0.2, 19.85);
     S(15.8, 18.75, 17.05, 19.85);          // 0.9 m clear of the stairs: at 0.6 m whoever dropped off them was shut in behind the oven (Bobby, 2026-12-20)
-    b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
+    if (fine()) b.prop("rich:mill", 7.7, y0, 21.6, 1, 0.6); else b.cbox("stone", 7.7, y0, 21.6, 0.95, 0.24, 0.95); if (!fine()) b.cbox("rock", 7.7, y0 + 0.24, 21.6, 0.7, 0.16, 0.7); if (!fine()) b.box("woodD", 7.82, y0 + 0.4, 21.55, 7.9, y0 + 0.62, 21.63); S(7.2, 21.1, 8.2, 22.1);
     jar(b, 7.5, y0, 23.25, 1.2); jar(b, 8.3, y0, 23.35, 0.85, "clayL"); S(7.1, 22.85, 8.6, 23.65);
     jar(b, 16.75, y0, 23.2, 1.1); jar(b, 16.0, y0, 23.4, 0.8, "clayL"); S(15.7, 22.8, 17.1, 23.65);
     b.box("straw", h.x0 + 0.7, top + 0.03, h.z0 + 0.8, h.x0 + 2.6, top + 0.06, h.z0 + 2.2);
@@ -612,11 +643,13 @@ const NazWorld = (() => {
     for (let i = 0; i < 5; i++) b.box(i % 2 ? "clothW" : s.c, x - 1.5 + i * 0.6, yf - 0.22, zf - 0.02, x - 0.9 + i * 0.6, yf - 0.02, zf + 0.04);
     // goods on the counter, facing the shopper
     if (s.goods === "pots") { jar(b, x - 0.7, 0.86, z, 0.7); jar(b, x, 0.86, z, 0.85, "clayL"); jar(b, x + 0.7, 0.86, z, 0.7); }
+    else if (s.goods === "cloth" && fine()) { for (const [dx, k, ry] of [[-0.75, 1, 0.1], [0, 0.82, -0.15], [0.72, 0.95, 0.06]]) b.prop("rich:cloth", x + dx, 0.86, z, 0.92, ry, { sy: k * 0.8 }); }
     else if (s.goods === "cloth") { b.box("clothR", x - 1.0, 0.86, z - 0.3, x - 0.2, 1.06, z + 0.3); b.box("clothB", x - 0.1, 0.86, z - 0.3, x + 0.6, 1.01, z + 0.3); b.box("clothW", x + 0.65, 0.86, z - 0.3, x + 1.1, 1.11, z + 0.3); }
     else for (let i = -1; i <= 1; i++) basket(b, x + i * 0.75, 0.86, z, goods);
     // spare stock on the back shelf
     for (let i = -1; i <= 1; i++) {
       if (s.goods === "pots") jar(b, x + i * 0.8, 1.06, z - 1.68, 0.55, i ? "clay" : "clayL");
+      else if (s.goods === "cloth" && fine()) b.prop("rich:cloth", x + i * 0.8, 1.06, z - 1.68, 0.58, i * 0.1, { sx: 1.2 });
       else if (s.goods === "cloth") b.box(i ? "clothR" : "clothW", x + i * 0.8 - 0.3, 1.06, z - 1.8, x + i * 0.8 + 0.3, 1.3, z - 1.55);
       else basket(b, x + i * 0.8, 1.06, z - 1.68, goods);
     }
@@ -746,6 +779,7 @@ const NazWorld = (() => {
     out.wellParts = well(api, out);
     for (const s of L.stalls) stall(b, g, s);
     stallGates(out);
+    if (fine()) trimmings(b, g);
     if (typeof Figures !== "undefined" && Figures.ready("tree")) modelTrees(out, g); else for (const t of L.trees) if (!t.bg) tree(b, g, t);
     out.occluders = L.trees.filter((t) => !t.bg).map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s }));
     // pasture fence (a gate gap the sheep won't use)
@@ -757,7 +791,7 @@ const NazWorld = (() => {
     for (let z = pa.z0 + 1; z < pa.z1; z += 7) { b.cbox("straw", pa.x1 - 2, 0, z, 1.4, 0.7, 1.2); g.rect(pa.x1 - 2.7, z - 0.6, pa.x1 - 1.3, z + 0.6, 0.7); }
     // farmyard: a courtyard fence, a clay oven (tabun), firewood, the olive press
     fence(b, g, 11.5, 47.5, 11.5, 53); fence(b, g, 11.5, 53, 24, 53, (x) => x > 16 && x < 18.5);
-    b.cbox("clay", 13.5, 0, 50, 1.2, 0.8, 1.2); b.cbox("clayL", 13.5, 0.8, 50, 0.6, 0.2, 0.6); g.rect(12.9, 49.4, 14.1, 50.6, VG.SOLID);
+    if (fine()) b.prop("rich:oven", 13.5, 0, 50, 0.98, 0.5); else { b.cbox("clay", 13.5, 0, 50, 1.2, 0.8, 1.2); b.cbox("clayL", 13.5, 0.8, 50, 0.6, 0.2, 0.6); } g.rect(12.9, 49.4, 14.1, 50.6, VG.SOLID);
     for (let i = 0; i < 6; i++) b.box("bark", 21.5, i * 0.18, 49 + (i % 2) * 0.1, 23.5, i * 0.18 + 0.17, 49.8); g.rect(21.5, 49, 23.5, 49.8, 1.1);
     const pr = L.press; b.cbox("stone", pr.x, 0, pr.z, 2.4, 0.6, 2.4); b.cbox("rock", pr.x, 0.6, pr.z, 0.7, 1.1, 1.6, { ry: 0.3 }); b.box("wood", pr.x - 2.5, 1.2, pr.z - 0.1, pr.x + 0.2, 1.35, pr.z + 0.1);
     jar(b, pr.x + 1.6, 0, pr.z + 0.9); g.rect(pr.x - 1.2, pr.z - 1.2, pr.x + 1.2, pr.z + 1.2, VG.SOLID); g.rect(pr.x + 1.3, pr.z + 0.6, pr.x + 1.9, pr.z + 1.2, 0.7);
@@ -769,7 +803,7 @@ const NazWorld = (() => {
     b.box("dark", tw.x - 0.4, 2, tw.z + tw.w / 2, tw.x + 0.4, 3.5, tw.z + tw.w / 2 + 0.02);
     g.rect(tw.x - tw.w / 2, tw.z - tw.w / 2, tw.x + tw.w / 2, tw.z + tw.w / 2, VG.SOLID);
     // vine rows on the lower terrace
-    for (let z = 7; z < 13.6; z += 1.7) { for (let x = 30.5; x < 50; x += 0.9) { b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + rnd() * 0.2, 0.55); if (rnd() < 0.25) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, VG.SOLID); }   // solid: at 2.4 m you could hop onto a row from the terrace above and stand on air
+    for (let z = 7; z < 13.6; z += 1.7) { const F = fine(); if (F) for (let x = 31, i = 0; x < 50; x += 1.55, i++) b.prop("rich:vine", x, 0, z, 0.62, i % 2 ? Math.PI : 0, { sx: 0.95 + (i * 7 % 5) * 0.05, sy: 0.95 + (i * 3 % 4) * 0.05, sz: 0.55 }); for (let x = 30.5; x < 50; x += 0.9) { const lh = rnd(); if (!F) b.cbox("leafF", x, 1.0, z, 0.8, 0.55 + lh * 0.2, 0.55); if (rnd() < 0.25 && !F) b.cbox("fruitR", x, 1.25, z + 0.3, 0.16, 0.2, 0.12); } if (F) { b.box("wood", 30.2, 1.05, z - 0.03, 50, 1.12, z + 0.03); for (let x = 30.3; x < 50.2; x += 3.27) b.cbox("wood", x, 0, z, 0.12, 1.5, 0.12); } else b.box("woodD", 30.2, 1.0, z - 0.04, 50, 1.62, z + 0.04); g.rect(30.2, z - 0.32, 50, z + 0.32, VG.SOLID); }   // solid: at 2.4 m you could hop onto a row from the terrace above and stand on air
     // wheat (low, you can walk through it) and some stones on the ploughed field
     for (let i = 0; i < 700; i++) { const f = L.fields[1]; b.cbox("straw", f.x0 + rnd() * (f.x1 - f.x0), 0, f.z0 + rnd() * (f.z1 - f.z0), 0.08, 0.5 + rnd() * 0.25, 0.08); }
     // the vegetable garden: raised rows of tilled soil with lentils, onions and leeks (all grown in Galilee)
@@ -792,8 +826,9 @@ const NazWorld = (() => {
     // (jars here are props you can pick up and break: see L.pots, placed by the chapter)
     [[44, 33], [52.5, 33.5], [36, 36], [60, 36], [44.5, 44], [27.5, 40], [70, 34], [42, 24.5], [62, 25], [19, 22.3], [37.5, 24]].forEach(([x, z], i) => { if (i % 3 === 0) { const gy = Math.max(0, g.maxAt(x, z, 0.32)); basket(b, x, gy, z, i % 2 ? "fruitY" : "fruitG"); g.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); } else L.pots.push({ x, z, s: 0.9 + (i % 2) * 0.2 }); });
     // a cart by the south road
+    if (fine()) b.prop("rich:cart", 54.2, 0, 58.7, 1.18, Math.PI); else {
     b.box("wood", 53, 0.6, 58, 55.6, 0.8, 59.4); b.box("wood", 53, 0.8, 58, 55.6, 1.1, 58.1); b.box("wood", 53, 0.8, 59.3, 55.6, 1.1, 59.4);
-    for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8);
+    for (const zz of [57.9, 59.5]) { b.cbox("woodD", 54.3, 0, zz, 0.9, 0.9, 0.12); } b.box("wood", 50.8, 0.65, 58.6, 53, 0.75, 58.8); }
     g.rect(52.8, 57.8, 55.8, 59.6, VG.SOLID);
     b.build(out.group);
     // grass tufts as one instanced cloud: only where the ground is painted green, never on the paving or bare earth
@@ -806,6 +841,7 @@ const NazWorld = (() => {
     const tuft = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.32, 0.1), VG.mat("grassTuft"), 1400); let n = 0; const M = new THREE.Matrix4();
     for (let i = 0; i < 1400; i++) { const x = rnd() * W, z = rnd() * D; if (g.at(x, z) > 0.05) continue; M.makeRotationY(rnd() * 3); if (!green(x, z) || paved(x, z)) continue; M.setPosition(x, 0.12, z); tuft.setMatrixAt(n++, M); }
     tuft.count = n; tuft.receiveShadow = true; tuft.name = "tufts"; out.group.add(tuft);
+    if (typeof VGWeather !== "undefined" && VGWeather.enabled) { out.greenAt = green; out.pavedAt = paved; }          // where the meadow may grow
     return out;
   }
 
@@ -898,7 +934,7 @@ const NazWorld = (() => {
       m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); m.grid.rect(x + 0.55, z - 0.36, x + 0.88, z - 0.04, VG.SOLID); m.grid.rect(x - 1.35, z - 0.75, x - 0.8, z + 0.75, VG.SOLID);
     },
     ladder(m, x, y0, y1) { const b = m.b; b.box("wood", x - 0.35, y0, 0.05, x - 0.27, y1, 0.13); b.box("wood", x + 0.27, y0, 0.05, x + 0.35, y1, 0.13); for (let y = y0 + 0.3; y < y1; y += 0.35) b.box("wood", x - 0.3, y, 0.07, x + 0.3, y + 0.06, 0.12); },
-    oven(m, x, z) { m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
+    oven(m, x, z) { if (fine()) m.b.prop("rich:oven", x, 0, z, 0.8, 0); else m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); if (!fine()) m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
   };
 
   function buildRooms(api) {

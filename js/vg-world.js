@@ -866,7 +866,23 @@ const NazWorld = (() => {
     basket(m, x, z, y = 0, goods) { basket(m.b, x, y, z, goods); m.grid.rect(x - 0.32, z - 0.32, x + 0.32, z + 0.32, VG.SOLID); },
     bench(m, x, z) { const b = m.b; b.box("wood", x - 1.2, 0.6, z - 0.4, x + 1.2, 0.75, z + 0.4); b.box("woodD", x - 1.1, 0, z - 0.3, x - 0.95, 0.6, z + 0.3); b.box("woodD", x + 0.95, 0, z - 0.3, x + 1.1, 0.6, z + 0.3); b.box("wood", x - 0.4, 0.75, z - 0.15, x + 0.5, 0.82, z + 0.15); m.grid.rect(x - 1.25, z - 0.45, x + 1.25, z + 0.45, VG.SOLID); },
     tools(m, x, y) { for (let i = 0; i < 5; i++) { m.b.box("woodD", x - 0.8 + i * 0.4, y, 0.02, x - 0.72 + i * 0.4, y + 0.6, 0.08); m.b.box("iron", x - 0.86 + i * 0.4, y + 0.5, 0.02, x - 0.66 + i * 0.4, y + 0.62, 0.1); } },
-    wheel(m, x, z) { const b = m.b; b.cbox("woodD", x, 0, z, 0.9, 0.4, 0.9); b.cbox("stone", x, 0.4, z, 0.7, 0.08, 0.7); b.cbox("clayL", x, 0.48, z, 0.32, 0.3, 0.32); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
+    // the potter's wheel: a heavy stone wheel near the floor, turned by foot, and a wooden one on top for the clay
+    // (Jeremiah 18:3 has the potter working "on the wheels"). m.wheel's parts move while he works (vg-nazareth.js, potStep).
+    wheel(m, x, z) {
+      const b = m.b, T = THREE, cyl = (r0, r1, h, y, mat, g) => { const k = new T.Mesh(new T.CylinderGeometry(r0, r1, h, 20), VG.mat(mat)); k.position.y = y; k.castShadow = k.receiveShadow = true; g.add(k); return k; };
+      const spin = new T.Group(); spin.position.set(x, 0, z); m.group.add(spin);
+      cyl(0.46, 0.48, 0.12, 0.12, "stone", spin); cyl(0.05, 0.05, 0.5, 0.32, "woodD", spin); cyl(0.31, 0.29, 0.07, 0.55, "wood", spin);
+      const peg = new T.Mesh(new T.BoxGeometry(0.1, 0.03, 0.16), VG.mat("woodD")); peg.position.set(0.32, 0.19, 0); spin.add(peg);          // a mark on the stone, so you can see it turn
+      // the clay itself: a lathe whose outline potStep moves from a lump to a jar
+      const N = 12, geo = new T.LatheGeometry(Array.from({ length: N }, (_, i) => new T.Vector2(0.1, i * 0.02)), 18), wet = VG.mat("clayL").clone(); wet.roughness = 0.45; wet.side = T.DoubleSide;
+      const clay = new T.Mesh(geo, wet); clay.position.y = 0.585; clay.castShadow = clay.receiveShadow = true; clay.frustumCulled = false; spin.add(clay);
+      // his stool, a bowl of water, and a board where the finished pots dry
+      b.cbox("wood", x, 0, z - 0.82, 0.5, 0.3, 0.34);
+      const bowl = new T.Group(); bowl.position.set(x + 0.72, 0, z - 0.2); m.group.add(bowl); cyl(0.19, 0.12, 0.22, 0.11, "clay", bowl); cyl(0.16, 0.16, 0.02, 0.215, "water", bowl);
+      b.box("wood", x - 1.35, 0.15, z - 0.75, x - 0.8, 0.22, z + 0.75); for (const q of [-0.55, 0.45]) b.box("woodD", x - 1.3, 0, z + q, x - 0.85, 0.15, z + q + 0.1);
+      m.wheel = { x, z, spin, clay, N, done: [], dry: (() => { const d = VG.mat("clayL").clone(); d.side = T.DoubleSide; return d; })() };
+      m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); m.grid.rect(x + 0.55, z - 0.36, x + 0.88, z - 0.04, VG.SOLID); m.grid.rect(x - 1.35, z - 0.75, x - 0.8, z + 0.75, VG.SOLID);
+    },
     ladder(m, x, y0, y1) { const b = m.b; b.box("wood", x - 0.35, y0, 0.05, x - 0.27, y1, 0.13); b.box("wood", x + 0.27, y0, 0.05, x + 0.35, y1, 0.13); for (let y = y0 + 0.3; y < y1; y += 0.35) b.box("wood", x - 0.3, y, 0.07, x + 0.3, y + 0.06, 0.12); },
     oven(m, x, z) { m.b.cbox("clay", x, 0, z, 0.9, 0.7, 0.9); m.b.cbox("dark", x, 0.7, z, 0.4, 0.04, 0.4); m.grid.rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5, VG.SOLID); },
   };

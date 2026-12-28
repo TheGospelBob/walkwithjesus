@@ -956,6 +956,7 @@ body.vg-asking #tc .tc-right{display:none}
   function makeEnt(o) {
     const e = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, r: 0.32, face: 0, ground: true, speed: 0, map: null, kind: "npc", mesh: null, c: null, ...o };
     if (e.look) { e.c = makeFigure(e, e.look); e.mesh = e.c.group; e.mesh.scale.setScalar(e.scale || 0.8); e.c.rig.userData.baseKids = [...e.c.rig.children]; }
+    if (e.kind === "npc") e.br = Math.max(0.24, 0.54 * (e.scale || 0.8));          // the room their head, arms and robe take, wider than their feet (e.r)
     e.turn = e.face; e.spawnKey = (e.name || e.kind) + "@" + Math.round(e.x) + "," + Math.round(e.z) + (e.map ? "@" + e.map : "");          // who this is, wherever they wander
     if (e.mesh) { e.mesh.traverse((n) => { if (n.isMesh) n.castShadow = true; }); }
     if (e.map) place(e, e.map, e.x, e.z, e.face);
@@ -1002,6 +1003,11 @@ body.vg-asking #tc .tc-right{display:none}
   // fixed round things that block people but aren't props (Mary's door jar, a basket...): { map, x, z, r, on() }
   const solids = [];
   function addSolid(o) { const i = o.id ? solids.findIndex((x) => x.id === o.id) : -1; if (i >= 0) solids[i] = o; else solids.push(o); return o; }
+  // really there: on this map and not hidden by a scene. People too far away to be drawn (_culled) still count, or they
+  // walk through each other out of sight and come into view overlapping (Bobby's screenshot, 2026-12-28)
+  const present = (e, o) => o !== e && o.map === e.map && !o.ghost && o.mesh && (o.mesh.visible || o._culled);
+  // how close two of them may stand: villagers keep the width of their bodies, everyone else the width of their feet
+  const apart = (e, o) => (e.kind === "npc" ? e.br : e.r) + (e.kind === "npc" && o.kind === "npc" ? o.br : o.r);
   function blockedByOthers(e, x, z) {
     for (const o of solids) {
       if (o.map !== e.map || e.ghost || (o.on && !o.on())) continue;
@@ -1014,8 +1020,8 @@ body.vg-asking #tc .tc-right{display:none}
       if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;
     }
     for (const o of ents) {
-      if (o === e || o.map !== e.map || o.ghost || e.ghost || !o.mesh || !o.mesh.visible) continue;
-      const d = Math.hypot(o.x - x, o.z - z), min = e.r + o.r;
+      if (e.ghost || !present(e, o)) continue;
+      const d = Math.hypot(o.x - x, o.z - z), min = apart(e, o);
       if (d < min && d < Math.hypot(o.x - e.x, o.z - e.z)) return true;    // only block moves that get closer
     }
     return false;
@@ -1160,21 +1166,38 @@ body.vg-asking #tc .tc-right{display:none}
     }
     const dx = wx - e.x, dz = wz - e.z, d = Math.max(1e-4, Math.hypot(dx, dz));
     let ux = dx / d, uz = dz / d;
-    // personal space: lean away from people close ahead, keeping to the right when meeting someone
-    let ax = 0, az = 0;
+    // Looking ahead (Bobby, 2026-12-28: villagers walked into each other). For everyone near, work out how close the two
+    // will pass in the next couple of seconds if both carry on. Too close: step aside early. People meeting head on both
+    // keep right; someone catching up slows down and walks behind; where paths cross, one of the two lets the other by.
+    let ax = 0, az = 0, pace = 1;
+    const mx = ux * speed, mz = uz * speed, me = e.kind === "npc";
     for (const o of ents) {
-      if (o === e || o.map !== e.map || o.ghost || !o.mesh || !o.mesh.visible) continue;
-      const ox = o.x - e.x, oz = o.z - e.z, od = Math.hypot(ox, oz), room = e.r + o.r + 0.55;
-      if (od > room || od < 1e-4) continue;
-      const ahead = (ox * ux + oz * uz) / od; if (ahead < -0.2) continue;
-      const w = (1 - od / room) * (0.6 + ahead);
-      ax -= ox / od * w; az -= oz / od * w;
-      ax += uz * w * 0.8; az -= ux * w * 0.8;          // right-hand side
+      const ox = o.x - e.x, oz = o.z - e.z;
+      if (ox > 3.4 || ox < -3.4 || oz > 3.4 || oz < -3.4 || !present(e, o)) continue;
+      const od = Math.hypot(ox, oz), need = apart(e, o) + 0.16; if (od < 1e-4) continue;
+      const ahead = (ox * ux + oz * uz) / od;
+      // someone standing right where this one is headed: near enough, so nobody jostles for a spot
+      if (!(o.speed > 0) && d0 < need + 0.25 && Math.hypot(o.x - tx, o.z - tz) < need) { e.speed = 0; e.nav = null; return true; }
+      if (ahead < -0.1) continue;
+      const moving = o.speed > 0, vx = !moving ? 0 : o === player ? o.vx || 0 : o.hx != null ? o.hx * o.speed : 0, vz = !moving ? 0 : o === player ? o.vz || 0 : o.hz != null ? o.hz * o.speed : 0;
+      const along = moving ? (vx * ux + vz * uz) / (Math.hypot(vx, vz) || 1) : 0;
+      // walking the same way: hang back while they are close in front
+      if (me && along > 0.6 && ahead > 0.45 && od < need + 0.9 && Math.hypot(vx, vz) > speed * 0.6) { pace = Math.min(pace, od < need + 0.3 ? 0.45 : 0.75); if (od > need) continue; }
+      const rx = vx - mx, rz = vz - mz, rr = rx * rx + rz * rz, t = rr > 0.01 ? clamp(-(ox * rx + oz * rz) / rr, 0, 2) : 0;
+      const px = ox + rx * t, pz = oz + rz * t, miss = Math.hypot(px, pz); if (miss > need && od > need) continue;
+      const w = Math.max((1 - t / 2.2) * (1 - miss / (need * 1.15)), od < need ? 1 - od / need + 0.3 : 0) * 1.5;
+      // which side: right when meeting head on, otherwise away from where the other will be
+      const cross = px * uz - pz * ux, side = along < -0.5 && Math.abs(cross) < need ? 1 : Math.abs(cross) < 0.08 ? (e.side || 1) : cross > 0 ? 1 : -1;
+      ax -= uz * side * w; az += ux * side * w;
+      if (od < need) { ax -= ox / od * 0.5; az -= oz / od * 0.5; }
+      if (me && moving && o.kind === "npc" && Math.abs(along) <= 0.6 && t > 0.05 && e.seed > o.seed) pace = Math.min(pace, 0.4);
     }
     if (ax || az) { ux += ax; uz += az; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
     // a smoothed heading, so nudges from passers-by and waypoint changes turn people gradually instead of flipping them
     if (e.hx == null || !(e.speed > 0)) { e.hx = ux; e.hz = uz; }
     else { const k = Math.min(1, dt * 6); e.hx += (ux - e.hx) * k; e.hz += (uz - e.hz) * k; const hl = Math.hypot(e.hx, e.hz); if (hl > 0.2) { ux = e.hx / hl; uz = e.hz / hl; } else { e.hx = ux; e.hz = uz; } }
+    // the pace changes gently too
+    e.pace = (e.pace == null ? 1 : e.pace) + (pace - (e.pace == null ? 1 : e.pace)) * Math.min(1, dt * 5); speed *= e.pace;
     const s = Math.min(d0, speed * dt);
     let ok = moveEnt(e, ux * s, uz * s);
     if (!ok) {

@@ -269,7 +269,7 @@ const Nazareth = (() => {
     if (o.carry) carry(e, o.carry);
     if (o.broom) broom(e);
     e.job = o.job || WORK_BY_NAME[o.name] || "hammer";
-    if (e.c.glb && (o.act === "work" || (o.route || []).some((r) => r[3] === "work")) && e.job !== "potter" && e.job !== "sort") tool(e, e.job);
+    if (e.c.glb && (o.act === "work" || (o.route || []).some((r) => r[3] === "work")) && e.job !== "sort") tool(e, e.job);
     if (o.shep && e.c.glb) Figures.hold(e.c, "staff", "hand.R", [0, 0.06, 0.02], [Math.PI, 0, 0]);
     return e;
   }
@@ -380,7 +380,7 @@ const Nazareth = (() => {
   // ---- task poses (Bobby 2026-12-12: more lifelike villagers). Clay figures bend the spine and chest (c.body),
   // the upper arms (c.arms, x < 0 raises forward, z outward is + for the left arm and - for the right) and the
   // elbows (c.fore). Each "work" person has a craft of their own; tools are held in the right hand bone.
-  const WORK_BY_NAME = { Joseph: "hammer", Farmer: "winnow", Potter: "potter", "Vine dresser": "prune", "Potter's apprentice": "sort" };
+  const WORK_BY_NAME = { Joseph: "hammer", Farmer: "winnow", "Vine dresser": "prune", "Potter's apprentice": "sort" };
   const sm = (x) => x * x * (3 - 2 * x);
   function tool(e, kind) {
     const c = e.c, B = c.bones || {}, hand = B["hand.R"] || B.handR; if (!c.glb || !hand) return;
@@ -409,6 +409,7 @@ const Nazareth = (() => {
   // sets the joints this moment's task calls for; returns how fast they get there (0: already exact, leave them alone)
   function poseTo(e) {
     const c = e.c, t = A.t + e.seed, act = e.speed < 0.2 ? e.curAct : null;
+    c.seated = false;
     const kneelNow = act === "grind" || act === "sit";
     if (!!c.kneeling !== kneelNow) P.kneel(c, kneelNow);
     if (e.carried) { c.arms[0].rotation.x = -2.75; c.arms[0].rotation.z = 0.35; }
@@ -416,6 +417,7 @@ const Nazareth = (() => {
     if (e.tool) e.tool.visible = act === "work" || !e.route;
     if (!act) return 10;
     const L = c.arms[0].rotation, R = c.arms[1].rotation, F = c.fore || [c.arms[0], c.arms[1]], fL = F[0].rotation, fR = F[1].rotation, Bd = c.body.rotation, Hd = c.head.rotation;
+    if (act === "pot") return potStep(e, t, L, R, fL, fR, Bd, Hd);
     // talking with Mary: the work stops, and they talk with their hands
     if (e.talking && !kneelNow) { if (act === "well") wellStep(e, t, L, R, fL, fR, Bd, Hd); chatBeat(e, t, true, L, R, fL, fR, Bd, Hd); if (e.carried) steadyLoad(c); return 9; }
     if (act === "chat") {
@@ -468,10 +470,6 @@ const Nazareth = (() => {
         const ph = (t / 2.4) % 1, toss = ph < 0.55 ? 0 : sm(Math.min(1, (ph - 0.55) / 0.2)) * (1 - sm(Math.max(0, (ph - 0.8) / 0.2)));
         L.x = -0.75 - toss * 1.4; R.x = -0.55 - toss * 1.6; L.z = -0.2; R.z = 0.05; fL.x = fR.x = -0.5 + toss * 0.3;
         Bd.x = 0.38 - toss * 0.5; Hd.x = 0.3 - toss * 0.6;
-      } else if (job === "potter") {
-        // hands cupped around the clay on the wheel, the body still, small steady movements
-        L.x = R.x = -1.05 + Math.sin(t * 6) * 0.04; L.z = -0.32; R.z = 0.32; fL.x = fR.x = -0.45 + Math.sin(t * 0.8) * 0.15;
-        Bd.x = 0.35; Hd.x = 0.4;
       } else if (job === "prune") {
         // reaching up into the vine: one hand holds the shoot, the other snips
         L.x = -2.15; L.z = 0.1; fL.x = -0.3; R.x = -2.35 + Math.sin(t * 1.3) * 0.15; R.z = -0.1; fR.x = -0.4 + Math.max(0, Math.sin(t * 9)) * 0.25;
@@ -498,6 +496,64 @@ const Nazareth = (() => {
     else if (k === 1) { Hd.z = 0.1; Hd.x = 0.03; R.x = -0.2; }                                                                      // head on one side
     else if (k === 2) { Hd.y = Math.sin(t * 0.9) * 0.3; L.x = -0.2; fL.x = -0.25; }                                               // a look around
     else { L.x = R.x = -0.3; L.z = -0.2; R.z = 0.2; fL.x = fR.x = -0.85; fL.y = -0.7; fR.y = 0.7; Bd.x = -0.04 + Math.abs(Math.sin(t * 6)) * 0.035; Hd.x = -0.08 + Math.abs(Math.sin(t * 6)) * 0.05; }   // a quiet laugh
+  }
+  // ---- the potter at his wheel (Bobby, 2026-12-28: he stood behind it with his arms out). He sits facing the room and
+  // each half-minute shapes one jar: centres the lump, opens it, draws the wall up, narrows the neck, then sets it on the
+  // board to dry. When Mary talks to him he stays on his stool, the wheel runs down and his hands rest.
+  const POT_T = 34, POT_SHAPES = [          // the outline from foot to lip, as radii, and the height
+    { h: 0.15, r: [0.15, 0.175, 0.185, 0.185, 0.18, 0.17, 0.155, 0.135, 0.11, 0.08, 0.045, 0.002] },          // a lump
+    { h: 0.17, r: [0.15, 0.18, 0.19, 0.195, 0.195, 0.195, 0.195, 0.19, 0.18, 0.16, 0.13, 0.11] },             // opened
+    { h: 0.32, r: [0.12, 0.135, 0.14, 0.142, 0.143, 0.143, 0.142, 0.14, 0.138, 0.135, 0.133, 0.13] },         // a tall wall
+    { h: 0.36, r: [0.095, 0.13, 0.165, 0.185, 0.19, 0.182, 0.16, 0.125, 0.092, 0.082, 0.095, 0.115] },        // a jar
+  ];
+  function potShape(W, k) {          // k 0..3 along POT_SHAPES
+    if (W.k != null && Math.abs(W.k - k) < 0.004) return; W.k = k;
+    const i = Math.min(2, Math.floor(k)), u = sm(k - i), A0 = POT_SHAPES[i], A1 = POT_SHAPES[i + 1], h = A0.h + (A1.h - A0.h) * u, pos = W.clay.geometry.attributes.position, N = W.N, seg = pos.count / N;
+    for (let s = 0; s < seg; s++) { const a = s / (seg - 1) * Math.PI * 2, sa = Math.sin(a), ca = Math.cos(a); for (let j = 0; j < N; j++) { const r = A0.r[j] + (A1.r[j] - A0.r[j]) * u; pos.setXYZ(s * N + j, r * sa, h * j / (N - 1), r * ca); } }
+    pos.needsUpdate = true; W.clay.geometry.computeVertexNormals(); W.h = h; W.r = A0.r[7] + (A1.r[7] - A0.r[7]) * u;
+  }
+  function potStep(e, t, L, R, fL, fR, Bd, Hd) {
+    const c = e.c, m = A.maps[e.map], W = m && m.wheel; if (!W) return 10;
+    const dt = Math.min(0.1, Math.max(0, A.t - (e.pt || 0)));
+    c.seated = true; e.busy = true;                       // he keeps to his stool and turns his head to Mary instead
+    if (e.wt == null) { e.wt = 9; W.turn = 0; }
+    const talk = e.talking; if (talk) e.turn = e.home; else e.wt = (e.wt + dt) % POT_T;
+    const w = e.wt, away = w > 28;                         // 28 on: the jar leaves the wheel, a new lump goes on
+    W.turn += ((talk || away ? 0 : w < 3 ? 5 : 8.5) - W.turn) * Math.min(1, dt * 1.6); W.spin.rotation.y += W.turn * dt;
+    c.kick = W.turn > 1 ? Math.sin(t * 3.2) : 0;
+    const p = A.player, near = p.map === e.map && Math.hypot(p.x - e.x, p.z - e.z) < 3.2;
+    const look = near ? VG.clamp(Math.atan2(p.x - e.x, p.z - e.z), -1, 1) : 0;
+    potShape(W, away ? (w > 31.6 ? 0 : 3) : w < 5 ? 0 : w < 10 ? (w - 5) / 5 : w < 19 ? 1 + (w - 10) / 9 : w < 26 ? 2 + (w - 19) / 7 : 3);
+    const jarY = 0.585;
+    if (away && w < 31.6) {
+      // both hands lift the jar across to the board on his right
+      const q = sm(VG.clamp((w - 28.6) / 2, 0, 1)); W.clay.visible = false;
+      if (!W.move) { W.move = new THREE.Mesh(W.clay.geometry, W.clay.material); W.move.castShadow = true; m.group.add(W.move); }
+      W.move.visible = true; W.move.position.set(W.x + (-1.07) * q, jarY + (0.22 - jarY) * q + Math.sin(q * Math.PI) * 0.22, W.z + (-0.35) * q);
+      const hr = c.bones && (c.bones["hand.R"] || c.bones.handR), on = Math.sin(q * Math.PI);          // carried: it rides against his right hand on the way
+      if (hr && on > 0) { hr.getWorldPosition(_wA); _wA.x -= 0.14; _wA.z += 0.1; _wA.y -= 0.14; W.move.position.lerp(_wA, Math.min(1, on * 1.3)); }
+    } else { if (W.move) W.move.visible = false; W.clay.visible = true; }
+    // the last jars stay on the board (three at most), each a copy of the finished shape
+    if (e.lastW != null && e.lastW < 31.6 && w >= 31.6) {
+      let d = W.done.length < 3 ? null : W.done.shift();
+      if (!d) { d = new THREE.Mesh(W.clay.geometry.clone(), W.dry); d.castShadow = d.receiveShadow = true; m.group.add(d); }
+      const k0 = W.k; potShape(W, 3); d.geometry.copy(W.clay.geometry); potShape(W, k0); W.done.push(d);
+      W.done.forEach((o, i) => o.position.set(W.x - 1.07, 0.22, W.z - 0.35 + (W.done.length - 1 - i) * 0.44));
+    }
+    e.lastW = w;
+    if (talk) {          // hands on his knees, talking with one of them now and then
+      L.x = -0.55; fL.x = -0.55; R.x = -0.55 - Math.max(0, Math.sin(t * 1.3)) * 0.3; fR.x = -0.6 - Math.max(0, Math.sin(t * 1.3)) * 0.5; Bd.x = 0.04; Hd.y = look; Hd.x = 0.03 + Math.sin(t * 2.4) * 0.05; return 8;
+    }
+    // hands on the clay: they start low and rise with the wall, and close in as the neck narrows
+    const rise = w < 5 ? 0.25 : w < 10 ? 0.4 : w < 19 ? ((w - 10) % 3) / 3 : w < 26 ? 0.55 + Math.sin((w - 19) * 1.1) * 0.35 : 0.9, wide = VG.clamp(((W.r || 0.15) - 0.1) * 4, 0, 0.5);
+    if (!away) {
+      const j = Math.sin(t * 7) * 0.012; L.x = R.x = -0.8 - rise * 0.2 + j; fL.x = fR.x = -0.35 - rise * 0.2; fL.y = -1.0 + wide * 0.45; fR.y = 1.0 - wide * 0.45; Bd.x = 0.3 - rise * 0.06; Hd.x = 0.28; Hd.y = Math.sin(t * 0.7) * 0.07;
+      if (w < 5) { const s2 = Math.sin(t * 5); L.x += s2 * 0.08; R.x -= s2 * 0.08; }                                             // patting the lump true
+      if (w > 26) { R.x = -0.7; fR.x = -0.2; Bd.y = 0.12; Hd.y = -0.15; Hd.z = 0.08; }                                             // head on one side, judging it
+    } else if (w < 31.6) { const q = sm(VG.clamp((w - 28.6) / 2, 0, 1)); R.x = -0.95 + q * 0.15; L.x = -0.95 - q * 0.45; fL.x = fR.x = -0.3; fL.y = -0.5; fR.y = 0.5; Bd.y = -0.9 * q; Bd.x = 0.22; Hd.x = 0.2; Hd.y = -0.3 * q; }
+    else { const q = Math.sin((w - 31.6) / 2.4 * Math.PI); L.x = R.x = -0.8 - q * 0.3; fL.x = fR.x = -0.4; fL.y = -0.7; fR.y = 0.7; Bd.x = 0.22; Hd.x = 0.25; }
+    if (near && w > 26) Hd.y = look * 0.7;
+    return 12;
   }
   // ---- the neighbour at the well (Bobby, 2026-12-27: she stood out on the paving and only moved her hands up and
   // down). Now she stands at the rim and works through a half-minute round with the real rope and bucket: lowers it,
@@ -1536,7 +1592,7 @@ const Nazareth = (() => {
     person({ name: "Neighbour", look: vlook("villager2", 1), x: 21.5, z: 21.4, face: 0.4, act: "sweep", broom: true, walk: 0.8,
       route: [[21.5, 21.4, 7, "sweep", 0.4], [22.4, 21.9, 6, "sweep", 1.4], [21.0, 22.3, 6, "sweep", -0.8]], greet: ["Good morning, Mary!"], talk: ["Morning, Mary! This dust gets everywhere.", "Your mother asked me to remind you: the big jar is nearly empty."] });
     // indoors
-    person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Clay from the valley, water from the well, and patience. That's a jar.", "Something blew off my shelf and fell behind the new jars. Have a look if you like."] });
+    person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 3.66, face: 0, act: "pot", talkR: 2.4, talk: ["Clay from the valley, water from the well, and patience. That's a jar.", "Something blew off my shelf and fell behind the new jars. Have a look if you like."] });
     person({ map: "weaver", name: "Weaver", look: vlook("villager2", 5), x: 2.2, z: 4.55, face: Math.PI, act: "weave", talk: ["Two looms, one daughter. She weaves faster than I do now."] });
     person({ map: "weaver", name: "Weaver's daughter", look: { ...vlook("villager2", 6), ...KID }, x: 5.6, z: 4.55, face: Math.PI, scale: 0.7, act: "weave", talk: ["This cloth is for my wedding someday. Not soon! Mother says not soon."] });
     person({ map: "family", name: "Grandmother", look: { ...C.villager2, robe: "#5a4a6a", hair: "#d8d0c4" }, x: 2.0, z: 2.25, face: Math.PI, act: "grind", talk: ["We grind before the sun is high. Bread doesn't bake itself!", "In my day we carried water uphill both ways."] });
@@ -2195,7 +2251,7 @@ const Nazareth = (() => {
       add(person({ name: "Villager", look: vlook("villager1", 2), x: 48, z: 30, walk: 1.4, greet: ["Good night, Joseph.", "Shalom."], route: [[48, 30, 0], [48, 46, 0], [48, 55, 0], [44, 62, 3], [48, 55, 0], [48, 46, 0]] }));
       add(person({ name: "Villager", look: vlook("villager2", 6), x: 41, z: 38, walk: 1.3, carry: "jar", greet: ["Shalom, Joseph."], route: [[41, 38, 0], [33, 38.3, 0], [31.5, 47.8, 6], [33, 38.3, 0], [41, 38, 0], [46.4, 34.4, 0], [50.0, 35.5, 9, "chat", -0.1], [46.4, 34.4, 0]] }));
       add(person({ name: "Old man", look: { ...C.villager3 }, x: 39.2, z: 34.6, face: 1.2, act: "chat", talk: ["The days grow long and the evenings short, eh, Joseph?"] }));
-      add(person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 5.35, face: Math.PI, act: "work", talk: ["Still at the wheel. One more jar, then supper."] }));
+      add(person({ map: "potter", name: "Potter", look: vlook("villager1", 4), x: 2.2, z: 3.66, face: 0, act: "pot", talkR: 2.4, talk: ["Still at the wheel. One more jar, then supper."] }));
       add(person({ map: "family", name: "Grandmother", look: { ...C.villager2, robe: "#5a4a6a", hair: "#d8d0c4" }, x: 2.0, z: 2.25, face: Math.PI, act: "grind", talk: ["Joseph! Have you eaten? You're thin as a fence post."] }));
       for (let i = 0; i < 8; i++) beast(i % 3 === 2 ? "lamb" : "sheep", 82 + rnd() * 9, 28 + rnd() * 17, [80, 27, 92, 47], { noTag: 4 });
       for (let i = 0; i < 5; i++) beast("chicken", 13 + rnd() * 9, 48.5 + rnd() * 3.5, [12.5, 48.2, 23.5, 52.5]);

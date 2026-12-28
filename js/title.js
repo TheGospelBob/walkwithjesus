@@ -302,6 +302,7 @@
       try {
         L.start((reason) => {
           if (reason === "next") { if (P[i + 1]) startPrologue(i + 1); else withCreator(() => startLevel(1)); return; }
+          if (reason === "done" && window.WWJChapters) { refreshContinue(); select(0, true); showTitleVerse(); WWJChapters.finished("nazareth"); return; }
           title.hidden = false; $("#scene").hidden = false;
           refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
         });

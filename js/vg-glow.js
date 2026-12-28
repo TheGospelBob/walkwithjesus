@@ -7,8 +7,8 @@ const VGGlow = (() => {
   const enabled = typeof VGFirst !== "undefined" && VGFirst.enabled, S = { on: true, beam: 0, map: null, built: null, t: 0 };
   // shadow tint, light tint, [colour, contrast, glow] for each hour
   const HOUR = {
-    morning: [[0.95, 0.97, 1.08], [1.07, 1.01, 0.9], [1.12, 1.05, 0.6]], day: [[0.96, 0.99, 1.06], [1.04, 1.01, 0.95], [1.12, 1.05, 0.5]], noon: [[0.98, 1, 1.03], [1.02, 1.01, 0.98], [1.1, 1.05, 0.45]],
-    afternoon: [[0.96, 0.97, 1.05], [1.08, 1.01, 0.9], [1.12, 1.05, 0.55]], dusk: [[0.88, 0.86, 1.12], [1.14, 0.99, 0.82], [1.16, 1.07, 0.8]], night: [[0.74, 0.86, 1.2], [1.02, 1, 0.98], [1.08, 1.06, 0.95]],
+    morning: [[0.98, 0.98, 1.05], [1.05, 1.01, 0.93], [1.12, 1.02, 0.55]], day: [[0.98, 0.99, 1.04], [1.03, 1.01, 0.96], [1.12, 1.03, 0.45]], noon: [[0.99, 1, 1.02], [1.02, 1.01, 0.98], [1.1, 1.03, 0.4]],
+    afternoon: [[0.98, 0.98, 1.04], [1.06, 1.01, 0.92], [1.12, 1.02, 0.5]], dusk: [[0.95, 0.9, 1.1], [1.1, 0.99, 0.88], [1.1, 1.02, 0.75]], night: [[0.84, 0.92, 1.14], [1.02, 1, 0.98], [1.05, 1.02, 0.95]],
   };
   const BEAM = { morning: 0.85, day: 0.5, noon: 0.12, afternoon: 0.6, dusk: 1, night: 0 }, PLAIN = [[1, 1, 1], [1, 1, 1], [1.04, 1, 0.45]], now = PLAIN.map((a) => a.slice());
   // the lamps beside the doors: every home that is up in the evening, a few that burn through the night (Proverbs 31:18)

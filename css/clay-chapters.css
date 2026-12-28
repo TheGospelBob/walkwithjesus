@@ -1,0 +1,52 @@
+/* The same clay for the chapters that are pages of their own (Joseph's Dream, The Flight to Egypt, A Fisher of Men). See css/clay.css.
+   Each page says who it is on <html>: c-joseph, c-flight, c-fisher. Only what things are made of changes here, never where they sit. */
+@font-face { font-family: "Lilita One"; src: url(../data/joseph/lilita.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 200 1000; src: url(../data/joseph/nunito.woff2) format("woff2"); font-display: swap; }
+:root { --clay-ink: #4a2c18; --clay-soft: #7a5432; --clay-drop: 0 5px 11px rgba(40, 22, 8, .42); --clay-drop-s: 0 3px 5px rgba(40, 22, 8, .34); --clay-r: 17px; }
+
+/* slabs */
+.c-joseph .slab, .c-flight .slab, .c-fisher .card > div, .c-fisher #talk, .c-fisher #beat, .c-joseph #hint {
+  background: linear-gradient(#f2e4bd, #f2e4bd) center / calc(100% - 6px) calc(100% - 6px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/slab.webp?v=1) 84 fill / 24px / 2px stretch !important;
+  border-radius: 18px !important; box-shadow: var(--clay-drop) !important; clip-path: none !important; color: var(--clay-ink) !important; }
+.c-fisher #talk, .c-joseph #hint { border-image-width: 17px !important; }
+.c-fisher #talk::after { background: #ecd9ac; }
+
+/* buttons */
+.c-joseph .clay, .c-joseph .rows button, .c-joseph .parts button, .c-flight #c-btns .clay, .c-flight #r-go, .c-flight .shop button, .c-fisher .card button, .c-fisher #menu button, .c-fisher button.clay {
+  background: linear-gradient(var(--clay-fill, #f8ebca), var(--clay-fill, #f8ebca)) center / calc(100% - 5px) calc(100% - 5px) no-repeat !important; border: 1px solid transparent !important;
+  border-image: url(../data/clay/btn.webp?v=1) 66 fill / var(--clay-r) / 1px stretch !important; border-radius: 14px !important; box-shadow: var(--clay-drop-s) !important; clip-path: none !important; color: var(--clay-ink) !important; text-shadow: none !important; text-decoration: none; }
+.c-joseph .clay.big, .c-joseph .clay.gold, .c-joseph #say.how #s-go, .c-joseph #say:not(.how) #s-go, .c-joseph #card .clay:not(.sand), .c-joseph .rows button[aria-pressed="true"], .c-joseph .parts button:not(:disabled),
+.c-flight #c-btns .clay:not(.sand), .c-flight #r-go, .c-flight .shop button:not(.no), .c-fisher .card button:not(.soft, .quiet, [role="tab"], .opt button, .vol button, #anew), .c-fisher #go, .c-fisher #tabs [aria-selected="true"] {
+  border-image-source: url(../data/clay/btngold.webp?v=1) !important; --clay-fill: #f3b840; }
+.c-fisher :is(#anew, #retry).sure { border-image-source: url(../data/clay/btnclay.webp?v=1) !important; --clay-fill: #c26b42; color: #fff4e2 !important; }
+.c-joseph .parts button small { color: var(--clay-soft); } .c-joseph .parts button:not(:disabled) small { color: #6a3a08; } .c-joseph .parts button:disabled { opacity: .62; }
+.c-joseph .parts .got svg { fill: #fff3d0; stroke: #8a5310; } .c-joseph .parts svg { fill: rgba(122, 84, 50, .25); stroke: rgba(122, 84, 50, .5); }
+.c-flight .shop button.no { opacity: .8; } .c-flight .clay small { text-shadow: none; }
+
+/* a place pressed into the slab */
+.c-joseph #say.how li, .c-fisher #tabs, .c-fisher #gear li { background: rgba(122, 78, 38, .11) !important; box-shadow: inset 0 2px 4px rgba(74, 44, 24, .28), inset 0 -1px 0 rgba(255, 252, 240, .8) !important; }
+.c-fisher #gear li.got { background: rgba(255, 252, 240, .75) !important; box-shadow: inset 0 0 0 2px #f0a828 !important; }
+.c-fisher #tabs button:not([aria-selected="true"]) { background: none !important; border-image: none !important; box-shadow: none !important; color: var(--clay-soft) !important; }
+
+/* words and small counters over the picture: brown clay, gold rim */
+.c-joseph #task, .c-joseph #award, .c-flight :is(#hint, #star, #plan), .c-fisher #act {
+  background: linear-gradient(#4e3323, #4e3323) center / calc(100% - 14px) calc(100% - 14px) no-repeat !important; border: 1px solid transparent !important; border-image: url(../data/clay/note.webp?v=1) 62 fill / 17px / 1px stretch !important;
+  border-radius: 15px !important; box-shadow: var(--clay-drop) !important; }
+
+/* round buttons */
+.c-joseph .mini { background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat !important; box-shadow: var(--clay-drop-s) !important; }
+.c-joseph .mini svg { visibility: hidden; } .c-joseph .mini::before { content: ""; position: absolute; inset: 21%; background: url(../data/clay/pause.webp?v=1) center / contain no-repeat; }
+.c-fisher #menuB::before { inset: 0; background: url(../data/clay/round.webp?v=1) center / 100% 100% no-repeat; } .c-fisher #menuB svg { visibility: hidden; }
+.c-fisher #menuB::after { content: ""; position: absolute; inset: 21%; background: url(../data/clay/pause.webp?v=1) center / contain no-repeat; } .c-fisher #menuB[aria-pressed="true"]::after { background-image: url(../data/clay/playl.webp?v=1); }
+
+/* type */
+.c-joseph :is(#card h2, #say.how #s-who), .c-flight .slab h2 { color: var(--clay-ink) !important; }
+body.c-fisher, .c-fisher body { font-family: Nunito, system-ui, sans-serif; font-weight: 700; }
+.c-fisher :is(h1, h2, #beat h3, #sub, #res b, #dres b) { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; }
+.c-fisher :is(#verse b, #verse p, #catch b, #pop b, #clock, #medals b) { font-family: Nunito, sans-serif; font-weight: 900; }
+.c-fisher button, .c-fisher kbd, .c-fisher #act { font-family: Nunito, system-ui, sans-serif !important; font-weight: 900; }
+.c-fisher .card button.quiet { min-height: 44px; padding: 0 18px; }
+.c-fisher .card small { color: var(--clay-soft); } .c-fisher .card button small { font-weight: 700; }
+@media (max-height: 480px) { .c-fisher #pause > div { padding: 8px 24px 6px; } .c-fisher #pause .cols { margin-top: 8px; }
+  .c-fisher #pause .stack { gap: 5px; } .c-fisher #pause .stack button { min-height: 40px; padding: 4px 10px; font-size: 16px; line-height: 1.15; } .c-fisher #pause .two { gap: 6px; }
+  .c-fisher #pause .two small { font-size: 13px; margin: 0; } .c-fisher #pause .tp { margin-top: 5px; font-size: 14px; } .c-fisher #pause .stack button:focus-visible { outline-width: 2px; outline-offset: 0; } }

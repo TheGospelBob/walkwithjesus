@@ -36,7 +36,7 @@ const VGView = (() => {
     if (!geo.boundingSphere) geo.computeBoundingSphere(); const c = geo.boundingSphere.center.clone().applyMatrix4(m), r = geo.boundingSphere.radius * m.getMaxScaleOnAxis(); return [c.x, c.y, c.z, r];
   }
   // send the first n of a list that was just filled again
-  function sent(im, n) { im.count = n; for (const a of [im.instanceMatrix, im.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
+  function sent(im, n) { im.count = n; for (const a of [im.instanceMatrix, im.instanceColor]) if (a) { a.setUsage(THREE.DynamicDrawUsage); a.needsUpdate = true; } }          // the whole list goes: sending only the first part of one still being drawn is where phones can slip
   // things that never move and cast no shadow (bushes on the slopes): give the finished InstancedMesh, the rest happens here
   function watch(im) {
     const n = im.count, m = new THREE.Matrix4(), mats = im.instanceMatrix.array.slice(), cols = im.instanceColor && im.instanceColor.array.slice(), balls = [];

@@ -8,7 +8,8 @@ const VGProps = (() => {
   // near: full detail within this many metres (times REACH: swaps happen near the edge of the picture, not beside Mary);
   // far: not drawn beyond this; cast: throws a shadow. The shadow always comes from the light copy, so it never blinks when a
   // prop changes from one copy to the other.
-  const REACH = () => (VG.perf.level <= 2 ? 2.2 : VG.perf.level <= 4 ? 1.3 : 1), SHADE = 34;
+  // (the lower levels used to swap 6 m from her, in the middle of the picture: Bobby's glitching stones, 2026-12-28)
+  const REACH = () => 2.2, SHADE = 34;
   const KIND = {
     window: { near: 9, far: 90 }, vine: { near: 11, far: 90, cast: 1 }, crate: { near: 7, far: 45, cast: 1 }, basket: { near: 5.5, far: 38, cast: 1 }, sacks: { near: 9, far: 45, cast: 1 },
     firewood: { near: 8, far: 45, cast: 1 }, herbs: { near: 9, far: 45, cast: 1 }, cart: { near: 11, far: 70, cast: 1 }, oven: { near: 10, far: 90, cast: 1 }, mill: { near: 7, far: 40, cast: 1 }, cloth: { near: 6, far: 40, cast: 1 }, ball: { near: 26, far: 26 },
@@ -38,6 +39,20 @@ const VGProps = (() => {
   P.dim = (n) => GEO[n].userData.dim;
   // Builder.build hands its list over: [x, y, z, size, turn, { sx, sy, sz, col }]
   P.add = (parent, name, list) => wait.push([parent, name, list]);
+  // Stone walls stand still, so they are laid out once, in patches of the village, and never sent again. One copy is shown for
+  // the whole picture quality (the full one on a computer's upper levels, the light one on phones and the lower levels), so no stone changes shape as
+  // Mary walks. three.js leaves out the patches that are out of view.
+  const PATCH = 11, PHONE = matchMedia("(pointer: coarse)").matches; let stones = [], stoneLv = null;
+  function lay(root, name, items) {
+    const by = new Map(); for (const o of items) { const k = Math.floor(o.x / PATCH) + "," + Math.floor(o.z / PATCH); if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+    for (const list of by.values()) {
+      const make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, stoneMat, list.length); im.castShadow = cast; im.receiveShadow = true; list.forEach((o, i) => { im.setMatrixAt(i, o.M); if (o.col) im.setColorAt(i, o.col); }); im.computeBoundingSphere(); root.add(im); return im; };
+      const s = { hi: make(GEO[name], false), lo: make(GEO[name + "-lo"], false) }; if (KIND[name].cast) make(GEO[name + "-lo"], true).layers.set(VG.api.SHADOW_LAYER);
+      stones.push(s);
+    }
+    stoneLv = null;
+  }
+  function stoneLevel() { const full = VG.perf.level <= 2 && !PHONE; if (full === stoneLv) return; stoneLv = full; for (const s of stones) { s.hi.visible = full; s.lo.visible = !full; } }
   function flush() {
     const by = new Map();
     for (const [parent, name, list] of wait) {
@@ -52,6 +67,7 @@ const VGProps = (() => {
     }
     wait = [];
     for (const [root, m] of by) for (const [name, items] of m) {
+      if (KIND[name].stone) { lay(root, name, items); continue; }
       const K = KIND[name], make = (geo, cast) => { const im = new THREE.InstancedMesh(geo, name === "ball" ? ballMat : K.stone ? stoneMat : mat, items.length); im.castShadow = !!cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; if (items[0].col) for (let i = 0; i < items.length; i++) im.setColorAt(i, items[i].col); root.add(im); return im; };
       sets.push({ root, items, K, hi: make(GEO[name], false), lo: name === "ball" ? null : make(GEO[name + "-lo"], false), sh: K.cast ? make(GEO[name + "-lo"], true) : null });
       const sh = sets[sets.length - 1].sh; if (sh) sh.layers.set(VG.api.SHADOW_LAYER);
@@ -74,16 +90,21 @@ const VGProps = (() => {
   function inView() {
     for (const s of sets) {
       if (!s.root.visible || !s.was) continue; let same = !!s.seen, h = 0, l = 0, c = 0; const seen = s.seen || (s.seen = new Uint8Array(s.items.length));
-      for (let i = 0; i < seen.length; i++) { const b = s.items[i].ball, w = s.was[i] & 3, v = (w && VGView.sees(b[0], b[1], b[2], b[3]) ? w : 0) + (s.was[i] & 4 && VGView.shades(b[0], b[1], b[2], b[3]) ? 4 : 0); if (seen[i] !== v) { seen[i] = v; same = false; } }
+      for (let i = 0; i < seen.length; i++) { const b = s.items[i].ball, w = s.items[i].hid ? 0 : s.was[i] & 3, v = (w && VGView.sees(b[0], b[1], b[2], b[3]) ? w : 0) + (s.was[i] & 4 && VGView.shades(b[0], b[1], b[2], b[3]) ? 4 : 0); if (seen[i] !== v) { seen[i] = v; same = false; } }
       if (same) continue;
       for (let i = 0; i < seen.length; i++) { const o = s.items[i], w = seen[i] & 3; if (seen[i] & 4) s.sh.setMatrixAt(c++, o.M); if (!w) continue; const im = w === 1 ? s.hi : s.lo, k = w === 1 ? h++ : l++; im.setMatrixAt(k, o.M); if (o.col) im.setColorAt(k, o.col); }
       for (const [im, n] of [[s.hi, h], [s.lo, l], [s.sh, c]]) if (im) { VGView.sent(im, n); im.visible = n > 0; }
     }
   }
   VGView.add(inView);
+  // a house that turns see-through takes its windows, roof baskets and vine along (they used to stay behind, hanging in the air)
+  P.fade = (f, root, gone) => {
+    for (const s of sets) if (s.root === root) for (const o of s.items) if (o.x > f.x0 - 0.3 && o.x < f.x1 + 0.3 && o.z > f.z0 - 0.3 && o.z < f.z1 + 0.3) o.hid = gone;
+    VGView.again();
+  };
   // each frame: new props are placed, and which stand near is worked out again when she has gone a couple of metres
   P.tick = (p, root) => {
-    if (!P.have || !p) return; if (wait.length) flush();
+    if (!P.have || !p) return; if (wait.length) flush(); stoneLevel();
     if (root === lm && Math.hypot(p.x - lx, p.z - lz) < 1.5) return; lx = p.x; lz = p.z; lm = root; pick(lx, lz, root);
   };
   // what lies in a basket: a heap of figs, olives or loaves

@@ -1132,6 +1132,8 @@ body.vg-asking #tc .tc-right{display:none}
   const present = (e, o) => o !== e && o.map === e.map && !o.ghost && o.mesh && (o.mesh.visible || o._culled);
   // how close two of them may stand: villagers keep the width of their bodies, everyone else the width of their feet
   const apart = (e, o) => (e.kind === "npc" ? e.br : e.r) + (e.kind === "npc" && o.kind === "npc" ? o.br : o.r);
+  // the ground a fixed thing stands on: the lowest open spot right around it
+  function footOf(o) { const g = maps[o.map].grid; let m = 1e9; for (let a = 0; a < 8; a++) m = Math.min(m, g.at(o.x + Math.cos(a * 0.785) * (o.r + 0.3), o.z + Math.sin(a * 0.785) * (o.r + 0.3))); return m > 50 ? 1e9 : m; }
   // Asked for every step of every walker, so things out of reach are passed over first, before anything is worked out.
   function blockedByOthers(e, x, z) {
     if (e.ghost) return false;
@@ -1139,16 +1141,17 @@ body.vg-asking #tc .tc-right{display:none}
     for (const o of solids) {
       const min = e.r + o.r, dx = o.x - x, dz = o.z - z;
       if (dx >= min || dx <= -min || dz >= min || dz <= -min || o.map !== e.map || (o.on && !o.on())) continue;
+      if (e.kind === "player" && e.y > 2.3) { if (o.gy === undefined) o.gy = footOf(o); if (e.y > o.gy + 2.3) continue; }          // she is up on a roof or terrace, it stands down below
       if (hits(o, min)) return true;
     }
     for (const o of props) {
       const min = e.r + o.r, dx = o.x - x, dz = o.z - z;
-      if (dx >= min || dx <= -min || dz >= min || dz <= -min || o.map !== e.map || o.state !== "rest") continue;
+      if (dx >= min || dx <= -min || dz >= min || dz <= -min || o.map !== e.map || o.state !== "rest" || e.y > o.y + 1.9) continue;
       if (hits(o, min)) return true;
     }
     for (const o of ents) {
       const min = apart(e, o), dx = o.x - x, dz = o.z - z;
-      if (dx >= min || dx <= -min || dz >= min || dz <= -min || !present(e, o)) continue;
+      if (dx >= min || dx <= -min || dz >= min || dz <= -min || !present(e, o) || Math.abs(e.y - o.y) > 1.9) continue;
       if (hits(o, min)) return true;
     }
     return false;
@@ -2033,7 +2036,7 @@ body.vg-asking #tc .tc-right{display:none}
   // like Mary's house turned into a jumble of unsorted see-through triangles (Bobby's report, 2026-12-11).
   function showFade(f) {
     f.shown = f.k;
-    const fading = f.k < 0.99;
+    const fading = f.k < 0.99; if (!!f.gone !== fading) { f.gone = fading; if (typeof VGProps !== "undefined" && VGProps.fade) VGProps.fade(f, cur.group, fading); }
     for (const m of f.meshes) {
       const mt = m.material;
       if (fading && !m.userData.prepass) {
@@ -2527,11 +2530,20 @@ body.vg-asking #tc .tc-right{display:none}
     } else if (r === "1080") { BASE_W = 1920; BASE_H = 1080; }
     else { BASE_W = 1280; BASE_H = 720; }
   }
-  const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "", fell: null, rest: 0, restFor: 60000 };
+  const perf = { cap: false, capLow: 0, capAt: 0, acc: 0, n: 0, fps: 60, level: 0, low: 0, high: 0, show: false, el: null, frame: 0, ms: 0, banned: {}, tried: 0, lock: null, gpu: "", fell: null, rest: 0, restFor: 60000,
+    full: 60, asked: -1e9, probe: null, capUntil: 0, capFor: 20000, banFor: 300000, slowLog: [] };          // full: pictures a second this screen really gives (askScreen)
   perf.level = AUTO_TOP;
   try { const q = localStorage.getItem("wwj.quality3"); if (q != null && QUALITY[+q]) perf.level = Math.max(AUTO_TOP, +q); } catch (_) {}
   perf.counter = (() => { try { return localStorage.getItem("wwj.fps2") === "1"; } catch (_) { return false; } })();   // off by default (Bobby, 2026-12-12); Pause > FPS counter turns it on
   document.addEventListener("keydown", (e) => { if (running && (e.key === "F3" || e.key === "`")) { perf.show = !perf.show; e.preventDefault(); if (perf.el) perf.el.hidden = !(perf.show || perf.counter); } });
+  // How often does the screen itself ask for a picture? In Low Power Mode an iPhone asks 30 times a second, and no lower
+  // quality makes that faster. Seven beats with nothing drawn tell (about a tenth of a second), at most once in three minutes.
+  function askScreen(now) {
+    const p = perf.probe; if (p.at) p.t.push(now - p.at); p.at = now;
+    if (p.t.length < 7) return; const m = p.t.slice(2).sort((a, b) => a - b)[1]; perf.full = m > 26 ? 30 : 60; perf.probe = null; perf.acc = 0; perf.n = 0; perf.low = 0; perf.capLow = 0;
+  }
+  function askFirst() { if (performance.now() - perf.asked < 180000) return false; perf.asked = performance.now(); perf.probe = { at: 0, t: [] }; return true; }
+  const banned = (lv) => perf.banned[lv] > performance.now();
   function perfUpdate(dt) {
     perf.frame++;
     const Q = QUALITY[perf.level];
@@ -2542,7 +2554,7 @@ body.vg-asking #tc .tc-right{display:none}
       perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length} · ${Math.round(BASE_W * Q.scale)}x${Math.round(BASE_H * Q.scale)}${Q.lite ? " · performance" : ""}${perf.cap ? " · 30 cap" : ""}\n${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris · cpu ${perf.ms.toFixed(1)} ms\n${perf.gpu.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}${perf.software ? " (SOFTWARE: no graphics card)" : ""}\nmove ${a.x.toFixed(2)},${a.y.toFixed(2)}\n` + (Input.debug ? Input.debug() : "");
     }
     if (perf.acc < 0.5) return;
-    perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
+    perf.fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0; if (perf.fps > perf.full * 1.15) perf.full = 60;          // Low Power Mode was turned off
     if (window.Report && !lock && perf.lock == null) Report.fps(perf.fps, perf.level, QUALITY.length);
     if (!perf.el) { perf.el = document.createElement("div"); perf.el.className = "vg-fps"; perf.el.style.cssText = "position:absolute;left:calc(env(safe-area-inset-left, 0px) + 8px);top:calc(env(safe-area-inset-top, 0px) + 8px);font:700 12px/1.35 monospace;white-space:pre;color:#9f9;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:6px;text-shadow:0 1px 2px #000;z-index:9;pointer-events:none"; ui.screen.appendChild(perf.el); perf.el.hidden = !(perf.show || perf.counter); }
     if (!perf.show) perf.el.textContent = `${Math.round(perf.fps)} fps · quality ${QUALITY.length - perf.level}/${QUALITY.length}` + (perf.err ? `\n⚠ ${perf.err}` : "");
@@ -2558,25 +2570,28 @@ body.vg-asking #tc .tc-right{display:none}
       if (perf.fell) return;
     }
     // Performance mode: when the screen's full rate can't be held, settle on an even 30 (every other refresh)
-    if (Q.cap && !perf.cap && perf.lock == null && perf.fps < 50) { if (++perf.capLow >= 4) { perf.cap = true; perf.capLow = 0; } } else if (!perf.cap) perf.capLow = 0;
+    // (and look again after a while: one slow spell used to hold the game at 30 for the rest of the visit)
+    if (perf.cap && performance.now() > perf.capUntil) { perf.cap = false; perf.capLow = 0; perf.low = perf.high = 0; return; }
+    if (Q.cap && !perf.cap && perf.lock == null && perf.fps < perf.full * 0.83) { if (++perf.capLow >= 4 && !askFirst()) { perf.cap = true; perf.capLow = 0; perf.capUntil = performance.now() + perf.capFor; perf.capFor = Math.min(600000, perf.capFor * 3); } } else if (!perf.cap) perf.capLow = 0;
     if (perf.cap) return;
     if (lock || perf.lock != null || gset("graphics") !== "auto") return;          // cutscenes, the first second after a change, and a pinned detail level don't count
-    if (perf.fps < 48) {
+    if (perf.fps < perf.full * 0.8) {
       perf.high = 0; if (performance.now() < perf.rest) return;
-      if (++perf.low >= 3 && perf.level < QUALITY.length - 1) {
+      if (++perf.low >= 3 && perf.level < QUALITY.length - 1 && !askFirst()) {
         // a step up that turned out too slow is not tried again this session
-        if (perf.tried && perf.tried === perf.level) perf.banned[perf.level] = true;
+        if (perf.tried && perf.tried === perf.level) { perf.banned[perf.level] = performance.now() + perf.banFor; perf.banFor *= 3; }
         if (!perf.fell) perf.fell = { level: perf.level, fps: perf.fps, n: 0 };
-        setQuality(perf.level + 1);
+        setQuality(Math.min(QUALITY.length - 1, perf.level + (perf.fps < perf.full * 0.5 ? 2 : 1)));          // far too slow: get there in fewer steps
       }
     } else {
       perf.low = 0; perf.fell = null;
-      if (perf.fps > 57 && perf.level > AUTO_TOP && !perf.banned[perf.level - 1]) {
+      if (perf.fps > perf.full * 0.95 && perf.level > AUTO_TOP && !banned(perf.level - 1)) {
         if (++perf.high >= 24) { perf.high = 0; setQuality(perf.level - 1); }
       } else perf.high = 0;
     }
   }
-  if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0 } : {});
+  if (window.Report) Report.provide(() => running ? { village: true, map: cur && cur.id, fps: Math.round(perf.fps), quality: `${QUALITY.length - perf.level}/${QUALITY.length}`, gpu: perf.gpu, softwareGPU: !!perf.software, paused, cutscene: lock > 0,
+    at: player ? [player.x, player.y, player.z].map((v) => Math.round(v * 10) / 10).join(", ") : "", detail: gset("graphics"), screenHz: Math.round(perf.full), held30: perf.cap, stutters: perf.slowLog.join("; ") } : {});
   // Options > Report a problem opened from inside the village gets a picture of the game too
   if (window.Report && Report.snapper) Report.snapper(() => { if (!running || !renderer) return null; renderFrame(); return ui.gl.toDataURL("image/jpeg", 0.8); });
   window.addEventListener("wwj:setting", (e) => {
@@ -2614,7 +2629,13 @@ body.vg-asking #tc .tc-right{display:none}
     perf.level = lv; perf.low = 0; perf.high = 0; perf.tried = up ? lv : 0;          // a step up is on trial (perfUpdate)
     try { localStorage.setItem("wwj.quality3", String(lv)); } catch (_) {}
     applyQuality();
-    perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, 1000);
+    perf.lock = setTimeout(() => { perf.lock = null; perf.acc = 0; perf.n = 0; }, up ? 2500 : 1000);          // a step up gets time to settle before it is judged
+  }
+  // how sharp a picture stays at a slant: told to the graphics chip directly. Sending every picture again just for this
+  // stopped the game for a moment at each change of quality.
+  function sharpen(t, a) {
+    t.anisotropy = a; const tex = renderer.properties.get(t).__webglTexture, x = renderer.extensions.get("EXT_texture_filter_anisotropic"); if (!tex || !x) return;
+    const gl = renderer.getContext(); renderer.state.activeTexture(); renderer.state.bindTexture(gl.TEXTURE_2D, tex); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, a);
   }
   function applyQuality() {
     if (!renderer) return;
@@ -2624,7 +2645,7 @@ body.vg-asking #tc .tc-right{display:none}
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
     if (!Q.cap) perf.cap = false;
     sun.castShadow = !Q.noShadow; DETAIL.uLite.value = Q.lite ? 1 : 0;
-    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : Q.aniso ? Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()) : RICH ? 8 : 4; if (PHT[k].anisotropy !== a) { PHT[k].anisotropy = a; PHT[k].needsUpdate = true; } }
+    if (PHT) for (const k in PHT) { const a = Q.lite ? 1 : Q.aniso ? Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()) : RICH ? 8 : 4; if (PHT[k].anisotropy !== a) sharpen(PHT[k], a); }
     if (sun.shadow.mapSize.x !== Q.shadowMap) { sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const w = Math.round(BASE_W * Q.scale), h = Math.round(BASE_H * Q.scale);
     if (ui.gl.width !== w || ui.gl.height !== h) renderer.setSize(w, h, false);
@@ -2718,6 +2739,8 @@ body.vg-asking #tc .tc-right{display:none}
     if (RICH) VGColor.tick(lightNow, !!pp);
     if (pp) renderer.setRenderTarget(POST.rt);
     try { drawScene(); } finally { if (pp) postFinish(); }
+    // the soft edge of the see-through circle leaves the canvas itself a little see-through there: make it whole again, or the page behind shines in
+    if (!pp && HOLE.uVgSoft.value && renderer.capabilities.isWebGL2) { const gl = renderer.getContext(); gl.colorMask(false, false, false, true); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.colorMask(true, true, true, true); }
   }
   function drawScene() {
     if (player && !dio) setHole(0, player.x, player.y, player.z); else setHole(0);
@@ -2745,7 +2768,8 @@ body.vg-asking #tc .tc-right{display:none}
     if (onHold) { last = now; return; }          // the cave dungeon is up (js/vg-cave.js): nothing here moves or draws
     // the 30 fps hold: skip every other screen refresh (time still adds up, so walking speed doesn't change)
     if (perf.cap) { if (now - perf.capAt < 1000 / 30 - 4) return; perf.capAt = now; }
-    const c0 = performance.now();
+    if (perf.probe) { askScreen(now); last = now; return; }
+    const c0 = performance.now(), gap = now - last;
     try { loopBody(now); }
     catch (err) {
       // one bad frame must never freeze the game: note it (shown in the fps counter), still draw, and let input go
@@ -2754,7 +2778,10 @@ body.vg-asking #tc .tc-right{display:none}
       perf.err = String((err && err.message) || err).slice(0, 80);
       try { if (perf.el) { perf.el.hidden = false; perf.el.textContent = "⚠ " + perf.err; } renderFrame(); } catch (_) { /* */ }
     }
-    perf.ms += (performance.now() - c0 - perf.ms) * 0.1;
+    const took = performance.now() - c0; perf.ms += (took - perf.ms) * 0.1;
+    // the last few stutters go along with a problem report: when, how long, and how much of it was the game's own thinking
+    if (gap > 70 && gap < 5000 && !paused && perf.lock == null) { perf.slowLog.push(`${Math.round(now / 1000)}s ${Math.round(gap)}ms (own ${Math.round(perf.took || 0)}) level ${perf.level}`); if (perf.slowLog.length > 12) perf.slowLog.shift(); }
+    perf.took = took;
   }
   // The right stick scrolls whatever long panel is showing in the pause menu (an item's text, the task log)
   function padScroll(dt) {

@@ -6,7 +6,7 @@
   // Opened from the chapter select (js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if (!(g(sessionStorage, "wwj.chapter") || g(localStorage, "wwj_beta_owner") || g(localStorage, "wwj_beta_key"))) location.replace("./"); })();
-  window.WWJ_BUILD = "2026-12-28y";
+  window.WWJ_BUILD = "2026-12-29a";
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#1b1c3a">
 <link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon10-192.png">
 <title>Joseph's Dream</title>
-<link rel="stylesheet" href="css/josephs-dream.css?v=2026-12-27h">
+<link rel="stylesheet" href="css/josephs-dream.css?v=2026-12-29a">
 <link rel="stylesheet" href="css/clay-chapters.css?v=2">
 </head>
 <body>
@@ -25,6 +25,7 @@
   <div id="hud" hidden>
     <div id="task" hidden><span id="t-name"></span><i id="t-bar"><s id="t-fill"></s></i><b id="t-num"></b><u id="tries" hidden></u></div>
     <div id="streak" aria-hidden="true"><b id="k-num"></b> in a row</div>
+    <div id="run" hidden><span><b id="r-num">0</b> m</span><small id="r-best"></small><i id="r-lifts" role="img"></i></div>
     <button id="b-pause" class="mini" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg></button>
   </div>
   <button id="skip" class="clay sand" hidden>Skip</button>
@@ -40,6 +41,7 @@
     <img class="sign" src="data/joseph/logo.webp?v=1" alt="Joseph's Dream">
     <div class="foot">
       <button class="clay big" id="m-go">Play</button>
+      <button class="clay sand" id="m-end" hidden>Endless Dream</button>
       <button class="clay sand" id="m-parts">Parts</button>
       <button class="clay sand" id="m-set">Settings</button>
       <button class="clay sand" id="m-home">Chapters</button>
@@ -60,17 +62,18 @@
 <script src="js/gl-guard.js?v=2026-12-28y"></script>
 <script src="js/pace.js?v=2026-12-28y"></script>
 <script src="js/josephs-dream/kit.js?v=2026-12-27h"></script>
-<script src="js/josephs-dream/sound.js?v=2026-12-28y"></script>
+<script src="js/josephs-dream/sound.js?v=2026-12-29a"></script>
 <script src="js/josephs-dream/finds.js?v=2026-12-28y"></script>
 <script src="js/josephs-dream/carpentry.js?v=2026-12-27h"></script>
 <script src="js/josephs-dream/work.js?v=2026-12-28y"></script>
 <script src="js/josephs-dream/bed.js?v=2026-12-27h"></script>
 <script src="js/josephs-dream/night.js?v=2026-12-27h"></script>
-<script src="js/josephs-dream/steps.js?v=2026-12-27h"></script>
-<script src="js/josephs-dream/dream.js?v=2026-12-27h"></script>
+<script src="js/josephs-dream/cloudway.js?v=2026-12-29a"></script>
+<script src="js/josephs-dream/steps.js?v=2026-12-29a"></script>
+<script src="js/josephs-dream/dream.js?v=2026-12-29a"></script>
 <script src="js/josephs-dream/street.js?v=2026-12-27h"></script>
 <script src="js/josephs-dream/home.js?v=2026-12-27h"></script>
-<script src="js/josephs-dream/how.js?v=2026-12-27h"></script>
-<script src="js/josephs-dream/game.js?v=2026-12-28y"></script>
+<script src="js/josephs-dream/how.js?v=2026-12-29a"></script>
+<script src="js/josephs-dream/game.js?v=2026-12-29a"></script>
 </body>
 </html>

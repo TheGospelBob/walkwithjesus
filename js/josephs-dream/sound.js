@@ -77,6 +77,10 @@ const JosephSound = (() => {
     rasp(v) { hiss(1500, 900, .12, Math.min(.16, .05 + v * .03), 1.8); tone(150, .06, .05, { type: "triangle", to: 110 }); }, grate(v) { if (!ac || ac.currentTime - last < .07) return; last = ac.currentTime; hiss(1200 + v * 160, 850 + v * 120, .1, Math.min(.11, .03 + v * .025), 1.7); },
     squeak(i) { tone(300 + i * 22, .09, .035, { type: "triangle", to: 350 + i * 22, a: .02 }); hiss(700, 480, .13, .08, 1.5); },
     hop() { tone(262, .13, .1, { to: 392 }); hiss(700, 1500, .16, .035, 1); }, land() { tone(120, .12, .16, { to: 78 }); hiss(620, 260, .16, .07, .8); }, soft() { hiss(520 + Math.random() * 160, 260, .07, .028, 1); }, lifted() { key(261.6, .09, 0, .5); key(329.6, .08, .16, .5); key(392, .08, .32, .7); },
+    // perfect landings in a row play an old tune of the church, "O come, O come, Emmanuel", one note each (white keys, like the chords)
+    tune(i) { const N = [220, 261.6, 329.6, 329.6, 329.6, 293.7, 349.2, 329.6, 293.7, 261.6, 293.7, 329.6, 261.6, 220, 261.6, 293.7, 246.9, 220, 196, 220], f = N[i % N.length] * 2; key(f, .17, 0, .9); key(f / 2, .1, 0, .7); tone(f * 2, .9, .035, { at: .01 }); tone(f * 3, .5, .012, { at: .02 }); },
+    spring() { tone(150, .28, .2, { to: 480 }); tone(300, .22, .06, { type: "triangle", to: 900, at: .02 }); }, ride() { hiss(400, 2200, .7, .12, .8); }, melt() { hiss(1400, 300, .5, .05, .8); },
+    stair(i) { const f = [174.6, 196, 220, 261.6, 293.7, 349.2][i % 6]; [1, 1.5, 2].forEach((m, k) => { key(f * m, .13 - k * .03, k * .05, 1.1); }); tone(f, 1.6, .05, { a: .2, type: "triangle" }); },
     bead(i) { key([392, 440, 523.3, 587.3, 659.3, 784][Math.min(5, i)], .07, 0, .22); },
     stones() { for (let i = 0; i < 11; i++) { const at = i * .3 + Math.random() * .14; tone(66 + Math.random() * 34, .3, .13, { at, to: 46 }); hiss(420, 190, .3, .05, 1, at); } },
     glory() { [174.6, 261.6, 349.2, 440, 523.3, 698.5].forEach((f, i) => tone(f, 4, .05, { at: i * .12, a: .7, type: "triangle" })); hiss(500, 2600, 2, .05, .8); },

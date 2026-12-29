@@ -16,6 +16,8 @@ const JosephDream = (() => {
     const n = 90, P = new Float32Array(n * 3), q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(P, 3)); motes = new THREE.Points(q, new THREE.PointsMaterial({ color: 0xffdf9a, size: .075, map: K.soft("rgba(255,255,255,1)", "rgba(255,255,255,0)"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; motes.data = Array.from({ length: n }, () => ({ a: Math.random() * 6.28, r: .7 + Math.random() * 2.6, y: Math.random() * 3.4, s: .1 + Math.random() * .22, z: Math.random() * 2 - 1 })); room.add(motes); return S;
   }
   function start() { g = { t: 0, come: 0, want: 0, cut: G.part && !G.calm ? 0 : -1 }; G.skip(null); set.tint.set(.55, .6, .85); Q.stop(); room.visible = true; Q.behind.show(true, set.J, room); G.task(null); G.hint(""); if (G.part) story(); }
+  // Endless Dream goes straight to the clouds: no room, no angel, no words
+  function endless(over) { g = { t: 0, come: 0, want: 0, cut: -1, endless: true }; G.skip(null); room.visible = false; Q.start(over, { endless: true }); }
   function leap() { if (!g || g.cut < 0 || g.cut >= END || g.leap) return; g.leap = true; G.skip(null); G.blink(() => { g.cut = END; }); }
   async function story() {
     const me = g; if (g.cut < 0) { await G.wait(1.6); if (me !== g || G.part !== "dream") return; g.want = 1; JosephSound.glory(); await G.wait(3.4); } else { await new Promise((ok) => { g.there = ok; }); } if (me !== g || G.part !== "dream") return;
@@ -30,7 +32,7 @@ const JosephDream = (() => {
   // the rest of the verse, under the open sky
   async function done(falls) {
     const me = g; G.pieces([]); G.task(null); G.slips(null); await G.say({ who: "The angel of the Lord", text: "for he shall save his people from their sins.", ref: "Matthew 1:21", voice: ["v21c"] }); if (me !== g || G.part !== "dream") return;
-    G.gold("dream", falls, falls > G.ALLOW ? "Across the clouds" : "Well hopped!", falls > G.ALLOW ? `${falls} falls. Gold allows ${G.ALLOW}` : "The clouds"); await G.wait(2); if (me === g && G.part === "dream") G.next("light");
+    G.gold("dream", falls, falls > G.ALLOW ? "Across the clouds" : "Well hopped!", falls > G.ALLOW ? `${falls} falls. Gold allows ${G.ALLOW}` : "The clouds"); const won = Q.earned(); G.keep(); if (won.length) { await G.wait(1.9); G.pop("New glow: " + won[0].name + "!"); } await G.wait(2); if (me === g && G.part === "dream") G.next("light");
   }
   function update(dt, I) {
     if (Q.on) return Q.update(dt, I);
@@ -46,5 +48,5 @@ const JosephDream = (() => {
     Q.behind.set(t, calm, Math.min(1, T * T)); for (const m of puffs) m.position.y = m.data.y + (calm ? 0 : .05 * Math.sin(t * .5 + m.data.s));
     const A = motes.geometry.attributes.position; motes.data.forEach((q, i) => { q.y += q.s * dt; if (q.y > 3.6) q.y = 0; A.setXYZ(i, OVER.x + Math.cos(q.a + t * .08) * q.r, q.y + .6, OVER.z + q.z * .8); }); A.needsUpdate = true; motes.material.opacity = (film ? ease(5.6, 8.6, c) : e) * .9; lamp.set(dt, 1);
   }
-  return { load, build, start, update, get camera() { return Q.on ? Q.camera : null; }, still: () => set.J, song: "dream", drift: true, get zoom() { return g && g.cut >= 0 ? mix(1, .93, ease(.8, 10.5, g.cut)) : 1; }, get lift() { return g && g.cut >= 0 ? mix(-.06, -.045, ease(.8, 10.5, g.cut)) : -.06; }, get playing() { return Q.playing; }, stop() { Q.stop(); }, get state() { return g; } };
+  return { load, build, start, endless, update, get camera() { return Q.on ? Q.camera : null; }, still: () => set.J, song: "dream", drift: true, get zoom() { return g && g.cut >= 0 ? mix(1, .93, ease(.8, 10.5, g.cut)) : 1; }, get lift() { return g && g.cut >= 0 ? mix(-.06, -.045, ease(.8, 10.5, g.cut)) : -.06; }, get playing() { return Q.playing; }, stop() { Q.stop(); }, get state() { return g; } };
 })();

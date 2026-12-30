@@ -5,8 +5,8 @@
 <script>
   // Opened from the chapter select (../js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
-    if (!g(sessionStorage, "wwj.chapter")) location.replace("../"); })();
-  window.WWJ_BUILD = "2026-12-29b"; window.VER = "?v=2026-12-27za"; window.WWJ_HOME = "../";
+    if ((!g(sessionStorage, "wwj.chapter") || !(g(localStorage, "wwj.privacy") || g(sessionStorage, "wwj.privacy")))) location.replace("../"); })();
+  window.WWJ_BUILD = "2026-12-30a"; window.VER = "?v=2026-12-27za"; window.WWJ_HOME = "../";
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -271,7 +271,7 @@ body:has(:is(#found,#caught):not([hidden])) :is(#menuB,.tag,#srShow,#srLamp,#srC
 <div id="turn" role="alert"><div class="ph"><i></i></div><b>Turn your phone sideways</b><span>A Fisher of Men plays in landscape.</span></div>
 <script src="../js/settings.js?v=2026-12-20m"></script>
 <script src="../js/vendor/sentry.min.js?v=11.26.0"></script>
-<script src="../js/report.js?v=2026-12-28s"></script>
+<script src="../js/report.js?v=2026-12-30a"></script>
 <script src="../js/vendor/three.min.js?v=2026-12-20m"></script>
 <script src="../js/still.js?v=2026-12-28y"></script>
 <script src="../js/vendor/GLTFLoader.js?v=2026-12-20m"></script>

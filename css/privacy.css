@@ -1,0 +1,46 @@
+/* The privacy policy card (js/privacy.js, 2026-12-29): over everything, clay like the other cards (css/clay.css pieces) */
+#wwj-privacy { position: fixed; inset: 0; z-index: 99995; box-sizing: border-box; display: grid; place-items: center; background: rgba(24, 14, 6, .62);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  font-family: Nunito, system-ui, sans-serif; color: #4a2c18; }
+#wwj-privacy.ask { background: linear-gradient(rgba(24, 14, 6, .5), rgba(24, 14, 6, .5)), #c9a56a url(../data/chapters/walk-with-jesus.webp?v=1) center / cover no-repeat; }
+@media (orientation: portrait) { #wwj-privacy.ask { background-image: linear-gradient(rgba(24, 14, 6, .5), rgba(24, 14, 6, .5)), url(../data/chapters/shelf-bg.webp?v=1); } }
+#wwj-privacy[hidden], #wwj-privacy [hidden] { display: none !important; }
+#wwj-privacy .pv-card { box-sizing: border-box; width: min(100%, 640px); max-height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 26px 30px;
+  background: linear-gradient(#f2e4bd, #f2e4bd) center / calc(100% - 6px) calc(100% - 6px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/slab.webp?v=1) 84 fill / 24px / 2px stretch;
+  border-radius: 18px; box-shadow: 0 5px 11px rgba(40, 22, 8, .42); }
+#wwj-privacy .pv-ask { overflow: auto; margin: 0 -7px; padding: 0 7px; text-align: center; touch-action: pan-y; }
+#wwj-privacy .pv-ask h2 { margin: 0 0 12px; font: 400 34px/1.1 "Lilita One", Nunito, sans-serif; color: #4a2c18; }
+#wwj-privacy p { margin: 0 0 12px; font-size: 18px; line-height: 1.45; font-weight: 700; }
+#wwj-privacy .pv-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 16px; }
+#wwj-privacy .pv-row button { flex: 1 1 220px; max-width: 290px; min-height: 54px; padding: 6px 18px 8px; cursor: pointer; font: 900 18px/1.15 Nunito, system-ui, sans-serif; color: #4a2c18;
+  background: linear-gradient(#f8ebca, #f8ebca) center / calc(100% - 5px) calc(100% - 5px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 17px / 1px stretch;
+  border-radius: 14px; box-shadow: 0 3px 5px rgba(40, 22, 8, .34); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#wwj-privacy .pv-row .pv-yes { background-image: linear-gradient(#f3b840, #f3b840); border-image-source: url(../data/clay/btngold.webp?v=1); }
+#wwj-privacy button:active { transform: translateY(2px); }
+#wwj-privacy :is(button, a, .pv-scroll):focus { outline: none; }
+#wwj-privacy :is(button, a, .pv-scroll):focus-visible, body.nav-pad #wwj-privacy button:focus { outline: 4px solid #8a4a14; outline-offset: 2px; }
+#wwj-privacy .pv-fine { margin: 16px 0 2px; font-size: 14px; color: #6b4527; }
+#wwj-privacy .pv-text { display: flex; flex-direction: column; min-height: 0; }
+#wwj-privacy .pv-scroll { overflow-y: auto; min-height: 0; padding: 4px 14px 4px 4px; text-align: left; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; user-select: text; -webkit-user-select: text; overflow-wrap: break-word; }
+#wwj-privacy .pv-scroll h1 { margin: 0 0 4px; font: 400 32px/1.1 "Lilita One", Nunito, sans-serif; }
+#wwj-privacy .pv-scroll h2 { margin: 24px 0 6px; font: 400 22px/1.2 "Lilita One", Nunito, sans-serif; }
+#wwj-privacy .pv-scroll :is(p, li, dd, dt) { font-size: 17px; line-height: 1.5; font-weight: 700; }
+#wwj-privacy .pv-scroll :is(ul, dl) { margin: 0 0 12px; } #wwj-privacy .pv-scroll ul { padding-left: 22px; list-style: disc; }
+#wwj-privacy .pv-scroll dt { font-weight: 900; } #wwj-privacy .pv-scroll dd { margin: 0 0 10px; }
+#wwj-privacy .pv-scroll a { color: #8f3512; }
+@media (max-height: 480px) {
+  #wwj-privacy .pv-card { width: min(100%, 720px); padding: 14px 22px; }
+  #wwj-privacy .pv-ask h2 { font-size: 26px; margin-bottom: 6px; } #wwj-privacy .pv-ask p { font-size: 16px; line-height: 1.35; margin-bottom: 8px; }
+  #wwj-privacy .pv-row { margin-top: 8px; } #wwj-privacy .pv-row button { min-height: 46px; } #wwj-privacy .pv-ask .pv-fine { margin: 10px 0 0; font-size: 13px; }
+}
+@media (max-width: 400px) {
+  #wwj-privacy .pv-card { padding: 20px 18px; } #wwj-privacy .pv-ask h2 { font-size: 28px; margin-bottom: 8px; } #wwj-privacy .pv-ask p { font-size: 16px; line-height: 1.4; margin-bottom: 10px; }
+  #wwj-privacy .pv-row { gap: 10px; margin-top: 12px; } #wwj-privacy .pv-row button { flex-basis: 100px; padding-inline: 10px; font-size: 16px; } #wwj-privacy .pv-ask .pv-fine { font-size: 13px; margin-top: 12px; }
+}
+/* the ways back to it */
+#wwj-chapters .ch-privacy { position: absolute; z-index: 2; left: max(14px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; cursor: pointer;
+  background: rgba(52, 30, 14, .62); color: #fff1d6; font: 800 15px/1 Nunito, system-ui, sans-serif; }
+#wwj-chapters .ch-privacy:focus-visible { outline: 3px solid #fff3d6; outline-offset: 2px; }
+@media (orientation: portrait) { #wwj-chapters > .ch-privacy { display: none; } }
+#wwj-chapters.go .ch-privacy { opacity: 0; }
+#wwj-chapters .sh-privacy { display: block; width: 100%; min-height: 44px; margin: 0 0 12px; background: none; color: #6b3416; font: 800 16px/1 Nunito, sans-serif; text-decoration: underline; }

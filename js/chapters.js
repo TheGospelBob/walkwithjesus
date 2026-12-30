@@ -52,8 +52,9 @@
         <div class="sh-row">Read Scripture aloud<button type="button" class="wide" data-t="voiceLines"></button></div>
         <div class="sh-row">Vibration<button type="button" class="wide" data-t="rumble"></button></div>
         <p>Each chapter has more settings of its own once you open it.</p>
+        <button type="button" class="sh-privacy">Privacy Policy</button>
         <button type="button" class="sh-done">Done</button></div></div>
-    </div><div class="ch-flash" aria-hidden="true"></div>`;
+    </div><button type="button" class="ch-privacy">Privacy Policy</button><div class="ch-flash" aria-hidden="true"></div>`;
   document.body.appendChild(el);
   const cards = () => [...el.querySelectorAll(upright.matches ? ".sh-card" : ".ch-card")];
   // the living painting (js/chapters-fx.js): trees, clouds, light, figures, birds, the sign pressing in
@@ -101,6 +102,7 @@
   set.addEventListener("click", (e) => {
     if (e.target === set || e.target.closest(".sh-done")) { settings(false); return; }
     const b = e.target.closest("button"); if (!b) return;
+    if (b.matches(".sh-privacy")) { if (window.Privacy) Privacy.open(); return; }
     if (b.dataset.t) Settings.set(b.dataset.t, Settings.get(b.dataset.t) === "off" ? "on" : "off");
     else if (b.dataset.k) {
       const k = b.dataset.k, was = muted() ? 0 : +Settings.get(k);
@@ -145,6 +147,7 @@
   el.addEventListener("click", (e) => { const c = e.target.closest(".ch-card, .sh-card"); if (c) { choose(c); return; }
     if (e.target.closest(".sh-go")) choose(cards().find((x) => x.dataset.ch === rim) || cards()[0]);
     else if (e.target.closest(".sh-gear")) settings(true);
+    else if (e.target.closest(".ch-privacy") && !busy && window.Privacy) Privacy.open();
   });
   // the pointer hovering a card gives it focus, so the mouse, the keyboard and a controller all light the same card
   el.addEventListener("pointerover", (e) => { if (e.pointerType === "touch" && upright.matches) return; const c = e.target.closest(".ch-card, .sh-card"); if (c && document.activeElement !== c) c.focus({ preventScroll: true }); });
@@ -162,12 +165,12 @@
       else return;
       e.preventDefault(); e.stopImmediatePropagation(); return;
     }
-    const list = upright.matches ? [...cards(), el.querySelector(".sh-go"), el.querySelector(".sh-gear")] : cards(), i = list.indexOf(document.activeElement);
+    const list = upright.matches ? [...cards(), el.querySelector(".sh-go"), el.querySelector(".sh-gear")] : [...cards(), el.querySelector(".ch-privacy")], i = list.indexOf(document.activeElement);
     const k = e.key;
     if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|w|s|a|d)$/.test(k)) {
       const d = /^(ArrowUp|ArrowLeft|w|a)$/.test(k) ? -1 : 1;
       if (list.length) { list[(Math.max(0, i) + (i < 0 ? 0 : d) + list.length) % list.length].focus(); }
-    } else if (k === "Enter" || k === " ") { const b = i >= 0 ? list[i] : list[0]; if (b && b.matches(".sh-go, .sh-gear")) b.click(); else choose(b); }
+    } else if (k === "Enter" || k === " ") { const b = i >= 0 ? list[i] : list[0]; if (b && b.matches(".sh-go, .sh-gear, .ch-privacy")) b.click(); else choose(b); }
     else if (k !== "Escape" && k !== "Tab") return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);

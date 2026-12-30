@@ -1,6 +1,6 @@
 // GospelBob Studio intro (Bobby's 10 second logo video, 2026-12-28). Plays once per visit, before the opening screen, while
 // the game loads behind it. Coming back from a chapter or an update does not play it again (sessionStorage).
-// - It waits for the beta gate. Unlocking the gate is a tap or a key, so the sound may play right away then.
+// - It waits until the privacy policy is accepted (js/privacy.js). Accepting is a tap or a key, so the sound may play right away then.
 // - Browsers block sound until the player touches the page (iPhone always): then it plays silent with a "Tap for sound" button.
 // - Skip, any key or any controller button ends it. If the video can't start or gets stuck, the game just opens.
 // - "Reduce motion" on the device: the finished logo is shown still for a moment instead of the video.
@@ -74,7 +74,7 @@
   // touches and keys stay here: nothing behind the intro hears them (this file loads first, so its listeners run first)
   const TOUCHES = ["pointerdown", "pointerup", "touchstart", "touchend", "click"];
   function onTouch(e) {
-    if (!started) return;                                        // the beta gate is still up
+    if (!started) return;                                        // the privacy card is still up
     e.stopImmediatePropagation();
     if (e.type !== "click") return;
     if (e.target.closest && e.target.closest(".si-skip")) end(true);
@@ -83,7 +83,7 @@
   for (const t of TOUCHES) window.addEventListener(t, onTouch, true);
   const KEYS = ["keydown", "keyup"];
   function onKey(e) {
-    if (!started) return;                                        // the beta gate is still up
+    if (!started) return;                                        // the privacy card is still up
     if (e.ctrlKey || e.metaKey || e.altKey || /^(Tab|Shift|F\d+)$/.test(e.key)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.type === "keydown" && !e.repeat) end(true);
@@ -92,6 +92,6 @@
   function onHide() { if (video && started && !ended) { if (document.hidden) video.pause(); else { const p = video.play(); if (p) p.catch(() => end()); } } }
   document.addEventListener("visibilitychange", onHide);
 
-  if (document.getElementById("beta-gate")) document.addEventListener("wwj:gateopen", start, { once: true });
+  if (window.Privacy && !Privacy.accepted()) document.addEventListener("wwj:gateopen", start, { once: true });
   else start();
 })();

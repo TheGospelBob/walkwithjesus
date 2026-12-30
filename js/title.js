@@ -477,6 +477,7 @@
     });
   });
   $("#opt-back").addEventListener("click", closeOptions);
+  $("#opt-privacy").addEventListener("click", () => { if (window.Privacy) Privacy.open(); });
   $("#opt-report").addEventListener("click", () => { if (window.Report) Report.open({ onClose: () => $("#opt-report").focus() }); });
   // Quit game (only shown when Options was opened from inside the game): back to the game's pause menu, which asks first
   $("#opt-quit").addEventListener("click", () => { const q = optionsQuit; if (!q) return; optionsQuit = null; closeOptions(); setTimeout(q, 30); });

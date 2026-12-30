@@ -16,7 +16,13 @@ const Report = (() => {
   const MAX_EVENTS = 25;                     // per page load, so one broken frame loop can't flood the free plan
   const build = window.WWJ_BUILD || "dev";
   const dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1" || navigator.globalPrivacyControl === true;
-  const autoOn = () => !dnt && (typeof Settings === "undefined" || Settings.get("reports") !== "off");
+  // nothing automatic is sent before the player has accepted the privacy policy (js/privacy.js; the other chapters read its note)
+  function accepted() {
+    if (window.Privacy) return Privacy.accepted();
+    for (const s of ["localStorage", "sessionStorage"]) try { if (window[s].getItem("wwj.privacy")) return true; } catch (_) { /* storage off */ }
+    return false;
+  }
+  const autoOn = () => !dnt && accepted() && (typeof Settings === "undefined" || Settings.get("reports") !== "off");
   let ready = false, sent = 0;
   const seen = new Set();                    // error messages already sent this page load
   const providers = [];
@@ -112,7 +118,7 @@ const Report = (() => {
 #wwj-report .row{display:flex;justify-content:center;gap:16px;margin-top:6px}
 #wwj-report .row button{height:56px;min-width:150px;font-size:19px}
 #wwj-report #wr-send{background:linear-gradient(180deg,#ffdd7a,#f0a828)}
-#wwj-report .fine{margin:10px 0 0;font:700 12px/1.3 Nunito,sans-serif;color:#8a6a48}
+#wwj-report .fine{margin:10px 0 0;font:700 13px/1.3 Nunito,sans-serif;color:#6b4527}#wwj-report .fine a{color:#8f3512;display:inline-block;padding:4px}#wwj-report .fine a:focus-visible{outline:3px solid #8a4a14}
 #wwj-report .done{font:900 20px Nunito,sans-serif;color:#3b6a1c;margin:16px 0}
 #wwj-report #wr-type{display:none;margin:-4px auto 10px}#wwj-report.pad #wr-type{display:block}
 #wr-kb{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:0 0 6px}#wr-kb[hidden]{display:none}
@@ -130,7 +136,7 @@ const Report = (() => {
 <div id="wr-kb" hidden>${["qwertyuiop", "asdfghjkl'", "zxcvbnm,.?"].map((r) => [...r].map((c) => `<button type="button" data-c="${c}">${c.toUpperCase()}</button>`).join("")).join("")}<button type="button" data-c=" " class="wide">Space</button><button type="button" data-c="del" class="mid">⌫ Delete</button><button type="button" data-c="done" class="mid">Done ✓</button></div>
 <div class="shot" id="wr-shotrow"><img id="wr-img" alt=""><button type="button" id="wr-shot" class="on">Send this picture</button></div>
 <div class="row"><button type="button" id="wr-cancel">Cancel</button><button type="button" id="wr-send">Send</button></div>
-<div class="fine">Sent without your name or any personal details. It helps us fix the game.</div></div>
+<div class="fine">Please don't write your name or other personal details. <a id="wr-privacy" href="${window.WWJ_HOME || ""}privacy/" target="_blank" rel="noopener">Privacy Policy</a></div></div>
 <div id="wr-done" hidden><h2>Thank you!</h2><div class="done" id="wr-done-t">Your report was sent.</div><div class="row"><button type="button" id="wr-ok">OK</button></div></div>`;
     (document.getElementById("stage") || document.body).appendChild(d);
     const q = (id) => d.querySelector("#" + id);
@@ -155,6 +161,7 @@ const Report = (() => {
     }));
     q("wr-cancel").onclick = () => close();
     q("wr-ok").onclick = () => close();
+    q("wr-privacy").onclick = (e) => { if (window.Privacy) { e.preventDefault(); Privacy.open(); } };   // the other chapters open the page
     ui.send.onclick = submit;
     // B on a controller and Esc close this before anything under it sees the key
     window.addEventListener("keydown", (e) => { if (!d.hidden && e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); if (!kb.hidden) kbOpen(false); else close(); } }, true);

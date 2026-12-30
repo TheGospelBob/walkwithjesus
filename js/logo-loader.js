@@ -87,7 +87,8 @@
     const list = pictures(); let n = 0;
     const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     return timeout(Promise.all([timeout(fonts, 2500), ...list.map((u) => picture(u).then(() => b.progress(0.8 + 0.2 * ++n / list.length)))]), 8000);
-  }).then(() => window.StudioIntro && StudioIntro.done)   // the studio logo plays over this screen first
+  }).then(() => window.Privacy && Privacy.done)           // the privacy policy is accepted first (js/privacy.js)
+  .then(() => window.StudioIntro && StudioIntro.done)   // the studio logo plays over this screen first
   .then(() => { return b.close(); }).then(() => {
     // the title menu gets focus back (it was focused under the screen, where keys couldn't reach it)
     const t = document.getElementById("title-screen");

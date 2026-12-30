@@ -425,6 +425,7 @@ const Input = (() => {
     for (const k of Object.keys(s)) { edge[k] = s[k] && !prev[k]; prev[k] = s[k]; }
     if (Object.values(edge).some(Boolean) || (device !== "pad" && Math.hypot(analog.x, analog.y) > 0.75)) setDevice("pad");
     if (Object.values(s).some(Boolean) || Math.hypot(analog.x, analog.y) > 0.3) padUsedAt = now || performance.now();
+    if (window.Privacy && Privacy.isOpen()) { Privacy.pad(s, edge, now); return; }     // the privacy policy card is over everything
     if (gameMode() && !overlayOpen()) {
       for (const k of ["left", "right", "up", "down", "jump", "act", "hop", "run"]) {
         if (edge[k]) queue.add(k);

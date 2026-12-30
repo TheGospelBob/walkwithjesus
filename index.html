@@ -38,12 +38,15 @@
   <link rel="stylesheet" href="css/vg-hud.css?v=2026-12-28n">
   <link rel="stylesheet" href="css/vg-ending.css?v=2026-12-28n">
   <link rel="stylesheet" href="css/clay.css?v=4">
+  <link rel="stylesheet" href="css/privacy.css?v=2026-12-30a">
 </head>
 <body>
   <!-- Loading screen (2026-12-19): the Walk with Jesus art drifting slowly, then fades into the chapter select (js/chapters.js) -->
   <!-- GospelBob Studio logo video, once per visit, while the game loads behind it -->
-  <script src="js/studio-intro.js?v=1"></script>
-  <script src="js/logo-loader.js?v=2026-12-28t"></script>
+  <!-- The privacy policy, accepted before anything else opens. Must stay the first script. -->
+  <script src="js/privacy.js?v=2026-12-30a"></script>
+  <script src="js/studio-intro.js?v=2026-12-30a"></script>
+  <script src="js/logo-loader.js?v=2026-12-30a"></script>
   <div id="stage" class="vidtitle">
     <div id="scene" aria-hidden="true">
       <canvas id="ti-bg" class="st-layer"></canvas>
@@ -191,7 +194,7 @@
                 <button type="button" class="pill" data-value="off">Off</button>
               </div>
             </div>
-            <div class="op-foot"><button type="button" class="pill" id="opt-report">Report a problem</button> <button type="button" class="pill" id="opt-reset">Reset to defaults</button> <button type="button" class="pill" id="opt-quit" hidden>Quit game</button></div>
+            <div class="op-foot"><button type="button" class="pill" id="opt-privacy">Privacy Policy</button> <button type="button" class="pill" id="opt-report">Report a problem</button> <button type="button" class="pill" id="opt-reset">Reset to defaults</button> <button type="button" class="pill" id="opt-quit" hidden>Quit game</button></div>
           </section>
           <section class="op-pane" id="op-gfx" role="tabpanel" aria-label="Graphics" hidden>
             <div class="row">
@@ -379,7 +382,7 @@
     <div id="toast" class="panel toast" role="status" hidden></div>
   </div>
 
-  <script>window.WWJ_BUILD = "2026-12-29b";</script>
+  <script>window.WWJ_BUILD = "2026-12-30a";</script>
   <script src="js/gl-guard.js?v=2026-12-28y"></script>
   <script src="js/vendor/three.min.js?v=2026-12-20m"></script>
   <script src="js/still.js?v=2026-12-28y"></script>
@@ -387,9 +390,9 @@
   <script src="js/settings.js?v=2026-12-20m"></script>
   <script src="js/journals.js?v=2026-12-20m"></script>
   <script src="js/vendor/sentry.min.js?v=11.26.0"></script>
-  <script src="js/report.js?v=2026-12-28s"></script>
+  <script src="js/report.js?v=2026-12-30a"></script>
   <script src="js/narration.js?v=2026-12-28y"></script>
-  <script src="js/input.js?v=2026-12-28y"></script>
+  <script src="js/input.js?v=2026-12-30a"></script>
   <script src="js/touch.js?v=2026-12-28y"></script>
   <script src="js/audio.js?v=2026-12-28y"></script>
   <script src="js/vendor/GLTFLoader.js?v=2026-12-20m"></script>
@@ -435,9 +438,9 @@
   <script src="js/vg-games.js?v=2026-12-28n"></script>
   <script src="js/vg-nazareth.js?v=2026-12-28y"></script>
   <script src="js/journal-ui.js?v=2026-12-20m"></script>
-  <script src="js/title.js?v=2026-12-28y"></script>
+  <script src="js/title.js?v=2026-12-30a"></script>
   <script src="js/chapters-fx.js?v=2026-12-28y"></script>
-  <script src="js/chapters.js?v=2026-12-28y"></script>
+  <script src="js/chapters.js?v=2026-12-30a"></script>
   <script src="js/update-check.js?v=2026-12-20o"></script>
 </body>
 </html>

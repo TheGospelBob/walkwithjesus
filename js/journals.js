@@ -121,7 +121,7 @@ const Journals = (() => {
 
   // ---- the small "Saved" tag in the corner while playing (at most every 15 seconds)
   let tag = null, lastShown = 0, hideT = 0;
-  const CLOUD = { ok: '<img src="data/clay/code/saved.webp" alt="">', wait: '<img src="data/clay/code/waiting.webp" alt="">' };
+  const CLOUD = (w) => `<img src="${typeof CloudUI !== "undefined" ? CloudUI.icon(w) : `data/clay/code/${w}.webp`}" alt="">`;
   async function showSaved(force) {
     const up = typeof Cloud !== "undefined" && Cloud.on() ? (force ? Cloud.sync(false) : Cloud.saved()) : null;      // a copy to the cloud, when one is due
     if (!running() && !force) return;
@@ -134,7 +134,7 @@ const Journals = (() => {
       document.body.appendChild(tag);
     }
     const j = active();
-    tag.querySelector(".jr-sky").innerHTML = CLOUD[sky] || ""; tag.classList.toggle("sky", !!sky);
+    tag.querySelector(".jr-sky").innerHTML = sky ? CLOUD(sky === "ok" ? "saved" : "waiting") : ""; tag.classList.toggle("sky", !!sky);
     tag.querySelector("span").textContent = sky === "wait" ? "Saved here. Waiting for internet." : j && j.name ? `Saved to ${j.name}'s journal${sky ? " and the cloud" : ""}` : sky ? "Saved here and in the cloud" : "Saved";
     tag.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => tag.classList.remove("show"), force ? 2600 : 1800);
   }

@@ -29,7 +29,7 @@
 #cl-page .cl-page { width: 100%; max-width: none; flex: 1; min-height: 0; margin: 18px 0 4px; padding: 10px 32px; gap: 0; }
 .cl-line { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 20px; } .cl-line + .cl-line { border-top: 2px solid rgba(120, 80, 40, .16); }
 .cl-line b { display: block; font: 900 22px Nunito, sans-serif; } .cl-line i { display: block; font: 800 16px/1.3 Nunito, sans-serif; color: #7a5432; }
-#cl-page .cl-page.cl-new { flex: none; margin: auto; width: 780px; max-width: 100%; padding: 30px 34px 24px; flex-direction: row; gap: 26px; align-items: center; } .cl-new img:first-child { width: 150px; height: 150px; flex: none; }
+#cl-page .cl-page.cl-new { flex: none; margin: auto; width: 780px; max-width: 100%; padding: 30px 34px 24px; flex-direction: row; gap: 26px; align-items: center; } .cl-new > img { width: 150px; height: 150px; flex: none; }
 .cl-new .cl-row { margin: 18px 0 12px; justify-content: flex-start; } .cl-new .cl-tip, .cl-new .cl-err { text-align: left; } .cl-new .cl-err { margin-top: 10px; }
 
 /* Enter your code */

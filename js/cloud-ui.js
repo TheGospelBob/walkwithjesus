@@ -4,7 +4,9 @@
 const CloudUI = (() => {
   const $ = (s, r = document) => r.querySelector(s), esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const sfx = (n) => { try { Sound.sfx(n); } catch (_) { /* */ } }, dev = () => (typeof Input !== "undefined" ? Input.device() : "kbd");
-  const PIC = (w) => `data/clay/code/${w}.webp?v=1`, pic = (w) => `<img class="cl-p" src="${PIC(w)}" alt="">`, many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // the "waiting" cloud shows when the internet is gone, so it is fetched while there is some
+  let kept = null; const keep = () => { if (!kept) { kept = ""; fetch(PIC("waiting")).then((r) => (r.ok ? r.blob() : null)).then((x) => { kept = x && URL.createObjectURL(x); }).catch(() => { kept = null; }); } };
+  const PIC = (w) => (w === "waiting" && kept) || `data/clay/code/${w}.webp?v=1`, pic = (w) => `<img class="cl-p" src="${PIC(w)}" alt="">`, many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const btn = (cls, text, w, gold) => `<button type="button" class="jr-clay cl-btn ${cls}${gold ? " jr-gold" : ""}${w ? "" : " c"}">${w ? pic(w) : ""}${text}</button>`;
   const WHY = { offline: "We couldn't reach the cloud. Check your internet and try again.", full: "The cloud is very busy today. Please try again tomorrow. Your journals are safe on this device.", gone: "That code no longer works.", half: "The new code works, but the old copy couldn't be erased yet." };
   const why = (e) => WHY[e && e.kind] || "The cloud didn't answer. Your journals are safe on this device. Please try again in a little while.";
@@ -43,6 +45,7 @@ const CloudUI = (() => {
   }
   // ask for a code: the button waits while the first copy goes up
   async function get(b, then) {
+    keep();
     if (b.disabled) return; sfx("select"); const was = b.innerHTML, box = b.closest(".jr-card, .cl-page"), err = box && box.querySelector(".cl-err"); b.disabled = true; b.textContent = "One moment…"; if (err) err.hidden = true;
     try { await Cloud.start(); showCode(then); } catch (e) { sfx("denied"); if (err) { err.textContent = why(e); err.hidden = false; } b.disabled = false; b.innerHTML = was; focus(b); }
   }
@@ -121,7 +124,7 @@ const CloudUI = (() => {
       <div class="jr-side"><div class="cl-sug"></div><p class="jr-tip" aria-live="polite"></p></div></div>`);
     el.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => typed(b.dataset.c))); click(el, ".cl-delk", () => typed("Backspace"));
     click(el, ".cl-paste", async () => { try { paste(await navigator.clipboard.readText()); } catch (_) { say("Your browser didn't let the game paste. Please type the code."); } });
-    draw(); JournalUI.openScreen("cl-enter", () => { E = null; back(); }, '[data-c="q"]');
+    draw(); JournalUI.openScreen("cl-enter", () => { E = null; back(); }, '#cl-enter [data-c="q"]');
   }
   const say = (t, bad) => { const p = $("#cl-enter .jr-tip"); if (p) { p.textContent = t; p.classList.toggle("bad", !!bad); } };
   const fits = () => E.i < 4 && E.text ? Cloud.WORDS.filter((w) => w.startsWith(E.text)) : [];
@@ -212,6 +215,7 @@ const CloudUI = (() => {
 
   // ---- the opening screens are where changes from other devices may come down
   Cloud.setQuiet(() => { const v = document.getElementById("village-screen"); return !(v && !v.hidden) && !Input.inGame() && !JournalUI.isOpen() && document.getElementById("options-screen").hidden && !(card && !card.hidden); });
-  const go = () => { if (Cloud.on()) Cloud.sync(true); }; if (window.Privacy && Privacy.done) Privacy.done.then(() => setTimeout(go, 800)); else setTimeout(go, 800);
-  return { offer, invite, page, enter, which, ready, pick, load, feet, typed, setLoad, drawCode, showCode };
+  const go = () => { if (Cloud.on()) { keep(); Cloud.sync(true); } };
+  if (window.Privacy && Privacy.done) Privacy.done.then(() => setTimeout(go, 800)); else setTimeout(go, 800);
+  return { offer, invite, page, enter, which, ready, pick, load, feet, typed, setLoad, drawCode, showCode, icon: PIC };
 })();

@@ -124,7 +124,7 @@ const Cloud = (() => {
   let quiet = () => false;                 // index.html's opening screens say when saves may change under them
 
   // ---- the code
-  const clean = (code) => { const p = String(code || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); return p.length === 5 && p.slice(0, 4).every((w) => WORDS.includes(w)) && /^\d{4}$/.test(p[4]) ? p.join("-") : null; };
+  const clean = (code) => { const p = String(code || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); for (let i = 0; i + 5 <= p.length; i++) { const c = p.slice(i, i + 5); if (/^\d{4}$/.test(c[4]) && c.slice(0, 4).every((w) => WORDS.includes(w))) return c.join("-"); } return null; };   // also from "My code: olive lamp..."
   function fresh() {
     const pick = (n) => { const top = Math.floor(4294967296 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n; };
     return [...Array(4)].map(() => WORDS[pick(WORDS.length)]).join("-") + "-" + String(pick(10000)).padStart(4, "0");

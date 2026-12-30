@@ -40,6 +40,12 @@ const Report = (() => {
       allowUrls: [location.origin],
       ignoreErrors: ["ResizeObserver loop", "Non-Error promise rejection captured", /^Script error\.?$/],
       maxBreadcrumbs: 40,
+      // a journey code opens someone's saves: no address of a cloud save and no press on a code screen may go into a report
+      beforeBreadcrumb(b, hint) {
+        if (/firestore/.test((b.data && b.data.url) || "")) return null;
+        const t = hint && hint.event && hint.event.target; if (t && t.closest && t.closest("#cl-card, #cl-enter, #cl-page")) return null;
+        return /cl-(slot|pick|code|tile)|data-c=/.test(b.message || "") ? null : b;
+      },
       beforeSend(event, hint) {
         const isFeedback = event.type === "feedback";
         if (!isFeedback && !autoOn()) return null;

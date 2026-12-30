@@ -6,7 +6,7 @@
 // - VERSION: change it (with the date on the page) when players should be asked again.
 // - Privacy.open() shows the policy to read again (chapter select, Options, Report a problem).
 (() => {
-  const VERSION = "2026-12-29", KEY = "wwj.privacy", PAGE = "privacy/";
+  const VERSION = "2026-12-30", KEY = "wwj.privacy", PAGE = "privacy/";
   const read = (s) => { try { return window[s].getItem(KEY); } catch (_) { return null; } };
   let ok = read("localStorage") === VERSION || read("sessionStorage") === VERSION;
   let finish; const done = new Promise((r) => { finish = r; });
@@ -17,7 +17,7 @@
     el.id = "wwj-privacy"; el.hidden = true;
     el.innerHTML = `<div class="pv-card" role="dialog" aria-modal="true" aria-labelledby="pv-h">
       <div class="pv-ask"><h2 id="pv-h">Before you play</h2>
-        <p>Your progress is saved only on this device. If something breaks, the game sends us a crash report without your name or email. You can turn that off in Options.</p>
+        <p>Your progress is saved on this device, and online only if you turn on cloud saves. If something breaks, the game sends us a crash report without your name or email. You can turn that off in Options.</p>
         <p><b>Under 13?</b> Ask a parent or guardian to read the policy and accept it for you.</p>
         <div class="pv-row"><button type="button" class="pv-read">Read the Privacy Policy</button><button type="button" class="pv-yes">Accept and play</button></div>
         <p class="pv-fine">By choosing Accept, you agree to the Privacy Policy. If you don't agree, please close this page.</p></div>

@@ -134,7 +134,7 @@ figcaption{display:grid;gap:8px;margin-top:20px;max-width:46ch}
 #home-screen li{counter-increment:s;display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:20px;align-items:center}
 #home-screen li::before{content:counter(s);grid-row:span 2;align-self:start;width:64px;height:64px;display:grid;place-items:center;padding-bottom:3px;font:400 30px "Lilita One",Nunito,sans-serif;color:var(--ink);background:url(../data/clay/roundgold.webp) center/contain no-repeat}
 #home-screen li b{font:400 24px/1.15 "Lilita One",Nunito,sans-serif}
-#home-screen li span{grid-column:2;overflow-wrap:anywhere;margin-top:4px}
+#home-screen li span{grid-column:2;margin-top:4px}
 #home-screen li svg{width:1.1em;height:1.1em;vertical-align:-.16em}
 
 #end{position:relative;margin-top:calc(-1*clamp(28px,5vw,64px));border-radius:clamp(28px,5vw,64px) clamp(28px,5vw,64px) 0 0;overflow:hidden;min-height:min(56vw,100vh);display:grid;align-items:center;background:url(i/end.webp) left center/cover}
@@ -263,7 +263,7 @@ dialog button{position:absolute;z-index:2;top:10px;right:10px;min-height:44px;pa
   <div><h3>Keep it on your Home Screen</h3><p>On an iPhone, the game then has its own icon and opens full screen, like any other app.</p>
    <p>On Android, open the game in Chrome and tap the ⋮ menu, then Add to Home screen or Install.</p></div>
   <ol>
-   <li><b>Open the game in Safari</b><span><a href="https://thegospelbob.github.io/walkwithjesus/">thegospelbob.github.io/walkwithjesus</a></span></li>
+   <li><b>Open the game in Safari</b><span><a href="https://thegospelbob.github.io/walkwithjesus/">thegospelbob.github.io/<wbr>walkwithjesus</a></span></li>
    <li><b>Tap the 3 lines, then Share</b><span>The lines <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg> are left of the address bar. On iOS 26, tap ••• instead. If you already see Share <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6H3v9h10V6h-2M8 10V1M5 4l3-3 3 3"/></svg>, just tap it.</span></li>
    <li><b>Tap View More, then Add to Home Screen</b><span>View More is the round arrow button. If it isn’t there, scroll down the list.</span></li>
    <li><b>Leave the switch on and tap Add</b><span>The switch is called Open as Web App. If you don’t see one, just tap Add. Then start the game from its new icon.</span></li>

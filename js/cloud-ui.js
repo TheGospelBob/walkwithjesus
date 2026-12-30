@@ -215,6 +215,7 @@ const CloudUI = (() => {
 
   // ---- the opening screens are where changes from other devices may come down
   Cloud.setQuiet(() => { const v = document.getElementById("village-screen"); return !(v && !v.hidden) && !Input.inGame() && !JournalUI.isOpen() && document.getElementById("options-screen").hidden && !(card && !card.hidden); });
+  document.addEventListener("wwj:cloud", () => { if (Cloud.on()) keep(); });
   const go = () => { if (Cloud.on()) { keep(); Cloud.sync(true); } };
   if (window.Privacy && Privacy.done) Privacy.done.then(() => setTimeout(go, 800)); else setTimeout(go, 800);
   return { offer, invite, page, enter, which, ready, pick, load, feet, typed, setLoad, drawCode, showCode, icon: PIC };

@@ -228,7 +228,7 @@
       const card = document.createElement("div");
       card.id = "tc-a2hs"; card.hidden = true;
       card.innerHTML = `<div class="a2-head"><img class="a2-icon" src="data/icons/icon10-180.png" alt=""><div><b>Walk with Jesus</b><small>Play full screen</small></div></div>`
-        + `<span>In Safari tap <em>Share</em> <i class="sh"></i> (or <em>•••</em> then Share), then <em>Add to Home Screen</em>. Start the game from the Walk with Jesus icon.</span><button type="button">Got it</button>`;
+        + `<span>In Safari tap the <em>3 lines</em> left of the address (or <em>•••</em>), then <em>Share</em>, <em>View More</em>, <em>Add to Home Screen</em>. Start the game from its new icon.</span><button type="button">Got it</button>`;
       document.body.appendChild(card);
       card.querySelector("button").addEventListener("click", () => { card.remove(); try { localStorage.setItem("wwj.a2hs", "1"); } catch (_) { /* */ } });
       const show = () => { if (!card.isConnected) return; const t = document.querySelector("#title-screen"), c = document.querySelector("#wwj-chapters"); card.hidden = !((t && !t.hidden) || (c && !c.hidden)) || !!document.querySelector(".logo-loader"); requestAnimationFrame(() => setTimeout(show, 400)); };

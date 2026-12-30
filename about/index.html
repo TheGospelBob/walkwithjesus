@@ -126,6 +126,17 @@ figcaption{display:grid;gap:8px;margin-top:20px;max-width:46ch}
 .ways svg{height:92px;display:block;margin-bottom:18px}
 .ways p{margin-top:8px}
 
+/* the Home Screen steps */
+#home-screen{margin-top:clamp(64px,11vh,120px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:clamp(24px,5vw,80px);align-items:start;scroll-margin-top:90px}
+#home-screen h3{font-size:clamp(30px,4vw,48px)}
+#home-screen>div p{margin-top:16px;font-size:19px;max-width:34ch}
+#home-screen ol{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:22px}
+#home-screen li{counter-increment:s;display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:20px;align-items:center}
+#home-screen li::before{content:counter(s);grid-row:span 2;align-self:start;width:64px;height:64px;display:grid;place-items:center;padding-bottom:3px;font:400 30px "Lilita One",Nunito,sans-serif;color:var(--ink);background:url(../data/clay/roundgold.webp) center/contain no-repeat}
+#home-screen li b{font:400 24px/1.15 "Lilita One",Nunito,sans-serif}
+#home-screen li span{grid-column:2;margin-top:4px}
+#home-screen li svg{width:1.1em;height:1.1em;vertical-align:-.16em}
+
 #end{position:relative;margin-top:calc(-1*clamp(28px,5vw,64px));border-radius:clamp(28px,5vw,64px) clamp(28px,5vw,64px) 0 0;overflow:hidden;min-height:min(56vw,100vh);display:grid;align-items:center;background:url(i/end.webp) left center/cover}
 #end>div{width:min(1240px,100% - 40px);margin-inline:auto;padding-block:80px}
 #end .in{margin-left:58%;display:grid;gap:18px;justify-items:start}
@@ -150,11 +161,12 @@ dialog button{position:absolute;z-index:2;top:10px;right:10px;min-height:44px;pa
  .wide .grow{clip-path:none;inset:0}
  .reel{height:auto}.reel>div{position:static;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:30px}
  .track{transform:none;padding-inline:20px;gap:18px}.track figure{width:84vw;scroll-snap-align:center}
- .ways{grid-template-columns:1fr}
+ .ways,#home-screen{grid-template-columns:1fr}
  #end{display:block;background-size:auto 62vw;background-position:left top;background-repeat:no-repeat;background-color:#e2bd84;padding-top:62vw}
  #end>div{padding-block:36px 60px}#end .in{margin:0}
 }
 @media(max-width:600px){
+ #home-screen li{grid-template-columns:50px minmax(0,1fr);column-gap:14px}#home-screen li::before{width:50px;height:50px;font-size:25px}
  .phones{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100%;padding-inline:14vw;gap:18px}
  .phones figure{flex:none;width:72vw;scroll-snap-align:center;transform:none}
 }
@@ -246,6 +258,16 @@ dialog button{position:absolute;z-index:2;top:10px;right:10px;min-height:44px;pa
   <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><rect x="21" y="6" width="108" height="66" rx="8"/><path d="M5 86h140"/></svg><h3>On a computer</h3><p>Press Play now and play with the keyboard.</p></div>
   <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M42 14h66c22 0 36 26 36 48 0 26-24 26-36 6H42C30 88 6 88 6 62c0-22 14-48 36-48z"/><path d="M44 30v22M33 41h22M99 35h.1M113 47h.1"/></svg><h3>With a controller</h3><p>Plug in a gamepad and the game picks it up.</p></div>
   <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="10" width="46" height="78" rx="9"/><rect x="70" y="42" width="76" height="46" rx="9"/><path d="M24 76h10"/></svg><h3>On a phone</h3><p>Touch controls are built in. Egypt plays upright, the rest sideways.</p></div>
+ </div>
+ <div id="home-screen">
+  <div><h3>Keep it on your Home Screen</h3><p>On an iPhone, the game then has its own icon and opens full screen, like any other app.</p>
+   <p>On Android, open the game in Chrome and tap the ⋮ menu, then Add to Home screen or Install.</p></div>
+  <ol>
+   <li><b>Open the game in Safari</b><span><a href="https://thegospelbob.github.io/walkwithjesus/">thegospelbob.github.io/<wbr>walkwithjesus</a></span></li>
+   <li><b>Tap the 3 lines, then Share</b><span>The lines <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg> are left of the address bar. On iOS 26, tap ••• instead. If you already see Share <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6H3v9h10V6h-2M8 10V1M5 4l3-3 3 3"/></svg>, just tap it.</span></li>
+   <li><b>Tap View More, then Add to Home Screen</b><span>View More is the round arrow button. If it isn’t there, scroll down the list.</span></li>
+   <li><b>Leave the switch on and tap Add</b><span>The switch is called Open as Web App. If you don’t see one, just tap Add. Then start the game from its new icon.</span></li>
+  </ol>
  </div></div></section>
 </main>
 

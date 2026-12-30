@@ -1,0 +1,65 @@
+/* Cloud saves with a journey code (js/cloud-ui.js), 2026-12-29. Loaded after clay.css and made of the same pieces.
+   The stage is 540 units tall and 960 or more wide: every screen here must fit 960 x 540 (an iPad or a computer) and a wide phone. */
+.cl-p { object-fit: contain; display: block; flex: none; -webkit-user-drag: none; pointer-events: none; }
+#jr-layer .cl-btn, #cl-card .cl-btn { height: 62px; border-radius: 14px; font: 900 20px Nunito, sans-serif; padding: 0 22px 4px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+#jr-layer .cl-btn.c, #cl-card .cl-btn.c { padding: 0 22px 4px; }
+.cl-btn .cl-p { width: 38px; height: 38px; } .cl-btn.jr-gold .cl-p[src*="/key"] { filter: brightness(.5) saturate(1.2); }
+.cl-btn:disabled { opacity: .75; cursor: default; }
+.cl-row { display: flex; gap: 14px; justify-content: center; }
+.cl-err { margin: 0; font: 900 17px/1.35 Nunito, sans-serif; color: #9c3d24; text-align: center; } .cl-err[hidden] { display: none; }
+#jr-layer .jr-screen > .cl-err { color: #ffd9c4; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); margin: 0 0 8px; }
+.cl-tip { margin: 0; font: 800 15px/1.35 Nunito, sans-serif; color: #7a5432; text-align: center; }
+.cl-r { margin-left: auto; flex: none; }
+
+/* the card over everything */
+#cl-card { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20, 12, 6, .5); font-family: Nunito, sans-serif; color: #4a2c18; }
+#cl-card[hidden] { display: none; }
+#cl-card .jr-card { width: auto; max-width: 740px; padding: 26px 32px 22px; gap: 16px; }
+#cl-card h2 { text-align: center; }
+#cl-card button:focus-visible, body.nav-pad #cl-card button:focus { outline: 5px solid #ffd34e; outline-offset: 2px; }
+.cl-ask { display: flex; gap: 24px; align-items: center; } .cl-ask img { width: 130px; height: 130px; flex: none; } #cl-card .cl-ask h2 { text-align: left; }
+.cl-ask p, .cl-mid, .cl-new p:not(.cl-tip, .cl-err) { margin: 10px 0 0; font: 800 19px/1.4 Nunito, sans-serif; color: #4a3422; } .cl-mid { margin: 0; text-align: center; } .cl-mid b { color: #9c3d24; }
+.cl-ask + .cl-err + .cl-row .cl-btn { flex: 1; }
+.cl-code { display: flex; gap: 10px; justify-content: center; }
+.cl-tile { width: 126px; height: 146px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 400 26px/1 "Lilita One", sans-serif; color: #4a2c18; -webkit-user-select: text; user-select: text;
+  background: linear-gradient(#f8ebca, #f8ebca) center / calc(100% - 5px) calc(100% - 5px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/btn.webp?v=1) 66 fill / 17px / 1px stretch; border-radius: 14px; box-shadow: var(--clay-drop-s); }
+.cl-tile .cl-p { width: 84px; height: 84px; } .cl-tile.n { font-size: 40px; }
+
+/* Cloud saves */
+#cl-page .cl-page { width: 100%; max-width: none; flex: 1; min-height: 0; margin: 18px 0 4px; padding: 10px 32px; gap: 0; }
+.cl-line { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 20px; } .cl-line + .cl-line { border-top: 2px solid rgba(120, 80, 40, .16); }
+.cl-line b { display: block; font: 900 22px Nunito, sans-serif; } .cl-line i { display: block; font: 800 16px/1.3 Nunito, sans-serif; color: #7a5432; }
+#cl-page .cl-page.cl-new { flex: none; margin: auto; width: 780px; max-width: 100%; padding: 30px 34px 24px; flex-direction: row; gap: 26px; align-items: center; } .cl-new > img { width: 150px; height: 150px; flex: none; }
+.cl-new .cl-row { margin: 18px 0 12px; justify-content: flex-start; } .cl-new .cl-tip, .cl-new .cl-err { text-align: left; } .cl-new .cl-err { margin-top: 10px; }
+
+/* Enter your code */
+.cl-slots { display: flex; gap: 8px; flex: none; }
+.cl-slot { flex: 1 1 0; min-width: 0; height: 88px; box-sizing: border-box; padding: 4px 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 400 21px/1.05 "Lilita One", sans-serif; color: #4a2c18; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: linear-gradient(#f2e4bd, #f2e4bd) center / calc(100% - 6px) calc(100% - 6px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/slab.webp?v=1) 84 fill / 16px / 1px stretch; border-radius: 15px; box-shadow: var(--clay-drop-s); }
+.cl-slot .cl-p { width: 48px; height: 48px; } .cl-slot.wait { opacity: .6; color: #9a7c56; } .cl-slot.now { outline: 4px solid #ffd34e; font-size: 26px; }
+.cl-slot span { display: flex; align-items: center; min-height: 24px; white-space: nowrap; } .cl-slot .jr-caret { height: 28px; }
+#cl-enter .jr-name-wrap { margin-top: 18px; gap: 26px; } #cl-enter .jr-kb { flex: none; } #cl-enter .jr-kb[hidden] { display: none; }
+#cl-enter .cl-123 .jr-key { flex-basis: calc((100% - 32px) / 5); height: 92px; font-size: 34px; } #cl-enter .cl-last .jr-key { flex-basis: 170px; font-size: 18px; height: 56px; }
+#cl-enter .jr-kb-col { gap: 10px; } #cl-enter .jr-key { height: 60px; } #cl-enter .jr-side { width: 250px; }
+.cl-sug { display: flex; flex-direction: column; gap: 10px; } #jr-layer .cl-sug .cl-btn { height: 70px; justify-content: flex-start; padding: 0 16px 4px; gap: 14px; font: 400 27px "Lilita One", sans-serif; } .cl-sug .cl-p { width: 54px; height: 54px; }
+#cl-enter .jr-tip { font-size: 17px; } #cl-enter .jr-tip.bad { color: #ffdcb8; }
+
+/* Welcome back, and Which one? */
+.cl-j { box-sizing: border-box; flex: 1 1 0; max-width: 350px; min-height: 200px; padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; color: #4a2c18; position: relative;
+  background: linear-gradient(#f2e4bd, #f2e4bd) center / calc(100% - 6px) calc(100% - 6px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/slab.webp?v=1) 84 fill / 24px / 2px stretch; border-radius: 18px; box-shadow: var(--clay-drop); }
+.cl-j .jr-chips b { font-size: 15px; padding: 4px 9px; } .cl-j .jr-kick { display: flex; align-items: center; gap: 8px; height: 32px; } .cl-j .jr-kick .cl-p { width: 34px; height: 34px; }
+.cl-say { margin: 0 0 14px; text-align: center; font: 800 18px Nunito, sans-serif; color: #fff3dc; text-shadow: 0 1px 4px rgba(0, 0, 0, .65); } .cl-end { margin-bottom: 14px; }
+.cl-two { flex: 1; display: flex; gap: 26px; justify-content: center; align-items: center; min-height: 0; } .cl-v { flex: 0 1 390px; max-width: 390px; }
+#jr-layer .cl-v .cl-btn { width: 100%; margin-top: 8px; }
+.cl-new-tag { position: absolute; right: 18px; top: 24px; background: #6f8f34; color: #fff; border-radius: 9px; padding: 4px 11px; font: 900 15px Nunito, sans-serif; }
+.jr-foot.cl-c-foot { text-align: center; font-size: 17px; }
+
+/* Load Game's foot and a journal waiting in the cloud */
+.jr-foot.cl-foot { display: flex; align-items: center; gap: 10px; } .cl-foot .cl-p { width: 38px; height: 38px; margin: -6px 0; }
+.jr-row-empty .cl-btn { margin-left: auto; height: 60px !important; } .jr-row-empty span { min-width: 0; }
+
+/* the "Saved" tag, and Continue waiting for the cloud */
+#jr-saved .jr-sky:empty { display: none; } #jr-saved .jr-sky img { display: block; width: 30px; height: 30px; margin: -5px 0; } #jr-saved.sky svg { display: none; }
+#title-screen.cl-wait .menu { pointer-events: none; }
+#title-screen.cl-wait::after { content: "Getting your latest journals…"; position: absolute; left: 50%; bottom: max(var(--sb), 40px); transform: translateX(-50%); z-index: 6; padding: 10px 24px 12px; font: 900 18px Nunito, sans-serif; color: #fff3d6; white-space: nowrap;
+  background: linear-gradient(#4e3323, #4e3323) center / calc(100% - 14px) calc(100% - 14px) no-repeat; border: 1px solid transparent; border-image: url(../data/clay/note.webp?v=1) 62 fill / 17px / 1px stretch; border-radius: 15px; }

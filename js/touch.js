@@ -227,7 +227,7 @@
     if (!seen) {
       const card = document.createElement("div");
       card.id = "tc-a2hs"; card.hidden = true;
-      card.innerHTML = `<div class="a2-head"><img class="a2-icon" src="data/icons/icon10-180.png" alt=""><div><b>Walk with Jesus</b><small>Play full screen</small></div></div>`
+      card.innerHTML = `<div class="a2-head"><img class="a2-icon" src="data/icons/icon11-180.png" alt=""><div><b>Walk with Jesus</b><small>Play full screen</small></div></div>`
         + `<span>In Safari tap the <em>3 lines</em> left of the address (or <em>•••</em>), then <em>Share</em>, <em>View More</em>, <em>Add to Home Screen</em>. Start the game from its new icon.</span><button type="button">Got it</button>`;
       document.body.appendChild(card);
       card.querySelector("button").addEventListener("click", () => { card.remove(); try { localStorage.setItem("wwj.a2hs", "1"); } catch (_) { /* */ } });

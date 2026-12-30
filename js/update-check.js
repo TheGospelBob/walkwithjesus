@@ -61,7 +61,7 @@
     card = document.createElement("div");
     card.id = "wwj-update"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Update ready");
     card.dataset.live = live;
-    card.innerHTML = `<div class="up-head"><img class="up-icon" src="data/icons/icon10-180.png" alt=""><div><b>Update ready</b><small>A new version of the game is here</small></div></div>`
+    card.innerHTML = `<div class="up-head"><img class="up-icon" src="data/icons/icon11-180.png" alt=""><div><b>Update ready</b><small>A new version of the game is here</small></div></div>`
       + `<span>Tap <em>Update</em> to load it. Your journals and progress stay saved on this device.</span>`
       + `<div class="up-btns"><button type="button" class="up-later">Later</button><button type="button" class="up-go">Update</button></div>`;
     document.body.appendChild(card);

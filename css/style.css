@@ -631,7 +631,7 @@ body.nav-pad #title-screen button:focus { outline: 4px solid #fff3cc; outline-of
 #wwj-chapters[hidden] { display: none; }
 #wwj-chapters.enter { opacity: 0; transition: none; }
 #wwj-chapters.leave { opacity: 0; pointer-events: none; }
-#wwj-chapters .ch-bg { position: absolute; inset: -6%; background: url(../data/chapters/walk-with-jesus.webp?v=1) center / cover no-repeat;
+#wwj-chapters .ch-bg { position: absolute; inset: -6%; background: url(../data/chapters/walk-with-jesus.webp?v=2) center / cover no-repeat;
   will-change: transform; transform: translate3d(-1.6%, .6%, 0) scale(1.02); animation: ll-drift 28s ease-in-out infinite alternate; backface-visibility: hidden; }
 #wwj-chapters .ch-haze { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0) 55%, rgba(120, 80, 30, .12)); }
 #wwj-chapters .ch-side { position: absolute; top: 0; bottom: 0; left: 57%; right: 0; display: flex; flex-direction: column; align-items: center;

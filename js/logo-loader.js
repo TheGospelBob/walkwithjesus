@@ -6,8 +6,8 @@
 // This file loads before every other script: it shows the boot screen at once, counts the page's assets as they
 // arrive and fades into the opening screen as soon as that screen is ready (not the chapters behind it). LogoLoader.open() shows the same screen for the village load.
 (() => {
-  const ART = "data/chapters/walk-with-jesus.webp?v=1";   // boot: Bobby's Walk with Jesus art, which the chapter screen then sits on
-  const BG = "data/title/title-wide-poster.webp?v=1", LOGO = "data/title/logo-nazareth-v3.webp?v=1";
+  const ART = "data/chapters/walk-with-jesus.webp?v=2";   // boot: Bobby's Walk with Jesus art, which the chapter screen then sits on
+  const BG = "data/title/title-wide-poster.webp?v=1", LOGO = "data/title/logo-nazareth-v3.webp?v=2";
   const MIN_SHOW = 1200;            // ms: never just flash past
   let boot = null;                  // the screen that is up, if any
 

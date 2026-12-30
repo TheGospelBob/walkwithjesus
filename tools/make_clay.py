@@ -5,7 +5,7 @@ import bpy, sys, math, random
 from mathutils import Vector, noise
 OUT = sys.argv[1]; ONLY = sys.argv[2:]
 C = dict(gold="#f0a92c", sun="#f7bd3a", moon="#f2e2b4", cloud="#f3efe4", grey="#aab2bb", dark="#7f8b98", rain="#4f8fc4", wind="#8fb6cc", clay="#c4663a", brown="#7b4a2a",
-  cream="#f3e4c2", green="#8aa253", red="#c8472f", yellow="#edb53c", blue="#5f86c0", night="#3d4d86", stone="#cdc2ad", stone2="#c9b48c", wood="#935429", wood2="#7d4a26", rope="#cfa468", slab="#f1dfba", ink="#5a3820", terra="#c06a3e", dark2="#4e301b", btn="#f6e6c4", btngold="#f3b93c", glass="#9cc4cc", mist="#d9d3c4")
+  cream="#f3e4c2", green="#8aa253", red="#c8472f", yellow="#edb53c", blue="#5f86c0", night="#3d4d86", stone="#cdc2ad", stone2="#c9b48c", wood="#935429", wood2="#7d4a26", rope="#cfa468", slab="#f1dfba", beta="#2c6f8f", ink="#5a3820", terra="#c06a3e", dark2="#4e301b", btn="#f6e6c4", btngold="#f3b93c", glass="#9cc4cc", mist="#d9d3c4")
 def lin(h):
     v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return [x / 12.92 if x < .04045 else ((x + .055) / 1.055) ** 2.4 for x in v] + [1]
 def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -274,7 +274,20 @@ def B_btn(c): slab(4.2, 1.9, .62, .5, c, .3, .03, 3, .04, 16, .008, bump=.22, sc
 def B_round(c): slab(2, 2, .62, .99, c, .3, .03, 5, .035, 16, .01, bump=.2, scale=2.4)
 def B_note():
     slab(5, 3.4, .4, .5, "dark2", .3, .02, 6, .04, 12, .006, bump=.25, scale=2.4); put("gold", roll(rr(4.84, 3.24, .46), .085, .06), .024, 4, .012)
-W = {  # name: (piece, width, height of the picture in units, pixels wide)
+def P_beta():
+    # the BETA badge for the logos and title screens: a blue clay plaque with a rolled gold rim and pressed cream letters (font: Lilita One, BETA_FONT)
+    import os
+    slab(4.3, 1.9, .5, .55, "beta", 0, .035, 5, .035, 6, .02)
+    w, h, r = 4.24 / 2, 1.84 / 2, .55; pts = []
+    for cx, cz, a in ((w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180), (w - r, -h + r, 270)): pts += arc(cx, cz, r, a, a + 90, 8)
+    finish(roll(pts + [pts[0]], .15, -.2), "gold", .03, 5, .02, 3)
+    f = bpy.data.fonts.load(os.environ["BETA_FONT"]); x = -1.68
+    for i, ch in enumerate("BETA"):
+        cu = bpy.data.curves.new(ch, "FONT"); cu.body = ch; cu.font = f; cu.size = 1.56; cu.extrude = .16; cu.bevel_depth = .05; cu.bevel_resolution = 2
+        o = bpy.data.objects.new(ch, cu); bpy.context.collection.objects.link(o); bpy.context.view_layer.update(); wd = o.dimensions.x; lo = min(c[0] for c in o.bound_box)
+        o.location = (x - lo, -.4, -.56 + (.03 if i % 2 else -.02)); o.rotation_euler = (math.pi / 2, math.radians((-2, 1.5, -1, 2)[i]), 0); x += wd + .06
+        finish([o], "cream", .028, 3, .012, i + 11)
+W = { "beta": (P_beta, 4.9, 2.5, 980),  # name: (piece, width, height of the picture in units, pixels wide)
   **{n: (globals()["I_" + n], 2.15, 2.15, 224) for n in "sun moon cloud cloudn gather rain wind after mist evening map menu menul close closel pausel task pause gear".split()},
   "stone": (lambda: P_stone(2, 2, 1), 2.3, 2.3, 256), "stone2": (lambda: P_stone(2, 1.94, 6), 2.3, 2.3, 256), "stonewide": (lambda: P_stone(5.6, 1.75, 3), 6, 2.05, 640), "stonecard": (lambda: P_stone(6.4, 4.2, 5, .8), 6.8, 4.6, 760), "stonetray": (lambda: P_stone(4.4, 4.6, 8, .7), 4.8, 5, 560),
   "wood": (lambda: P_plank(2, 1.72, 1, True, 1), 2.2, 2.5, 256), "woodwide": (lambda: P_plank(5.4, 1.5, 1, True, 4), 5.7, 2.3, 640), "woodcard": (lambda: P_plank(6.4, 4, 2, True, 2), 6.7, 4.9, 760), "woodtray": (lambda: P_plank(4.4, 4.5, 4, True, 5), 4.7, 5.4, 560),

@@ -6,14 +6,14 @@
   // Opened from the chapter select (js/chapters.js), which leaves a note for this visit. Anyone else goes to the front door first.
   (() => { const g = (s, k) => { try { return s.getItem(k); } catch (_) { return "storage off"; } };
     if ((!g(sessionStorage, "wwj.chapter") || !(g(localStorage, "wwj.privacy") || g(sessionStorage, "wwj.privacy")))) location.replace("./"); })();
-  window.WWJ_BUILD = "2026-12-30b";
+  window.WWJ_BUILD = "2026-12-30c";
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1c3a">
-<link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon10-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="data/icons/icon11-192.png">
 <title>Joseph's Dream</title>
 <link rel="stylesheet" href="css/josephs-dream.css?v=2026-12-29a">
 <link rel="stylesheet" href="css/clay-chapters.css?v=2">
@@ -38,7 +38,7 @@
   <button id="act" hidden></button>
   <section id="say" hidden aria-live="polite"><div class="slab"><h3 id="s-who"></h3><p id="s-text"></p><cite id="s-ref"></cite><p id="s-note"></p><div id="s-how" hidden></div><div id="s-btns"><button id="s-alt" class="clay gold" hidden></button><button id="s-go" class="clay">Continue</button></div></div></section>
   <section id="intro" class="screen" hidden>
-    <img class="sign" src="data/joseph/logo.webp?v=1" alt="Joseph's Dream">
+    <img class="sign" src="data/joseph/logo.webp?v=2" alt="Joseph's Dream">
     <div class="foot">
       <button class="clay big" id="m-go">Play</button>
       <button class="clay sand" id="m-end" hidden>Endless Dream</button>
@@ -49,7 +49,7 @@
   </section>
   <section id="card" class="screen shade" hidden><div class="slab"><h2 id="c-title"></h2><div id="c-body"></div><div id="c-btns"></div></div></section>
   <div id="fade" aria-hidden="true"></div>
-  <div id="loading"><img src="data/joseph/logo.webp?v=1" alt="Joseph's Dream"><div class="lbar"><i id="lfill"></i></div><p id="lmsg" hidden></p></div>
+  <div id="loading"><img src="data/joseph/logo.webp?v=2" alt="Joseph's Dream"><div class="lbar"><i id="lfill"></i></div><p id="lmsg" hidden></p></div>
 </main>
 <div id="turn"><div class="phone" aria-hidden="true"><i></i></div><p>Turn your phone sideways to play</p><button class="clay sand" id="turn-home">Back to chapters</button></div>
 <script src="js/vendor/three.min.js?v=2026-12-20m"></script>

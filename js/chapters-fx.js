@@ -99,7 +99,7 @@ void main(){
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const n of ["uImg", "uMask", "uLet", "uCloud", "uA", "uB", "uBH", "uT", "uPress", "uSweep", "uStaff", "uMorn", "uDusk", "uFlick", "uBlink"]) U[n] = gl.getUniformLocation(prog, n);
-    const [im, mk, lt, cl, oc] = await Promise.all(["data/chapters/walk-with-jesus.webp?v=1", "data/chapters/fx-masks.png" + V, "data/chapters/fx-letters.png" + V,
+    const [im, mk, lt, cl, oc] = await Promise.all(["data/chapters/walk-with-jesus.webp?v=2", "data/chapters/fx-masks.png" + V, "data/chapters/fx-letters.png" + V,
       "data/chapters/fx-clouds.png" + V, "data/chapters/fx-occluder.png" + V].map(loadImg));
     [im, mk, lt, cl].forEach((i, k) => tex(i, k));
     gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uMask, 1); gl.uniform1i(U.uLet, 2); gl.uniform1i(U.uCloud, 3);

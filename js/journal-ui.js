@@ -96,12 +96,23 @@ const JournalUI = (() => {
     const pickFoot = d === "pad" ? "A Choose · B Back · A used journal asks before it's erased" : d === "touch" ? "Tap a journal. A used journal asks before it's erased." : "Enter Choose · Esc Back · A used journal asks before it's erased";
     const loadFoot = d === "pad" ? "A Load · B Back · The bin deletes (it asks first)" : d === "touch" ? "Tap a journal to play. The bin deletes it (it asks first)." : "Enter Load · Esc Back · The bin deletes (it asks first)";
     $("#jr-pick .jr-foot").textContent = pickFoot; $("#jr-load .jr-foot").textContent = loadFoot;
+    if (cloud()) CloudUI.feet(layer);
     $(".jr-tip", layer).textContent = d === "pad" ? "Stick or D-pad moves, A types, X deletes, Y picks a name, Menu is done."
       : d === "touch" ? "Tap the letters, or let the game pick a name from the time."
       : "Just type on your keyboard. Enter is done, Backspace deletes.";
     $(".jr-hold-label", layer).textContent = d === "pad" ? "Hold A to erase" : d === "touch" ? "Press and hold to erase" : "Hold to erase";
     $(".jr-c-tip", layer).textContent = d === "pad" ? "Hold A until the bar fills, so a stray press can't wipe a save." : d === "touch" ? "Keep your finger on it until the bar fills, so a stray tap can't wipe a save." : "Hold Enter or the mouse button until the bar fills, so a stray click can't wipe a save.";
   }
+
+  // ---- for js/cloud-ui.js: its screens sit in this layer and use the same Back, keys and erase check
+  function openScreen(id, onBack, first) { back = onBack || null; show(id); if (first) focusFirst(first); }
+  function check({ title: heading, body, keep, hold, action }) {
+    build(); confirmAction = action; prevFocus = document.activeElement;
+    $("#jr-c-title").textContent = heading; $(".jr-c-body", layer).textContent = body; refreshTips();
+    $(".jr-keep", layer).textContent = keep; if (hold) $(".jr-hold-label", layer).textContent = hold;
+    $(".jr-c-tip", layer).textContent = "Hold it until the bar fills."; $("#jr-confirm").hidden = false; focusFirst(".jr-keep");
+  }
+  const cloud = () => typeof CloudUI !== "undefined" && Cloud.can();
 
   // ---- New Game: pick a journal
   let onStart = null, onCancel = null;
@@ -118,6 +129,7 @@ const JournalUI = (() => {
     const box = $("#jr-pick .jr-cards", layer || (build(), layer));
     box.innerHTML = list.map(cardHtml).join("");
     box.querySelectorAll(".jr-card-btn").forEach((b) => b.addEventListener("click", () => pickSlot(+b.dataset.n)));
+    if (cloud()) CloudUI.pick($("#jr-pick", layer), () => openNew(onStart, onCancel));
     show("jr-pick");
     const firstEmpty = list.find((j) => j.empty);
     focusFirst(`.jr-card-btn[data-n="${firstEmpty ? firstEmpty.n : 1}"]`);
@@ -153,6 +165,7 @@ const JournalUI = (() => {
         if (Journals.any()) openLoad(onStart, onCancel); else { close(); onCancel && onCancel(); }
       });
     }));
+    if (cloud()) CloudUI.load($("#jr-load", layer), () => openLoad(onStart, onCancel), list);
     show("jr-load");
     const act = list.find((j) => j.active && !j.empty) || list.find((j) => !j.empty);
     focusFirst(act ? `.jr-row-btn[data-n="${act.n}"]` : ".jr-back");
@@ -181,7 +194,8 @@ const JournalUI = (() => {
     confirmAction = action; prevFocus = document.activeElement;
     $("#jr-c-title").textContent = heading;
     $(".jr-c-body", layer).textContent = `${j.name || `Journal ${j.n}`}'s journey will be erased: ${j.chapter}, ${j.coins} coins, ${j.pages} pages, ${j.items} items, ${Journals.fmtPlayed(j.played)} played. This can't be undone.`;
-    refreshTips();
+    refreshTips(); $(".jr-keep", layer).textContent = "Keep my journey";
+    if (typeof Cloud !== "undefined" && Cloud.on()) $(".jr-c-body", layer).textContent += " It is erased from the cloud too.";
     $("#jr-confirm").hidden = false;
     focusFirst(".jr-keep");
   }
@@ -257,6 +271,7 @@ const JournalUI = (() => {
     const k = e.key;
     if (k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); goBack(); return; }
     if (!$("#jr-confirm").hidden) return;
+    if (screen === "cl-enter" && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && CloudUI.typed(k)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (screen === "jr-name" && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (k === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); finishName(); return; }
       if (k === "Backspace") { e.preventDefault(); e.stopImmediatePropagation(); erase1(); return; }
@@ -267,12 +282,13 @@ const JournalUI = (() => {
   }
   function onPad(b) {
     if (!layer || layer.hidden || !$("#jr-confirm").hidden) return;
+    if (screen === "cl-enter" && b === "x") CloudUI.typed("Backspace");
     if (screen !== "jr-name") return;
     if (b === "x") erase1(); else if (b === "y") randomName(); else if (b === "menu") finishName();
   }
 
   return {
-    openNew, openLoad, resume, close,
+    openNew, openLoad, resume, close, openScreen, check, back: () => goBack(), layer: () => { build(); return layer; }, get screen() { return layer && !layer.hidden ? screen : null; },
     isOpen: () => !!layer && !layer.hidden,
   };
 })();

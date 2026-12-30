@@ -91,6 +91,13 @@ const Journals = (() => {
     set(LIVE, get(SLOT(n)) || "{}");
     return true;
   }
+  // The cloud copy (js/cloud.js) sets all three journals at once, on the opening screens only. Quiet: no "Saved" tag, no copy back up.
+  function adopt(slots, saves, act) {
+    const m = meta(); m.slots = slots; m.active = act && slots[act - 1] ? act : 0;
+    for (let i = 0; i < N; i++) if (slots[i]) set(SLOT(i + 1), saves[i]); else del(SLOT(i + 1));
+    if (m.active) set(LIVE, saves[m.active - 1]); else del(LIVE);
+    writeMeta(m);
+  }
   function rename(n, name) {
     const m = meta(); if (!m.slots[n - 1]) return;
     m.slots[n - 1].name = name; writeMeta(m);
@@ -114,16 +121,21 @@ const Journals = (() => {
 
   // ---- the small "Saved" tag in the corner while playing (at most every 15 seconds)
   let tag = null, lastShown = 0, hideT = 0;
-  function showSaved(force) {
+  const CLOUD = { ok: '<img src="data/clay/code/saved.webp" alt="">', wait: '<img src="data/clay/code/waiting.webp" alt="">' };
+  async function showSaved(force) {
+    const up = typeof Cloud !== "undefined" && Cloud.on() ? (force ? Cloud.sync(false) : Cloud.saved()) : null;      // a copy to the cloud, when one is due
     if (!running() && !force) return;
     const now = Date.now(); if (!force && now - lastShown < 15000) return; lastShown = now;
+    // with cloud saves on, the tag says so only once the copy has arrived (or that it is waiting)
+    let sky = ""; if (up) sky = (await Promise.race([up, new Promise((ok) => setTimeout(() => ok("slow"), 2500))])) === true ? "ok" : Cloud.state === "wait" ? "wait" : "";
     if (!tag) {
       tag = document.createElement("div"); tag.id = "jr-saved"; tag.setAttribute("aria-live", "polite");
-      tag.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span></span>';
+      tag.innerHTML = '<i class="jr-sky"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg><span></span>';
       document.body.appendChild(tag);
     }
     const j = active();
-    tag.querySelector("span").textContent = j && j.name ? `Saved to ${j.name}'s journal` : "Saved";
+    tag.querySelector(".jr-sky").innerHTML = CLOUD[sky] || ""; tag.classList.toggle("sky", !!sky);
+    tag.querySelector("span").textContent = sky === "wait" ? "Saved here. Waiting for internet." : j && j.name ? `Saved to ${j.name}'s journal${sky ? " and the cloud" : ""}` : sky ? "Saved here and in the cloud" : "Saved";
     tag.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => tag.classList.remove("show"), force ? 2600 : 1800);
   }
   listeners.push(() => showSaved(false));
@@ -139,5 +151,5 @@ const Journals = (() => {
     return diff === 0 ? `Today ${time}` : diff === 1 ? "Yesterday" : d.toLocaleDateString([], { month: "short", day: "numeric" });
   }
 
-  return { N, list, active, any, create, load, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, showSaved, quietly, onSave: (f) => listeners.push(f) };
+  return { N, list, active, any, create, load, adopt, rename, erase, addPlay, summary, fmtPlayed, fmtWhen, showSaved, quietly, onSave: (f) => listeners.push(f) };
 })();

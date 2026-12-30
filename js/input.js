@@ -247,7 +247,7 @@ const Input = (() => {
   }
   function overlayOpen() {
     const vis = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
-    return vis("wwj-report") || vis("vg-close") || vis("vg-credits") || vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
+    return vis("cl-card") || vis("wwj-report") || vis("vg-close") || vis("vg-credits") || vis("vg-pause") || vis("vg-shop") || vis("vg-end") || vis("vg-chooser") || vis("vg-confirm") || vis("lv-pause") || vis("lv-end") || vis("st-pause") || vis("st-reader") || vis("st-confirm") || vis("options-screen");
   }
   // the save journals' screens sit on the title (js/journal-ui.js); while one is open the title list is not in charge
   const jrOpen = () => !!document.querySelector("#jr-layer:not([hidden])");
@@ -257,7 +257,7 @@ const Input = (() => {
   const SCOPES = "#wwj-chapters:not([hidden]), #vg-chooser:not([hidden]), #vg-close:not([hidden]), #vg-credits:not([hidden]), #vg-end:not([hidden]), #vg-shop:not([hidden]), #vg-pause:not([hidden]), #lv-pause:not([hidden]), #lv-end:not([hidden]), #st-pause:not([hidden]), #st-reader:not([hidden]), " +
     "#creator-screen:not([hidden]) .cr-panel:not([hidden]), #options-screen:not([hidden]) .options-panel, #title-screen:not([hidden]) .menu, #jr-layer:not([hidden]) .jr-screen:not([hidden])";
   function scopeEl() {
-    const c = document.querySelector("#wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden]), #jr-confirm:not([hidden])");
+    const c = document.querySelector("#cl-card:not([hidden]), #wwj-report:not([hidden]), #st-confirm:not([hidden]), #vg-confirm:not([hidden]), #jr-confirm:not([hidden])");
     if (c) return c;
     const o = document.querySelector("#options-screen:not([hidden]) .options-panel");
     if (o) return o;

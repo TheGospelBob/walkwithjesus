@@ -170,6 +170,106 @@ def I_flag(): put("wood", roll([(-.55, -.9), (-.55, .9)], .1), sm=4); put("red",
 def I_reset(): put("clay", roll(arc(0, -.02, .58, 60, 350, 24), .15), sm=4); put("clay", [flat([(.1, .92), (.78, .5), (.12, .12)], .3)], sm=6)
 def I_lock(): put("stone2", roll([(-.36, .05)] + arc(0, .28, .36, 180, 0, 12) + [(.36, .05)], .12), sm=4); put("gold", [flat([(-.62, .12), (.62, .12), (.62, -.82), (-.62, -.82)], .42)], sm=9); put("brown", [ball(0, -.26, .13, -.22, .5)] + roll([(0, -.3), (0, -.54)], .06, -.22), .02, 3, .004)
 def I_check(): put("green", roll([(-.62, 0), (-.18, -.46), (.66, .52)], .2), sm=5)
+# ---- the forty pictures of a journey code (js/cloud.js), and three for cloud saves. Rendered to data/clay/code. ("code" on the command line makes them all)
+C.update(leaf="#7f9a4c", leafd="#5f7d3a", olive="#5d6b2e", water="#5b9fce", water2="#8cc4e2", white="#f6efe0", flame="#f7a928", rock="#a89c8a", crust="#c98a45", purple="#6f4a86", pink="#dba4a4", fleece="#f4ead6", face="#4c3626", hill="#93a85a", fishc="#6fa3b5", dough="#e3b878")
+def leaf(x, z, a, L=.5, w=.17, y=0):
+    return roll([(x + math.cos(a) * L * t / 8, z + math.sin(a) * L * t / 8) for t in range(9)], w, y, lambda f: .25 + .75 * math.sin(math.pi * min(1, f * .9 + .08)))
+def I_olive():
+    put("wood", roll([(-.85, -.6), (-.4, -.2), (.1, .1), (.72, .56)], .075, .05), .02, 3)
+    for i, (x, z, a) in enumerate(((-.5, -.28, 1.9), (-.12, -.02, 2.0), (.3, .25, 2.1), (.66, .5, 1.5), (.05, .08, -.35), (.4, .32, -.2))): put("leaf", leaf(x, z, a, .54, .16, -.03), .02, 4, .01, i)
+    put("olive", [ball(-.38, -.62, .25, -.12, .9)], .022, 4); put("olive", [ball(.12, -.5, .25, -.16, .9)], .022, 4, seed=2)
+def I_lamp():   # a household oil lamp: low bowl, spout and flame
+    b = ball(-.2, -.42, .62, 0, .8); b.scale = (1.1, .8, .58)
+    put("clay", [b, flat([(-.52, -.9), (.12, -.9), (.04, -.72), (-.44, -.72)], .6)] + roll([(.2, -.42), (.6, -.34), (.82, -.2)], .2, 0, lambda f: 1.15 - .25 * f) + roll(arc(-.8, -.4, .2, 50, 310, 12), .08), sm=6)
+    d = ball(-.2, -.1, .24, -.12, .7); d.scale = (1.2, .7, .4); put("brown", [d], .02, 3)
+    put("flame", roll([(.82, .12), (.83, .3), (.79, .55), (.84, .85)], .22, -.05, lambda f: 1 - .85 * f ** 1.3), .02, 5); put("cream", roll([(.82, .12), (.82, .36)], .11, -.25, lambda f: 1 - .6 * f), .016, 3)
+def I_river():
+    for i, (z, c) in enumerate(((.55, "water2"), (.18, "water"), (-.19, "water2"), (-.56, "water"))): put(c, roll([(-.8 + 1.6 * t / 16, z + .12 * math.sin(t * .8 + i * .5)) for t in range(17)], .19, i * -.03), .026, 5, .012, i)
+def I_dove():
+    put("white", [ball(-.02, -.2, .46, 0, .75), ball(.18, -.16, .4, 0, .7), ball(.5, .2, .27, 0, .8)] + roll([(-.3, -.24), (-.6, -.3), (-.86, -.22)], .19, 0, lambda f: 1 - .25 * f) + roll([(.3, -.05), (.48, .15)], .27), .026, 7)
+    put("cream", roll([(.12, -.1), (-.1, .3), (-.42, .62), (-.72, .78)], .24, -.28, lambda f: 1 - .5 * f) + roll([(.02, -.12), (-.3, .14), (-.72, .36)], .2, -.28, lambda f: 1 - .5 * f), .024, 5)
+    put("gold", roll([(.72, .2), (.93, .12)], .08, -.05, lambda f: 1 - .6 * f), .016, 3, .003); put("brown", [ball(.58, .28, .05, -.22, .7)], .012, 2, .001)
+def I_rope():
+    for i in range(4): put("rope" if i % 2 == 0 else "stone2", roll([(.76 * math.cos(t * math.pi / 14), -.5 + i * .25 + .2 * math.sin(t * math.pi / 14)) for t in range(29)], .13, 0), .022, 4, .01, i)
+    put("rope", roll([(.68, -.45), (.82, -.7), (.88, -.86)], .12, -.2), .022, 4)
+def I_rock(): put("rock", [ball(-.2, -.25, .62, 0, .8), ball(.38, -.4, .48, 0, .8), ball(.02, .12, .42, 0, .8)], .05, 2, .09, 4)
+def I_key(): put("gold", roll(arc(-.45, .2, .34, 0, 360, 20), .14) + roll([(-.18, .02), (.8, -.6)], .12) + roll([(.48, -.4), (.34, -.64)], .1) + roll([(.74, -.56), (.6, -.8)], .1), .024, 4)
+def I_bread():   # a round flat loaf, scored across
+    put("crust", [ball(0, 0, .86, 0, .32)], .03, 6, .03); [put("dough", roll([(x - .14, -.36), (x + .14, .36)], .07, -.26), .02, 3, .006, i) for i, x in enumerate((-.36, 0, .36))]
+def I_fish():
+    b = ball(.08, 0, .56, 0, .5); b.scale = (1.22, .5, .72); put("fishc", [b] + [flat([(-.5, 0), (-.94, .42), (-.8, 0), (-.94, -.42)], .2)], .026, 6); put("water2", [flat([(-.1, .36), (.36, .34), (.0, .66)], .14, .02), flat([(-.02, -.34), (.3, -.34), (.02, -.6)], .14, .02)], .022, 4)
+    put("white", [ball(.5, .1, .1, -.24, .6)], .016, 3, .002); put("brown", [ball(.52, .1, .05, -.31, .6)], .012, 2, .001); put("water2", roll(arc(.12, 0, .34, -48, 48, 8), .035, -.26), .016, 2, .003)
+def I_boat():
+    put("wood", [flat([(-.92, -.2), (.92, -.2), (.62, -.72), (-.62, -.72)], .6)], .03, 7); put("wood2", roll([(-.9, -.16), (.9, -.16)], .08, -.1), .022, 3); put("wood2", roll([(0, -.2), (0, .86)], .07, .05), .022, 3)
+    put("cream", [flat([(.08, .8), (.08, -.02), (.74, .0), (.5, .46)], .14)], .024, 5); put("cream", [flat([(-.08, .66), (-.08, -.02), (-.6, .0)], .14)], .024, 5, seed=2)
+def I_sheep():
+    put("face", roll([(-.36, -.4), (-.36, -.78)], .11, .05) + roll([(.28, -.4), (.28, -.78)], .11, .05), .022, 3)
+    put("fleece", [ball(x, z, r, 0, .8) for x, z, r in ((-.42, -.1, .38), (-.1, .1, .42), (.26, -.02, .38), (-.1, -.24, .42), (-.5, .12, .28), (.2, -.26, .32))], .03, 5, .02); h = ball(.6, .16, .25, -.12, .8); h.scale = (.9, .8, 1.15); put("face", [h] + leaf(.46, .3, 2.6, .3, .1, -.14), .02, 4); put("fleece", [ball(.52, .4, .19, -.06, .8)], .024, 4); put("white", [ball(.66, .22, .05, -.32, .6)], .012, 2, .001)
+def I_tree(): put("wood", roll([(0, -.9), (.02, -.4), (-.02, 0)], .17), .026, 4); put("leafd", [ball(x, z, r, 0, .8) for x, z, r in ((-.4, .12, .38), (.4, .14, .38), (0, .46, .44), (0, .1, .42))], .03, 5, .04)
+def I_palm():
+    put("wood", roll([(-.1, -.9), (.0, -.4), (.06, .2)], .13, .05, lambda f: 1.15 - .35 * f), .024, 3, .02)
+    for i, (a, b) in enumerate(((-.82, .02), (-.62, .56), (-.05, .72), (.6, .56), (.86, .06))): put("leaf" if i % 2 else "leafd", roll([(.06, .26), (.06 + (a - .06) * .55, .3 + (b - .2) * .8 + .1), (a, b)], .17, -.04 * i, lambda f: .5 + .9 * math.sin(math.pi * (f * .85 + .1)) if f < .95 else .35), .024, 4, .012, i)
+def I_lily():
+    put("leafd", roll([(0, -.92), (.02, -.1)], .07, .05) , .02, 3); put("leaf", leaf(.02, -.75, .75, .62, .13), .02, 4); put("leaf", leaf(.0, -.8, 2.4, .6, .13), .02, 4, seed=2)
+    for i, a in enumerate((2.65, 2.1, 1.57, 1.04, .49)): put("white", leaf(0, -.05, a, .86, .2, (.08, -.02, .1, -.02, .08)[i]), .022, 4, .008, i)
+    put("gold", roll([(0, .05), (0, .42)], .06, -.24) + [ball(0, .46, .09, -.24)], .018, 3, .003)
+def I_grape():
+    for i, (x, z) in enumerate(((-.42, .22), (0, .26), (.42, .22), (-.22, -.1), (.22, -.1), (0, -.42), (-.0, -.02), (0, -.74))): put("purple", [ball(x, z, .25, -.05 * (i % 3), .9)], .024, 3, .006, i)
+    put("wood", roll([(0, .4), (.05, .9)], .06, .05), .02, 3); put("leaf", [ball(.36, .62, .24, -.05, .35), ball(.56, .5, .18, -.05, .35), ball(.3, .5, .18, -.05, .35)], .022, 4)
+def I_fig():
+    put("purple", [ball(0, -.3, .56, 0, .9)] + roll([(0, .0), (0, .55)], .34, 0, lambda f: 1 - .62 * f), .028, 7); put("leafd", roll([(0, .52), (.06, .84)], .09), .02, 3); put("pink", roll([(-.26, .1), (-.34, -.4)], .03, -.46) + roll([(.26, .1), (.34, -.4)], .03, -.46), .014, 2, .003)
+def I_wheat():
+    put("rope", roll([(-.1, -.92), (.0, 0), (.02, .3)], .055, .06), .018, 3)
+    for i in range(4):
+        for k in (-1, 1): put("gold", leaf(.0, -.12 + i * .22, math.pi / 2 - k * .62, .42, .13, -.02 * i), .02, 3, .006, i + k)
+    put("sun", leaf(.01, .58, math.pi / 2, .36, .13, -.06), .02, 3)
+def I_jar():
+    put("clay", [ball(0, -.26, .58, 0, .85)] + roll([(0, .1), (0, .56)], .3, 0, lambda f: 1.1 - .3 * f) + roll(arc(-.4, .3, .24, 60, 260, 10), .075) + roll(arc(.4, .3, .24, 120, -80, 10), .075) + [flat([(-.34, -.92), (.34, -.92), (.28, -.7), (-.28, -.7)], .5)], .026, 5); put("rope", roll(arc(0, .62, .26, 0, 360, 16), .08, -.02), .02, 3); put("cream", roll([(-.5, -.18), (.5, -.18)], .045, -.5), .016, 2)
+def I_cup():
+    put("stone2", [flat([(-.58, .62), (.58, .62), (.4, -.12), (-.4, -.12)], .7)] + roll([(0, -.1), (0, -.62)], .12) + [flat([(-.42, -.62), (.42, -.62), (.42, -.8), (-.42, -.8)], .5)], .028, 9); d = ball(0, .62, .5, -.1, .7); d.scale = (1, .7, .22); put("purple", [d], .02, 3)
+def I_well():
+    for r in range(3):
+        for i in range(4 if r % 2 else 3): n = 4 if r % 2 else 3; w = 1.5 / n; put("stone" if (i + r) % 2 else "stone2", [flat([(-.75 + i * w + .03, -.86 + r * .3), (-.75 + (i + 1) * w - .03, -.86 + r * .3), (-.75 + (i + 1) * w - .03, -.6 + r * .3), (-.75 + i * w + .03, -.6 + r * .3)], .5)], .024, 5, .012, i + r)
+    put("wood", roll([(-.62, .0), (-.62, .8)], .09) + roll([(.62, .0), (.62, .8)], .09) + roll([(-.74, .8), (.74, .8)], .1), .022, 3); put("rope", roll([(0, .76), (0, .4)], .045, -.05), .016, 2); put("clay", [ball(0, .26, .2, -.05, .9)], .02, 3)
+def I_hill(): put("hill", [ball(-.34, -.62, .62, .1, .5), ball(.36, -.56, .56, 0, .5)], .03, 5, .02); sun(.1, .42, .5, .3); crop()
+def I_ring(): put("gold", roll(arc(0, -.18, .54, 0, 360, 28), .15), .024, 4); put("red", [ball(0, .56, .26, -.04, .8)], .022, 2, .006)
+def I_net():
+    for i in range(4): put("rope", roll([(-.72 + i * .02, .5 - i * .36), (.0, .4 - i * .36), (.72, .5 - i * .36)], .05), .018, 2, .004, i); put("stone2", roll([(-.6 + i * .4, .62), (-.55 + i * .37, -.68)], .05, -.05), .018, 2, .004, i)
+    put("wood", roll([(-.86, .62), (.86, .62)], .1, -.05), .022, 3)
+    for i in range(4): put("rock", [ball(-.55 + i * .37, -.76, .11, -.05)], .02, 3, .004)
+def I_door():
+    put("stone2", roll([(-.62, -.86), (-.62, .3)] + arc(0, .3, .62, 180, 0, 12) + [(.62, -.86)], .16), .026, 4); put("wood", [flat([(-.5, -.88), (.5, -.88), (.5, .3)] + arc(0, .3, .5, 0, 180, 10)[1:-1] + [(-.5, .3)], .2, .02)], .024, 3)
+    for x in (-.17, .17): put("wood2", roll([(x, -.82), (x, .68)], .028, -.12), .014, 1, .002)
+    put("gold", roll(arc(.32, -.2, .09, 0, 360, 10), .035, -.18), .012, 2, .001)
+def I_tent():
+    put("cream", [flat([(-.92, -.72), (.92, -.72), (.0, .72)], .4)], .028, 6); put("wood2", [flat([(-.28, -.74), (.28, -.74), (0, .16)], .2, -.16)], .022, 4); put("clay", roll([(-.92, -.72), (0, .74)], .07, -.2) + roll([(.92, -.72), (0, .74)], .07, -.2), .02, 3); put("wood", roll([(-.02, .66), (.12, .94)], .05) + roll([(.02, .66), (-.12, .94)], .05), .018, 2)
+def I_scroll():
+    put("cream", [flat([(-.56, .62), (.56, .62), (.56, -.62), (-.56, -.62)], .16)], .024, 4); put("slab", roll([(-.66, .66), (.66, .66)], .17, -.04) + [], .026, 3); put("slab", roll([(-.66, -.66), (.66, -.66)], .17, -.04), .026, 3, seed=2)
+    for i, w in enumerate((.36, .3, .36)): put("brown", roll([(-w, .28 - i * .26), (w, .28 - i * .26)], .045, -.12), .016, 2, .003, i)
+    put("wood", roll([(-.9, .66), (-.8, .66)], .09) + roll([(.9, .66), (.8, .66)], .09) + roll([(-.9, -.66), (-.8, -.66)], .09) + roll([(.9, -.66), (.8, -.66)], .09), .02, 2)
+def I_crown():
+    put("gold", [flat([(-.78, -.55), (.78, -.55), (.84, .42), (.42, -.02), (0, .62), (-.42, -.02), (-.84, .42)], .34)], .026, 5); put("sun", roll([(-.78, -.52), (.78, -.52)], .13, -.08), .022, 3)
+    for x, c in ((-.42, "blue"), (0, "red"), (.42, "blue")): put(c, [ball(x, -.52, .1, -.22, .7)], .016, 2, .002)
+def I_harp():
+    put("wood", roll([(-.5, -.8), (-.62, .1), (-.56, .74)], .13) + roll([(-.56, .74), (.0, .5), (.62, .72)], .12) + roll([(.62, .72), (.4, -.1), (-.46, -.78)], .14), .024, 4)
+    for i, (x, a, b) in enumerate(((-.32, .58, -.6), (-.1, .48, -.44), (.12, .46, -.28), (.32, .54, -.08))): put("cream", roll([(x, a), (x, b)], .028, -.02), .014, 1, .001)
+def I_nest():
+    for i, x in enumerate((-.34, .02, .38)): e = ball(x, .06, .24, -.02 * i, .9); e.scale = (.85, .8, 1.15); put("water2" if i != 1 else "white", [e], .02, 3, .003, i)
+    for i in range(4): w = .84 - i * .1; put("wood" if i % 2 else "rope", roll([(-w, -.08 - i * .17 + .06), (0, -.14 - i * .17), (w, -.08 - i * .17 + .06)], .125, -.12), .024, 3, .03, i)
+def I_honey():   # honeycomb, dripping
+    for i, (x, z) in enumerate(((-.36, .5), (.36, .5), (0, -.02 + .0), (-.72, -.0), (.72, -.0), (-.36, -.52), (.36, -.52))): put("gold", roll([(x + math.cos(math.radians(30 + a * 60)) * .34, z + math.sin(math.radians(30 + a * 60)) * .34) for a in range(7)], .085, 0), .02, 3, .006, i)
+    for x, z in ((-.36, .5), (0, -.02), (.72, 0), (-.36, -.52)): put("flame", [ball(x, z, .27, .02, .4)], .022, 3)
+def I_feather():
+    put("white", roll([(-.5, -.5), (-.1, .0), (.3, .42), (.62, .8)], .3, 0, lambda f: .45 + .75 * math.sin(math.pi * (f * .8 + .12))), .028, 6); put("stone2", roll([(-.86, -.9), (-.4, -.36), (.2, .3), (.46, .6)], .045, -.36), .018, 2, .004)
+def I_fire():
+    put("wood", roll([(-.62, -.8), (.5, -.52)], .13) + [], .022, 3); put("wood2", roll([(.62, -.8), (-.5, -.52)], .13, -.12), .022, 3)
+    put("clay", roll([(0, -.4), (-.04, .1), (.08, .5), (.0, .88)], .46, .05, lambda f: 1 - .88 * f ** 1.2), .028, 5); put("flame", roll([(.0, -.4), (.05, 0), (-.03, .42)], .32, -.22, lambda f: 1 - .82 * f), .024, 4); put("cream", roll([(0, -.42), (0, -.06)], .17, -.42, lambda f: 1 - .7 * f), .018, 3)
+def I_ladder():
+    put("wood", roll([(-.44, -.9), (-.34, .9)], .1) + roll([(.44, -.9), (.34, .9)], .1), .022, 3)
+    for i in range(5): put("rope", roll([(-.42, -.62 + i * .31), (.42, -.62 + i * .31)], .08, -.08), .02, 3, .006, i)
+def I_saved(): cloud(0, .05, 1.08); put("green", roll([(-.36, .0), (-.1, -.28), (.42, .3)], .13, -.62), .022, 4)
+def I_waiting(): cloud(0, .05, 1.08, 0, "grey"); [put("cream", [ball(x, .02, .11, -.6)], .02, 2) for x in (-.3, 0, .3)]
+CODE = "olive lamp river dove rope rock key star moon sun cloud basket coin house bread fish boat sheep tree palm lily grape fig wheat jar cup well hill ring net door tent scroll crown harp nest honey feather fire ladder".split()
 def B_btn(c): slab(4.2, 1.9, .62, .5, c, .3, .03, 3, .04, 16, .008, bump=.22, scale=2.4)
 def B_round(c): slab(2, 2, .62, .99, c, .3, .03, 5, .035, 16, .01, bump=.2, scale=2.4)
 def B_note():
@@ -179,11 +279,12 @@ W = {  # name: (piece, width, height of the picture in units, pixels wide)
   "stone": (lambda: P_stone(2, 2, 1), 2.3, 2.3, 256), "stone2": (lambda: P_stone(2, 1.94, 6), 2.3, 2.3, 256), "stonewide": (lambda: P_stone(5.6, 1.75, 3), 6, 2.05, 640), "stonecard": (lambda: P_stone(6.4, 4.2, 5, .8), 6.8, 4.6, 760), "stonetray": (lambda: P_stone(4.4, 4.6, 8, .7), 4.8, 5, 560),
   "wood": (lambda: P_plank(2, 1.72, 1, True, 1), 2.2, 2.5, 256), "woodwide": (lambda: P_plank(5.4, 1.5, 1, True, 4), 5.7, 2.3, 640), "woodcard": (lambda: P_plank(6.4, 4, 2, True, 2), 6.7, 4.9, 760), "woodtray": (lambda: P_plank(4.4, 4.5, 4, True, 5), 4.7, 5.4, 560),
   **{n: (globals()["I_" + n], 2.15, 2.15, 224) for n in "play playl book badge star basket find house coin back plus sound mute picture help pad flag reset lock check".split()},
+  **{"code/" + n: (globals()["I_" + n], 2.15, 2.15, 192) for n in CODE + ["saved", "waiting"]}, "code/cloud": (lambda: cloud(0, 0, 1.08), 2.15, 2.15, 192),
   "slab": (lambda: slab(6, 6, .4, .52, "slab", .4, .025, 3, .05, 12, .007, bump=.3, scale=2.5), 6.24, 6.24, 720), "btn": (lambda: B_btn("btn"), 4.44, 2.2, 444), "btngold": (lambda: B_btn("btngold"), 4.44, 2.2, 444), "btnclay": (lambda: B_btn("terra"), 4.44, 2.2, 444),
   "round": (lambda: B_round("btn"), 2.2, 2.2, 224), "roundgold": (lambda: B_round("btngold"), 2.2, 2.2, 224), "note": (B_note, 5.24, 3.7, 560),
   "card": (lambda: P_card(6.4, 4.0, 2), 6.7, 4.3, 760), "cardtray": (lambda: P_card(4.4, 4.5, 4), 4.7, 4.8, 560) }
 for name, (fn, w, h, px) in W.items():
-    if ONLY and name not in ONLY: continue
+    if ONLY and name not in ONLY and not ("code" in ONLY and name.startswith("code/")): continue
     reset(); _m.clear(); fn(); sc = bpy.context.scene
     dz = {"wood": .39, "woodwide": .39, "woodcard": .42, "woodtray": .42}.get(name, 0)
     cd = bpy.data.cameras.new("c"); cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); cd.type = "ORTHO"; cd.ortho_scale = max(w, h); el = math.radians(9); cam.location = (0, -12 * math.cos(el), dz + 12 * math.sin(el)); cam.rotation_euler = (math.pi / 2 - el, 0, 0); sc.camera = cam

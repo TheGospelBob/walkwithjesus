@@ -181,7 +181,9 @@
     title.hidden = false; $("#scene").hidden = false;
     refreshContinue(); select(0, true); showTitleVerse(); enabled()[0].focus();
   }
+  CloudUI.setLoad(() => playJournal(), backToTitle);
   refreshContinue();
+  document.addEventListener("wwj:cloud", refreshContinue);          // a journal may have come down from the cloud
   const enabled = () => items.filter((b) => !b.disabled && !b.hidden);
   let sel = 0;
   function select(i, quiet) {
@@ -204,11 +206,11 @@
     btnClick(btn);   // press + release click (sd-squelchy)
     btn.classList.add("pressed"); setTimeout(() => btn.classList.remove("pressed"), 160);
     if (a === "options") openOptions();
-    else if (a === "start") JournalUI.openNew(() => playJournal(), backToTitle);
-    else if (a === "load") JournalUI.openLoad(() => playJournal(), backToTitle);
+    else if (a === "start") CloudUI.ready(() => JournalUI.openNew(() => playJournal(), backToTitle));
+    else if (a === "load") CloudUI.ready(() => JournalUI.openLoad(() => playJournal(), backToTitle));
     else if (a === "proto") startProto();
     else if (a === "village") startVillage();
-    else if (a === "continue") { const j = lastJournal(); if (j) JournalUI.resume(j.n, () => playJournal(), backToTitle); }
+    else if (a === "continue") CloudUI.ready(() => { const j = lastJournal(); if (j) JournalUI.resume(j.n, () => playJournal(), backToTitle); });
   }
   // Play the journal that was just loaded into the live save
   function playJournal() {
@@ -349,12 +351,13 @@
   function openOptions(fromGame) {
     if (fromGame !== true) { optionsBack = null; optionsQuit = null; }
     { const qb = $("#opt-quit"); if (qb) qb.hidden = !optionsQuit; }
+    $("#opt-cloud").hidden = fromGame === true || !Cloud.can();
     title.hidden = true; options.hidden = false;
     renderOptions();
     showTab($('.op-tab[aria-selected="true"]').dataset.tab, true);
   }
   // ---- Options tabs: Sound, Bible, Play (tap them, or LB / RB on a pad, PgUp / PgDn on a keyboard)
-  const tabs = [...document.querySelectorAll(".op-tab")];
+  const tabs = [...document.querySelectorAll(".op-tab:not(.op-link)")];
   function showTab(id, focus) {
     tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
     document.querySelectorAll(".op-pane").forEach((p) => (p.hidden = p.id !== id));
@@ -477,6 +480,7 @@
     });
   });
   $("#opt-back").addEventListener("click", closeOptions);
+  $("#opt-cloud").addEventListener("click", () => { Sound.sfx("select"); const back = () => { JournalUI.close(); title.hidden = true; options.hidden = false; $("#opt-cloud").focus(); }; options.hidden = true; title.hidden = false; CloudUI.page(back); });
   $("#opt-privacy").addEventListener("click", () => { if (window.Privacy) Privacy.open(); });
   $("#opt-report").addEventListener("click", () => { if (window.Report) Report.open({ onClose: () => $("#opt-report").focus() }); });
   // Quit game (only shown when Options was opened from inside the game): back to the game's pause menu, which asks first

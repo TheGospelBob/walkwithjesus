@@ -2082,6 +2082,7 @@ const Nazareth = (() => {
         // a finished chore moves the day on. Time never runs backwards: if Mary already slept past that hour, it stays
         if (typeof VGClock === "undefined" || VGClock.later(DAY_LIGHT[n], VGClock.now().phase)) setHour(DAY_LIGHT[n], force);
         // the Gospels count the hours from sunrise: the third hour is mid-morning, the sixth is noon, the ninth mid-afternoon
+        if (n > was && !force && typeof CloudUI !== "undefined") CloudUI.offer(api);          // once: keep a copy in the cloud?
         if (n > was && n < 4 && !force) { const c = typeof VGClock !== "undefined" ? VGClock.now() : { name: HOURS[n][0], sub: HOURS[n][1] }; api.hourCard({ kicker: `${n} of 4 chores done`, title: c.name, sub: c.sub }); }
       }
       if (left.length) {

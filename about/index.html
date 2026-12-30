@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Walk with Jesus, a story adventure through the Gospels</title>
+<meta name="description" content="Play through four chapters of the Gospels as Mary, Joseph and Simon, in a handmade clay world. Runs in your web browser on a computer or phone.">
+<link rel="canonical" href="https://thegospelbob.github.io/walkwithjesus/about/">
+<link rel="icon" type="image/png" sizes="192x192" href="https://thegospelbob.github.io/walkwithjesus/data/icons/icon10-192.png">
+<meta property="og:type" content="website"><meta property="og:url" content="https://thegospelbob.github.io/walkwithjesus/about/">
+<meta property="og:title" content="Walk with Jesus"><meta property="og:description" content="A story adventure through the Gospels. Four chapters to play, right in your web browser.">
+<meta property="og:image" content="https://thegospelbob.github.io/walkwithjesus/about/i/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="The product page for a clay-style browser game, Walk with Jesus. Scroll down to move through its four playable chapters, with a window of real gameplay video for each part, then how the Bible text is used and which devices it plays on. A trailer opens from the top bar. Play now buttons open the game. Also called a game landing page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{--sand:#f6dca6;--ink:#3b1f10;--clay:#a8431f;--gold:#f8c348;--night:#14244d;--road:#43200f;--lake:#07485a;--pale:#fff3da}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--sand)}
+body{margin:0;background:var(--sand);color:var(--ink);color-scheme:light;font:500 17px/1.55 Nunito,"Trebuchet MS",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Lilita One",Nunito,"Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(34px,5.2vw,64px)}h3{font-size:clamp(26px,3vw,38px)}
+p{margin:0;text-wrap:pretty}
+img{max-width:100%;height:auto;display:block}
+video{display:block;width:100%;height:100%;object-fit:cover;background:#0003}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
+.w{width:min(1240px,100% - 40px);margin-inline:auto}
+
+/* top bar */
+nav{position:fixed;z-index:20;top:12px;left:0;right:0;display:flex;justify-content:center;pointer-events:none}
+nav>div{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:6px;border-radius:99px;background:#2b150bd9;color:var(--pale);box-shadow:0 8px 30px #0004}
+nav a,nav button{font:800 15px Nunito,sans-serif;color:inherit;background:none;border:0;text-decoration:none;min-height:44px;padding:0 14px;border-radius:99px;display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
+nav a:hover,nav button:hover{background:#fff2}
+nav a.on{background:#fff2}
+nav .go{background:var(--gold);color:var(--ink)}nav .go:hover{background:#ffd56b}
+#hold{width:44px;padding:0;justify-content:center}
+#hold svg{width:16px;height:16px;fill:currentColor}
+#hold .pl{display:none}#hold[aria-pressed=true] .pl{display:block}#hold[aria-pressed=true] .pa{display:none}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:62px;padding:4px 34px 8px;font:400 21px "Lilita One",Nunito,sans-serif;color:var(--ink);background:url(i/gold.webp) center/100% 100% no-repeat;border:0;cursor:pointer;text-decoration:none;transition:transform .2s}
+.btn:hover{transform:translateY(-3px)}.btn:active{transform:translateY(1px)}
+
+.btn.two{background-image:url(i/slab.webp);color:#fff}
+.act{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:center}#end .act{justify-content:start}
+
+/* opening: the full picture shrinks into the first window */
+#top{height:190vh;position:relative}
+#top>div{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+#top .pic{position:absolute;inset:0;clip-path:inset(calc(var(--p,0)*11%) calc(var(--p,0)*9%) round calc(var(--p,0)*36px));will-change:clip-path}
+#top .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(#2b150b26,#2b150b00 30%,#2b150bd0);opacity:calc(1 - var(--p,0)*.75)}
+#top .pic video{transform:scale(calc(1.12 - var(--p,0)*.12))}
+#top .txt{position:absolute;inset:auto 0 0;padding:0 20px clamp(28px,6vh,64px);display:grid;justify-items:center;text-align:center;gap:14px;color:#fff;opacity:calc(1 - var(--p,0)*2.2);transform:translateY(calc(var(--p,0)*-90px))}
+#top .txt img{width:min(440px,66vw,48vh);filter:drop-shadow(0 12px 22px #0007)}
+#top h1{font-size:clamp(30px,4.4vw,52px);text-shadow:0 3px 14px #0009}
+#top .txt p{font-weight:700;font-size:18px;text-shadow:0 2px 8px #000a;max-width:44ch}
+
+/* premise, lights up word by word */
+#about{padding-block:clamp(70px,12vh,140px) clamp(90px,18vh,190px)}
+#about p{font:400 clamp(30px,5.1vw,66px)/1.14 "Lilita One",Nunito,sans-serif;max-width:19em}
+#about span{opacity:var(--o,1);transition:opacity .25s}
+
+section.ch{position:relative;border-radius:clamp(28px,5vw,64px) clamp(28px,5vw,64px) 0 0;margin-top:calc(-1*clamp(28px,5vw,64px));padding-block:clamp(70px,11vh,130px) clamp(110px,18vh,200px)}
+.head{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:center}
+.head>div{display:grid;gap:16px}
+.head p{max-width:56ch;font-size:19px}
+.head small{font-size:16px;font-weight:800;opacity:.85}
+.win{border-radius:clamp(18px,2.2vw,30px);overflow:hidden;position:relative;box-shadow:0 30px 70px #0005,0 0 0 1px #fff3 inset;aspect-ratio:16/9;isolation:isolate}
+blockquote{margin:0;font-weight:700}
+cite{font-style:normal;font-weight:800;opacity:.85;display:block;margin-top:8px;font-size:16px}
+
+/* 1 Nazareth: the window stays, the story scrolls */
+#nazareth{background:#e9a45b}
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:clamp(24px,4vw,64px);margin-top:clamp(30px,8vh,90px);width:min(1480px,100% - 40px)}
+.story .hold{position:sticky;top:max(80px,calc(50vh - 27vw*.56));align-self:start}
+.story .win video{position:absolute;inset:0;clip-path:inset(100% 0 0);transition:clip-path .7s cubic-bezier(.7,0,.2,1)}
+.story .win video.was{clip-path:inset(0)}
+.story .win video.on{clip-path:inset(0);z-index:1}
+.beat{min-height:78vh;display:grid;align-content:center;gap:12px;opacity:.3;transition:opacity .4s}
+.beat.on{opacity:1}
+.beat p{font-size:18px;max-width:40ch}
+.bar{display:flex;gap:8px;margin-top:16px}
+.bar i{height:6px;flex:1;border-radius:9px;background:#3b1f1040;transition:background .4s}.bar i.on{background:var(--ink)}
+
+/* 2 Joseph: one night, full screen */
+#joseph{background:var(--night);color:#eaf0ff}
+.wide{height:240vh;margin-top:clamp(40px,9vh,100px);position:relative}
+.wide>div{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;place-items:center}
+.wide .grow{position:absolute;inset:0;clip-path:inset(calc((1 - var(--p,1))*20%) calc((1 - var(--p,1))*24%) round calc((1 - var(--p,1))*40px));will-change:clip-path}
+.wide .grow::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(#14244d00,#14244dd9)}
+.wide blockquote{position:absolute;inset:auto 20px clamp(40px,9vh,90px);max-width:21em;margin-inline:auto;text-wrap:balance;text-align:center;font:400 clamp(26px,3.6vw,46px)/1.16 "Lilita One",Nunito,sans-serif;text-shadow:0 3px 14px #000a;opacity:var(--q,1);transform:translateY(calc((1 - var(--q,1))*40px))}
+.wide cite{font:800 17px Nunito,sans-serif}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:clamp(60px,12vh,130px)}
+.pair figure:nth-child(2){margin-top:clamp(0px,9vw,120px)}
+.pair figure:nth-child(3){grid-column:1/-1}
+figure{margin:0}
+figcaption{display:grid;gap:8px;margin-top:20px;max-width:46ch}
+.pair figure:nth-child(3) figcaption{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);max-width:none;gap:24px;align-items:start}
+
+/* 3 Egypt: played upright, so three phones */
+#flight{background:var(--road);color:var(--pale)}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,4vw,64px);max-width:1080px;margin-top:clamp(50px,10vh,110px);padding-bottom:40px}
+.phones figure{transform:translateY(calc((1 - var(--p,1))*var(--d)))}
+.phones .win{aspect-ratio:9/16;border:clamp(5px,.8vw,10px) solid #160b06;border-radius:clamp(22px,3.4vw,44px)}
+.phones h3{font-size:clamp(22px,2.4vw,30px)}
+#flight blockquote{font:400 clamp(26px,3.6vw,46px)/1.16 "Lilita One",Nunito,sans-serif;max-width:22em;margin-top:clamp(50px,9vh,100px)}
+#flight cite{font:800 17px Nunito,sans-serif}
+
+/* 4 Fisher: the shoreline moves sideways as you scroll */
+#fisher{background:var(--lake);color:#e9fbff;padding-bottom:clamp(90px,14vh,150px)}
+.reel{height:430vh;margin-top:10px}
+.reel>div{position:sticky;top:0;height:100vh;height:100svh;display:flex;align-items:center;overflow:hidden}
+.track{display:flex;gap:clamp(24px,4vw,64px);padding-inline:max(20px,calc(50vw - 620px));transform:translate3d(calc(var(--x,0)*1px),0,0);will-change:transform}
+.track figure{flex:none;width:min(1040px,76vw,112vh)}
+.track figcaption{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);max-width:none;gap:24px}
+
+/* Scripture */
+#scripture{background:var(--pale)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,96px);margin-top:clamp(36px,6vh,64px)}
+.cols h3{display:flex;gap:14px;align-items:center;margin-bottom:14px}.cols h3 img{width:58px}
+.cols ul{list-style:none;margin:0;padding:0}
+.cols li{padding:14px 0;border-top:2px solid #3b1f1026}
+.cols li b{font-weight:800}
+#scripture .lead{font-size:20px;max-width:58ch;margin-top:18px}
+
+#play{background:var(--clay);color:#fff}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:clamp(36px,7vh,70px)}
+.ways svg{height:92px;display:block;margin-bottom:18px}
+.ways p{margin-top:8px}
+
+#end{position:relative;margin-top:calc(-1*clamp(28px,5vw,64px));border-radius:clamp(28px,5vw,64px) clamp(28px,5vw,64px) 0 0;overflow:hidden;min-height:min(56vw,100vh);display:grid;align-items:center;background:url(i/end.webp) left center/cover}
+#end>div{width:min(1240px,100% - 40px);margin-inline:auto;padding-block:80px}
+#end .in{margin-left:58%;display:grid;gap:18px;justify-items:start}
+footer{background:#24120a;color:var(--pale);padding:44px 0}
+footer .w{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+footer img{width:96px}footer p{flex:1;min-width:240px;font-size:16px}
+
+dialog{border:0;padding:0;background:#000;border-radius:20px;width:min(1200px,94vw);overflow:hidden;max-height:92vh}
+dialog::backdrop{background:#120904e6}
+dialog video{aspect-ratio:16/9;object-fit:contain}
+dialog button{position:absolute;z-index:2;top:10px;right:10px;min-height:44px;padding:0 18px;border:0;border-radius:99px;background:#2b150be6;color:var(--pale);font:800 15px Nunito,sans-serif;cursor:pointer}
+
+@media(max-width:900px){
+ nav a:not(.go){display:none}
+ .head{grid-template-columns:1fr}.head img{width:min(260px,62vw)}
+ .story{grid-template-columns:1fr;gap:0}
+ .story .hold{order:-1;top:72px;z-index:2;background:#e9a45b;box-shadow:0 -72px #e9a45b,0 0 0 20px #e9a45b;clip-path:inset(-72px -20px -20px);padding-bottom:6px}
+ .beat{min-height:50vh;align-content:start;padding-top:36px}
+ .beat:last-child{min-height:44vh}
+ .pair,.cols{grid-template-columns:1fr}.pair figure:nth-child(2){margin-top:24px}
+ .pair figure:nth-child(3) figcaption,.track figcaption{grid-template-columns:1fr;gap:8px}
+ .wide .grow{clip-path:none;inset:0}
+ .reel{height:auto}.reel>div{position:static;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:30px}
+ .track{transform:none;padding-inline:20px;gap:18px}.track figure{width:84vw;scroll-snap-align:center}
+ .ways{grid-template-columns:1fr}
+ #end{display:block;background-size:auto 62vw;background-position:left top;background-repeat:no-repeat;background-color:#e2bd84;padding-top:62vw}
+ #end>div{padding-block:36px 60px}#end .in{margin:0}
+}
+@media(max-width:600px){
+ .phones{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100%;padding-inline:14vw;gap:18px}
+ .phones figure{flex:none;width:72vw;scroll-snap-align:center;transform:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.btn:hover{transform:none}}
+</style></head><body>
+
+<nav aria-label="Page"><div>
+ <a href="#nazareth">Nazareth</a><a href="#joseph">Joseph</a><a href="#flight">Egypt</a><a href="#fisher">Galilee</a><a href="#scripture">Scripture</a>
+ <button id="hold" aria-pressed="false" aria-label="Pause all videos"><svg class="pa" viewBox="0 0 16 16"><path d="M3 1h4v14H3zM9 1h4v14H9z"/></svg><svg class="pl" viewBox="0 0 16 16"><path d="M3 1l11 7-11 7z"/></svg></button>
+ <button data-trailer>Trailer</button><a class="go" href="https://thegospelbob.github.io/walkwithjesus/">Play now</a>
+</div></nav>
+
+<header id="top" data-p="stay"><div>
+ <div class="pic"><video data-v="dawn"></video></div>
+ <div class="txt"><img src="i/logo.webp" alt="Walk with Jesus" width="910" height="502">
+  <h1>A story adventure through the Gospels</h1>
+  <p>Four chapters to play, right in your web browser.</p>
+  <div class="act"><a class="btn" href="https://thegospelbob.github.io/walkwithjesus/">Play now</a><button class="btn two" data-trailer>Watch the trailer</button></div></div>
+</div></header>
+
+<main>
+<div id="about" class="w"><p>You carry the water, light the lamps, drive the cart and cast the nets. The people around you are living the first pages of the Gospels, and the Bible’s own words tell you what happens next.</p></div>
+
+<section id="nazareth" class="ch">
+ <div class="w head"><img src="i/nazareth.webp" alt="A Day in Nazareth" width="1200" height="725">
+  <div><small>Chapter 1, played as Mary</small><h2>An ordinary day, until an angel comes</h2>
+  <p>Wander a whole village at your own pace. Fetch water, bake bread, spin wool and find a lost goat before evening falls on the day of Luke 1:26.</p></div></div>
+ <div class="story w"><div class="beats" id="beats"></div>
+  <div class="hold"><div class="win" id="stage"></div><div class="bar" id="bar" aria-hidden="true"></div></div></div>
+</section>
+
+<section id="joseph" class="ch">
+ <div class="w head"><img src="i/joseph.webp" alt="Joseph’s Dream" width="900" height="900">
+  <div><small>Chapter 2, played as Joseph</small><h2>He fell asleep troubled. Then the wall opened.</h2>
+  <p>Finish the day’s work at the carpenter’s bench, light the lamps on the walk home, and step out into the dream of Matthew 1.</p></div></div>
+ <div class="wide" data-p="grow"><div><div class="grow"><video data-v="wall"></video></div>
+  <blockquote>“Joseph, thou son of David, fear not to take unto thee Mary thy wife”<cite>From Matthew 1:20, King James Version</cite></blockquote></div></div>
+ <div class="w pair">
+  <figure><div class="win"><video data-v="saw"></video></div><figcaption><h3>Work the wood</h3><p>Follow the line with the saw, then drill, carve and fit the pieces together.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="walk"></video></div><figcaption><h3>Light the way home</h3><p>Lamp by lamp, with a night wind that wants to put yours out.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="clouds"></video></div><figcaption><h3>Leap from cloud to cloud</h3><p>Tap for a hop, hold for a long glide. Land right in the glowing middle and each landing plays the next note of “O come, O come, Emmanuel”.</p></figcaption></figure>
+ </div>
+</section>
+
+<section id="flight" class="ch">
+ <div class="w head"><img src="i/flight.webp" alt="The Flight to Egypt" width="1024" height="1024">
+  <div><small>Chapter 3, held upright</small><h2>Leave tonight, and ride for Egypt</h2>
+  <p>Take the reins of the donkey cart and keep the family safe on the road. Swerve, jump and duck through three lands under the moon.</p></div></div>
+ <div class="w phones" data-p="in">
+  <figure style="--d:60px"><div class="win"><video data-v="canyon"></video></div><figcaption><h3>Through the canyon</h3><p>Three lanes, tight walls and oil lamps to gather.</p></figcaption></figure>
+  <figure style="--d:190px"><div class="win"><video data-v="bridge"></video></div><figcaption><h3>Over the bridge</h3><p>The cart gets faster, and so does the music.</p></figcaption></figure>
+  <figure style="--d:320px"><div class="win"><video data-v="storm"></video></div><figcaption><h3>Into the storm</h3><p>The last stretch of desert, with sand in your eyes.</p></figcaption></figure>
+ </div>
+ <div class="w"><blockquote>“When he arose, he took the young child and his mother by night, and departed into Egypt”<cite>From Matthew 2:14, King James Version</cite></blockquote></div>
+</section>
+
+<section id="fisher" class="ch">
+ <div class="w head"><img src="i/fisher.webp" alt="A Fisher of Men" width="1000" height="1005">
+  <div><small>Chapter 4, played as Simon</small><h2>A long night, empty nets, and one more cast</h2>
+  <p>Gather your fishing gear along the shore with your brother Andrew, work the night on the lake, and meet Jesus in the morning.</p></div></div>
+ <div class="reel" data-p="reel"><div tabindex="0" role="region" aria-label="A Fisher of Men gameplay"><div class="track">
+  <figure><div class="win"><video data-v="shore"></video></div><figcaption><h3>Run the shore</h3><p>Swing on ropes and climb the harbor to collect what the boat needs.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="rain"></video></div><figcaption><h3>Weather the storm</h3><p>The light goes, the rain comes in, and the same shore turns wild.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="night"></video></div><figcaption><h3>Cast in the dark</h3><p>Throw, sink and haul. As in Luke 5:5, the night nets come up empty.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="morning"></video></div><figcaption><h3>Morning on the shore</h3><p>A crowd presses in to hear Jesus teach beside the water.</p></figcaption></figure>
+  <figure><div class="win"><video data-v="catch"></video></div><figcaption><h3>The great catch</h3><p>“Fear not; from henceforth thou shalt catch men.” Luke 5:10, King James Version</p></figcaption></figure>
+ </div></div></div>
+</section>
+
+<section id="scripture" class="ch"><div class="w">
+ <h2>What’s Scripture, and what’s imagined</h2>
+ <p class="lead">The verses come from the King James Version, and a narrator reads them aloud as you play. Where the game fills in daily life, it doesn’t pretend to be the Bible.</p>
+ <div class="cols">
+  <div><h3><img src="i/book.webp" alt="" width="160" height="160">From the Bible</h3><ul>
+   <li><b>Gabriel is sent to Nazareth.</b> Luke 1:26</li>
+   <li><b>The angel speaks to Joseph in a dream.</b> Matthew 1:20</li>
+   <li><b>The family leaves for Egypt by night.</b> Matthew 2:14</li>
+   <li><b>Empty nets, then the great catch.</b> Luke 5:1–11</li></ul></div>
+  <div><h3><img src="i/pad.webp" alt="" width="160" height="160">Imagined for the game</h3><ul>
+   <li><b>Mary’s chores and her neighbors.</b> Village life in between the verses</li>
+   <li><b>The cistern under Nazareth.</b> Its rooms, levers and puzzles</li>
+   <li><b>The cloud path in Joseph’s dream.</b> A way to play the dream</li>
+   <li><b>The donkey cart, bridge and sandstorm.</b> Matthew doesn’t describe the road</li></ul></div>
+ </div></div></section>
+
+<section id="play" class="ch"><div class="w">
+ <h2>Nothing to install</h2>
+ <div class="ways">
+  <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><rect x="21" y="6" width="108" height="66" rx="8"/><path d="M5 86h140"/></svg><h3>On a computer</h3><p>Press Play now and play with the keyboard.</p></div>
+  <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M42 14h66c22 0 36 26 36 48 0 26-24 26-36 6H42C30 88 6 88 6 62c0-22 14-48 36-48z"/><path d="M44 30v22M33 41h22M99 35h.1M113 47h.1"/></svg><h3>With a controller</h3><p>Plug in a gamepad and the game picks it up.</p></div>
+  <div><svg viewBox="0 0 150 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="10" width="46" height="78" rx="9"/><rect x="70" y="42" width="76" height="46" rx="9"/><path d="M24 76h10"/></svg><h3>On a phone</h3><p>Touch controls are built in. Egypt plays upright, the rest sideways.</p></div>
+ </div></div></section>
+</main>
+
+<div id="end"><div><div class="in"><h2>Four chapters today, with the road still ahead</h2>
+ <p style="font-size:19px;font-weight:700">More is on the way. The plan is to follow the Gospels all the way to the cross.</p>
+ <div class="act"><a class="btn" href="https://thegospelbob.github.io/walkwithjesus/">Play now</a><button class="btn two" data-trailer>Watch the trailer</button></div></div></div></div>
+<footer><div class="w"><img src="i/studio.webp" alt="GospelBob Studio" width="549" height="560"><p>Walk with Jesus is made by GospelBob Studio.<br><a href="mailto:gospelbobstudio@gmail.com">gospelbobstudio@gmail.com</a></p><p>Every video on this page is filmed from the game itself.</p></div></footer>
+
+<dialog id="tr" aria-label="Game trailer"><button id="shut">Close</button></dialog>
+
+<script>{
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,small=matchMedia('(max-width:900px)');
+const BEATS=[
+ ['market','Wander the village','Follow the lanes to the market, talk with the neighbors, trade your coins and turn up what others have lost.'],
+ ['run','Race the clock','Carry a full jar through the streets without spilling it, and beat your own best run.'],
+ ['bake','Keep the oven busy','Slap dough on the oven wall, pull it off soft or crisp, and serve each neighbor before they give up waiting.'],
+ ['spin','Spin in time','Spinning wool is a rhythm game, set to its own song.'],
+ ['cave','Find what’s underneath','A cistern hides below the hill: six rooms of blocks, levers, water and old doors.'],
+ ['dark','Stay until night','The sun really sets here. Lamps come on, stalls close and Mary can sleep until morning.']];
+$('#beats').innerHTML=BEATS.map(b=>`<div class="beat"><h3>${b[1]}</h3><p>${b[2]}</p></div>`).join('');
+$('#stage').innerHTML=BEATS.map(b=>`<video data-v="${b[0]}"></video>`).join('');
+$('#bar').innerHTML=BEATS.map(()=>'<i></i>').join('');
+
+/* videos: load just before they are needed, run only while on screen */
+const vids=$$('video[data-v]'),seen=new Set();let held=calm;
+for(const v of vids){v.muted=v.loop=v.playsInline=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.preload='none';v.poster=`v/${v.dataset.v}.jpg`;v.setAttribute('aria-label','Gameplay video')}
+const load=v=>{if(!v.src){v.src=`v/${v.dataset.v}.mp4`;v.preload='auto'}};
+const wall=$('[data-v=wall]');wall.loop=false;let open=calm; /* the dream plays once, from the moment its window starts to grow, and rests on the angel */
+const run=v=>{const go=seen.has(v)&&!held&&(!v.closest('#stage')||v.classList.contains('on'))&&(v!==wall||open&&!v.ended);if(go){load(v);v.play().catch(()=>{})}else v.pause()};
+const near=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!held){load(e.target);near.unobserve(e.target)}}),{rootMargin:'80% 20%'});
+const live=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?seen.add(e.target):seen.delete(e.target);run(e.target)}),{threshold:.05});
+vids.forEach(v=>{near.observe(v);live.observe(v)});
+const hold=$('#hold'),mark=()=>{hold.setAttribute('aria-pressed',held);hold.setAttribute('aria-label',held?'Play all videos':'Pause all videos')};mark();
+hold.onclick=()=>{held=!held;mark();vids.forEach(run)};
+
+/* Nazareth window */
+const beats=$$('.beat'),sv=$$('#stage video'),dots=$$('#bar i');let cur=-1;
+const show=i=>{if(i===cur)return;sv.forEach((v,j)=>{v.classList.toggle('was',j===cur);v.classList.toggle('on',j===i)});beats.forEach((b,j)=>b.classList.toggle('on',j===i));dots.forEach((d,j)=>d.classList.toggle('on',j<=i));cur=i;sv.forEach(run);if(sv[i+1]&&seen.has(sv[i])&&!held)load(sv[i+1])};show(0);
+
+/* premise words */
+const say=$('#about p');say.innerHTML=say.textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');const words=$$('span',say);
+
+/* scroll */
+const cl=x=>Math.max(0,Math.min(1,x)),set=(e,k,v)=>e.style.setProperty(k,v),[top_,wide,phones,reel]=['#top','.wide','.phones','.reel'].map(s=>$(s)),track=$('.track'),links=$$('nav a[href^="#"]'),parts=links.map(a=>$(a.getAttribute('href')));
+let due=0;
+const draw=()=>{due=0;const H=innerHeight,r=e=>e.getBoundingClientRect();
+ let best=0,bd=1e9;beats.forEach((b,i)=>{const q=r(b),d=Math.abs((small.matches?q.top+90:(q.top+q.bottom)/2)-H*(small.matches?.72:.5));if(d<bd)bd=d,best=i});show(best);
+ let on=-1;parts.forEach((p,i)=>{const q=r(p);if(q.top<H*.5&&q.bottom>H*.5)on=i});links.forEach((a,i)=>a.classList.toggle('on',i===on));
+ if(calm)return;
+ let q=r(top_);set(top_,'--p',cl(-q.top/(q.height-H)).toFixed(4));
+ q=r(say);const k=cl((H*.88-q.top)/(q.height+H*.38))*words.length;words.forEach((w,i)=>set(w,'--o',cl(k-i)*.82+.18));
+ q=r(wide);const m=-q.top/(q.height-H);set(wide,'--p',cl((m+.3)/.65).toFixed(4));set(wide,'--q',cl((m-.4)/.2).toFixed(3));
+ if(open!==m>-.22){open=!open;if(!open&&wall.src)wall.currentTime=0;run(wall)}
+ q=r(phones);set(phones,'--p',cl((H-q.top)/(H*.85)).toFixed(4));
+ if(small.matches)set(track,'--x',0);else{q=r(reel);set(track,'--x',(-cl(-q.top/(q.height-H))*(track.scrollWidth-innerWidth)).toFixed(1))}
+};
+const ask=()=>{if(!due)due=requestAnimationFrame(draw)};addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);draw();
+if(calm){const s=document.createElement('style');s.textContent='.reel{height:auto}.reel>div{height:auto;overflow-x:auto;padding-block:30px}#top{height:auto}.wide{height:100vh}';document.head.append(s)}
+
+/* trailer */
+const dlg=$('#tr');
+$$('[data-trailer]').forEach(b=>b.onclick=()=>{let v=$('video',dlg);if(!v){v=document.createElement('video');v.controls=true;v.playsInline=true;v.src='v/trailer.mp4';dlg.append(v)}dlg.showModal();const was=held;held=true;vids.forEach(run);v.play().catch(()=>{});dlg.onclose=()=>{v.pause();held=was;vids.forEach(run)}});
+$('#shut').onclick=()=>dlg.close();dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+}</script></body></html>
